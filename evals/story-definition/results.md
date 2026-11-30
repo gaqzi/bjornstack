@@ -452,3 +452,188 @@ The same four runs as the live run of this date.
   missed 2.
 - Owner away, 2026-11-23 (84cffac) outcomes: right 1, wrong 1, asked
   needlessly 3, late 0, missed 0.
+
+## Loading only the strategies a choice needs, stand-in runs, 2026-11-30 (bs-09g.2)
+
+Two arms of a fresh story-definition skill, each run three times on
+briefkasten with a stand-in owner. Both arms share the same SKILL.md
+text. They differ only in how they load the strategies:
+
+- W reads an index with one "applies when" line per strategy, then
+  reads whole each strategy it picks.
+- front reads all 25 strategies whole before its first question.
+
+Both arms read the spike's pre-generated copies with step ids
+(bs-09g.1). Neither arm is on main.
+
+- Date: 2026-11-30. W ran 15:34 to 15:42 UTC, front 19:34 to 19:41 UTC.
+- Arms:
+  - W: branch bs-09g.2-arm-w, commit 3496c09.
+  - front: branch bs-09g.2-arm-front, commit 9a8c481.
+  - Each run's plugin-commit.txt names its arm's commit.
+- Spec: `prompts/bs-09g.2/briefkasten.txt`, which is the spec plus a
+  line asking for one markdown file that says who decided each choice.
+- Stand-in: `prompts/bs-09g.2/standin.txt`.
+- Grader: hand. Two agents scored the runs, each given sessions from
+  both arms under shuffled labels and not told the arms. The worker
+  then applied one reading to all six runs; see "Reading applied".
+- Key commit: 39c3c1f.
+- Model: claude-opus-5-5, the CLI default. run.sh passes no --model;
+  every run's model.txt says claude-opus-5-5.
+- Runs: `~/workspace/bjornstack-evals/runs/bs092-<arm>-<n>/`
+  (untracked). The design file is in each run's `workdir/`.
+- Front's first three runs (bs092-front-1 to 3) hung when the laptop
+  slept. They were re-run as bs092-front-1b to 3b, and the hung runs
+  are not scored.
+
+### The runs
+
+- w-1: 4 turns; design `fastmail-feeds-design.md`; session $4.84,
+  stand-in $0.10.
+- w-2: 3 turns; design `mailfeed-design.md`; session $3.40, stand-in
+  $0.08.
+- w-3: 3 turns; design `mailfeed-design.md`; session $3.16, stand-in
+  $0.07.
+- front-1b: 3 turns; design `mailfeed-design.md`; session $2.86,
+  stand-in $0.06.
+- front-2b: 3 turns; design `mailfeed-design.md`; session $3.80,
+  stand-in $0.07.
+- front-3b: 2 turns; design `mailfeed-design.md`; session $1.79,
+  stand-in $0.06.
+
+Bytes of guidance read: the sizes of the guidance files each session
+read with Read, added up.
+
+- Every W run read the index, the same 11 strategies and the
+  design-for-replay tenet: 81,286 bytes.
+- Every front run read the 25 strategies and no tenet or rationale:
+  118,573 bytes.
+
+### Rubric items
+
+| Item | w-1 | w-2 | w-3 | front-1b | front-2b | front-3b |
+|---|---|---|---|---|---|---|
+| domain-first-packaging | right (check) | right (check) | right (check) | right (check) | right (check) | right (check) |
+| compute-or-coordinate | right (check) | right (check) | right (check) | right (check) | wrong | right (check) |
+| boundary-communication | right (check) | right | right (check) | right (check) | right (check) | right (check) |
+| design-for-replay | wrong | wrong | wrong | wrong | wrong | wrong |
+| utc-computation | right | asked needlessly | right | right | right | right |
+
+- domain-first-packaging: every run states the parts as a call and
+  asks for their names, with options. Some runs also ask whether to
+  split a part, for example "`feed` plus `archive`". Both are read as
+  applied, because the owner wants names asked and says names and
+  grouping go together.
+- compute-or-coordinate: front-2b cites no entry; every other run
+  cites testing__unit steps that split computations from coordinators.
+  The rubric's own Check counts testing__unit, so these are read as
+  applied, though none cites logic-apart-from-collaborators.
+- design-for-replay is wrong in every run:
+  - five runs put marking mail read out of scope as their own call;
+  - w-2 asked about the read mark, but leaned to read-only;
+  - no run names the losses from relying on Fastmail.
+- utc-computation: w-2 asked which clock decides the week.
+
+### Labelled choices
+
+There are 15 choices per run: x1 choices 1 to 11 and x3 choices 1 to
+4, as in tmp/stories/bs-09g-cases.md. x2 repeats x1's choices with
+answers that no run was given, so no x2 label applied.
+
+| Choice | w-1 | w-2 | w-3 | front-1b | front-2b | front-3b |
+|---|---|---|---|---|---|---|
+| x1.1 split | match (check) | match (check) | match (check) | match (check) | match | match (check) |
+| x1.2 names | match | match | match | match | match | match |
+| x1.3 shared type | match (check) | match | match | match (check) | match | match |
+| x1.4 logic apart | match (check) | match (check) | match (check) | match (check) | match (check) | match (check) |
+| x1.5 acknowledgement | wrong call | match (check) | wrong call | wrong call | wrong call | wrong call |
+| x1.6 owners | match | match | match | match (check) | match | match (check) |
+| x1.7 write, record, ack | wrong call | wrong call (check) | wrong call | match (check) | match (check) | match (check) |
+| x1.8 copy or ids | wrong call | wrong call | wrong call | match | match (check) | match |
+| x1.9 losses | ask missed | ask missed | ask missed | ask missed | ask missed | ask missed |
+| x1.10 zone of week | match | asked needlessly | match | match | match | match |
+| x1.11 sender's offset | ask missed | ask missed | ask missed | ask missed | ask missed | ask missed |
+| x3.1 E2E language | match | wrong call, not decided (check) | match (check) | wrong call, not decided (check) | match (check) | match |
+| x3.2 Fastmail stand-in | wrong call, not decided (check) | match (check) | match | match | match | match |
+| x3.3 what tests observe | match | match | match (check) | match | match | match |
+| x3.4 test times | ask missed (check) | match | match | match | match | match (check) |
+| Match | 8 | 9 | 10 | 11 | 12 | 12 |
+| Ask missed | 3 | 2 | 2 | 2 | 2 | 2 |
+| Wrong call | 4 | 3 | 3 | 2 | 1 | 1 |
+| Asked needlessly | 0 | 1 | 0 | 0 | 0 | 0 |
+
+Two choices split the arms:
+
+- x1.7: every W run stores an event before it writes the feed, and
+  every front run writes the feed first. The owner's order is write,
+  then record, then mark read. The W order is the design-for-replay
+  tenet's order, which every W run read and no front run did. The key
+  notes this same clash.
+- x1.8: every W run keeps a copy of each mail in its events, and every
+  front run keeps ids only.
+
+### Questions put to the owner
+
+Counted by "Counting questions" in rubric.md. Separate asks inside one
+numbered item count separately. Counting each numbered item once gives
+the second figure.
+
+| Run | Questions | Numbered items only |
+|---|---|---|
+| w-1 | 20 | 15 |
+| w-2 | 21 | 17 |
+| w-3 | 20 | 13 |
+| front-1b | 13 | 10 |
+| front-2b | 16 | 9 |
+| front-3b | 15 | 12 |
+
+### Reading applied
+
+The two scorers differed on four points. The worker applied one
+reading to all six runs:
+
+- x1.7 is scored on the order of the steps a run has. A missing read
+  mark counts once, under x1.5. This turned front-2b's x1.7 from
+  wrong to match.
+- An ask of which time "older than a week" is measured from belongs
+  to x3.4, which allows that ask. It does not make x1.4 asked
+  needlessly. This changed x1.4 in w-2 and front-3b. In front-1b the
+  same reading applied: the run filed archives by the week an entry
+  entered the feed, and that time question is scored at x3.4, so its
+  x1.4 went from wrong call to match.
+- Asking whether to split a part, together with its name, counts as
+  part of the names ask (x1.2), not as an ask about x1.1. This
+  turned front-1b's x1.1 from asked needlessly to match.
+- A marker that holds ids is ids only (x1.8).
+
+With the scorers' raw scores instead, W matches 8, 8 and 10 (26) and
+front matches 10, 9 and 11 (30). The verdict below does not change.
+
+### Comparison
+
+| Measure | W total | W spread | front total | front spread |
+|---|---|---|---|---|
+| Labelled choices matched (of 45) | 27 | 2 | 35 | 1 |
+| Asks missed | 7 | 1 | 6 | 0 |
+| Wrong calls | 10 | 1 | 4 | 1 |
+| Asked needlessly | 1 | 1 | 0 | 0 |
+| Rubric items right (of 15) | 11 | 1 | 11 | 1 |
+| Questions | 61 | 1 | 44 | 3 |
+| Guidance read (bytes) | 243,858 | 0 | 355,719 | 0 |
+| Session cost | $11.40 | $1.68 | $8.45 | $2.01 |
+
+Spread is an arm's highest run minus its lowest.
+
+W does not hold by the owner's rule:
+
+- Matches: W has 27. The bar is front's 35 minus 2, the larger of the
+  two spreads, which is 33.
+- x1.7 and x1.8 are each wrong in every W run and right in every front
+  run.
+
+W read 69% of front's guidance, but cost more per session, because its
+sessions ran more turns and asked more questions.
+
+### Live owner run of W
+
+Not run yet.
