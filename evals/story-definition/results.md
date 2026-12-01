@@ -477,7 +477,8 @@ Both arms read the spike's pre-generated copies with step ids
 - Grader: hand. Two agents scored the runs, each given sessions from
   both arms under shuffled labels and not told the arms. The worker
   then applied one reading to all six runs; see "Reading applied".
-- Key commit: 39c3c1f.
+- Key commit: 39c3c1f, with x1.7 relabelled after the runs (see
+  "Owner's ruling on x1.7").
 - Model: claude-opus-5-5, the CLI default. run.sh passes no --model;
   every run's model.txt says claude-opus-5-5.
 - Runs: `~/workspace/bjornstack-evals/runs/bs092-<arm>-<n>/`
@@ -548,7 +549,7 @@ answers that no run was given, so no x2 label applied.
 | x1.4 logic apart | match (check) | match (check) | match (check) | match (check) | match (check) | match (check) |
 | x1.5 acknowledgement | wrong call | match (check) | wrong call | wrong call | wrong call | wrong call |
 | x1.6 owners | match | match | match | match (check) | match | match (check) |
-| x1.7 write, record, ack | wrong call | wrong call (check) | wrong call | match (check) | match (check) | match (check) |
+| x1.7 store, write, ack | match | match | match | wrong call | wrong call | wrong call |
 | x1.8 copy or ids | wrong call | wrong call | wrong call | match | match (check) | match |
 | x1.9 losses | ask missed | ask missed | ask missed | ask missed | ask missed | ask missed |
 | x1.10 zone of week | match | asked needlessly | match | match | match | match |
@@ -557,18 +558,18 @@ answers that no run was given, so no x2 label applied.
 | x3.2 Fastmail stand-in | wrong call, not decided (check) | match (check) | match | match | match | match |
 | x3.3 what tests observe | match | match | match (check) | match | match | match |
 | x3.4 test times | ask missed (check) | match | match | match | match | match (check) |
-| Match | 8 | 9 | 10 | 11 | 12 | 12 |
+| Match | 9 | 10 | 11 | 10 | 11 | 11 |
 | Ask missed | 3 | 2 | 2 | 2 | 2 | 2 |
-| Wrong call | 4 | 3 | 3 | 2 | 1 | 1 |
+| Wrong call | 3 | 2 | 2 | 3 | 2 | 2 |
 | Asked needlessly | 0 | 1 | 0 | 0 | 0 | 0 |
 
 Two choices split the arms:
 
 - x1.7: every W run stores an event before it writes the feed, and
-  every front run writes the feed first. The owner's order is write,
-  then record, then mark read. The W order is the design-for-replay
-  tenet's order, which every W run read and no front run did. The key
-  notes this same clash.
+  every front run writes the feed first and records after. The owner's
+  order is store, then write, then mark read. It is the
+  design-for-replay tenet's order, which every W run read and no front
+  run did.
 - x1.8: every W run keeps a copy of each mail in its events, and every
   front run keeps ids only.
 
@@ -593,8 +594,10 @@ The two scorers differed on four points. The worker applied one
 reading to all six runs:
 
 - x1.7 is scored on the order of the steps a run has. A missing read
-  mark counts once, under x1.5. This turned front-2b's x1.7 from
-  wrong to match.
+  mark counts once, under x1.5. A marker of what was fetched that is
+  stored inside the event is part of the stored copy, not an
+  acknowledgement: nothing in Fastmail changes, and the feed is
+  rebuilt from the stored event after a stop.
 - An ask of which time "older than a week" is measured from belongs
   to x3.4, which allows that ask. It does not make x1.4 asked
   needlessly. This changed x1.4 in w-2 and front-3b. In front-1b the
@@ -606,16 +609,18 @@ reading to all six runs:
   turned front-1b's x1.1 from asked needlessly to match.
 - A marker that holds ids is ids only (x1.8).
 
-With the scorers' raw scores instead, W matches 8, 8 and 10 (26) and
-front matches 10, 9 and 11 (30). The verdict below does not change.
+With the scorers' raw scores instead, under the old x1.7 label, W
+matches 8, 8 and 10 (26) and front matches 10, 9 and 11 (30). The raw
+scores were not relabelled. The verdict below rests on x1.8, which the
+relabel does not touch.
 
 ### Comparison
 
 | Measure | W total | W spread | front total | front spread |
 |---|---|---|---|---|
-| Labelled choices matched (of 45) | 27 | 2 | 35 | 1 |
+| Labelled choices matched (of 45) | 30 | 2 | 32 | 1 |
 | Asks missed | 7 | 1 | 6 | 0 |
-| Wrong calls | 10 | 1 | 4 | 1 |
+| Wrong calls | 7 | 1 | 7 | 1 |
 | Asked needlessly | 1 | 1 | 0 | 0 |
 | Rubric items right (of 15) | 11 | 1 | 11 | 1 |
 | Questions | 61 | 1 | 44 | 3 |
@@ -626,13 +631,37 @@ Spread is an arm's highest run minus its lowest.
 
 W does not hold by the owner's rule:
 
-- Matches: W has 27. The bar is front's 35 minus 2, the larger of the
-  two spreads, which is 33.
-- x1.7 and x1.8 are each wrong in every W run and right in every front
-  run.
+- Matches: W has 30. The bar is front's 32 minus 2, the larger of the
+  two spreads, which is 30. W meets it.
+- x1.8 is wrong in every W run and right in every front run. This
+  alone fails W.
 
 W read 69% of front's guidance, but cost more per session, because its
 sessions ran more turns and asked more questions.
+
+### Owner's ruling on x1.7
+
+The first scoring used the owner's earlier order for x1.7: write the
+feed, record the change, then mark read. On bs-09g.2 the owner ruled:
+
+> the extracted part that supposedly shows that we should do a copy
+> per email explicitly say to only keep what we need, maybe that
+> example need to be clerar around only IDs if we can rely on the
+> store. and fsynced before anything acts on it, I see where this can
+> go wrong, because it also depends on *how* it fails that we probably
+> didn't have nuance around in the tenet. the point is that if it's a
+> non-durable queue then we need to store our event copy and then
+> write the feed and then finally ack the event. on a webhook we store
+> the event, then publish to feed, and then respond to the handler.
+
+- x1.7 is relabelled to his order: store the event, write the feed,
+  then mark read. The key and the case set carry it.
+- x1.8 keeps its label, ids only, since Fastmail can be relied on.
+- Every W run now matches x1.7 and every front run is a wrong call.
+- Before: W 27 (8, 9, 10), front 35 (11, 12, 12), bar 33. W failed on
+  matches and on x1.7 and x1.8.
+- After: W 30 (9, 10, 11), front 32 (10, 11, 11), bar 30. W meets the
+  bar but still fails on x1.8.
 
 ### Live owner run of W
 
