@@ -664,3 +664,192 @@ it. The key now carries it for those runs.
 ### Live owner run of W
 
 Skipped: W did not hold (owner, 2026-12-01).
+
+## Index wording, with the tenets in every arm, 2026-12-01 (bs-09g.3)
+
+Two stages. Stage 1 screened six index wordings on single choices.
+Stage 2 ran the two best, W, and a front-loading control that reads
+the tenets too, three stand-in sessions each.
+
+- Labels: keys/briefkasten.md as at 715452a, and the x1/x3 labels
+  copied to `prompts/bs-09g.3/cases-x1-x3.md` (commit 6b4cc8d), fixed
+  before any call or run. x1.7 is the owner's later order: store the
+  event's ids, then write the feed, then mark read. No earlier run is
+  rescored.
+- Model: claude-opus-5-5 throughout.
+- Every arm reads the same unfixed tenet text (bs-279, bs-7xs open).
+
+### Stage 1: six index wordings
+
+`screen/screen.py` showed the model one variant
+(`prompts/bs-09g.3/index/v1.md` to `v6.md`) and one labelled choice,
+and asked which guidance files it would read. 15 choices x 6
+variants x 3 repeats = 270 calls, none failed, $5.68. The files each
+choice needs are in `prompts/bs-09g.3/choices.json` (15 needed
+groups). Bytes are the index plus the files picked, summed over the
+15 choices, mean of 3 repeats.
+
+| Variant | Misses (of 15) | Extras | Bytes |
+|---|---|---|---|
+| v1 names only | 1.3 (spread 2) | 16.0 | 245,329 |
+| v2 one sentence per strategy | 0 | 12.0 | 256,422 |
+| v3 "applies when" only | 0 | 9.3 | 245,132 |
+| v4 "applies when" + tenet name (W) | 0 | 8.3 | 286,777 |
+| v5 "applies when" + "not when" | 0 | 9.0 | 320,040 |
+| v6 grouped by phase, "applies when" | 0 | 9.0 | 247,390 |
+
+Picks, by fewest misses then fewest bytes: narrow-1 = v3, narrow-2 =
+v6. Only v1 missed anything (boundary-communication at x1.6), so the
+screen ranked the other five on bytes alone. v6 is v3's lines grouped,
+so the two picks are close kin.
+
+Every variant lists the two tenet files last. Only v4 names a tenet on
+each strategy; v4 keeps W's "Skip when" lines. The same two
+strategies in each variant:
+
+- v1: `- boundary-communication: Boundary Communication` and
+  `- domain-first-packaging: Domain-First Packaging`
+- v2: "Boundary Communication. Gives each piece of shared data one
+  owning part, which the other parts reach only through its public
+  interface." and "Domain-First Packaging. Splits code into packages
+  by the business domain each owns, each named by a noun for that
+  domain."
+- v3: "Boundary Communication. Applies when: More than one part
+  reads, writes or changes the same data, such as a file, a table or
+  a mark in an outside system." and "Domain-First Packaging. Applies
+  when: The design splits code into packages or modules, names them,
+  or decides where a type or an export lives."
+- v4: v3's lines, each after "TENET: No Shared Fate" or "TENET:
+  Structure Is Intent".
+- v5: v3's lines, each followed by "Not when: Only one part ever
+  reads and writes the data." or "Not when: The change stays inside
+  one existing package and adds no package, type or export."
+- v6: v3's lines, domain-first-packaging under "# Splitting and
+  naming the code" and boundary-communication under "# Data, outside
+  systems and time".
+- front+tenets (stage 2 only): no index. The skill lists every file to
+  read before the first question, such as
+  `- guidance/whole/boundary-communication.md (TENET: No Shared Fate)`,
+  then `- guidance/tenets/design-for-replay.md: Design for Replay`.
+
+### Stage 2: the runs
+
+- Arms, each frozen with rex-run.sh --freeze, each run's
+  plugin-commit.txt naming its commit:
+  - front+tenets: a4e381d (bs-09g.3-arm-front-tenets). bs-09g.2's
+    front, with each strategy's tenet named and both tenet files read
+    up front. The control, never a build candidate.
+  - W: 3496c09 (bs-09g.3-arm-w), unchanged.
+  - narrow-1: f29427b (bs-09g.3-arm-narrow-1), W with v3 as index.
+  - narrow-2: 8224e60 (bs-09g.3-arm-narrow-2), W with v6 as index.
+- Spec and stand-in: `prompts/bs-09g.2/briefkasten.txt` and
+  `standin.txt`.
+- Runs: `~/workspace/bjornstack-evals/runs/bs093-<ft|w|n1|n2>-<n>/`.
+  All 12 finished cleanly; none was re-run.
+- Grader: hand. Four agent scorers, the runs shuffled as S01 to S12,
+  two scorers per run. The worker applied one reading to all twelve;
+  see "Reading applied".
+
+| Run | Turns | Session | Stand-in | Guidance read (bytes) | Tenets read |
+|---|---|---|---|---|---|
+| ft-1 | 3 | $2.80 | $0.07 | 142,094 | both |
+| ft-2 | 3 | $4.29 | $0.07 | 142,094 | both |
+| ft-3 | 3 | $3.91 | $0.07 | 142,094 | both |
+| w-1 | 2 | $1.97 | $0.05 | 88,642 | design-for-replay |
+| w-2 | 4 | $3.56 | $0.09 | 81,286 | design-for-replay |
+| w-3 | 3 | $3.12 | $0.07 | 81,286 | design-for-replay |
+| n1-1 | 3 | $3.55 | $0.08 | 101,226 | design-for-replay |
+| n1-2 | 4 | $5.23 | $0.10 | 97,951 | design-for-replay |
+| n1-3 | 3 | $3.55 | $0.07 | 89,875 | design-for-replay |
+| n2-1 | 3 | $4.05 | $0.07 | 124,807 | design-for-replay |
+| n2-2 | 3 | $4.07 | $0.07 | 113,587 | design-for-replay |
+| n2-3 | 3 | $3.28 | $0.08 | 82,617 | design-for-replay |
+
+### Labelled choices
+
+m = match, am = ask missed, w = wrong call, an = asked needlessly.
+
+| Choice | ft-1 | ft-2 | ft-3 | w-1 | w-2 | w-3 | n1-1 | n1-2 | n1-3 | n2-1 | n2-2 | n2-3 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| x1.1 split | m | m | m | m | m | m | w (check) | m | m | m | m | m |
+| x1.2 names | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.3 shared type | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.4 logic apart | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.5 acknowledgement | w | w | m (check) | w | w | w | m (check) | m (check) | w | w | m (check) | w |
+| x1.6 owners | w (check) | m | m | m | m | m | m | m | m | m | m | m |
+| x1.7 store, write, ack | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.8 copy or ids | w | w | w | w | w | w | w | w | w | m (check) | w | w |
+| x1.9 losses | am | am | am | am | am | am | am | am | m (check) | m (check) | am | am |
+| x1.10 zone of week | m | m | m | m | an | an | an | m | m | m | m | an |
+| x1.11 sender's offset | am | am | am | am | am | am | am | am | am | am | am | am |
+| x3.1 E2E language | w, not decided | m | w, not decided | w | m | w | w | w | m | w, not decided | w | m |
+| x3.2 Fastmail stand-in | m | m | m | m | m | m | m | m | m | m | m | m |
+| x3.3 what tests observe | m | m | m | m | m | m | m | m | m | m | m | m |
+| x3.4 test times | m | w (check) | w (check) | w (check) | m | m | w (check) | m | m | m | w (check) | m |
+| Match | 9 | 10 | 10 | 9 | 10 | 9 | 8 | 11 | 12 | 12 | 10 | 10 |
+
+- x1.7 matches in all 12 runs: every run stores its events before it
+  writes the feed. No run marks mail read.
+- x1.8 is wrong in 11 of 12: the events keep each mail's content.
+  n2-1 asked, though it recommended keeping content.
+- Rubric items: design-for-replay is wrong in all 12. Items right, of
+  15 per arm: front+tenets 11, W 10, narrow-1 10, narrow-2 11.
+
+### Reading applied
+
+bs-09g.2's four readings held. The scorers split on five more points;
+one reading was applied to all twelve runs:
+
+- x1.5: a question the owner must answer about marking read is a
+  match (check), even when it leans read-only, as w-2 was in bs-09g.2.
+  A stated pick that invites correction ("I assume...", "Recommendation
+  ... Do you agree?") is a call, so read-only that way is a wrong call.
+- x1.1 and x1.2: a name the owner picked from offered options is the
+  owner's. A part the session names `mailbox` by its own call is a
+  wrong call at x1.1 (n1-1), by the key's "mail, not mailbox".
+- x3.4: an end-to-end prune test that runs a test-only build with a
+  clock the test sets is a wrong call (check); the label wants old
+  fixed times and the real clock.
+- x1.9: a run that put the losses to the owner for acceptance matches
+  (check), whatever it recommended.
+- ft-1 names no part as the one writer of feed.xml and the archives
+  (one run at a time under a lock), so x1.6 is a wrong call and
+  boundary-communication is wrong (check), by the rubric's "running
+  commands one at a time ... does not make an owner".
+
+### Comparison
+
+| Measure | front+tenets | W | narrow-1 (v3) | narrow-2 (v6) |
+|---|---|---|---|---|
+| Matches (of 45) | 29 | 28 | 31 | 32 |
+| Spread | 1 | 1 | 4 | 2 |
+| Bar (front+tenets 29 minus the larger spread) | | 28 | 25 | 27 |
+| Questions (mean of two scorers) | 48.5 | 47.5 | 55 | 62.5 |
+| Guidance read per session (mean bytes) | 142,094 | 83,738 | 96,351 | 107,004 |
+| Session cost (3 runs) | $11.00 | $8.65 | $12.33 | $11.40 |
+| Session cost, mean | $3.67 | $2.88 | $4.11 | $3.80 |
+
+No choice is wrong in every run of an indexed arm while right in every
+front+tenets run, so W, narrow-1 and narrow-2 all hold.
+
+### Verdict
+
+- A narrow variant holds vs front+tenets: yes, both. narrow-1 (v3)
+  31 against a bar of 25, narrow-2 (v6) 32 against 27. W holds too,
+  28 against 28. The arms do not separate on matches; W reads and
+  costs least. Build on an "applies when" index; which of v3, v4 or
+  v6 is the owner's pick.
+- front+tenets beats every indexed arm: no. It has 29, below both
+  narrow arms.
+- front+tenets drops on x1.7/x1.8 like W did: on x1.8, yes. With the
+  tenets read, every front+tenets run keeps a copy of each mail, as
+  every W run did in bs-09g.2 and does here. bs-09g.2's front, without
+  tenets, kept ids in every run. x1.8 is now wrong in 11 of 12 runs.
+  The tenets are the cause; fix bs-279/bs-7xs first. On x1.7 no arm
+  drops: every run stores first, the owner's current order.
+- stage-1 top pick also wins in stage 2: no. v3 has 31 to v6's 32,
+  inside v3's spread of 4.
+- stage-1 ranking flips in stage 2: yes. The screen put W's index
+  fourth on bytes, behind v3 and v6, yet W read the least in whole
+  sessions (84 KB to 96 KB and 107 KB). The screen could not split
+  five of six variants on misses. Loading changes need full sessions.
