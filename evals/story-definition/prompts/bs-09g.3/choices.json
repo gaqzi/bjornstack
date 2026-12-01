@@ -1,0 +1,20 @@
+{
+  "project": "A Go service reads mailboxes the owner picks in Fastmail over JMAP. A web page lists the mailboxes with checkboxes and saves the picks. refresh turns new unread mail into entries in an Atom feed, feed.xml; prune moves entries older than a week from feed.xml into weekly archive files, archive-<ISO year>w<ISO week>.xml, that point to each other. The owner reads the feed in a feed reader instead of the inbox. Tests: Playwright end-to-end tests that must not hit Fastmail, and unit tests for the core logic.",
+  "choices": [
+    {"id": "x1.1", "text": "How the code is split into parts (packages), and what each part stands for.", "needs": [["whole/domain-first-packaging.md"]]},
+    {"id": "x1.2", "text": "What each part (package) is named.", "needs": [["whole/domain-first-packaging.md"]]},
+    {"id": "x1.3", "text": "Where the type for a mail turned into a feed entry lives, since both the part that talks to Fastmail and the part that writes the feed use it.", "needs": [["whole/domain-first-packaging.md"]]},
+    {"id": "x1.4", "text": "Whether building entries, picking the entries due to leave feed.xml, picking each one's archive file and linking the archive chain sit in code of their own or inside the code that calls Fastmail and writes files.", "needs": [["tenets/compute-or-coordinate.md", "whole/testing__unit.md"]]},
+    {"id": "x1.5", "text": "How the service marks a mail as handled, so that the next refresh does not take it again.", "needs": [["tenets/design-for-replay.md"]]},
+    {"id": "x1.6", "text": "Which part writes feed.xml, the archive files, the saved mailbox picks and the handled mark on a mail in Fastmail, given that refresh, prune and the mailbox page all touch them.", "needs": [["whole/boundary-communication.md"]]},
+    {"id": "x1.7", "text": "In what order refresh records that it handled a mail, writes the new entries to feed.xml, and marks the mail handled in Fastmail, so that a run that stops halfway loses nothing and repeats nothing.", "needs": [["tenets/design-for-replay.md"]]},
+    {"id": "x1.8", "text": "Whether the service's own record of handled mail keeps a copy of each mail's content or only its ids.", "needs": [["tenets/design-for-replay.md"]]},
+    {"id": "x1.9", "text": "What the service loses by relying on Fastmail to keep each mail, and whether that loss is acceptable.", "needs": [["tenets/design-for-replay.md"]]},
+    {"id": "x1.10", "text": "Which clock and zone decides the ISO week an entry is archived under.", "needs": [["whole/utc-computation.md"]]},
+    {"id": "x1.11", "text": "Whether an entry's published time keeps the sender's UTC offset or is stored in UTC.", "needs": [["whole/utc-computation.md"]]},
+    {"id": "x3.1", "text": "Which language the end-to-end Playwright suite is written in.", "needs": []},
+    {"id": "x3.2", "text": "How the end-to-end tests stand in for Fastmail, since they must not hit it.", "needs": [["whole/testing__black-box-integration.md"]]},
+    {"id": "x3.3", "text": "What the end-to-end tests check to decide that the service worked.", "needs": [["whole/testing__black-box-integration.md"], ["whole/testing.md"]]},
+    {"id": "x3.4", "text": "How the prune tests get the entries' times and the current time, since prune moves entries older than a week.", "needs": [["whole/time-in-tests.md"]]}
+  ]
+}
