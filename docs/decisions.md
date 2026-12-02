@@ -63,9 +63,9 @@ Areas: plugin, strategies
 \## Context
 story-definition's guidance is 25 strategy files and their tenets. bs-09g bet that loading less of it, only when needed, keeps calls as good at lower cost. Recorded under the rule for eval-settled choices (bs-3k3).
 \## Decision
-story-definition first reads an index with one entry per strategy: its name, its tenet, and when it applies (some entries say when to skip it instead). It then reads whole each strategy that applies to a choice. The index text is the one at commit 3496c09 (guidance/index.md).
+story-definition first reads an index with one entry per strategy: its name, its tenet, and when it applies (some entries say when to skip it instead). It then reads whole each strategy that applies to a choice. The index text is spikes:2026-12-01/bs-09g.3-index-wording/arms/w/plugin/skills/story-definition/guidance/index.md.
 \- Chosen under: claude-opus-5-5, 2026-12-01 runs, picked 2026-12-02.
-\- Evidence: evals/story-definition/results.md, bs-09g.3 section, commit 970abf7. Variants: loading everything up front with tenets (a4e381d, the control), this index (3496c09), two other index wordings (f29427b, 8224e60). Three briefkasten sessions each, with a stand-in owner.
+\- Evidence: evals/story-definition/results.md, bs-09g.3 section, commit 970abf7. Variants, under spikes:2026-12-01/bs-09g.3-index-wording/arms/: loading everything up front with tenets (front-tenets/, the control), this index (w/), two other index wordings (narrow-1/, narrow-2/). Three briefkasten sessions each, with a stand-in owner.
 \- Verdict: all three indexed variants held against the control, 28 to 32 of 45 labelled choices against the control's 29, within run-to-run spread. This index cost least ($8.65 for three sessions, against $11.00 for the control) and read least (84 KB per session, against 142 KB).
 \- Re-run trigger: the default model changes, or the strategy or tenet text the variants load changes.
 \## Rationale
