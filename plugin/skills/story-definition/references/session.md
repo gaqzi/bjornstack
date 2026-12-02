@@ -488,11 +488,19 @@ alternative. For any other choice, take the first that fits:
    the owner to confirm, reword or check it. The runner-up is named
    only when nearly as good. A second choice is its own call when it
    has its own source.
-2. Only where neither the design nor a rule points to an answer, and
-   most of all when it changes what the owner sees or can do: ask it
-   as a numbered question with the options and your pick, as in
-   "Numbered threads" in SKILL.md. While the owner is away, list it
-   under "Open decisions for the user".
+2. Neither the design nor a rule points to an answer, and the choice
+   changes what the actor can do or what a rule of the domain decides:
+   ask it as a numbered question with the options and your pick, as
+   in "Numbered threads" in SKILL.md. While the owner is away, list
+   it under "Open decisions for the user".
+3. Otherwise it is a builder's choice: any answer leaves the actor
+   able to do the same things, such as how settings are passed, what a
+   file, binary or module is called, how a number is padded, or the
+   order of a list the actor's own tools sort. State your pick as a
+   call whose source is "the session's pick" and its reason in at most
+   six words. The owner may correct it by its number. While the owner
+   is away it goes in the design with that source, not under "Open
+   decisions for the user".
 
 Several calls that come up together are one message, each on its own
 line with its own number. Each call goes in the design, under the
@@ -557,8 +565,8 @@ design with no such decision names no step as broken.
 with its source, or
 an open decision for each of the five questions and the two
 first-slice decisions, and no answer is without a source (the
-rule entry, the first prompt's words, the owner, or the session's pick,
-owner deferred).
+rule entry, the first prompt's words, the owner, the session's pick,
+owner deferred, or the session's pick for a builder's choice).
 
 ### 4. Skeleton
 

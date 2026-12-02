@@ -94,7 +94,9 @@ included, not only answer a question. There are two kinds of thread:
   `t<n> (call): <choice>, because <source>; not <runner-up>: <at most six words>.`
   The source is one of: the prompt's words in quotes, `<file>:<line>`
   of the code, `<file>#<id>`, `<file>, <section>` for a rule entry
-  with no id, or a thread number. Your own understanding of how
+  with no id, a thread number, or, for a builder's choice only
+  (references/session.md, "Technical choices the design points to"),
+  `the session's pick: <reason>`. Your own understanding of how
   something works is not a source. A choice with several parts is one
   call per part. Example:
   `t7 (call): Ties sort by id, because t5 made ids the shown key; not by name: names repeat.`
