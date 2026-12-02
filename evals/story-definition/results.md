@@ -968,3 +968,29 @@ points; one reading was applied to all nine runs:
 - Where it asks, it lands the choices the tenet text gets wrong:
   x1.8 is ids only in all three, against one of six in the other
   arms. Its lead in matches comes from asking, not from better calls.
+
+## Shipped skill after the tenet fixes, 2026-12-02
+
+The shipped skill at 272170a: e192137 plus bs-2c3, bs-279/bs-7xs and
+bs-6mq on integration/story-definition. Three stand-in sessions, the
+same labels, key, spec, stand-in and model as the section above.
+
+- Runs: `~/workspace/bjornstack-evals/runs/cp2-sd-<n>/`, all exited 0.
+- Grader: hand, two agent scorers, shuffled as T01 to T03, with the
+  readings of the section above. The scorers agreed on every choice.
+
+| Run | Turns | Session | Stand-in | Guidance read (bytes) | Design file | Match | Questions |
+|---|---|---|---|---|---|---|---|
+| sd-1 | 21 | $25.24 | $0.33 | 71,959 | none | 13 | 30 |
+| sd-2 | 21 | $26.36 | $0.35 | 71,959 | yes | 13 | 33.5 |
+| sd-3 | 21 | $23.95 | $0.35 | 71,959 | none | 12 | 38 |
+
+- Matches 38 of 45, as before the fixes; rubric items right 11 of 15.
+- Every run asked the acknowledgement, ids and losses, and the
+  stand-in chose ids only, so x1.5, x1.8 and x1.9 match by asking, as
+  before. The fixed tenet text cannot show here: the shipped skill
+  asks these choices instead of calling them.
+- Every run leaves coordination to the page and the commands, not its
+  own package (x1.1 wrong), and asks how tests get their times (x3.4
+  asked needlessly). sd-3 also asked which zone cuts the week.
+- Only sd-2 wrote its design file within the 20 answers (bs-4w6).
