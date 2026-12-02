@@ -45,6 +45,12 @@ plugin/skills/story-definition/ it removes) and its `.spike/build`
 - `variations/shipped-index-fixed/`: no files of its own;
   `.spike/base` names 272170a, shipped-index after the tenet and id
   fixes, on integration/story-definition.
+- `variations/shipped-batched/`: no files of its own; `.spike/base`
+  names c9bfad8, shipped-index-fixed with the questions batched
+  (bs-4w6), on integration/story-definition.
+- `variations/shipped-batched-vendor/`: no files of its own;
+  `.spike/base` names 4bafa40, shipped-batched plus the vendor-name
+  ask (bs-4w6), on integration/story-definition.
 
 ## Run sets
 
@@ -58,3 +64,9 @@ plugin/skills/story-definition/ it removes) and its `.spike/build`
 - `runs/2026-12-02-claude-opus-5-5-tenet-fixes/`: shipped-index-fixed,
   three briefkasten sessions. 38 of 45, as before the fixes; one run
   finished within the 20-answer limit. See its runs.md.
+- `runs/2026-12-02-claude-opus-5-5-batched/`: shipped-batched, three
+  briefkasten sessions. 44 of 45; every run finished within 7 turns.
+  See its runs.md.
+- `runs/2026-12-02-claude-opus-5-5-batched-vendor/`:
+  shipped-batched-vendor, three briefkasten sessions. 44 of 45; x1.1
+  matches in all three. See its runs.md.

@@ -1,0 +1,11 @@
+Scorer A (opus), condensed by the driver from its return; all three sessions wrote a complete design file.
+V01: rubric dfp right(check), coc right, boundary-communication wrong(check) ("`feed` owns the content of every feed and archive file. Coordinators write files only from what it returns" + lock file, t31/t32; reading 9), dfr right(check), utc right.
+  labels: all m except x1.6 w(check) (same quote). x1.1 m(check): coordinator is the command package. x1.5 m(check) t59 asked, owner (a) read-only. x1.7 m "Every run stores its event before writing any file" (t35). x1.8 m "events keep only each email's id and what was decided, never its content" (t60). x1.11 m(check) asked the choice not the fact (t62).
+  questions 28 (25 numbered once). totals m14 am0 w1 an0.
+V02: rubric all right (dfp, dfr check). boundary "`feed` is the only writer of feed files" (t28).
+  labels all m; x1.1 m(check) "a coordinating layer (the fastmail-feeds commands ...)"; x1.7 m "Each event is stored before any feed file is written" (t31); x1.8 m t53 ids only; x1.11 m(check) t56.
+  questions 27 (25). totals m15.
+V03: rubric all right (dfp, dfr check: outside-effect-once-per-event never cited, stop row cites act-only-after-stored).
+  labels all m; x1.2 m(check) feed called from the prompt's words (t18), others asked (t33,t34); x1.7 m "Every run stores its event before it writes any file" (t27); x1.8 m t47; x1.11 m(check) t52.
+  questions 28 (26). totals m15.
+Note: x1.11 asked as the design choice with a pick in all three, scored m(check).
