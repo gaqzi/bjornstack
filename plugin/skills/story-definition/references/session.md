@@ -402,29 +402,35 @@ before any story is drafted:
   would pick, unless the prompt states it. While the owner is away,
   list it under "Open decisions for the user" and record no answer for
   it in the design.
-- No copy. When that system keeps each input unchanged and findable
-  by its id for as long as the system may need it, the section says
-  to keep no copy. A system whose inputs may later be expired or
-  deleted, by it or by a user, other than by the acknowledgement,
-  still keeps them while they exist: each such loss is under Losses
-  below, and the no-copy option rests on the owner accepting it. The
-  design then records each decision with the input's id and no copy
-  of the input's content. Offer that option as
-  the recommended one; an option that copies the content is offered
-  only for something that system cannot give back, and is named as
-  such. With no copy, the event naming the input's id is stored
-  before any write the run makes, such as an output file, and before
-  the input is acknowledged (design-for-replay#act-only-after-stored).
-  The design states that a stop after that store is redone by fetching
-  the input again by its id: a second run finds the stored event and
-  fetches the input to act on that event, deciding nothing again.
-  While the owner is away, the no-copy option still goes in the
-  design, and the Losses entry says it rests on that acceptance,
-  except that
-  when the open acknowledgement itself could delete or edit the input,
-  the no-copy answer depends on it, and the entry for the
-  acknowledgement says so. Never settle a copy in the design while the
-  losses are open.
+- No copy. When that system keeps each input unchanged and findable by
+  its id for as long as the system may need it, the section says to
+  keep no copy. The id is one the acknowledgement does not change: a
+  message id, not an IMAP UID that a move to a folder changes. A
+  system that deletes or changes the input when it is acknowledged,
+  such as a queue, does not keep it: the event keeps what the system
+  needs from the input, as the section's second case says, and the
+  rest of this bullet does not apply. A system whose inputs may later
+  be expired or deleted, by it or by a user, other than by the
+  acknowledgement, still keeps them while they exist: each such loss
+  is under Losses below, and the no-copy option rests on the owner
+  accepting it. The design then records each decision with the input's
+  id and no copy of the input's content. Offer that option as the
+  recommended one; an option that copies the content is offered only
+  for something that system cannot give back even while it holds the
+  input, and is named as such. With no copy, the event naming the
+  input's id is stored before any write the run makes, such as an
+  output file, and before the input is acknowledged
+  (design-for-replay#act-only-after-stored). The design states that a
+  stop after that store is redone by fetching the input again by its
+  id: a second run finds the stored event and fetches the input to act
+  on that event, deciding nothing again. While the owner is away, the
+  no-copy option still goes in the design, and the Losses entry says
+  it rests on that acceptance. The one exception: when the open
+  acknowledgement itself could delete or edit the input (marking it
+  read is not an edit), the design records neither option, and the
+  entry for the acknowledgement says the copy question waits on it.
+  Never record an option that copies the content while the losses are
+  open.
 - Losses. Always name each of these for the owner to accept, even if
   the owner never raised it, and ask about each one that the prompt
   does not state:
