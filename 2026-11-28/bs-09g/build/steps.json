@@ -1,0 +1,49 @@
+{
+  "tenets": [
+    "design-for-replay",
+    "compute-or-coordinate"
+  ],
+  "step_ids": {
+    "domain-first-packaging": {
+      "3": "type-where-invariants-enforced",
+      "4": "exports-extend-package-name",
+      "6": "wrap-external-at-boundary"
+    },
+    "boundary-communication": {
+      "3": "explicit-contract",
+      "4": "remove-back-doors",
+      "5": "verify-independence"
+    },
+    "utc-computation": {
+      "3": "compute-in-its-zone",
+      "4": "local-time-only-for-people",
+      "5": "test-east-and-west",
+      "6": "run-tests-in-other-zones"
+    },
+    "time-in-tests": {
+      "1": "how-tests-get-times",
+      "2": "clock-in-coordination-only",
+      "3": "fixed-times-far-from-boundaries",
+      "4": "controlled-clock-as-collaborator"
+    },
+    "testing__black-box-integration": {
+      "1": "enter-through-public-interface",
+      "2": "real-inside-stub-outside",
+      "3": "scope-data-per-test",
+      "4": "organize-by-feature",
+      "5": "one-happy-one-unhappy"
+    },
+    "testing": {
+      "1": "start-from-walking-skeleton",
+      "2": "push-tests-down",
+      "3": "layer-by-what-you-verify",
+      "4": "budget-each-layer",
+      "5": "escaped-bug-lowest-layer"
+    }
+  },
+  "split": {
+    "utc-computation": {
+      "2": "utc-computation-step2.md"
+    }
+  }
+}
