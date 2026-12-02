@@ -399,12 +399,14 @@ before any story is drafted:
   would pick, unless the prompt states it. While the owner is away,
   list it under "Open decisions for the user" and record no answer for
   it in the design.
-- No copy. A system counts as keeping its inputs even if it may later
-  expire or delete them; that is a loss, listed under Losses, and
-  never decides this. When that system keeps each input unchanged and
-  findable by its id after it is acknowledged, the section says to
-  keep no copy. The design then records each decision with the
-  input's id and no copy of the input's content. Offer that option as
+- No copy. When that system keeps each input unchanged and findable
+  by its id for as long as the system may need it, the section says
+  to keep no copy. A system whose inputs may later be expired or
+  deleted, by it or by a user, other than by the acknowledgement,
+  still keeps them while they exist: each such loss is under Losses
+  below, and the no-copy option rests on the owner accepting it. The
+  design then records each decision with the input's id and no copy
+  of the input's content. Offer that option as
   the recommended one; an option that copies the content is offered
   only for something that system cannot give back, and is named as
   such. With no copy, the event naming the input's id is stored
@@ -413,7 +415,9 @@ before any story is drafted:
   The design states that a stop after that store is redone by fetching
   the input again by its id: a second run finds the stored event and
   fetches the input to act on that event, deciding nothing again.
-  While the owner is away it goes in the design, except that
+  While the owner is away, the no-copy option still goes in the
+  design, and the Losses entry says it rests on that acceptance,
+  except that
   when the open acknowledgement itself could delete or edit the input,
   the no-copy answer depends on it, and the entry for the
   acknowledgement says so. Never settle a copy in the design while the
