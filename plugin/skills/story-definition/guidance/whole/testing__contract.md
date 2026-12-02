@@ -8,7 +8,7 @@ TENET: No Shared Fate
    - Providing: continue at step 3.
    - Bad: one suite that mixes your assumptions about a service you
      consume with another service's assumptions about you.
-2. **step-2.** Consumer-side (we depend on them):
+2. Consumer-side (we depend on them):
    1. **identify-what-you-use.** Identify what you actually use — the specific endpoints, fields,
       and behaviors your code relies on. Not the full API surface.
       - Good: the expectations start from your code's actual calls, not
@@ -23,7 +23,7 @@ TENET: No Shared Fate
       spec), validate your expectations against it. When they don't,
       your consumer tests serve as the living spec — drift surfaces
       when integration or production signals show a mismatch.
-3. **step-3.** Provider-side (they depend on us):
+3. Provider-side (they depend on us):
    1. **collect-consumer-contracts.** Collect contracts from consumers — the expectations they've
       encoded about your service's behavior.
    2. **run-contracts-against-implementation.** Run those contracts against your actual implementation as part

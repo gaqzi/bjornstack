@@ -4,7 +4,7 @@ TENET: Compute or Coordinate
 1. **classify-code-under-test.** Classify the code under test: does it call other objects and pass data
    between them? If classification is unclear, the code is likely mixing
    concerns — refactor until it classifies cleanly.
-2. **step-2.** Computation (no collaborators):
+2. Computation (no collaborators):
    1. **real-inputs-no-doubles.** Test with real inputs and outputs — no mocks, no test doubles,
       even for other pure functions it calls. The function's
       signature and types define the test surface.
@@ -17,7 +17,7 @@ TENET: Compute or Coordinate
    2. **cover-input-space.** Cover the meaningful input space: valid cases, boundary conditions,
       and error cases. Each test verifies a return value or side effect
       directly.
-3. **step-3.** Coordination (calls collaborators):
+3. Coordination (calls collaborators):
    1. **list-direct-collaborators.** List the direct collaborators — the objects the coordinator calls
       directly, including what starts its work, such as a timer or a
       queue it waits on. Ignore their transitive dependencies. If a

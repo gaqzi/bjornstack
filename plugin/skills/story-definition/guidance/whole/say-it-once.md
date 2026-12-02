@@ -29,7 +29,7 @@ TENET: Be Your Name
      directly".
    - Bad: the design document says the gap grows by doubling, at least
      64 slots.
-3. **step-3.** Implementation reasoning: keep it in the code, where the reader is when
+3. Implementation reasoning: keep it in the code, where the reader is when
    they need it.
    1. **delete-what-code-says.** Delete what the code already says. If the code can't be read without
       it, rename until the name says it.
@@ -49,7 +49,7 @@ TENET: Be Your Name
       overview of a function, type or file defines them and only that
       scope uses them. An overview of internals goes where people changing
       the code read it, not in the documentation callers read.
-4. **step-4.** A rule the code relies on:
+4. A rule the code relies on:
    1. **enforce-rule-in-code.** Make the code enforce it if you can — a type that can't hold a bad
       value, built where the data enters; a check that fails loudly;
       taking the lock inside instead of asking the caller to. Then delete

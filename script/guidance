@@ -10,9 +10,16 @@ plugin/skills/story-definition/guidance/:
   tenets/<t>.md     the tenets named in script/guidance.d/steps.json,
                     unchanged
 
-guidance/index.md is written by hand and left alone. The step ids a
-strategy does not carry yet, and the split of utc-computation step 2, come
-from script/guidance.d/. Ported from the bs-09g spikes' build/guidance.py
+guidance/index.md is written by hand and left alone. The split of
+utc-computation step 2 comes from script/guidance.d/.
+
+Every strategy step must carry its id (decision bs-6mq): a top-level
+step either has one, or is a path whose label has none and whose
+nested steps each have one. A split step's first part keeps the
+step's id; its other parts' ids are checked for repeats.
+Every tenet VIOLATIONS bullet must carry one too. Ids are kebab-case
+and unique within their file. The build stops, naming each gap, when
+one is missing. Ported from the bs-09g spikes' build/guidance.py
 (spikes@e68c8c9:2026-11-28/bs-09g/build/), which built the copies the
 bs-09g.3 variations read.
 
@@ -32,7 +39,9 @@ DATA = os.path.join(ROOT, "script", "guidance.d")
 OUT = os.path.join(ROOT, "plugin", "skills", "story-definition", "guidance")
 BUILT = ("whole", "rationale", "tenets")
 SKIP_FILES = {"FORMAT.md", "FUTURES.md", "RELATIONSHIPS.md"}
-STEP = re.compile(r"^(\d+)\. (?:\*\*([a-z0-9-]+)\.\*\* )?")
+STEP = re.compile(r"^(\d+)\. (?:\*\*([a-z0-9]+(?:-[a-z0-9]+)*)\.\*\* )?")
+NESTED = re.compile(r"^   (\d+)\. (?:\*\*([a-z0-9]+(?:-[a-z0-9]+)*)\.\*\* )?")
+VIOLATION = re.compile(r"^- (?:\*\*([a-z0-9]+(?:-[a-z0-9]+)*)\.\*\* )?")
 
 
 def parse(path):
@@ -46,19 +55,67 @@ def parse(path):
             break
         m = STEP.match(line)
         if m:
-            cur = {"n": m.group(1), "id": m.group(2), "lines": [line]}
+            cur = {"n": m.group(1), "id": m.group(2), "lines": [line],
+                   "nested": []}
             steps.append(cur)
         elif cur is not None:
             cur["lines"].append(line)
+            n = NESTED.match(line)
+            if n:
+                cur["nested"].append((f"{cur['n']}.{n.group(1)}", n.group(2)))
     whole = "\n".join(head).rstrip() + "\n"
     return title, whole, "\n".join(rationale).strip() + "\n", steps
 
 
-def inject(sid, body):
-    """Give a step without a bold id its id, in place."""
-    m = STEP.match(body)
-    if m and not m.group(2):
-        body = f"{m.group(1)}. **{sid}.** " + body[m.end():]
+def missing_step_ids(name, steps, extra=()):
+    """Each gap in a strategy's step ids, as 'file: problem'.
+
+    A step whose nested items carry ids is a path: its label carries
+    none and each nested step carries one. Any other step carries one,
+    and its nested items, if any, are cases that carry none. extra
+    holds ids the build adds, which must not repeat a step's.
+    """
+    gaps, seen = [], set()
+    where = f"strategies/{name}.md"
+    for st in steps:
+        if any(sid for _, sid in st["nested"]):
+            if st["id"]:
+                gaps.append(f"{where}: path label {st['n']} has an id")
+            ids = st["nested"]
+        else:
+            ids = [(st["n"], st["id"])]
+        for n, sid in ids:
+            if not sid:
+                gaps.append(f"{where}: step {n} has no id")
+            elif sid in seen:
+                gaps.append(f"{where}: id {sid} repeats")
+            seen.add(sid)
+    for sid in extra:
+        if sid in seen:
+            gaps.append(f"{where}: built id {sid} repeats")
+        seen.add(sid)
+    return gaps
+
+
+def missing_violation_ids(name, text):
+    """Each gap in a tenet's VIOLATIONS ids, as 'file: problem'."""
+    gaps, seen, on = [], set(), False
+    for line in text.split("\n"):
+        if line.startswith("VIOLATIONS:"):
+            on = True
+        elif line.startswith("WHY:"):
+            break
+        elif on and line.startswith("- "):
+            sid = VIOLATION.match(line).group(1)
+            if not sid:
+                gaps.append(f"tenets/{name}.md: violation '{line[2:40]}' has no id")
+            elif sid in seen:
+                gaps.append(f"tenets/{name}.md: id {sid} repeats")
+            seen.add(sid)
+    return gaps
+
+
+def with_newline(body):
     return body if body.endswith("\n") else body + "\n"
 
 
@@ -76,31 +133,59 @@ def write(path, text):
 
 def build(out):
     data = json.load(open(os.path.join(DATA, "steps.json")))
-    sdir = os.path.join(ROOT, "strategies")
+    sdir, tdir = os.path.join(ROOT, "strategies"), os.path.join(ROOT, "tenets")
+    gaps = []
+    for fn in sorted(os.listdir(sdir)):
+        if fn.endswith(".md") and fn not in SKIP_FILES:
+            s = fn[:-3]
+            steps = parse(os.path.join(sdir, fn))[3]
+            extra = []
+            for n, part_file in data["split"].get(s, {}).items():
+                parts = split_parts(part_file)
+                src = next((st["id"] for st in steps if st["n"] == n), None)
+                if parts[0][0] != src:
+                    gaps.append(f"strategies/{fn}: step {n} id {src} is not "
+                                f"the first id of {part_file}, {parts[0][0]}")
+                extra += [pid for pid, _ in parts[1:]]
+            gaps += missing_step_ids(s, steps, extra)
+    for fn in sorted(os.listdir(tdir)):
+        if fn.endswith(".md") and fn not in SKIP_FILES:
+            gaps += missing_violation_ids(fn[:-3], open(os.path.join(tdir, fn)).read())
+    if gaps:
+        raise MissingIds(gaps)
     for fn in sorted(os.listdir(sdir)):
         if not fn.endswith(".md") or fn in SKIP_FILES:
             continue
         s = fn[:-3]
         title, whole, rationale, steps = parse(os.path.join(sdir, fn))
-        step_ids = data["step_ids"].get(s, {})
         split = data["split"].get(s, {})
         write(f"{out}/rationale/{s}.md", f"# {title}: rationale\n\n{rationale}")
         entries = []
         for st in steps:
             if st["n"] in split:
-                text = open(os.path.join(DATA, split[st["n"]])).read()
-                for part in re.split(r"(?m)^## ", text)[1:]:
-                    pid, body = part.split("\n", 1)
-                    entries.append((pid.strip(), body))
+                entries += split_parts(split[st["n"]])
                 continue
-            sid = st["id"] or step_ids.get(st["n"]) or f"step-{st['n']}"
-            entries.append((sid, "\n".join(st["lines"]).rstrip() + "\n"))
+            entries.append((st["id"], "\n".join(st["lines"]).rstrip() + "\n"))
         whole = "\n".join(whole.split("\n")[:2]) + "\n\n" + "".join(
-            inject(sid, body) for sid, body in entries) + "\n" + tail(whole)
+            with_newline(body) for _, body in entries) + "\n" + tail(whole)
         write(f"{out}/whole/{s}.md", whole)
     for t in data["tenets"]:
         write(f"{out}/tenets/{t}.md",
               open(os.path.join(ROOT, "tenets", t + ".md")).read())
+
+
+def split_parts(part_file):
+    """The (id, body) parts a split step is built from."""
+    text = open(os.path.join(DATA, part_file)).read()
+    parts = []
+    for part in re.split(r"(?m)^## ", text)[1:]:
+        pid, body = part.split("\n", 1)
+        parts.append((pid.strip(), body))
+    return parts
+
+
+class MissingIds(Exception):
+    pass
 
 
 def files(top):
@@ -126,15 +211,22 @@ def check():
 
 
 def main(args):
-    if args == ["--check"]:
-        return check()
-    if args:
-        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
-        return 2
-    for d in BUILT:
-        shutil.rmtree(os.path.join(OUT, d), ignore_errors=True)
-    build(OUT)
-    return 0
+    try:
+        if args == ["--check"]:
+            return check()
+        if args:
+            print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+            return 2
+        with tempfile.TemporaryDirectory() as tmp:
+            build(tmp)
+        for d in BUILT:
+            shutil.rmtree(os.path.join(OUT, d), ignore_errors=True)
+        build(OUT)
+        return 0
+    except MissingIds as e:
+        for gap in e.args[0]:
+            print(f"missing id: {gap}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
