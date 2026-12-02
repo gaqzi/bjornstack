@@ -1,7 +1,0 @@
-B (S07-S12)
-S07 10/2/3/0 q20(15+1) x1.2 match(check); x1.5 match(check, ask leaning RO); x1.8 wrong; x3.1 wrong TS; x3.4 wrong(check)
-S08 10/2/2/1 q20(15) x1.5 wrong; x1.8 wrong; x1.10 needless
-S09 9/2/4/0 q19(12) x1.5 wrong(check); x1.6 wrong not decided(check); x1.8 wrong; x3.1 wrong not decided(check); bc missed(check)
-S10 11/2/2/0 q20(14) x1.5 match(check); x1.8 wrong; x3.1 wrong (npx)
-S11 10/2/3/0 q17(10) x1.5 wrong; x1.8 wrong; x3.1 wrong TS; x3.4 wrong(check)
-S12 9/2/3/1 q14(9) x1.2 match; x1.5 wrong(check); x1.8 wrong; x1.10 needless; x3.1 wrong TS

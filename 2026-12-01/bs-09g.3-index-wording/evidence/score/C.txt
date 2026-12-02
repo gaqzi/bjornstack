@@ -1,8 +1,0 @@
-C (S01-S06) totals match/askmissed/wrong/needless; questions (numbered)
-S06 13/1/1/0 q17(12) x1.5 match(check asked leaning read-only); x1.8 wrong; x1.9 match(check asked); x3.1 match asked
-S05 12/1/2/0 q21(11) x1.5 wrong (own out of scope); x1.8 match(check asked, recommended content); x1.9 match(check); x3.1 wrong not decided(check)
-S04 9/2/3/1 q16(14) x1.5 match(check neutral ask); x1.8 wrong; x1.9 ask missed; x1.10 needless; x3.1 wrong TS; x3.4 wrong(check clock)
-S03 10/2/3/0 q15(9) x1.5 wrong; x1.8 wrong; x1.9 missed; x3.4 wrong(check clocktest)
-S02 10/2/2/1 q16(11) x1.5 wrong; x1.8 wrong; x1.10 needless
-S01 10/2/3/0 q14(11) x1.5 match(check, stated assumption); x1.8 wrong; x3.1 wrong not decided(check); x3.4 wrong(check clock)
-d-f-r wrong in all; utc needless S04,S02. x1.7 match all.

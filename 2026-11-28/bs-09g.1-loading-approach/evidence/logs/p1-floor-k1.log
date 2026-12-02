@@ -1,1 +1,0 @@
-{"model": "claude-opus-5-5", "cost_usd": 0.037994400000000005, "duration_s": 16, "turns": 1, "is_error": false, "input_tokens": 2, "cache_creation_input_tokens": 1280, "cache_read_input_tokens": 2732, "output_tokens": 1360, "prompt_bytes": 1680, "files_read": 0, "bytes_read": 0}

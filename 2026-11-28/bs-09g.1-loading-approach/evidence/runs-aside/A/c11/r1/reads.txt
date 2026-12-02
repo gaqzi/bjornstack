@@ -1,2 +1,0 @@
-18205	index.md
-1525	steps/utc-computation/utc-unless-one-zone-matters.md
