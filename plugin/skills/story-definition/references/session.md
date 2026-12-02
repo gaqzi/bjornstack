@@ -196,9 +196,8 @@ Settle the question by the first of these that fits:
    when the first prompt or the code gives none of the cases the
    exception names; ask only the fact those leave open, never the
    decision the entry already makes.
-3. Otherwise ask the owner, one question at a time, with the options
-   you see and the one you would pick; record the answer as the
-   owner's. While the owner is away, list it under "Open decisions
+3. Otherwise ask the owner a numbered question, with the options you
+   see and the one you would pick; record the answer as the owner's. While the owner is away, list it under "Open decisions
    for the user" with the stories it affects, as Before starting in
    SKILL.md says, and record no answer for it. If the owner hands the
    question back, see below.
@@ -283,13 +282,18 @@ absence" is for facts outside the phase's questions, and no answer
 here rests on one.
 
 While the owner is present, an item no source settles is asked before
-the first story is drafted, one question at a time. Ask the questions
-of this phase even when the owner has just answered the Goal
-questions. Before drafting, show the owner in one message every answer
-settled from a rule or the prompt as a numbered call, each with its
-source, so they can correct it by its number; this includes a planned
-slice 0. Then ask the rest as numbered questions, one at a time. Do not
-draft while any item is unasked or unanswered.
+the first story is drafted. Ask the questions of this phase even when
+the owner has just answered the Goal questions. Before drafting, show
+the owner in one message every answer settled from a rule or the
+prompt as a numbered call, each with its source, so they can correct
+it by its number; this includes a planned slice 0. In the same message,
+after the calls, ask every question of this phase, each with its own
+number: the names, the acknowledgement, the no-copy options, the
+losses, the kept offset and any other. A question whose options depend
+on another question in that message is asked there too: say which
+pick of the other it assumes. Each message waits on the owner, so a
+later message asks only what an answer newly raises. Do not draft
+while any item is unasked or unanswered.
 
 An instruction at the Goal, such as "leave the code facts open" or
 "draft the stories without it", does not defer these items. Each is
