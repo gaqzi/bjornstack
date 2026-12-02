@@ -102,15 +102,18 @@ or an eval case cites it as `<file stem>#<id>`, such as
 `domain-first-packaging#type-where-invariants-enforced` or
 `testing__unit#collaborators-received-set-up`.
 
-- In a forked strategy the classification step and the steps inside
-  each path carry ids; the path labels carry none. A path of one step
-  is that step, and carries an id. Paths nest one level only.
-- Cases of one step, such as a "take the first that fits" list, are
-  not steps and carry none. A case list sits under a step that has
-  its own id.
-- A nested list is a path's steps when another step routes to its
-  label ("continue at step 3"), even if one of those steps applies
-  only sometimes. Otherwise it is a case list.
+- A path with no nested steps is a single step and carries its own
+  id. Otherwise, in a forked strategy the classification step and the
+  steps inside each path carry ids; the path labels carry none. Paths
+  nest one level only.
+- A numbered list under a label naming one outcome of the
+  classification step (the step that sorts the input into paths) is
+  that path's steps, whether or not a step routes to it ("continue at
+  step 3"), and even if one of those steps applies only sometimes. A
+  numbered list under a step is the cases of that step, such as a
+  "take the first that fits" list: cases are not steps and carry no
+  id, and that step carries its own.
+- Good and Bad bullets are not steps and carry no id.
 
 An id is kebab-case, unique within its file, and names the rule the
 step states, not its position. It is never renamed; when the step is
