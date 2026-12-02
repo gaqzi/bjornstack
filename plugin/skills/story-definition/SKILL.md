@@ -127,6 +127,22 @@ exit test, the approval of a draft and the name of the file are
 questions only with the owner present; while away they are no open
 decision and are listed nowhere.
 
+## Loading the guidance
+
+The project's strategies and tenets are in guidance/, beside this
+file. Read guidance/index.md before the first design choice: it has
+one entry per strategy saying when it applies, or when to skip it. For
+each strategy that applies to a choice, read the whole strategy from
+guidance/whole/<strategy>.md before you settle that choice. Each step
+has its id in bold, `**<id>.**`; cite a step as `<strategy>#<id>`.
+Read a tenet from guidance/tenets/<tenet>.md when an entry this skill
+names is in it, or when you must choose between strategies. Read a
+strategy's rationale from guidance/rationale/<strategy>.md only when
+you must choose between strategies or need its reason. Read only what
+the choices need. A path in this skill such as
+`strategies/time-in-tests.md` or `tenets/practicality-beats-purity.md`
+names that strategy's or tenet's copy in guidance/.
+
 ## The session
 
 Five phases, each with a question and an exit test. Don't move on until

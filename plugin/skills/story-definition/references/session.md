@@ -329,37 +329,28 @@ it never stands for the owner's place.
 
 | Question | Rule entries |
 |----------|--------------|
-| Which business capabilities does the system own, each named by a noun? | domain-first-packaging#identify-domains, domain-first-packaging#name-for-domain, domain-first-packaging#no-sibling-domain-imports (how the capabilities refer to one another), structure-is-intent#tree-shows-boundaries, and for the name of what a package exports, domain-first-packaging step 4 (export names extend the package name; it has no id, so cite the file and step) |
+| Which business capabilities does the system own, each named by a noun? | domain-first-packaging#identify-domains, domain-first-packaging#name-for-domain, domain-first-packaging#no-sibling-domain-imports (how the capabilities refer to one another), structure-is-intent#tree-shows-boundaries, and for the name of what a package exports, domain-first-packaging#exports-extend-package-name |
 | Which steps decide on data, kept apart from the steps that call outside systems? | compute-or-coordinate#logic-apart-from-collaborators, testing__unit#collaborators-received-set-up |
 | Which one part owns each piece of data that more than one part writes or reads? | boundary-communication#find-shared-data, boundary-communication#single-owner (tenet: no-shared-fate) |
 | What happens if a run stops between acting on an input and recording that it did? | design-for-replay#act-only-after-stored, design-for-replay#outside-effect-once-per-event |
 | Which clock and zone decides the date a time falls on? | utc-computation#utc-unless-one-zone-matters |
 
 When you propose the name of what a capability's package exports, such
-as the type that holds its main thing, apply domain-first-packaging
-step 4 before you show it. Write the qualified name, package then
-export, and check that the export repeats no word of the package name:
-the export adds what is new. When a word repeats, pick another export
-name first. Cite `strategies/domain-first-packaging.md`, step 4 as the
-source, and note in the design, on its own line, that the step has
-no id. It does not choose the package name; that stays with the
-rows above.
+as the type that holds its main thing, apply
+domain-first-packaging#exports-extend-package-name before you show it.
+Write the qualified name, package then export, and check that the
+export repeats no word of the package name: the export adds what is
+new. When a word repeats, pick another export name first. Cite that
+step as the source. It does not choose the package name; that stays
+with the rows above.
 
 Read each entry in the rule file before citing it; the table says where
 to look, not what the file says. When a rule has no id for an item, cite the
 file and its section as the source, and note in the design, on its
-own line, that the rule has no id there. Add no id of your own. The
-files, by path from the plugin root, each with its id marked as `**<id>.**`:
-
-- `strategies/domain-first-packaging.md`
-- `tenets/structure-is-intent.md`
-- `tenets/compute-or-coordinate.md`
-- `strategies/testing__unit.md`
-- `strategies/boundary-communication.md`
-- `tenets/no-shared-fate.md`
-- `tenets/design-for-replay.md`
-- `strategies/utc-computation.md`
-- `strategies/thin-vertical-slice.md`
+own line, that the rule has no id there. Add no id of your own. Each
+entry's file is the strategy's copy in guidance/whole/ or the tenet's
+in guidance/tenets/ (SKILL.md, "Loading the guidance"), with its ids
+marked as `**<id>.**`.
 
 If a rule file cannot be read, tell the owner and ask the item. A rule
 file's own limits apply: if the file says the rule does not cover the
@@ -451,9 +442,8 @@ that fits:
 
 The same question also calls out a time that enters with a zone a
 reader may care about, such as a photo's capture time from the
-camera. Settle it with strategies/utc-computation.md step 2 (the kept
-offset); that step has no id, so cite the file and the step and tell
-the owner the step has no id. Whether the feature keeps that offset is a business
+camera. Settle it with utc-computation#keep-offset-people-read (the
+kept offset). Whether the feature keeps that offset is a business
 choice only the owner knows, so rule entries do not settle it. Take
 the first that fits:
 
@@ -464,7 +454,7 @@ the first that fits:
    that is, and before any choice of which time an entry carries,
    never after. Ask it whenever the input brings a time with its
    source's own offset. Say the offset is one a reader may care about,
-   ask whether entries keep it, and cite the file and step. An approved
+   ask whether entries keep it, and cite the step. An approved
    list of fields, a field you proposed, or the owner's choice to carry
    another time does not answer it, unless the owner says so. Record
    the answer as the owner's.

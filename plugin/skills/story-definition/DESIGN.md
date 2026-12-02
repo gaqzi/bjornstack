@@ -388,6 +388,18 @@ were the text least often needed. The risk is a section not loaded
 being a rule not applied, so the eval loop checks the long-path
 transcripts read the reference, not only the outputs.
 
+**The guidance loads through an index (decision bs-dum).** The skill
+reads guidance/index.md, one entry per strategy saying when it
+applies, then reads whole each strategy that applies to a choice from
+guidance/whole/. Tenets and rationale are read only when an entry
+names them or strategies compete. Evals bs-09g.1 to bs-09g.3 found
+this kept the design calls of reading everything up front at less
+cost and context. guidance/ apart from index.md is built from
+strategies/ and tenets/ by `script/guidance` (`--check` says whether
+the copies are current); the copies split each strategy at its `---`
+and give every step an id, from `script/guidance.d/` where the
+strategy has none yet.
+
 **Sources are named, not copied.** Say-it-once applied to the skill:
 the rationale keeps living in bjornstack, the skill carries the one-line
 rule and the attribution.

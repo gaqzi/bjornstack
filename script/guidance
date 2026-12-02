@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Build the guidance copies story-definition reads (decision bs-dum).
+
+Usage: script/guidance [--check]
+
+From strategies/ and tenets/ it writes, under
+plugin/skills/story-definition/guidance/:
+  whole/<s>.md      a strategy down to its ---, every step carrying an id
+  rationale/<s>.md  the text below ---
+  tenets/<t>.md     the tenets named in script/guidance.d/steps.json,
+                    unchanged
+
+guidance/index.md is written by hand and left alone. The step ids a
+strategy does not carry yet, and the split of utc-computation step 2, come
+from script/guidance.d/. Ported from the bs-09g spikes' build/guidance.py
+(spikes@e68c8c9:2026-11-28/bs-09g/build/), which built the copies the
+bs-09g.3 variations read.
+
+--check builds into a temporary directory and exits 1, naming each file,
+when the committed copies differ from what the build gives.
+"""
+import filecmp
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "script", "guidance.d")
+OUT = os.path.join(ROOT, "plugin", "skills", "story-definition", "guidance")
+BUILT = ("whole", "rationale", "tenets")
+SKIP_FILES = {"FORMAT.md", "FUTURES.md", "RELATIONSHIPS.md"}
+STEP = re.compile(r"^(\d+)\. (?:\*\*([a-z0-9-]+)\.\*\* )?")
+
+
+def parse(path):
+    lines = open(path).read().split("\n")
+    title = lines[0].lstrip("# ").strip()
+    sep = lines.index("---") if "---" in lines else len(lines)
+    head, rationale = lines[:sep], lines[sep + 1:]
+    steps, cur = [], None
+    for line in head:
+        if line.startswith("OUTCOMES:"):
+            break
+        m = STEP.match(line)
+        if m:
+            cur = {"n": m.group(1), "id": m.group(2), "lines": [line]}
+            steps.append(cur)
+        elif cur is not None:
+            cur["lines"].append(line)
+    whole = "\n".join(head).rstrip() + "\n"
+    return title, whole, "\n".join(rationale).strip() + "\n", steps
+
+
+def inject(sid, body):
+    """Give a step without a bold id its id, in place."""
+    m = STEP.match(body)
+    if m and not m.group(2):
+        body = f"{m.group(1)}. **{sid}.** " + body[m.end():]
+    return body if body.endswith("\n") else body + "\n"
+
+
+def tail(whole):
+    """The part of a strategy from OUTCOMES: down to its ---."""
+    i = whole.find("\nOUTCOMES:")
+    return whole[i + 1:] if i >= 0 else ""
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text if text.endswith("\n") else text + "\n")
+
+
+def build(out):
+    data = json.load(open(os.path.join(DATA, "steps.json")))
+    sdir = os.path.join(ROOT, "strategies")
+    for fn in sorted(os.listdir(sdir)):
+        if not fn.endswith(".md") or fn in SKIP_FILES:
+            continue
+        s = fn[:-3]
+        title, whole, rationale, steps = parse(os.path.join(sdir, fn))
+        step_ids = data["step_ids"].get(s, {})
+        split = data["split"].get(s, {})
+        write(f"{out}/rationale/{s}.md", f"# {title}: rationale\n\n{rationale}")
+        entries = []
+        for st in steps:
+            if st["n"] in split:
+                text = open(os.path.join(DATA, split[st["n"]])).read()
+                for part in re.split(r"(?m)^## ", text)[1:]:
+                    pid, body = part.split("\n", 1)
+                    entries.append((pid.strip(), body))
+                continue
+            sid = st["id"] or step_ids.get(st["n"]) or f"step-{st['n']}"
+            entries.append((sid, "\n".join(st["lines"]).rstrip() + "\n"))
+        whole = "\n".join(whole.split("\n")[:2]) + "\n\n" + "".join(
+            inject(sid, body) for sid, body in entries) + "\n" + tail(whole)
+        write(f"{out}/whole/{s}.md", whole)
+    for t in data["tenets"]:
+        write(f"{out}/tenets/{t}.md",
+              open(os.path.join(ROOT, "tenets", t + ".md")).read())
+
+
+def files(top):
+    found = set()
+    for d in BUILT:
+        for base, _, names in os.walk(os.path.join(top, d)):
+            for n in names:
+                found.add(os.path.relpath(os.path.join(base, n), top))
+    return found
+
+
+def check():
+    with tempfile.TemporaryDirectory() as tmp:
+        build(tmp)
+        want, have = files(tmp), files(OUT)
+        bad = sorted(want ^ have)
+        bad += sorted(f for f in want & have
+                      if not filecmp.cmp(os.path.join(tmp, f),
+                                         os.path.join(OUT, f), shallow=False))
+    for f in bad:
+        print(f"out of date: {os.path.relpath(OUT, ROOT)}/{f}", file=sys.stderr)
+    return 1 if bad else 0
+
+
+def main(args):
+    if args == ["--check"]:
+        return check()
+    if args:
+        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+        return 2
+    for d in BUILT:
+        shutil.rmtree(os.path.join(OUT, d), ignore_errors=True)
+    build(OUT)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
