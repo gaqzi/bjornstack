@@ -1,0 +1,1 @@
+/usr/bin/python3 -I "$SPIKES/2026-11-28/bs-09g/build/guidance.py" . plugin/skills/story-definition/guidance

@@ -1,0 +1,8 @@
+plugin/skills/story-definition/DESIGN.md
+plugin/skills/story-definition/evals/evals.json
+plugin/skills/story-definition/evals/files/scheduled-export/shop/admin.py
+plugin/skills/story-definition/evals/files/scheduled-export/tests/test_admin.py
+plugin/skills/story-definition/evals/grade.py
+plugin/skills/story-definition/evals/samples/visitor-permits.md
+plugin/skills/story-definition/references/install.md
+plugin/skills/story-definition/references/session.md

@@ -1,0 +1,1 @@
+/usr/bin/python3 -I tmp/bs-09g-spike/extract.py . tmp/bs-09g-spike/out
