@@ -19,6 +19,25 @@ message consumer, or the database itself when the guarantee lives
 there), what state it observes to judge the result, and what is stubbed
 at the network boundary, which may be nothing.
 
+A stub passes the tests whether or not the system it stands for still
+behaves that way. Each of these two strategies is read whole unless
+its index entry says to skip it:
+
+- testing__contract, for each system stubbed, and for each service
+  the feature offers that callers outside the team or its deploy
+  pipeline use. It settles what the contract tests cover.
+- compliance-test-suites, when two or more implementations stand, or
+  are planned to stand, behind one interface, such as two providers,
+  or a provider and a fake that keeps state it serves back through
+  the interface. A stub only the tests use, which returns fixed
+  responses or only records calls, is not such a fake. It settles the
+  suite they all pass.
+
+Settle each as a call with the step it cites, or the skip it took,
+and record it in the epic's verification, or the story's Notes when
+there is no epic. An interface or a second implementation that
+enters scope later in the session is settled when it enters.
+
 **The E2E tests' language.** The tests that drive the entry point are
 written in the project's main language, the one most of its code is in.
 This is not a question: take the first that fits.
