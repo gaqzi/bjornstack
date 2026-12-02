@@ -1,41 +1,74 @@
 # Spikes
 
-This branch keeps every spike's arms and evidence. It has no history in
-common with main.
+This branch keeps every spike, forever. It shares no history with main
+and holds only what main does not: the files each variation writes,
+their `.spike/` files, the READMEs, INDEX.md, inputs that exist nowhere
+on main, and each run set. The rules are in the decision bs-bic.
 
-- Each spike lives under the date it was first envisioned:
-  `<date>/<bead id>-<what was tested>/`.
-- `<date>/README.md` indexes that date's spikes: the question, the
-  bead, the model, the verdict and the decision each one fed.
-- A spike folder holds `arms/<arm>/` (what each variant changed) and
-  `evidence/` (runner, prompts, scores, packets).
-- Decisions cite an arm by its path here, for example
-  `spikes:2026-12-01/bs-09g.3-index-wording/arms/w/`, not by the commit
-  it was first built on.
+- One spike is `<date>/<epic>/<bead>-<what is tested>/`. Its README
+  names the question, the bead, the base commit, the inputs commit and
+  paths, the harness and run command, its variations and its run sets.
+- `INDEX.md` maps each bead to its spike. Run `./index.sh` in each
+  commit that adds a spike; never edit INDEX.md by hand.
+- Cite a spike as `spikes@<spikes commit>:<path>`, never a variation's
+  commit.
+- Add only new commits: no rewrite, no force-push, except to remove a
+  leaked secret. Before every push:
+  `git log -p origin/spikes..spikes | grep -inE 'sk-ant-|token|secret|password'`
+  shows no key or token, and no file from the eval home's `config/`
+  is added.
 
-## Rule
+## What a variation folder holds
 
-Everything here is kept forever. Nothing is rewritten or removed; new
-spikes and corrections are only appended.
+`<spike>/variations/<name>/` holds the files the variation writes, at
+their repo paths, and `.spike/`:
 
-## What an arm folder holds
+- `deletes`: the repo paths the variation removes, one per line;
+- `build`: the command that makes the guidance it copies from the
+  base's strategies/ and tenets/, run from the rebuild's root with
+  `$SPIKES` set to this checkout;
+- `run`: a difference outside the tree, such as the model or a run
+  option, if any;
+- `base`: only when its base differs from the spike's.
 
-- `base`: the full id of the main commit the arm was built on.
-- `replaces`: the repo directories the arm replaces, one per line.
-- Everything else: the arm's full copy of those directories, at their
-  repo paths.
+## Rebuild and run a variation
 
-## Rebuild an arm
+Run a variation only from a rebuild. Take the base, the inputs commit
+and the input paths from the spike's README.
 
-    arm=<absolute path to a spikes checkout>/<date>/<spike>/arms/<arm>
-    git worktree add --detach ../arm-rebuild "$(cat $arm/base)"
-    cd ../arm-rebuild
-    while read p; do git rm -rq "$p"; done < "$arm/replaces"
-    (cd "$arm" && tar -c --exclude=./base --exclude=./replaces .) | tar -x
+    SPIKES=<absolute path to a spikes checkout>
+    spike=$SPIKES/<date>/<epic>/<spike>
+    var=$spike/variations/<name>
+    base=<base commit>        # or: $(cat "$var/.spike/base")
+    inputs=<inputs commit>
+    git worktree add --detach ../rebuild "$base"
+    cd ../rebuild
+    [ ! -f "$var/.spike/deletes" ] ||
+      git rm -rq --pathspec-from-file="$var/.spike/deletes"
+    git checkout "$inputs" -- <input paths>     # skip when there is none
+    [ ! -d "$spike/inputs" ] || cp -R "$spike/inputs/." .
+    (cd "$var" && tar -c --exclude=./.spike .) | tar -x
+    [ ! -f "$var/.spike/build" ] || SPIKES="$SPIKES" sh "$var/.spike/build"
     git add -A
-    git commit -m "Rebuild arm <arm> of <spike>"
+    git commit -qm "Rebuild <spike> variation <name>"
     evals/story-definition/harness/rex-run.sh --freeze "$(git rev-parse HEAD)"
 
-The rebuilt tree is the arm's original tree: each arm here was checked
-that way (`git rev-parse HEAD^{tree}` against the arm's branch) before
-its branch was deleted.
+Then run the spike's run command from that worktree, with that
+worktree's harness. If the base's harness no longer runs, use main's
+and record its commit. Record `git rev-parse HEAD^{tree}` in the run
+set's runs.md.
+
+The harness reads prompts only inside the checkout, which is why the
+inputs are checked out rather than pointed to. Files under tmp/ are
+gitignored and stay out of the commit; a spike whose runner lives there
+(bs-09g.1) runs in place without a freeze.
+
+## Keep a run set
+
+Each run set is `<spike>/runs/<run date>-<model id>/`: runs.md (command
+lines, model id, `claude --version`, harness and inputs commits, each
+variation's rebuilt tree id), the scores, the verdict, the transcripts
+worth keeping, and what was left out.
+
+On a new base, rebuild every variation from its build step; never
+overlay copies made on the old base.
