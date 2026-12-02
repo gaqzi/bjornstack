@@ -9,6 +9,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-3k3 | Record each design choice an eval settles as a decision tagged with its model, date, evidence and re-run trigger | plugin |
 | bs-b3m | Compare guidance-loading choices on whole sessions, with the same guidance text and labels fixed before any run | plugin |
 | bs-dum | story-definition loads strategies through an index of name, tenet and when each applies, and reads each strategy it picks whole | plugin, strategies |
+| bs-bic | Keep every spike forever on the spikes branch, as pushed main commits plus the files each variation writes | plugin |
 
 ## Accepted
 
@@ -22,7 +23,7 @@ Evals settled how story-definition loads its guidance (bs-09g.1 to bs-09g.3). Th
 When an eval settles a design choice for a skill (how it loads guidance, its wording, its structure), record it as a decision bead. The bead names:
 \- the model the runs used (exact id);
 \- the date of the runs;
-\- the evidence: the results section and the commit it lives at, each variant's commit, runs per variant, and the verdict;
+\- the evidence: the results section and the commit it lives at, the spike folder cited as `spikes@&lt;spikes commit>:&lt;path>` (bs-bic), runs per variant, and the verdict;
 \- the re-run trigger: run the same comparison again when the default model changes, or when the guidance text the variants load changes.
 A re-run follows bs-b3m.
 When a re-run changes the verdict, supersede the bead.
@@ -35,6 +36,8 @@ The owner expects approaches to change with models. A tagged decision shows what
 #### How it was decided
 
 Owner, 2026-12-02: "waht is the lesson we're taking from these experiments? I feel there must be some kind of design criteria that we're putting in place now for what we're building and tagging it with the info used so we can re-evalute it as new models become available. Since it seems the approaches change with the models." The coordinator drafted it from that. Approval: owner, 2026-12-02: "t17: ok".
+Amended 2026-12-02: the spike folder replaces each variant's commit, per bs-bic.
+Approval: owner, 2026-12-02: "all sounds good, go"
 
 ### bs-b3m: Compare guidance-loading choices on whole sessions, with the same guidance text and labels fixed before any run
 
@@ -63,9 +66,9 @@ Areas: plugin, strategies
 \## Context
 story-definition's guidance is 25 strategy files and their tenets. bs-09g bet that loading less of it, only when needed, keeps calls as good at lower cost. Recorded under the rule for eval-settled choices (bs-3k3).
 \## Decision
-story-definition first reads an index with one entry per strategy: its name, its tenet, and when it applies (some entries say when to skip it instead). It then reads whole each strategy that applies to a choice. The index text is spikes:2026-12-01/bs-09g.3-index-wording/arms/w/plugin/skills/story-definition/guidance/index.md.
+story-definition first reads an index with one entry per strategy: its name, its tenet, and when it applies (some entries say when to skip it instead). It then reads whole each strategy that applies to a choice. The index text is spikes@e68c8c9:2026-11-28/bs-09g/bs-09g.3-index-wording/variations/w/plugin/skills/story-definition/guidance/index.md.
 \- Chosen under: claude-opus-5-5, 2026-12-01 runs, picked 2026-12-02.
-\- Evidence: evals/story-definition/results.md, bs-09g.3 section, commit 970abf7. Variants, under spikes:2026-12-01/bs-09g.3-index-wording/arms/: loading everything up front with tenets (front-tenets/, the control), this index (w/), two other index wordings (narrow-1/, narrow-2/). Three briefkasten sessions each, with a stand-in owner.
+\- Evidence: evals/story-definition/results.md, bs-09g.3 section, commit 970abf7. Variants, under spikes@e68c8c9:2026-11-28/bs-09g/bs-09g.3-index-wording/variations/: loading everything up front with tenets (front-tenets/, the control), this index (w/), two other index wordings (narrow-1/, narrow-2/). Three briefkasten sessions each, with a stand-in owner.
 \- Verdict: all three indexed variants held against the control, 28 to 32 of 45 labelled choices against the control's 29, within run-to-run spread. This index cost least ($8.65 for three sessions, against $11.00 for the control) and read least (84 KB per session, against 142 KB).
 \- Re-run trigger: the default model changes, or the strategy or tenet text the variants load changes.
 \## Rationale
@@ -79,6 +82,117 @@ The variants matched on design choices, so cost and context decided. Steps-only 
 
 The owner picked it on 2026-12-02 ("t16: w"), choosing between three index wordings. The coordinator had suggested this one as cheapest, least read and tightest spread. It is not yet built into the shipped skill; a build story follows. The design-for-replay text fixes bs-279 and bs-7xs come first: every variant that read that tenet kept a copy of each mail (11 of 12 runs wrong on x1.8). Their landing triggers a re-run per the trigger above.
 Approval: owner, 2026-12-02: "t18: ok".
+Re-pointed 2026-12-02 to the moved spike, per bs-bic. Approval: owner, 2026-12-02: "all sounds good, go"
+
+### bs-bic: Keep every spike forever on the spikes branch, as pushed main commits plus the files each variation writes
+
+Areas: plugin
+
+\## Context
+A spike compares variations of a skill or prompt. Each variation lived on its own branch, and the runner,
+labels and scores in the gitignored tmp/. The branches piled up with no time set to delete them, and tmp/
+is lost on cleanup. A choice a spike settles is re-run later, for example after a model change (bs-3k3),
+and the re-run needs the spike's inputs and evidence.
+
+\## Decision
+The branch:
+\- `spikes` shares no history with main. It is pushed and kept forever.
+\- Nothing that exists on main is copied onto it. It holds only the files each variation writes, their
+  `.spike/` files, the READMEs and INDEX.md, inputs that exist nowhere on main, and each run set.
+\- Only new commits are added: no history rewrite, no force-push. Variation, input and run files are never
+  edited; a README or index is corrected by a new commit.
+\- One exception: a leaked secret is removed by rewriting history.
+\- Before every push, run the secret check: `git log -p origin/spikes..spikes` shows no key or token
+  (search `sk-ant-`, `token`, `secret`, `password`) and no file from the eval home's `config/`.
+
+The layout:
+\- One spike is `&lt;date>/&lt;epic>/&lt;bead>-&lt;what is tested>/`. `&lt;date>` is when the epic's first spike was
+  envisioned, not when it ran. A spike with no epic uses its bead id as the epic.
+\- `&lt;date>/README.md` gives an overview of that date's epics.
+\- `&lt;date>/&lt;epic>/README.md` explains the epic in brief and refers to its beads.
+\- The spike's README holds its question, bead, base commit, inputs commit and paths, harness and run
+  command, an index of its variations, and a list of its run sets.
+\- `INDEX.md` at the branch root maps each bead to its spike path. It is generated from the spike READMEs,
+  never edited by hand, and regenerated in each commit that adds a spike.
+\- On main, evals/story-definition/harness/README.md has one line pointing to `spikes:INDEX.md`.
+
+Run a spike in these steps, in this order:
+1\. Name the base: a commit on main that is already pushed.
+2\. Create the spike folder and its READMEs. Name the inputs commit: a pushed main commit, which may be
+   later than the base, holding the prompts, stand-in, labels and scoring key, and list their paths. An
+   input that exists nowhere on main goes in the spike's `inputs/`, at its repo path, pushed before the
+   first run.
+3\. Create each variation in `variations/&lt;name>/`, and commit and push it before its first run. It holds
+   only the files the variation writes, at their repo paths. `.spike/` in it holds:
+\- `deletes`: the repo paths the variation removes, one per line;
+\- `build`: the command that makes, at rebuild time, the guidance it copies from the base's
+     strategies/ and tenets/ (the copies are never stored);
+\- `run`: a difference outside the tree, such as the model or a run option;
+\- `base`: only when its base differs from the spike's.
+4\. Run a variation only from a rebuild: check out the base, remove its deletes, check out the inputs
+   (`git checkout &lt;inputs commit> -- &lt;paths>`; the harness reads prompts only inside the checkout),
+   overlay `inputs/` and the variation, run its build, make a throwaway commit, freeze it, and run with
+   that worktree's harness. If the base's harness no longer runs, use main's and record its commit.
+   REBUILD.md at the branch root gives the commands.
+5\. Keep each run set in `runs/&lt;run date>-&lt;model id>/`: runs.md (command lines, model id,
+   `claude --version`, harness and inputs commits, each variation's rebuilt tree id), the scores, the
+   verdict, the transcripts worth keeping, and what was left out.
+
+Re-runs and citations:
+\- A re-run is a new run set in the same spike. On a new base, every variation is rebuilt from its build
+  step, never by overlaying copies made on the old base.
+\- A new scoring key may be written for new runs, under a new inputs commit. It never rescores runs scored
+  before it (bs-b3m).
+\- Decisions cite `spikes@&lt;spikes commit>:&lt;path>`, never a variation's commit (bs-3k3).
+\- A branch made while developing a variation is deleted once its rebuild gives the same tree.
+
+\## Rationale
+One place holds every spike, named by when and what was tested. A pinned spikes commit keeps a citation
+valid whatever is added later. Main already keeps its data, so the spike names the commits instead of
+copying it. Storing only what a variation writes, plus its build, lets it be rebuilt on a new base; a
+full copy would carry the old base's guidance. Pushing inputs and variations before the first run shows
+they were not fitted to the results. The model, CLI version and tree id let a re-run tell a model change
+from a setup change.
+
+\## Alternatives Considered
+\- A branch per variation: they pile up with no time set to delete them.
+\- A tag per spike: a tag points at one commit; a spike's variations sit side by side.
+\- Evidence in tmp/: gitignored, lost on cleanup.
+\- Copying main's data (inputs, guidance, harness) onto spikes: the owner does not want the branch filled
+  with copies of data main already holds.
+\- Citing variation commits: they are throwaway; the folders are kept.
+\- A hand-kept INDEX.md: it drifts from the READMEs.
+
+#### How it was decided
+
+Owner, 2026-12-02: "for how long would we keep these branches? I don't mind pushing as long as we're
+clear when they're cleaned. if they contain something worth keeping for comparisons later, I would rather
+we consider how to store spikes for the future. for example, I wouldn't mind a bare branch that contains
+spikes named after when and what we tested, so all spikes have a single place to live and be referenced
+later."
+Owner, 2026-12-02, the steps: "1. Name the commit on main that has been pushed that will be used 2. Create
+a dated folder in the spikes branch that explains the point of the spikes in a README.md that also
+indexes all the variations we make 3. Create the variations in the dated folder and they all use the
+same checkout of main (called out in README.md) to run?"
+Owner, 2026-12-02: "so then let's specify that a spike has an epic, and if we have multiple variations of
+a spike, they sit under the epic and are folders under the epic in the date. same thing with needing a
+README.md that explains it in brief and then says to reference the beads"
+Owner, 2026-12-02: "good, then let's also requireq a README.md in the dated folder to give an overview of
+the epics."
+Owner, 2026-12-02: "the information from main that's needed to execute the run is checked out as needed
+right and not copied into the spike? because I don't want to fill the spike branch with copies of the
+data"
+Calls the coordinator took for the owner, not his words: a re-run stays in the same spike, not a new bead;
+a new key applies to new runs only, following the owner's ruling of 2026-12-01 ("if we allow the old run
+to pass because we changed the criteria that's bad"); the bs-09g spikes move once to 2026-11-28/bs-09g/
+(bs-09g.1, the epic's first spike, was created 2026-11-28), re-captured as authored files plus build, and
+bs-dum is re-pointed with a pinned citation. Inputs are named, not copied: bs-09g.3's at main 11a31de
+(prompts/bs-09g.3/, and keys/briefkasten.md identical to 715452a's, the key it ran on); bs-09g.2's at main
+a1fdd1c (prompts/bs-09g.2/, and the pre-run key of 4b019f3). bs-09g.1's inputs lived only in tmp/, so they
+stay in its spike folder.
+Two reviewers (fable, opus) reviewed the first draft and converged on the merged rule. The drafting agent
+picked the run-set folder name `runs/` and the pointer's place, the harness README.
+Approval: owner, 2026-12-02: "all sounds good, go"
 
 ## To decide
 
