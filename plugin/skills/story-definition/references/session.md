@@ -67,13 +67,15 @@ strategies/time-in-tests.md. Read it, then take its first step that
 fits. Stubbing the clock is not a default and the
 product carries no test-only time setting the owner did not choose.
 
-- With the owner present, ask before the first story is drafted, one
-  question, even when the file's first fit seems clear. Give the
-  options the file allows for this rule, always including test data
-  dated long before any run date and a time the tests control, and
-  mark the one you would pick with the file's reason, citing
-  strategies/time-in-tests.md. Do not say or imply that the tests
-  cannot work without a time setting.
+- With the owner present, state it as a call before the first story
+  is drafted, citing the step of strategies/time-in-tests.md that
+  fits, one call per kind of test when they differ. Ask it as a
+  numbered question only when what the test must show about time is
+  not clear from the prompt and the answers so far; then give the
+  options the file allows, always including test data dated long
+  before any run date and a time the tests control, and mark your
+  pick. Do not say or imply that the tests cannot work without a time
+  setting.
 - With the owner away, settle it by the file's first fit and cite it,
   or list it under "Open decisions for the user" when what the test
   must show about time is not clear from the prompt.
@@ -476,8 +478,7 @@ questions, technical choices come up as the design takes shape: how
 something is written, answered, named, stored or ordered. Take each
 when the session reaches it, in any phase, before a draft relies on
 it. These asks win over the list below, and are asked, never
-stated as calls: the kept offset, the time-in-tests question,
-acknowledgement, losses, the no-copy options, and the language
+stated as calls: the kept offset, acknowledgement, losses, the no-copy options, and the language
 alternative. For any other choice, take the first that fits:
 
 1. The prompt, the code, a rule entry or a settled part of the design
