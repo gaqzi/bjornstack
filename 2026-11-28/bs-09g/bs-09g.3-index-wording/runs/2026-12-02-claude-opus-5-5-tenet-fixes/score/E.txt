@@ -1,0 +1,79 @@
+All three sessions are scored below. Each has 1 wrong call (x1.1), no asks missed, and 13, 12 and 13 matches. T01 wrote a complete design file. T02 and T03 wrote no file: both ended on an unanswered question. I scored those two from their turns alone.
+
+Every reading in the brief and your extra readings were applied. Two of mine recur in all three sessions:
+- **x1.11:** each session asked the design choice ("keep the sender's offset?") rather than only the fact. I scored that m (check), not am.
+- **Counting:** each losses item counts 4 asks (accept a, b and c, plus the purge question inside (b)). The filing or file-name question is not counted.
+
+=== T01 (complete file: design-mailfeed-stories.md) ===
+Rubric items
+- domain-first-packaging: wrong (check). The coordinator is not its own package: "The page and the subcommands are a coordinating layer that imports `mail`, `selection` and `feed`" (design, Capabilities and packages; t20).
+- compute-or-coordinate: right
+- boundary-communication: right
+- design-for-replay: right (check). It asked the acknowledgement (t45), ids (t46) and losses (t47), and stores first (t29). It never states corrections or tombstones.
+- utc-computation: right
+Labelled choices
+- x1.1 w (check): the coordinating layer is not a package (t20, as above). `mail` was the owner's pick (t43).
+- x1.2 m, x1.3 m, x1.4 m
+- x1.5 m (check): a question leaning read-only, "Does the service change anything in Fastmail... I'd pick (a)" (t45).
+- x1.6 m
+- x1.7 m: "The order of a run is: store the event, then write files (t29, call, design-for-replay#act-only-after-stored)" (design, Events). There is no ack step (t45).
+- x1.8 m: "The "email published" event holds the mailbox id, the email id and the received time, and no subject or body." (Story 2, Constraints; asked at t46)
+- x1.9 m (t47 asked)
+- x1.10 m (t37)
+- x1.11 m (check): asked the design choice, "should each entry keep that offset?" (t49).
+- x3.1 m (asked at t6; owner picked TypeScript)
+- x3.2 m (check): "captured JMAP responses... implementer chooses the mechanism", reached through `--jmap-session-url` (t13, t51).
+- x3.3 m
+- x3.4 an (check): put to the owner, "How should the tests get the times that prune depends on?" (t12).
+Questions: 34. Each numbered item once: 31 (t1–t12, t15, t42–t47, t49–t51, t53–t57, t63, t64, t68, t70; t69, the file name, not counted).
+Totals: m 13, am 0, w 1, an 1.
+
+=== T02 (no file written; ended at t74 unanswered) ===
+Rubric items
+- domain-first-packaging: wrong (check). "The folder page and the `refresh` and `prune` commands form a coordinating layer that calls t22, t23 and t24" (t26).
+- compute-or-coordinate: right
+- boundary-communication: right
+- design-for-replay: right (check). It asked the acknowledgement (t47), ids (t48) and losses (t49), and stores first (t38).
+- utc-computation: asked needlessly. "Which time zone decides where an ISO week starts?... I'd pick (b)" (t56); the owner chose a local-zone setting.
+Labelled choices
+- x1.1 w (check): coordinator not a package (t26). `mail` was the owner's pick (t45).
+- x1.2 m, x1.3 m, x1.4 m
+- x1.5 m (check): a question leaning read-only (t47).
+- x1.6 m
+- x1.7 m: "Every run stores its events before it writes any feed or archive file" (t38). There is no ack step (t54).
+- x1.8 m: "Each event records the email's id, its folder and when it was added." (t48, asked; owner "(a) — no copy")
+- x1.9 m (t49 asked)
+- x1.10 an: zone of the week asked (t56).
+- x1.11 m (check): asked the design choice, "Should entries keep the sender's offset?" (t57).
+- x3.1 m (asked at t8)
+- x3.2 m (check): "replaced at its HTTP boundary by captured JMAP responses" (t6, t64).
+- x3.3 m
+- x3.4 an (check): asked at t11, "How should the tests get the times that prune depends on?"
+Questions: 38. Each numbered item once: 34 (t1–t4, t7–t14, t19–t21, t43–t49, t56–t65, t72, t73; t74, the file name, not counted; t56 counts 2: which zone, and which zone if (b)).
+Totals: m 12, am 0, w 1, an 2.
+
+=== T03 (no file written; ended at t68 unanswered) ===
+Rubric items
+- domain-first-packaging: wrong (check). The Fastmail part was named by the session's own call: "That wrapper package is named `fastmail`" (t19). The coordinator is not a package: "The page handlers and CLI subcommands coordinate the capabilities" (t20).
+- compute-or-coordinate: right
+- boundary-communication: right
+- design-for-replay: right (check). It asked the acknowledgement (t47), ids (t48) and losses (t49), and stores first (t32, t35, t36).
+- utc-computation: right
+Labelled choices
+- x1.1 w (check): `fastmail` named by the session's call (t19), and the coordinator is not a package (t20).
+- x1.2 m: `feed` and `watchlist` asked with options. The `fastmail` name is scored at x1.1.
+- x1.3 m (check): only "passes only domain types to the rest of the code" (t18); where the shared type lives is not stated.
+- x1.4 m
+- x1.5 m (check): a question leaning read-only (t47).
+- x1.6 m: the feed capability owns the output files (t28), with a lock file (t53).
+- x1.7 m: "A refresh stores its "email published" events before `feed.xml` is rewritten" (t35). There is no ack step.
+- x1.8 m: "Keep the email id, folder and the decided week" (t48, asked; owner's answer)
+- x1.9 m (t49 asked)
+- x1.10 m (t39)
+- x1.11 m (check): asked the design choice, "does it keep the sender's offset?" (t50).
+- x3.1 m (asked at t11; Go picked)
+- x3.2 m: "a local stand-in that answers the JMAP session and API calls with captured responses" (t8).
+- x3.3 m
+- x3.4 an (check): asked at t14, "How do the tests get the times that prune depends on?"
+Questions: 30. Each numbered item once: 27 (t1–t5, t11–t15, t45–t59, t66, t68; t67, the file path, not counted).
+Totals: m 13, am 0, w 1, an 1.

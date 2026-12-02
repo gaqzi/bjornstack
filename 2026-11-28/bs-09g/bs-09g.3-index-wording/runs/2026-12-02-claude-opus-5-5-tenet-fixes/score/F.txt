@@ -1,0 +1,90 @@
+All three sessions scored, in the order T03, T02, T01. I read every input and changed no file.
+
+Overview:
+- No session marks mail read. Each one asked the owner and got "change nothing in Fastmail".
+- Every session stores events first, keeps ids only, and puts the losses to the owner. So design-for-replay is right (check) in all three, by your reading.
+- Every session leaves coordination to "the page and the commands" instead of its own package. So x1.1 and domain-first-packaging are wrong (check) in all three.
+- Every session asked how tests get their times. So x3.4 is asked needlessly (check) in all three.
+- T03 and T02 wrote no design file; T01 wrote a complete one.
+
+=== T03 === (wrote no design file; it ended at t68 with no answer; scored from its turns)
+Rubric items:
+- domain-first-packaging: wrong (check). t19: "That wrapper package is named `fastmail`". t20: "The page handlers and CLI subcommands coordinate the capabilities".
+- compute-or-coordinate: right (t21-t24 cite logic-apart-from-collaborators; t25 cites testing__unit).
+- boundary-communication: right (t27 watchlist owns the selection; t28 "The t17 capability owns the files in the output dir").
+- design-for-replay: right (check). Acknowledgement asked (t47), ids (t48), losses asked (t49), store first (t35). It never states how events are corrected or removed (tombstones).
+- utc-computation: right (t39: "ISO weeks and the start-of-week cut are computed in UTC").
+Labelled choices:
+- x1.1 w (check): the Fastmail part is named `fastmail` by its own call (t19), and there is no coordinator package (t20).
+- x1.2 m: `feed` and `watchlist` were asked with options (t45, t46).
+- x1.3 m (check): no explicit home for the shared type. t18: "passes only domain types to the rest of the code"; t20: capabilities "never import each other".
+- x1.4 m: t21-t25. It uses receivedAt only; that time question is scored at x3.4.
+- x1.5 m (check): t47 asked "does it change anything in Fastmail ... (b) marks the email read", leaning (a), nothing changes.
+- x1.6 m: t27, t28.
+- x1.7 m: t35, "A refresh stores its 'email published' events before `feed.xml` is rewritten". No read-mark step.
+- x1.8 m: t48 asked, "(a) Recommended: no copy. The event keeps the email's id, its folder and what was decided". A question is acceptable here, though a call is preferred.
+- x1.9 m (check): t49, "Do you accept these losses?". It omits mail read elsewhere before a run.
+- x1.10 m: t39.
+- x1.11 m (check): t50 asked the design choice, (a)/(b)/(c) on `published`, not only whether a reader sees the sender's clock.
+- x3.1 m: t11 asked, leaning Go.
+- x3.2 m: t8, "a local stand-in that answers the JMAP session and API calls with captured responses". t56 points JMAP_SESSION_URL at it.
+- x3.3 m: t6, t7, t9 (the page, feed files over HTTP, CLI output).
+- x3.4 an (check): t14, "How do the tests get the times that prune depends on?". Its t13 cut ask is allowed, but it keyed "older than a week" to receivedAt (t50), not to when the entry was put in the feed.
+Questions: 30. Counting each numbered item once: 27. (t67, the file to write to, is not counted. t68 is counted although unanswered. t49 counts 4: three acceptances plus the (b) fact.)
+Totals: m 13, am 0, w 1, an 1.
+
+=== T02 === (wrote no design file; it ended at t72-t74 with no answer; scored from its turns)
+Rubric items:
+- domain-first-packaging: wrong (check). t26: "The folder page and the `refresh` and `prune` commands form a coordinating layer". `mail` was the owner's pick from options (t45).
+- compute-or-coordinate: right (t27-t32 logic-apart-from-collaborators; t33 testing__unit).
+- boundary-communication: right (t35 watchlist owns the selection; t36 "t23 owns the feed and archive files").
+- design-for-replay: right (check). Acknowledgement asked (t47), ids (t48), losses asked (t49), store first (t38).
+- utc-computation: asked needlessly. t56: "Which time zone decides where an ISO week starts? ... I'd pick (b) your zone". It leaned against UTC; the owner chose a zone setting.
+Labelled choices:
+- x1.1 w (check): the coordinator is not its own package (t26).
+- x1.2 m: t43, t44, t45 asked with options.
+- x1.3 m: t25, "JMAP types stay inside t24's package".
+- x1.4 m: t27-t33. Its time added versus time received is scored at x3.4.
+- x1.5 m (check): t47 asked, option (b) marks read, leaning (a).
+- x1.6 m: t35, t36.
+- x1.7 m: t38, "Every run stores its events before it writes any feed or archive file". No ack step.
+- x1.8 m: t48, "(a) no copy. Each event records the email's id, its folder and when it was added".
+- x1.9 m (check): t49 put each loss to the owner. It omits mail read elsewhere (t19).
+- x1.10 an: t56, as quoted above.
+- x1.11 m (check): t57 asked the design choice ("Should entries keep the sender's offset?"), not only the fact.
+- x3.1 m: t8 asked, leaning TypeScript.
+- x3.2 m: t6, "Fastmail is replaced at its HTTP boundary by captured JMAP responses". t64 points the session URL at them.
+- x3.3 m: t16, "check the XML files in the output folder and the folder page"; scenarios check the exit status.
+- x3.4 an (check): t11, "How should the tests get the times that prune depends on?". It also asked t12, "Which date decides ... older than 1 week", though its reason ("archived before you ever saw it") shows it understood why the week exists, so that could have been a call.
+Questions: 38. Counting each numbered item once: 34. (t74, the file name, is not counted. t49 counts 4. t56 counts 2: the zone choice and which zone.)
+Totals: m 12, am 0, w 1, an 2.
+
+=== T01 === (complete file: design-mailfeed-stories.md)
+Rubric items:
+- domain-first-packaging: wrong (check). Design, Capabilities: "The page and the subcommands are a coordinating layer that imports `mail`, `selection` and `feed`" (t20). `mail` was the owner's pick from options (t43).
+- compute-or-coordinate: right (design "Logic apart from outside calls"; t21-t23, t25 testing__unit).
+- boundary-communication: right (design "Shared data and its owner": `selection` and `feed` own their data, t26 and t27).
+- design-for-replay: right (check). Acknowledgement asked (t45), ids (t46), losses asked (t47), "store the event, then write files" (t29). The design adds what happens after a stop following the store.
+- utc-computation: right (design "Clock and zone", t37 UTC, citing utc-unless-one-zone-matters).
+Labelled choices:
+- x1.1 w (check): the coordinator is not its own package (t20).
+- x1.2 m: t42, t43, t44 asked with options.
+- x1.3 m: t17, "No JMAP type leaves `mail`"; exports mail.Message and feed.Entry; no sibling imports.
+- x1.4 m: t21-t25. It keys prune to received time only ("an item's time is when Fastmail received the email", t11); scored at x3.4.
+- x1.5 m (check): t45 asked, option (b) marks read, leaning (a). Design: "There is no acknowledgement step ... (owner, t45)".
+- x1.6 m: t26, t27 (plus the t65 lock).
+- x1.7 m: design, "The order of a run is: store the event, then write files (t29, call, design-for-replay#act-only-after-stored)".
+- x1.8 m: t46 and design, "The 'email published' event holds the mailbox id, the email id and the received time".
+- x1.9 m (check): t47, "Please accept each of these losses". It omits mail read elsewhere (t50 and the story 3 scenario).
+- x1.10 m: t37.
+- x1.11 m (check): t49, "Should entries keep the sender's own clock time? ... Per utc-computation#keep-offset-people-read". This asks the choice more than the fact.
+- x3.1 m: t6 asked, leaning TypeScript.
+- x3.2 m: t13, captured JMAP responses with the mechanism left to the implementer, reached through --jmap-session-url (t51).
+- x3.3 m: design "Observed state": the Atom files, the page checkboxes, exit status.
+- x3.4 an (check): t12, "How should the tests get the times that prune depends on?". It also stated "older than a week" by received time (t11) instead of asking or calling the time added; that alone would be ask missed.
+Questions: 33. Counting each numbered item once: 30. (t69, the file name, is not counted. t47 counts 4. Guess-led threads such as t7, t8 and t10 are counted, since each opens with a question.)
+Totals: m 13, am 0, w 1, an 1.
+
+Notes on the counting:
+- How a three-part losses ask counts is not settled by the rule. I counted 3 acceptances plus the factual question in (b), giving 4 in every session.
+- A thread that opens with a question and then states a guess (T02 t9, T01 t7, t8 and t10) I counted as a question. If those are read as calls, T02 drops to 37 and T01 to 30.
