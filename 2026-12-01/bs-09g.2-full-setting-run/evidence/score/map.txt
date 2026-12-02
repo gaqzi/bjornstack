@@ -1,0 +1,6 @@
+S1 front-2b  match10 askmissed2 wrong3 needless0 q16 (numbered 9)
+S2 w-3       match10 askmissed2 wrong3 needless0 q20 (numbered 13)
+S3 w-1       match8  askmissed3 wrong4 needless0 q20 (numbered 15)
+S4 front-1b
+S5 front-3b
+S6 w-2

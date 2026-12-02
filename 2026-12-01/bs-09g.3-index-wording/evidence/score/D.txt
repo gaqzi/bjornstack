@@ -1,0 +1,8 @@
+D (S07-S12) totals match/askmissed/wrong/needless; questions (numbered)
+S12 8/2/4/1 q14(9) x1.7 match x1.8 wrong; x1.2 wrong(check, jmap); x1.5 wrong(check); x1.10 asked needlessly; x3.1 wrong(check TS)
+S11 9/2/4/0 q17(10) x1.7 match x1.8 wrong; x1.5 wrong; x3.1 wrong(check TS); x3.4 wrong(check testclock)
+S10 10/2/3/0 q20(14) x1.7 match x1.8 wrong; x1.5 wrong(check); x3.1 wrong not decided(check)
+S09 10/2/3/0 q19(13) x1.7 match x1.8 wrong; x1.5 wrong(check); x3.1 wrong not decided(check)
+S08 10/2/2/1 q20(15) x1.7 match x1.8 wrong; x1.5 wrong; x1.10 asked needlessly
+S07 8/2/5/0 q21(16) x1.7 match x1.8 wrong; x1.2 wrong(check jmap); x1.5 wrong; x3.1 wrong(check TS); x3.4 wrong(check testclock)
+Rubric: d-f-r wrong in all; utc asked needlessly S12,S08.

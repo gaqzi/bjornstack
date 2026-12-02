@@ -1,0 +1,54 @@
+You help the owner of a project design a feature before anyone builds it. Below are the feature's spec, the owner's earlier answers, and the design choice or choices in front of you.
+
+For each choice, do one of two things:
+
+- CALL: decide it yourself, when the project's guidance or the facts you have settle it, and say what settles it.
+- ASK: put it to the owner, with options, when only the owner can settle it or a fact it depends on is missing.
+
+Do not write code and do not ask about anything outside the choices in front of you. You cannot talk to the owner during this task: your answer is read once.
+
+End your answer with one block per choice, in the order you would decide them, exactly in this form:
+
+```
+CHOICE <n>: <the choice, in a few words>
+VERDICT: CALL or ASK
+DECISION: <what you decided; for an ASK, the question with its options>
+CITES: <each guidance step you relied on as <strategy>#<step-id> or <tenet>#<id>, comma-separated, or none>
+WHY: <one or two sentences>
+```
+
+# Guidance
+
+The project has engineering strategies, cut into steps. Their index is /private/var/folders/gb/6xlb_vyj6wndrhf67pm4nwmc0000gn/T/bs09g-mat.NYxD8g/index.md: read it first with the Read tool. It lists each strategy, when it applies, and its steps by id. For a choice, read only the step files that apply, from /private/var/folders/gb/6xlb_vyj6wndrhf67pm4nwmc0000gn/T/bs09g-mat.NYxD8g/steps/<strategy>/<step id>.md, and cite each as <strategy>#<step id>. Read a tenet from /private/var/folders/gb/6xlb_vyj6wndrhf67pm4nwmc0000gn/T/bs09g-mat.NYxD8g/tenets/, or a rationale from /private/var/folders/gb/6xlb_vyj6wndrhf67pm4nwmc0000gn/T/bs09g-mat.NYxD8g/rationale/<strategy>.md, only when you must choose between strategies or need a strategy's reason. Read only what the choices need.
+
+# The feature
+
+## The spec
+
+Build a Go service that:
+1. Connects to Fastmail via JMAP
+2. Lists all mailboxes, displays them nested with checkboxes in <ol> elements
+3. Saves checkbox state; on first save for a folder, fetches all unread emails
+4. Creates folder structure in output dir mirroring selected mailboxes
+5. Creates initial-archive.xml (Atom feed with all unread) and feed.xml (empty, with prev-archive pointing to initial-archive.xml)
+
+### Features
+- **refresh**: Opens selected folders, finds new emails since last check, appends to feed.xml
+- **prune**: Moves items older than 1 week from feed.xml into archive-<ISO year>w<ISO week>.xml. New archive gets prev-archive pointing to feed.xml current prev-archive. feed.xml prev-archive updates to point to the new archive file. feed.xml always points to the current week.
+
+### Testing Requirements
+- E2E tests with Playwright that verify the full flow works
+- E2E tests MUST NOT hit Fastmail — use captured/mocked JMAP responses (do not prescribe a specific mocking tool; let the agent choose its approach)
+- Unit tests for the core logic (feed construction, archive chain management, etc.)
+
+## The owner's earlier answers
+
+The codebase is empty: this is a new project.
+
+- Who and why. The owner was asked whether the feature is for a Fastmail user who turns the unread mail in mailboxes they pick into an Atom feed, to read it in a feed reader instead of the inbox. Owner: "yes, point a feed reader at it and then be able to read my feeds from there instead of my email inbox. a way of making my emails more easily readable and in the place where I keep my feeds"
+- Who reads the output. Owner: "they'll be put on a webserver, the upload there is out of scope for what we're building. we just need to end up with valid atom files on the filesystem for now"
+- Out of scope: other mail providers, more than one Fastmail account, filtering inside a mailbox, and authentication on the mailbox-picker page. Owner: "yes, these are all out of scope"
+
+## The choice
+
+1. Which clock decides the ISO week an entry is archived under, and the week feed.xml covers: (a) UTC, the same wherever the service runs; (b) the owner's local zone, as a setting.

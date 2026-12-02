@@ -1,0 +1,8 @@
+7057	index-w.md
+4408	whole/boundary-communication.md
+3597	whole/domain-first-packaging.md
+9260	whole/utc-computation.md
+17960	tenets/design-for-replay.md
+5561	tenets/compute-or-coordinate.md
+4050	whole/scrub-on-entry.md
+4236	whole/testing__black-box-integration.md

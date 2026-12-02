@@ -1,0 +1,238 @@
+# Earned Abstraction: rationale
+
+<!-- Rationale below — read when creating protocols, reviewing, or
+questioning the strategy. Not needed for routine application. -->
+
+## Rationale
+
+### The pattern vocabulary
+
+Steps 1, 2, 3, and 4 all reference a pattern vocabulary — a living
+taxonomy of the codebase's pattern families maintained in
+`.bjornstack/patterns.md`.
+This is the mechanism that makes EA's discovery step work reliably.
+Without it, discovery depends on naming luck: the implementer and
+the searcher independently choosing the same terms.
+
+The vocabulary is a glossary, not a directory listing. It contains
+terms, relationships, and descriptions of each family member — not
+file paths or case counts. Search finds the implementations; the
+vocabulary establishes what to search for. Paths go stale when code
+moves; terms stay relevant because they describe purpose, not
+location. Case counts go stale when code changes; search is the
+source of truth for how many implementations exist.
+
+The strategy works without a vocabulary — step 1 falls back to
+searching the code directly — but works significantly better with
+one. The vocabulary is what turns pattern discovery from naming luck
+into a reliable process.
+
+The vocabulary primarily serves infrastructure patterns — building
+blocks that recur across business domains. These are the patterns
+most likely to be independently reimplemented because they solve
+technical problems (resilience, serialization, validation) rather
+than domain problems. Domain-level patterns can emerge too, but
+domain structure is primarily handled by Domain-First Packaging.
+
+Register a pattern when you recognize it as a plausible building
+block, not every function you write. The failure mode of not
+registering is continued duplication — which step 2 says is the
+safe default.
+
+The vocabulary is a cache of discovery, not a source of truth — the
+code is the source of truth. If vocabulary entries don't match
+search results — families missing known patterns, members listed
+that no longer exist — update the vocabulary as part of the current
+task.
+
+### Families and species
+
+The vocabulary uses a taxonomic structure. A pattern family groups
+mechanically similar implementations the way a genus groups related
+species — shared mechanics, different purposes.
+
+Some pattern families are consumed by other patterns or by domain
+code. The vocabulary captures these composition relationships — how
+patterns relate and how they're expected to be used together — so
+that discovering one pattern leads to discovering the patterns it
+composes with. This topology prevents correct-in-isolation,
+incorrect-in-context usage.
+
+Each family entry has:
+
+- A **family description** — the abstract mechanical pattern shared
+  by all members. "Sends a notification to a recipient through a
+  specific channel."
+- **Species entries** — each concrete implementation, named for its
+  specific purpose, with a one-line description of what it does and
+  how it differs. The species name gives you the search term; the
+  description tells you what purpose it serves.
+- **Composition topology** (when applicable) — how domain or
+  application code is expected to use the infrastructure pattern.
+  Not the specific implementations, but the technique for plugging
+  in.
+- **Separation rationale** (when applicable) — why members of the
+  same family are intentionally not abstracted despite mechanical
+  similarity. This prevents future attempts to merge them without
+  context.
+
+Example:
+
+```
+## Notification Dispatching
+Send a notification to a recipient through a specific channel.
+
+Shared interface: a notification carries a recipient, a message,
+and a purpose — the caller sends without knowing the channel.
+
+- **Email dispatcher** — converts notification payload into MIME
+  format with attachments, delivers via SMTP or SES
+- **Webhook dispatcher** — converts notification payload into
+  signed JSON, delivers via HTTP with retry
+- **SMS dispatcher** — converts notification payload into
+  character-limited text, delivers via carrier API
+
+Abstraction earned at the business level: "send notification" is
+the shared interface. Each species converts the domain payload
+into channel-specific format and owns its delivery semantics.
+
+### Domain notifiers
+Each domain implements a notifier that maps its domain events
+into notification payloads and declares which dispatch channels
+to support. The notifier owns the business decision of which
+channels are appropriate for its domain — the dispatcher
+infrastructure handles delivery. Search for "notifier" within
+domain packages to find existing implementations.
+```
+
+The family name lives in the vocabulary. The species names live in
+the code. Code annotations use the species term so search connects
+the code to the vocabulary entry.
+
+### Vocabulary maintenance
+
+The vocabulary is maintained through the strategy's own steps:
+
+- **Step 1 consults it** — before implementing, check whether the
+  pattern family exists and review its species and composition
+  patterns.
+- **Step 2 registers new entries** — when keeping duplication, add
+  the pattern family or add a species to an existing family.
+- **Step 3 documents separation decisions** — when cases are
+  mechanically similar but functionally distinct, the vocabulary
+  records why and what distinct names they carry.
+- **Step 4 updates after extraction** — when a shared part is
+  extracted, the vocabulary reflects the new structure.
+
+Code review enforces vocabulary discipline: new implementations
+use established terms or explicitly extend the vocabulary with
+rationale for the new term. Reviewers check that annotations in
+code match vocabulary entries, that separation decisions are
+documented when applicable, and that composition patterns are
+followed or explicitly diverged from.
+
+### Naming as the decision made durable
+
+When step 3 concludes that mechanically similar cases shouldn't be
+abstracted, the most important action is giving them different
+names that reflect their distinct purposes. Without differentiated
+names, the decision is invisible — the next person sees
+identically-named things and asks "why aren't these consolidated?"
+They'll either waste effort rediscovering the answer or force an
+abstraction that was already evaluated and rejected.
+
+Different names make the decision self-documenting. No one tries to
+merge `RetryWithBackoff` and `CircuitBreaker` without analysis,
+because the names signal distinct purposes. This is where Earned
+Abstraction and Be Your Name reinforce each other: EA decides
+whether to abstract, BYN makes that decision visible through naming.
+
+### Configuration bloat and Compute or Coordinate
+
+Step 4's configuration bloat check connects to the Compute or
+Coordinate tenet. An abstraction with mode flags or
+caller-specific config subsets is usually mixing coordination and
+computation — the shared parts coordinate, the configured parts
+compute different things. Refactoring into named collaborators is
+decomposing into a coordinator (shared part) and computations (each
+collaborator). The coordinator doesn't know which collaborator it's
+running; the collaborator doesn't know about the coordinator's other
+callers. This separation makes both independently testable per the
+Unit Testing strategy.
+
+The smell isn't limited to booleans. A config struct with fifteen
+fields where each caller sets a different three is the same
+problem — the caller is telling the abstraction which behavior path
+to take, just with more ceremony. The test: if removing a config
+field would break only one caller, that field represents a use case
+that should be a named collaborator, not a configuration option.
+
+### The un-earning path
+
+An abstraction can be legitimately earned at extraction time but
+become too broad when a new variance point emerges. The new case
+needs something the shared part can't provide without distorting it
+for the existing callers.
+
+The trigger: accommodating the new case would require existing
+callers to change, or would add configuration that existing callers
+must explicitly opt out of. When this happens, the right response
+is copying the implementation out — making the divergent case
+independent. This isn't failure; it's the abstraction's boundary
+becoming clearer through use. The vocabulary documents why the case
+diverged, preventing future attempts to re-merge it. The remaining
+cases may still be well-served by the shared part.
+
+This is the temporal complement to step 3's "don't extract"
+decision. Step 3 says "don't merge things that look similar but
+aren't." Step 4's sub-bullet says "un-merge things that were
+similar but diverged."
+
+### Scope exclusions
+
+Two things that look like premature abstractions but aren't:
+
+**Dependencies you adopt.** Using a battle-tested library is a tool
+choice, not a speculative abstraction. EA governs abstractions you
+create — your own interfaces, helpers, and generic frameworks — not
+dependencies you adopt. The question for dependencies is whether
+they serve the tenets you live by, not whether you've seen three
+cases.
+
+**Testability seams.** An interface defined so a coordinator can be
+independently tested is earned by the testing need — there's a
+concrete consumer (the test) that requires it. This isn't
+speculation from a single case; it's a response to a real
+constraint.
+
+### Beyond code
+
+EA applies to manual processes and automation decisions. A runbook
+is a concrete process. Automation is its abstraction. The same rule
+of three applies: don't automate a procedure you've only run once.
+The first run reveals what the runbook missed, the second shows what
+varies, the third reveals the real pattern. Premature automation
+encodes assumptions from too few cases and breaks on real variation.
+
+### Cross-references
+
+- **Unit Testing**: Uses collaborator count as a complexity signal.
+  When a coordinator has many collaborators, some may be premature
+  abstractions that should still be duplicated code.
+- **Test Data Builders** (downstream): A concrete example of earned
+  abstraction — extract a builder only after 3+ tests need the same
+  setup pattern.
+- **Be Your Name**: Naming family members differently when not
+  abstracting is BYN applied at the point of EA's decision. Naming
+  shared parts and collaborators well when extracting is BYN applied
+  at the point of EA's action.
+- **Consistent Beats Correct**: Reinforces step 2 — keep duplication
+  and stay consistent with codebase patterns rather than introduce
+  an abstraction that might be wrong. Also drives vocabulary
+  consistency: same pattern, same terms.
+- **Highlight the Difference**: SKIP WHEN references HTD — local
+  helpers that extract repetition within a file serve HTD, not EA.
+- **Domain-First Packaging**: DFP's step 6 covers wrapping adopted
+  dependencies at the boundary. EA's scope exclusion notes that
+  adopted dependencies aren't premature abstractions — DFP ensures
+  they don't leak into domain interfaces regardless.
