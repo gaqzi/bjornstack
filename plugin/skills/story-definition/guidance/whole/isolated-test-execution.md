@@ -1,7 +1,7 @@
 # Isolated Test Execution
 TENET: No Shared Fate
 
-1. **step-1.** Scope each test's state under a unique identity. Create a fresh user,
+1. **unique-identity-per-test.** Scope each test's state under a unique identity. Create a fresh user,
    tenant, or document — whatever the system naturally partitions by — and
    run all test operations within that scope. When no natural scoping
    identity exists (global configuration, system-level settings), use a
@@ -12,7 +12,7 @@ TENET: No Shared Fate
    - When the natural scope isn't obvious: list the entities the test
      creates or modifies, identify which entity other operations are
      queried through, and scope under that entity.
-2. **step-2.** Use factories for test setup, not fixtures or shared state. Each test
+2. **factories-not-fixtures.** Use factories for test setup, not fixtures or shared state. Each test
    calls a factory that creates its scoped identity and any required
    state. Factories are invoked per-test — no package-level mutable
    variables, no suite-level setup, no test-file-level initialization
@@ -21,7 +21,7 @@ TENET: No Shared Fate
    state doesn't create coupling.)
    - Bad: a user created once in suite setup that several tests
      modify.
-3. **step-3.** Default factories to deterministic, production-realistic data. Given
+3. **realistic-deterministic-defaults.** Default factories to deterministic, production-realistic data. Given
    the same scoped identity, the factory should produce the same state
    every time — realistic field values, correct relationships,
    production-appropriate defaults. Not zero values, not random data,
@@ -33,7 +33,7 @@ TENET: No Shared Fate
    across tests.
    - Bad: every user gets `Name: "test"`; two properly scoped tests
      still collide on a unique email.
-4. **step-4.** Validate parallel safety. Tests must pass when run concurrently with
+4. **validate-parallel-safety.** Validate parallel safety. Tests must pass when run concurrently with
    arbitrary other tests, on a database containing arbitrary other test
    data. If a test fails only when run alone (requires a clean database)
    or only when run with specific other tests (data collision), the

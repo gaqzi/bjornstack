@@ -9,7 +9,7 @@ When things are similar, structure them so the differences are instantly visible
   except for the database host and the log level.
 
 VIOLATIONS:
-- Buried variations in repeated boilerplate — similar code blocks
+- **buried-variations.** Buried variations in repeated boilerplate — similar code blocks
   repeat shared structure so that the meaningful differences are
   invisible without line-by-line comparison.
   Examples:

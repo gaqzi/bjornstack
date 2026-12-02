@@ -9,13 +9,13 @@ Units that should be independently testable, deployable, or changeable must not 
   the schema of a table the other reads.
 
 VIOLATIONS:
-- Shared mutable state between tests — tests that pass individually
+- **shared-state-between-tests.** Shared mutable state between tests — tests that pass individually
   but fail when run in parallel because they both read and write the
   same data.
   Examples:
   - Two tests that share a database row — one's write changes the
     other's expected read, producing non-deterministic failures.
-- Shared mutable state between services — services coupled through
+- **shared-state-between-services.** Shared mutable state between services — services coupled through
   a shared data store where one team's changes silently break
   another's.
   Examples:

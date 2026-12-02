@@ -1,11 +1,11 @@
 # Unit Testing
 TENET: Compute or Coordinate
 
-1. Classify the code under test: does it call other objects and pass data
+1. **classify-code-under-test.** Classify the code under test: does it call other objects and pass data
    between them? If classification is unclear, the code is likely mixing
    concerns — refactor until it classifies cleanly.
 2. Computation (no collaborators):
-   1. Test with real inputs and outputs — no mocks, no test doubles,
+   1. **real-inputs-no-doubles.** Test with real inputs and outputs — no mocks, no test doubles,
       even for other pure functions it calls. The function's
       signature and types define the test surface.
       Every test spells that signature out, so check its values are
@@ -14,11 +14,11 @@ TENET: Compute or Coordinate
       number prompts the question; it is not a limit. Pass what the
       function works on: nothing much bigger than it uses, and nothing
       invented for this one call.
-   2. Cover the meaningful input space: valid cases, boundary conditions,
+   2. **cover-input-space.** Cover the meaningful input space: valid cases, boundary conditions,
       and error cases. Each test verifies a return value or side effect
       directly.
 3. Coordination (calls collaborators):
-   1. List the direct collaborators — the objects the coordinator calls
+   1. **list-direct-collaborators.** List the direct collaborators — the objects the coordinator calls
       directly, including what starts its work, such as a timer or a
       queue it waits on. Ignore their transitive dependencies. If a
       coordinator has more than four, look for domain concepts hiding
@@ -48,10 +48,10 @@ TENET: Compute or Coordinate
       request, does not change which kind it is. Values one
       collaborator returns and the coordinator passes to another are
       its work, not its signature.
-   3. Replace every direct collaborator with a test double. All of them,
+   3. **double-every-collaborator.** Replace every direct collaborator with a test double. All of them,
       never a subset. Where a double lives, and when to reuse one,
       follows Test Data Builders step 2.
-   4. Write N+1 tests: one error-path test per collaborator that can
+   4. **n-plus-one-tests.** Write N+1 tests: one error-path test per collaborator that can
       fail, plus one happy-path test where all collaborators succeed.
       Each error-path test verifies that this coordinator's own error
       interface is consistent — callers should not need to know which
@@ -59,7 +59,7 @@ TENET: Compute or Coordinate
       errors appropriately for their context (HTTP status codes,
       user-safe messages), either directly or via a formatting
       collaborator.
-   5. If the test count significantly exceeds N+1, or the coordinator
+   5. **excess-tests-signal-mixing.** If the test count significantly exceeds N+1, or the coordinator
       contains conditionals beyond error checks or a transform that
       needs test cases of its own, it's likely mixing computation into
       coordination — extract the logic.

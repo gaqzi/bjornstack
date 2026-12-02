@@ -1,7 +1,7 @@
 # Time in Tests
 TENET: Compute or Coordinate
 
-1. Name what the test must show about time, then pick how the test
+1. **how-tests-get-times.** Name what the test must show about time, then pick how the test
    gets its times. Take the first that fits:
    1. The test shows a decision that depends on the time, such as
       whether a trial has ended or which billing period a charge falls
@@ -17,7 +17,7 @@ TENET: Compute or Coordinate
       insurance policy across its whole term, a retry schedule, or a
       session expiring while it is open. Control the clock: the test
       sets it and moves it forward.
-2. Read the clock in coordination only. The code reads the current
+2. **clock-in-coordination-only.** Read the clock in coordination only. The code reads the current
    time once per piece of work, such as per request, per message or
    per pass of a loop, and passes that instant to every computation
    that needs it, so every decision can be tested as step 1.1 says.
@@ -27,7 +27,7 @@ TENET: Compute or Coordinate
      and hands the instant to pricing and to the audit record.
    - Bad: a computation reads the clock itself, so its tests need a
      controlled clock to see one boundary.
-3. Keep fixed times far from every boundary the outcome depends on,
+3. **fixed-times-far-from-boundaries.** Keep fixed times far from every boundary the outcome depends on,
    and assert on what the age decides, not on values worked out from
    today. When two boundaries sit too close together for a safe
    margin, test that decision under step 1.1 and keep the end-to-end
@@ -37,7 +37,7 @@ TENET: Compute or Coordinate
      token that expires decades from now checked to be accepted.
    - Bad: a charge made two days ago checked to be in this month's
      statement, which fails on the first and second of each month.
-4. When step 1 sends a test to a controlled clock, the clock enters
+4. **controlled-clock-as-collaborator.** When step 1 sends a test to a controlled clock, the clock enters
    the code as any collaborator does: passed in where the coordination
    is built. A black-box test of time passing builds the program in
    the test, or starts it, with a clock the test controls. A date the

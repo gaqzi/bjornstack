@@ -1,7 +1,7 @@
 # Outside-In Development Loop
 TENET: Many More Much Smaller Steps
 
-1. **step-1.** Write the happy path integration test. Before any implementation
+1. **happy-path-integration-test.** Write the happy path integration test. Before any implementation
    exists, write a black box integration test that exercises the
    feature's success path through its public interface. This test
    fails — the feature doesn't exist yet. The failing test defines
@@ -9,24 +9,24 @@ TENET: Many More Much Smaller Steps
    - Good: the test enters where a user would, through the feature's
      entry point; such as an HTTP request to the handler, or a message
      published to the consumer's queue.
-2. **step-2.** Write coordinator tests. The integration test implies a top-level
+2. **coordinator-tests.** Write coordinator tests. The integration test implies a top-level
    coordinator. Write unit tests for it first, mocking every
    collaborator. Each mocked collaborator is a contract: "I need
    something that does this." Interfaces emerge from the coordinator's
    needs, not from speculation about what computation will be required.
-3. **step-3.** Implement the computation that collaborators demand. Write unit tests
+3. **computation-collaborators-demand.** Implement the computation that collaborators demand. Write unit tests
    for each computation node, then implement it. Computation only
    exists because a coordinator wants to collaborate with it. Errors
    propagate mechanically — every error is returned, never ignored, but
    no effort goes into user-facing messages or graceful degradation.
    - Bad: a node that catches a collaborator's error and
      turns it into a friendly message during the happy path.
-4. **step-4.** Run all tests after each unit is complete, including the outer
+4. **run-all-after-each-unit.** Run all tests after each unit is complete, including the outer
    integration test. The integration test may still fail, but the
    failure message changes as more pieces connect. A changing failure
    message is progress signal. When the integration test goes green,
    the happy path is done.
-5. **step-5.** Design the unhappy path. Review the feature for failure scenarios
+5. **design-unhappy-path.** Design the unhappy path. Review the feature for failure scenarios
    that need intentional handling — user-facing error messages, graceful
    degradation, designed error responses. If the mechanical propagation
    from the happy path is acceptable, the feature is done. If a failure

@@ -1,7 +1,7 @@
 # Earned Abstraction
 TENET: Earned Abstraction
 
-1. **step-1.** Before implementing, search for existing solutions to the same
+1. **search-before-implementing.** Before implementing, search for existing solutions to the same
    problem.
    - Describe the abstract pattern your solution follows — what it
      does, not how.
@@ -15,7 +15,7 @@ TENET: Earned Abstraction
      With one case, you can't distinguish pattern from accident.
      With two, you might overfit to what they share.
    - Bad: counting five call sites of one helper as five cases.
-2. **step-2.** With fewer than three cases, keep the duplication.
+2. **keep-duplication-under-three.** With fewer than three cases, keep the duplication.
    - Name the implementation for the business problem it solves —
      that happens regardless of case count.
    - When the pattern is a plausible building block — something
@@ -24,7 +24,7 @@ TENET: Earned Abstraction
      so the vocabulary's terms appear in searchable code. This is the
      signal that lets future implementations discover they're
      case #3. If the file doesn't exist yet, create it.
-3. **step-3.** At three or more cases, evaluate whether they share a genuine
+3. **evaluate-at-three.** At three or more cases, evaluate whether they share a genuine
    shared part. Identify what's stable across all cases and what
    varies. The stable part is the candidate abstraction; the varying
    parts are its extension points, not its parameters. If the
@@ -41,7 +41,7 @@ TENET: Earned Abstraction
      despite the mechanical similarity. Re-evaluate when new cases
      join the family — a new case may reveal a shared part that
      wasn't visible before.
-4. **step-4.** Extract: the shared part becomes shared code; each varying
+4. **extract-shared-part.** Extract: the shared part becomes shared code; each varying
    behavior becomes a named collaborator — any unit of code the
    shared part delegates to, selected through composition rather
    than configuration.

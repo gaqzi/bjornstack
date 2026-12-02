@@ -1,14 +1,14 @@
 # Test Layer Selection
 TENET: Don't Fly Blind
 
-1. Start from the walking skeleton. The first test for a new feature or
+1. **start-from-walking-skeleton.** Start from the walking skeleton. The first test for a new feature or
    boundary proves the path works end-to-end — a request enters through
    its public interface, passes through coordination, and produces a
    result. This is a black box integration test.
    - Good: the test enters through the public interface and reaches a
      result through the real wiring; such as an HTTP request to an API,
      or a command run against a CLI.
-2. Push tests down to the cheapest layer that catches the failure. Unit
+2. **push-tests-down.** Push tests down to the cheapest layer that catches the failure. Unit
    tests are fast and precise — if a bug can be caught by testing a
    function in isolation, don't test it through an integration test.
    Integration tests are slow and broad — reserve them for behavior that
@@ -19,7 +19,7 @@ TENET: Don't Fly Blind
      collaborator.
    - Bad: an integration test for every input variation of a pure
      calculation.
-3. Select the layer by what you're verifying. Unit tests and black box
+3. **layer-by-what-you-verify.** Select the layer by what you're verifying. Unit tests and black box
    integration tests apply to nearly every project. Contract and
    end-to-end tests are adopted per-project based on need; decide at
    setup which ones the project adopts, and record that choice in
@@ -37,13 +37,13 @@ TENET: Don't Fly Blind
      stubbed — the system talks to real services, real databases, real
      third-party APIs. Runs against production or a non-prod environment
      that mirrors production's dependency graph.
-4. Budget each layer differently. Black box integration tests: one happy
+4. **budget-each-layer.** Budget each layer differently. Black box integration tests: one happy
    path and one unhappy path per boundary — they're slow, so each must
    earn its place. Contract tests: cover what we actually use and depend
    on. End-to-end tests: major flows and areas with the most risk. The
    balance requires judgment — when unclear, ask what failure would be
    most expensive to miss, and test that path.
-5. When a bug escapes to a higher layer, add a test at the lowest layer
+5. **escaped-bug-lowest-layer.** When a bug escapes to a higher layer, add a test at the lowest layer
    that would have caught it. A production bug that a unit test could
    catch becomes a unit test, not another integration test. If no lower
    layer could catch it, the bug is genuinely about integration — add

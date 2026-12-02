@@ -1,12 +1,12 @@
 # Parameterized Test Structure
 TENET: Highlight the Difference
 
-1. **step-1.** Prefer individual tests for 1-2 cases. When 3+ cases exercise the
+1. **individual-tests-for-few.** Prefer individual tests for 1-2 cases. When 3+ cases exercise the
    same operation with different inputs, parameterize.
    - The test: could a single test body handle every case without
      conditionals? If cases need fundamentally different setup or
      execution, they're separate tests, not one table.
-2. **step-2.** Define every field in every case — inputs, expected values, and a
+2. **define-every-field.** Define every field in every case — inputs, expected values, and a
    case name that describes the situation and expected outcome. No
    implicit defaults, no omitted fields. The cases form a scannable
    grid where differences between cases jump out.
@@ -15,7 +15,7 @@ TENET: Highlight the Difference
      returns authentication error" not "test3" or "error case."
    - Bad: a case that leaves out `expectedError` because it is empty;
      it looks like a case that set it empty on purpose.
-3. **step-3.** When assertion logic varies between cases, encode the difference
+3. **encode-assertion-difference.** When assertion logic varies between cases, encode the difference
    as an assertion function — each case carries its own assertion
    and the test body calls it uniformly.
    - When it's unclear whether assertion differences warrant a
@@ -29,7 +29,7 @@ TENET: Highlight the Difference
    - Success and error cases can share a table when they share the
      same input structure. The assertion function is what varies,
      not the shape of the case.
-4. **step-4.** Write a single test body that executes identically for every case.
+4. **one-test-body.** Write a single test body that executes identically for every case.
    No conditionals. The body is a template; the cases are the data.
 
 OUTCOMES:

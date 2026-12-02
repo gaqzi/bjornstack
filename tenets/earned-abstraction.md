@@ -14,11 +14,11 @@ Abstractions must be earned through repetition, not speculated from a single cas
   export format.
 
 VIOLATIONS:
-- Mode flags revealing a premature abstraction — an abstraction takes
+- **mode-flags.** Mode flags revealing a premature abstraction — an abstraction takes
   a boolean or mode parameter to handle a second use case, revealing
   it was built from one case and extended rather than extracted from
   understanding.
-- Extracting a shared helper from two mechanically similar cases that
+- **helper-from-two-cases.** Extracting a shared helper from two mechanically similar cases that
   solve different domain problems — the similarity is coincidental,
   and when the domains diverge, the helper becomes a coupling point
   that resists change in both directions.

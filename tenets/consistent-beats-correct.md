@@ -15,7 +15,7 @@ Follow established patterns even when a locally better approach exists — the a
   in twenty others.
 
 VIOLATIONS:
-- Inconsistency that forces investigation — using a structurally
+- **inconsistency-forces-investigation.** Inconsistency that forces investigation — using a structurally
   different approach for equivalent cases, forcing the reader to
   determine whether the difference is meaningful or accidental.
   Examples:

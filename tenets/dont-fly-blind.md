@@ -10,12 +10,12 @@ that will show when it's not working.
   monitoring next sprint".
 
 VIOLATIONS:
-- Shipping a change with no failure signals
+- **no-failure-signals.** Shipping a change with no failure signals
   Examples:
   - A payment processing change ships with no dashboard showing
     success rates — the team discovers it's broken when customers
     complain three hours later.
-- Vanity metrics that measure activity instead of health — signals
+- **vanity-metrics.** Vanity metrics that measure activity instead of health — signals
   exist but track the wrong thing, so the dashboard looks green while
   the system degrades.
   Examples:

@@ -12,7 +12,7 @@ Code declares its behavior through names so that understanding comes from readin
   audit logs.
 
 VIOLATIONS:
-- Overloaded names hiding multiple responsibilities — a name that
+- **overloaded-names.** Overloaded names hiding multiple responsibilities — a name that
   covers several unrelated operations, discoverable only by reading
   the implementation.
   Examples:
@@ -20,13 +20,13 @@ VIOLATIONS:
     writes to a database.
   - A package named `common` or `helpers` that accumulates unrelated
     functions grouped only by not fitting elsewhere.
-- Vague test names that don't specify behavior — a test name that
+- **vague-test-names.** Vague test names that don't specify behavior — a test name that
   describes implementation structure rather than the scenario and
   expected outcome.
   Examples:
   - "TestService_HappyPath" — doesn't say what scenario is being
     tested or what outcome is expected.
-- A short name read far from where it is defined — the reader has to
+- **short-name-far-from-definition.** A short name read far from where it is defined — the reader has to
   go and find what it means before the line makes sense.
   Examples:
   - A two-letter field defined in one file and used across a module:

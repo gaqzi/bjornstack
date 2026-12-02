@@ -25,7 +25,7 @@ TENET: Consistent Beats Correct
      converted to UTC when it is needed.
    - Bad: the server's own zone decides the date because that is where
      it runs.
-2. Convert every instant to UTC where it enters your code: parsed
+2. **convert-to-utc-on-entry.** Convert every instant to UTC where it enters your code: parsed
    input, values read back from storage, and the clock. Asking the
    clock for the time is reading an input. Values that step 1 keeps
    as local time plus a zone name stay as they are. An input can
@@ -55,7 +55,7 @@ TENET: Consistent Beats Correct
      the sender's clock.
    - Bad: timestamps are converted to UTC when written to storage, but
      the current time is passed on in the machine's zone.
-3. Inside each computation, convert every value into the
+3. **compute-in-its-zone.** Inside each computation, convert every value into the
    computation's zone before turning it into a date or a time of day:
    UTC, the zone step 1 made an input, for a value kept local the
    zone stored with it, or for a rule step 2 names, the offset kept
@@ -67,7 +67,7 @@ TENET: Consistent Beats Correct
      now?" converting the current time into the zone it was passed.
    - Bad: the week-grouping function trusts its callers to have
      converted, so the one caller that forgets mixes two zones.
-4. Show local time only to people, converted as the last step before
+4. **local-time-only-for-people.** Show local time only to people, converted as the last step before
    output, into the viewer's zone passed in, or into the offset step 2
    kept for a time shown on its source's clock. Output that programs
    read is UTC with the offset written out, the instant written in
@@ -80,7 +80,7 @@ TENET: Consistent Beats Correct
      `Pacific/Auckland`.
    - Bad: a local time is written to a file without its zone and later
      parsed back to compute with.
-5. Test every computation that turns a time into a date or a time of
+5. **test-east-and-west.** Test every computation that turns a time into a date or a time of
    day with values from a zone east of the computation's zone and one
    west of it, each at a moment that falls on different dates in the
    two zones.
@@ -93,7 +93,7 @@ TENET: Consistent Beats Correct
      `2027-01-01T00:30:00+03:00`, still the old year there.
    - Bad: every test builds its times in UTC, so a computation that
      relies on the values' own zone passes.
-6. Run the tests of every code path that reads the clock and turns
+6. **run-tests-in-other-zones.** Run the tests of every code path that reads the clock and turns
    the result into a date or a time of day with the machine's zone
    set east of UTC and again west of it.
    - Good: the real clock is read under a machine zone on each side of

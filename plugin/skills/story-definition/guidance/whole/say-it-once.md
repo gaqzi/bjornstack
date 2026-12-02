@@ -1,7 +1,7 @@
 # Say It Once
 TENET: Be Your Name
 
-1. **step-1.** Leave alone what a public name's documentation tells its callers —
+1. **leave-documented-names.** Leave alone what a public name's documentation tells its callers —
    what it does, takes, returns, and how it fails — even when it repeats
    the name. Callers read it instead of the code. A precondition the
    caller must meet is a rule, and a sentence about internals the caller
@@ -19,7 +19,7 @@ TENET: Be Your Name
      the feature must do and why: continue at step 2.
    - Anything else is about this implementation — why this structure, this
      value, this order: continue at step 3.
-2. **step-2.** Feature reasoning: keep it once, in the feature's design document, and
+2. **feature-reasoning-in-design-doc.** Feature reasoning: keep it once, in the feature's design document, and
    keep the document to that. Code that exists because of a requirement
    states it in a sentence where it matters; point to the document only
    when a reader needs more than that sentence.
@@ -31,9 +31,9 @@ TENET: Be Your Name
      64 slots.
 3. **step-3.** Implementation reasoning: keep it in the code, where the reader is when
    they need it.
-   1. Delete what the code already says. If the code can't be read without
+   1. **delete-what-code-says.** Delete what the code already says. If the code can't be read without
       it, rename until the name says it.
-   2. Say the rest in a sentence at the point of use: why this value, why
+   2. **why-in-one-sentence.** Say the rest in a sentence at the point of use: why this value, why
       this line is written the non-obvious way, which obvious alternative
       was rejected and why that still holds.
       - Good: the why, in one sentence where the reader needs it; such
@@ -41,7 +41,7 @@ TENET: Be Your Name
         regrowing every few keystrokes" on a constant, or a sentence
         naming the rejected rope and why it still loses for edits in
         one place.
-   3. When it takes more than a sentence, several places share it, or it
+   3. **longer-why-in-nearest-overview.** When it takes more than a sentence, several places share it, or it
       is about the whole unit (why this data structure), write it once in
       the nearest overview that covers all of them — the function, then
       the type, then the file, then the module. A picture of how the parts
@@ -50,12 +50,12 @@ TENET: Be Your Name
       scope uses them. An overview of internals goes where people changing
       the code read it, not in the documentation callers read.
 4. **step-4.** A rule the code relies on:
-   1. Make the code enforce it if you can — a type that can't hold a bad
+   1. **enforce-rule-in-code.** Make the code enforce it if you can — a type that can't hold a bad
       value, built where the data enters; a check that fails loudly;
       taking the lock inside instead of asking the caller to. Then delete
       the comment. This changes behaviour: make it its own change, with a
       test that the check fires.
-   2. When this code can't enforce it, write it where the person who must
+   2. **write-rule-where-keeper-reads.** When this code can't enforce it, write it where the person who must
       keep it will read it — the caller's documentation for a rule callers
       follow, the code itself for one it relies on internally — saying what
       must hold and what breaks if it doesn't. When the rule spans

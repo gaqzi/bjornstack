@@ -1,7 +1,7 @@
 # Compliance Test Suites
 TENET: No Shared Fate
 
-1. **step-1.** Check the trigger: a boundary interface has two or more
+1. **two-implementations-one-contract.** Check the trigger: a boundary interface has two or more
    implementations that must honor the same behavioral contract.
    - Multiple production implementations are the strongest case —
      Redis vs. SQS vs. RabbitMQ as message queues, Postgres vs.
@@ -14,7 +14,7 @@ TENET: No Shared Fate
    - One implementation, no stateful test double → test directly per
      Unit Testing strategy.
    - Two or more → continue at step 2.
-2. **step-2.** Write a shared test function alongside the interface definition,
+2. **shared-test-function.** Write a shared test function alongside the interface definition,
    parameterized by a factory. The factory creates a ready-to-use
    implementation with isolated state per call. The test function
    exercises the interface's behavioral contract — what the interface
@@ -22,7 +22,7 @@ TENET: No Shared Fate
    - Good: no call sees or changes state any other call writes; such
      as a fresh in-memory instance per call, or a shared database
      scoped to a namespace unique to that call.
-3. **step-3.** Structure scenarios around the interface's operations. For each
+3. **scenarios-per-operation.** Structure scenarios around the interface's operations. For each
    operation the interface declares:
    - One success path exercising the core behavior.
    - Each error condition the interface contract specifies (not-found,
@@ -43,7 +43,7 @@ TENET: No Shared Fate
    construction, it doesn't own it. When a scenario needs one specific
    edge case, use the builder's named variant for it, so the same
    value is also in the collection every other suite iterates.
-4. **step-4.** Iterate over the edge cases declared for every type this interface
+4. **declared-edge-cases.** Iterate over the edge cases declared for every type this interface
    takes or returns (per Test Data Builders step 6), not only the
    realistic defaults. Run each case through the operations that take
    it and, where the interface accepts it, read it back. Decide what
@@ -71,10 +71,10 @@ TENET: No Shared Fate
      - Bad: a millisecond timestamp, which no builder declares yet,
        written inline in one suite's scenario; no other suite whose
        interface takes that type ever sees it.
-5. **step-5.** Each implementation provides its own factory and invokes the shared
+5. **factory-per-implementation.** Each implementation provides its own factory and invokes the shared
    test function. The factory handles infrastructure setup, data
    scoping (per Isolated Test Execution), and cleanup.
-6. **step-6.** Test implementation-specific behavior separately. Behavior beyond
+6. **specific-behavior-apart.** Test implementation-specific behavior separately. Behavior beyond
    the interface contract — performance characteristics, storage-
    specific behavior, migration compatibility — lives in the
    implementation's own test file, not the compliance suite. If a

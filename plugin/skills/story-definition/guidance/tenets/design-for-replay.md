@@ -39,13 +39,13 @@ VIOLATIONS:
   - An in-process event bus hands the event to its listeners before
     writing it; the process stops between the two and the email has gone
     out while the event is lost.
-- State as the only record — a row is updated or deleted with no stored
+- **state-as-only-record.** State as the only record — a row is updated or deleted with no stored
   event behind the change, so the row's new value is the only trace and
   a step with a bug cannot be found or corrected by running it again.
   Examples:
   - An order's status field rewritten by each step of fulfilment, with
     nothing that says when or why it changed.
-- Recording the request instead of the fact — "create user" stored
+- **fact-not-request-recorded.** Recording the request instead of the fact — "create user" stored
   rather than "user created", so a replay checks the request again
   against today's rules and may refuse what was accepted at the time.
 - **events-unedited-tombstone-removal.** A stored event edited, or removed other than through a tombstone — an
@@ -56,7 +56,7 @@ VIOLATIONS:
   event after one failure and the email is never sent, or it runs again
   whenever state is rebuilt, so replaying a week of events to fix the
   users table also resends a week of welcome emails.
-- Current state written by the code that stores the event — the
+- **state-only-from-projectors.** Current state written by the code that stores the event — the
   sign-up handler inserts the user row in the same transaction as
   "user created", so a rebuild runs different code from the live path.
 

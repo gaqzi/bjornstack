@@ -1,7 +1,7 @@
 # Black Box Integration Testing
 TENET: Don't Fly Blind
 
-1. Enter through the public interface. Identify how consumers interact with
+1. **enter-through-public-interface.** Enter through the public interface. Identify how consumers interact with
    the system — HTTP endpoints, browser interactions, CLI commands. The test
    sends a request through that interface and asserts on what comes back. No
    calling internal functions or importing internal packages.
@@ -10,7 +10,7 @@ TENET: Don't Fly Blind
      and its output read.
    - Bad: seeding an order through the repository package before
      calling the endpoint.
-2. Run real internal components, stub everything outside the service
+2. **real-inside-stub-outside.** Run real internal components, stub everything outside the service
    boundary. The service's database, cache, sidecar workers, and
    background processors run for real. Other services, third-party APIs,
    and managed infrastructure are stubbed or replaced with local
@@ -21,7 +21,7 @@ TENET: Don't Fly Blind
      replaced by a local equivalent like localstack.
    - Bad: the suite needs another service running because the same
      team owns it, though it deploys separately.
-3. Scope each test's data for parallel execution. Each test creates its
+3. **scope-data-per-test.** Scope each test's data for parallel execution. Each test creates its
    own isolated slice and operates entirely within it. Tests must not
    assume an empty database or depend on data from other tests. The
    Isolated Test Execution strategy provides the full technique.
@@ -29,14 +29,14 @@ TENET: Don't Fly Blind
      the system already partitions by.
    - When no natural scoping identity exists (global configuration,
      system-level settings), use a unique namespace or key prefix per test.
-4. Organize tests by feature, not by implementation. Each test file or
+4. **organize-by-feature.** Organize tests by feature, not by implementation. Each test file or
    group maps to a user-visible capability ("checkout," "user
    registration"), not to an internal module.
    - When grouping is unclear: list the endpoints or commands involved,
      look for shared nouns (the resource or concept they operate on), and
      name the group after that concept.
    - Present the grouping for review if the concept isn't obvious.
-5. Budget one happy path and one unhappy path per feature boundary. The
+5. **one-happy-one-unhappy.** Budget one happy path and one unhappy path per feature boundary. The
    happy path proves the full stack works for the core scenario. The
    unhappy path proves the system handles the most important failure mode
    a consumer would hit.

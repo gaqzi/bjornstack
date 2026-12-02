@@ -1,7 +1,7 @@
 # Whole-Object Assertion
 TENET: Fail Early and Loud
 
-1. **step-1.** Assert against the complete expected object, not selected fields.
+1. **assert-complete-object.** Assert against the complete expected object, not selected fields.
    When an operation returns or modifies a structure, compare the full
    result to a fully-specified expected value — every unchecked field
    is a silent failure waiting to happen.
@@ -11,7 +11,7 @@ TENET: Fail Early and Loud
      verified, and substituted (step 2).
    - Bad: asserting only the status and total of an order that has ten
      fields.
-2. **step-2.** Make every field in the result deterministic so whole-object
+2. **deterministic-fields.** Make every field in the result deterministic so whole-object
    comparison is possible. Prefer approaches higher in this hierarchy:
    - **Inject a controlled source**: replace the non-deterministic
      source (clock, UUID generator) with one the test controls. The
@@ -37,7 +37,7 @@ TENET: Fail Early and Loud
    - The test should make the chosen approach explicit. A helper that
      captures, validates, and substitutes in one step prevents the
      "forgot to check it actually changed" failure mode.
-3. **step-3.** Construct the expected value with the same builder that created the
+3. **expected-from-same-builder.** Construct the expected value with the same builder that created the
    test input (Test Data Builders step 7). Apply only the overrides
    that represent the operation's intended effect — unchanged fields
    carry the builder's defaults.

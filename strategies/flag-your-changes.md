@@ -1,7 +1,7 @@
 # Flag Your Changes
 TENET: Many More Much Smaller Steps
 
-1. Decide during design what — if anything — needs a flag.
+1. **decide-what-needs-flag.** Decide during design what — if anything — needs a flag.
    - Prefer designs that grow the system over designs that flag it.
      A new endpoint, a new API version (whether /v2 or content-type
      negotiation), a new capability — these are inherently opt-in.
@@ -26,7 +26,7 @@ TENET: Many More Much Smaller Steps
      avoid nesting flags within flags.
    - When unsure: state what the change affects and whether existing
      users would notice, then recommend.
-2. Name and classify the flag before creating it.
+2. **name-and-classify-flag.** Name and classify the flag before creating it.
    - The name describes what `true` activates — readable by an operator
      during an incident without additional context.
      - Good: `true` means the named action is happening; such as
@@ -48,16 +48,16 @@ TENET: Many More Much Smaller Steps
      only in the flag system.
    - Targeting flag: long-lived. Different behavior for different deploy
      targets or customer segments. Treat as first-class configuration.
-3. Wire the code behind the flag, defaulting to OFF. The new path is
+3. **wire-behind-flag-off.** Wire the code behind the flag, defaulting to OFF. The new path is
    deployed but inert — integrated on main, buildable by the team,
    but no behavior changes until explicitly enabled. Both flag states
    need coverage: the same test exercised with the flag on and off,
    with assertions appropriate to each state — the OFF path proves
    prod safety, the ON path proves the new behavior is correct.
-4. Activate progressively — start with the narrowest useful scope
+4. **activate-progressively.** Activate progressively — start with the narrowest useful scope
    (specific users, single environment, canary percentage), widen as
    signals confirm the new path is healthy.
-5. For rollout flags: remove the flag and its dead code path once fully
+5. **remove-rollout-flags.** For rollout flags: remove the flag and its dead code path once fully
    rolled out. The removal is its own changeset — ideally mechanical,
    driven by tooling that strips the OFF path from production code
    and tests.

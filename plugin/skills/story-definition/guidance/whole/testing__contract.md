@@ -1,7 +1,7 @@
 # Contract Testing
 TENET: No Shared Fate
 
-1. **step-1.** Classify the direction: are you consuming an external party's service,
+1. **classify-direction.** Classify the direction: are you consuming an external party's service,
    or providing a service that others consume? Both directions can apply
    to the same boundary.
    - Consuming: continue at step 2.
@@ -9,26 +9,26 @@ TENET: No Shared Fate
    - Bad: one suite that mixes your assumptions about a service you
      consume with another service's assumptions about you.
 2. **step-2.** Consumer-side (we depend on them):
-   1. Identify what you actually use — the specific endpoints, fields,
+   1. **identify-what-you-use.** Identify what you actually use — the specific endpoints, fields,
       and behaviors your code relies on. Not the full API surface.
       - Good: the expectations start from your code's actual calls, not
         from their docs; such as the two fields your handler reads from
         a response, or an error status your code retries on.
       - Bad: a test for every endpoint in the provider's documentation,
         including ones your code never calls.
-   2. Encode those expectations as tests that run against a stub of the
+   2. **tests-against-stub.** Encode those expectations as tests that run against a stub of the
       external service. These tests verify your assumptions, not their
       implementation.
-   3. When the external party publishes a contract artifact (schema,
+   3. **validate-against-artifact.** When the external party publishes a contract artifact (schema,
       spec), validate your expectations against it. When they don't,
       your consumer tests serve as the living spec — drift surfaces
       when integration or production signals show a mismatch.
 3. **step-3.** Provider-side (they depend on us):
-   1. Collect contracts from consumers — the expectations they've
+   1. **collect-consumer-contracts.** Collect contracts from consumers — the expectations they've
       encoded about your service's behavior.
-   2. Run those contracts against your actual implementation as part
+   2. **run-contracts-against-implementation.** Run those contracts against your actual implementation as part
       of your test suite.
-   3. A failing consumer contract blocks the change — you're about
+   3. **failing-contract-blocks-change.** A failing consumer contract blocks the change — you're about
       to break a consumer.
 
 OUTCOMES:

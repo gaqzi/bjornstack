@@ -14,9 +14,9 @@ When following a tenet costs more than violating it, break the tenet deliberatel
   reason given.
 
 VIOLATIONS:
-- Undocumented deviation — breaking a tenet without documenting
+- **undocumented-deviation.** Undocumented deviation — breaking a tenet without documenting
   the tradeoff because "it was faster" or "it's just this once."
-- Self-approved deviation — documenting the tradeoff but skipping
+- **self-approved-deviation.** Self-approved deviation — documenting the tradeoff but skipping
   peer review, so the exception was never stress-tested by someone
   who could push back.
 

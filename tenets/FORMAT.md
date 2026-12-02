@@ -25,15 +25,29 @@ a short numbered list of its parts (at most five items).]
 - Bad: [Optional. A case on the wrong side of the boundary.]
 
 VIOLATIONS:
-- [Failure mode — concrete, recognizable, language-agnostic.]
+- **[violation-id].** [Failure mode — concrete, recognizable,
+  language-agnostic.]
   Examples:
   - [A specific instance that makes this failure mode recognizable.]
   - [Another instance — illustrative, not exhaustive.]
-- [Additional failure modes as needed — especially subtle ones agents are
-  likely to produce without realizing it.]
+- **[violation-id].** [Additional failure modes as needed — especially
+  subtle ones agents are likely to produce without realizing it.]
 
 WHY: [One sentence: the mechanism, what goes wrong without it.]
 ```
+
+### Violation ids
+
+Every VIOLATIONS bullet carries an id in bold right after its dash,
+such as `- **act-only-after-stored.** Acting on a change ...`. A
+design call or an eval case cites it as `<file stem>#<id>`, such as
+`design-for-replay#act-only-after-stored`. The `Examples:` bullets
+under it carry none.
+
+An id is kebab-case, unique within its file, and names the failure
+mode, not its position. It is never renamed; when the violation is
+deleted, its id is retired and not reused. `script/guidance` stops and
+names each violation without an id.
 
 ### Good and Bad cases
 
@@ -124,16 +138,18 @@ implicit defaults, silent fallbacks, or hidden paths.
 - Bad: a price lookup fails and the page shows a price of zero.
 
 VIOLATIONS:
-- Silent data corruption through default substitution
+- **silent-default-substitution.** Silent data corruption through
+  default substitution
   Examples:
   - A hashmap lookup returns null, a downstream null-check substitutes a
     default, and the bug surfaces three layers later as wrong data in
     production.
   - A missing config key falls through to a hardcoded default, creating a
     working-but-wrong system that passes all tests.
-- Hidden control flow in tests — a parameterized test uses
-  `if tc.expectError` to branch between error and success assertions,
-  hiding which path actually executed when the test fails.
+- **hidden-test-control-flow.** Hidden control flow in tests — a
+  parameterized test uses `if tc.expectError` to branch between error
+  and success assertions, hiding which path actually executed when the
+  test fails.
 
 WHY: Every silent failure is a bug that compounds — the distance between cause
 and discovery is the cost.

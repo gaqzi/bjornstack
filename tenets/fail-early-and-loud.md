@@ -16,17 +16,17 @@ Code must surface problems visibly and early rather than absorbing them into imp
 - Bad: a price lookup fails and the page shows a price of zero.
 
 VIOLATIONS:
-- Silent data corruption through default substitution
+- **silent-default-substitution.** Silent data corruption through default substitution
   Examples:
   - A hashmap lookup returns null, a downstream null-check substitutes
     a default, and the bug surfaces three layers later as wrong data
     in production.
   - A missing config key falls through to a hardcoded default,
     creating a working-but-wrong system that passes all tests.
-- Hidden control flow in tests — a parameterized test uses
+- **hidden-test-control-flow.** Hidden control flow in tests — a parameterized test uses
   `if tc.expectError` to branch between error and success assertions,
   hiding which path actually executed when the test fails.
-- Loud but uninformative failures — the code goes boom but the error
+- **uninformative-failures.** Loud but uninformative failures — the code goes boom but the error
   message doesn't say what went wrong, forcing the developer to trace
   through source to understand the failure.
   Examples:

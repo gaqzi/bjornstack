@@ -20,7 +20,7 @@ TENET: No Shared Fate
    - When the rules genuinely overlap: present the finding — these units
      enforce identical rules on the same data and likely belong in one
      package.
-3. Make the contract explicit — the owner exposes data through a public
+3. **explicit-contract.** Make the contract explicit — the owner exposes data through a public
    interface: exported functions and types at the package level, API
    endpoints or event schemas at the service level. Everything behind the
    contract is private. The contract should describe what the owner
@@ -29,7 +29,7 @@ TENET: No Shared Fate
      it is reachable; such as exported functions and types at the package
      level, or an API endpoint or event schema the owner publishes at the
      service level.
-4. Remove every back door — any path that bypasses the public contract is
+4. **remove-back-doors.** Remove every back door — any path that bypasses the public contract is
    shared fate waiting to happen. Importing another package's internal
    types, querying another service's database, reading shared mutable
    globals — all the same pattern. Replace each with a call through the
@@ -42,7 +42,7 @@ TENET: No Shared Fate
      finding the consumer doesn't need the data and removing the access.
    - Bad: a reporting service that "just reads" another service's
      database tables because it only queries and never writes.
-5. Verify independence — change something behind the contract: a private
+5. **verify-independence.** Verify independence — change something behind the contract: a private
    function, an internal data structure, how data is stored. If any
    consumer would notice, the boundary leaks — something private is being
    depended on directly. The contract types themselves (exported structs,

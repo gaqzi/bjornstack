@@ -1,27 +1,27 @@
 # Tidy or Change
 TENET: Many More Much Smaller Steps
 
-1. **step-1.** Start with the goal — what behavioral change is needed?
-2. **step-2.** Read the code that will change. Identify structural obstacles to this
+1. **start-with-goal.** Start with the goal — what behavioral change is needed?
+2. **find-structural-obstacles.** Read the code that will change. Identify structural obstacles to this
    specific goal — places where the current shape makes the behavioral
    change hard to write, review, or understand in a diff.
    - Good: each obstacle stands in the way of this goal; such as a
      rename that makes the pagination diff clearer, or a function
      extracted so the new behavior has one place to go.
    - Bad: "while I'm here, this other module could use cleanup."
-3. **step-3.** Plan the sequence: a tidy changeset for each structural obstacle,
+3. **plan-changeset-sequence.** Plan the sequence: a tidy changeset for each structural obstacle,
    followed by a behavioral changeset for the actual change. Alternatively,
    change first when you won't know what tidying helps until the new
    behavior reveals the shape.
-4. **step-4.** Execute each changeset separately and sequentially — commit one before
+4. **execute-changesets-separately.** Execute each changeset separately and sequentially — commit one before
    starting the next.
-5. **step-5.** In a structural changeset, confirm tests pass without modification — if
+5. **tests-pass-unmodified.** In a structural changeset, confirm tests pass without modification — if
    a test needs updating, behavior changed.
    - Good: the test logic stays the same; such as tests that pass
      untouched, or tests whose only edits are references renamed along
      with the type they name.
    - Bad: a tidy changeset that changes an assertion or a test's setup.
-6. **step-6.** In a behavioral changeset, limit structural changes to the minimum the
+6. **behavioral-minimal-structure.** In a behavioral changeset, limit structural changes to the minimum the
    new behavior requires — any structural diff beyond that should have been
    a separate tidy changeset.
 

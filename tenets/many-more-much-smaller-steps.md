@@ -10,14 +10,14 @@ reviewed, and reversed independently.
   proration".
 
 VIOLATIONS:
-- Bundled changes with shared rollback fate — a release or deploy
+- **shared-rollback-fate.** Bundled changes with shared rollback fate — a release or deploy
   combines multiple concerns so that reversing one means reversing
   all, and debugging requires untangling which change caused the
   incident.
   Examples:
   - A deploy bundles a payment refactor and a notification feature —
     rolling back the notification bug also reverts the payment fix.
-- Mixed structural and behavioral changes — a PR combines
+- **mixed-structural-behavioral.** Mixed structural and behavioral changes — a PR combines
   reorganization with new or modified functionality, so the reviewer
   can't tell which differences are intentional new behavior and
   which are reorganization.

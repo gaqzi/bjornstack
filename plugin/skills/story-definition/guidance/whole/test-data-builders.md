@@ -1,7 +1,7 @@
 # Test Data Builders
 TENET: Highlight the Difference
 
-1. **step-1.** Define a builder per domain type that produces a complete, valid
+1. **builder-per-domain-type.** Define a builder per domain type that produces a complete, valid
    instance with production-realistic defaults for every field — not
    zero values, not random data, not placeholder strings. This
    baseline is what all tests deviate from.
@@ -15,7 +15,7 @@ TENET: Highlight the Difference
      tightens), the builder is the single place where the default
      is updated. Tests that don't care about the change continue
      to work.
-2. **step-2.** Organize all builders under a single, well-named entry point per
+2. **single-entry-point.** Organize all builders under a single, well-named entry point per
    project. The entry point provides discoverability — all available
    builders in one place — and the composition reads as a sentence
    describing the test's data: "a user, persisted, with email X."
@@ -39,7 +39,7 @@ TENET: Highlight the Difference
      then search the test files for a double standing in for the
      same real implementation. One found in another test file moves
      now; don't copy it.
-3. **step-3.** When a builder constructs a related domain object, delegate to
+3. **delegate-to-related-builders.** When a builder constructs a related domain object, delegate to
    that object's builder. An order builder that needs a user uses
    the user builder, not inline construction. Defaults stay
    consistent across the dependency chain, and a change to the
@@ -51,7 +51,7 @@ TENET: Highlight the Difference
      composed objects — cross-references, identifiers, and any
      mechanical wiring the domain requires. Tests don't manually
      wire foreign keys.
-4. **step-4.** Provide named modifiers for single-field overrides and a
+4. **named-modifiers.** Provide named modifiers for single-field overrides and a
    general-purpose mutation mechanism for one-off adjustments.
    - Each named modifier sets one field to a caller-specified
      value. Tests compose modifiers to express their scenario —
@@ -63,7 +63,7 @@ TENET: Highlight the Difference
    - Good: the overrides say what the test is about; such as
      `a.User(withEmail("x"))` composing named modifiers, or a mutation
      function for a one-off field combination.
-5. **step-5.** Extract named state methods for recurring multi-field overrides.
+5. **named-state-methods.** Extract named state methods for recurring multi-field overrides.
    When multiple tests need the same cluster of field changes,
    extract a method that applies all related fields together.
    Common categories include lifecycle states ("Persisted",
@@ -71,7 +71,7 @@ TENET: Highlight the Difference
    "OverLimit") — but name the state for what it represents in the
    domain, not for which category it falls into. State methods
    compose with each other and with single-field modifiers.
-6. **step-6.** Declare the builder's edge cases: everything that isn't the happy
+6. **declare-edge-cases.** Declare the builder's edge cases: everything that isn't the happy
    path — invalid, unexpected, or merely quirky values a consumer has
    to handle, or at least be aware of. "Edge cases" is the one name
    for all of them.
@@ -94,7 +94,7 @@ TENET: Highlight the Difference
      its edge cases under the entry point, as a collection of name
      and value, once an interface with a compliance suite takes or
      returns it.
-7. **step-7.** Use builders for both test input and expected values. The same
+7. **builders-for-input-and-expected.** Use builders for both test input and expected values. The same
    builder that creates setup data constructs the expected object
    for assertions. When a test overrides one field, the expected
    value uses the same builder with the same overrides — making the
