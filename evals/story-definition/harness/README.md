@@ -4,6 +4,8 @@ Runs `bjornstack:story-definition` on the briefkasten spec in a clean
 config dir. All output goes to `tmp/evals/` (gitignored). No credentials
 and no config dir are kept in git.
 
+Spikes, each with its variations, inputs and run sets: `spikes:INDEX.md`.
+
 1. Set up an arm: `evals/story-definition/harness/setup.sh bjornstack-arm [commit]`
    - freezes the bjornstack plugin from `commit` (default HEAD) and the
      workflow plugin from `$WORKFLOW_SRC` into `tmp/evals/config/sources/`
