@@ -5,7 +5,7 @@ TENET: Structure Is Intent
    - Bad: top-level packages named `http`, `database`, and `cache` — they describe how the system is built, not what it does.
 2. **name-for-domain.** Name each package for the domain it owns — a noun that describes what the package is responsible for, not what it contains technically.
 3. Place types where their invariants are enforced — ask: which package validates, constrains, or transforms this type? That package owns it. When ownership is unclear, analyze the usage and mutation patterns, group the collaborating types, propose a domain concept that names the grouping, and present the options to a human. "These three types are always used together around pricing logic — I'd call this a `pricing` boundary" is actionable; "where should this type go?" is not.
-   - Good: the type lives with what enforces its invariants; such as one domain that owns it while others import it, a small contract package scoped to one boundary for an event no single domain owns, or a separate type per domain, translated at the boundary, when each domain has its own rules.
+   - Good: the type lives with what enforces its invariants; such as one domain that owns it while a coordinating layer imports the owner's type, a small contract package scoped to one boundary for an event no single domain owns, or a separate type per domain, translated at the boundary, when each domain has its own rules.
    - Bad: a `models` or `types` package that collects every shared type without asking which of these cases applies.
 4. Name exports to extend the package name, not echo it — the qualified path already provides context, so the export adds what's new. `mail.Message` over `mail.Mail`; `cart.Item` over `cart.CartItem`. Repetition in the qualified name is a signal the export isn't pulling its weight.
 5. **no-sibling-domain-imports.** Point imports inward, not sideways — domain packages depend on foundational or shared-contract packages, never on sibling domains directly. When two domains need to communicate, they share an interface or a coordinating layer mediates.
@@ -77,9 +77,12 @@ multiple domains — deserves more thought.
 
 Three patterns emerge in practice:
 
-1. **One domain owns, others consume.** The owning package exports the
-   type; consumers import it. This is the common case and the default
-   assumption.
+1. **One domain owns, a coordinating layer consumes.** The owning
+   package exports the type; a coordinating layer imports it. This is
+   the common case and the default assumption. A sibling domain that
+   needs the type does not import the owner (step 5): it defines its
+   own type (case 3), or an interface the owner's type satisfies, and
+   a coordinating layer passes the value across.
 
 2. **No single owner, shared contract.** The type represents a boundary
    contract between domains — an event, a message, a shared identifier.

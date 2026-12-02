@@ -48,9 +48,12 @@ multiple domains — deserves more thought.
 
 Three patterns emerge in practice:
 
-1. **One domain owns, others consume.** The owning package exports the
-   type; consumers import it. This is the common case and the default
-   assumption.
+1. **One domain owns, a coordinating layer consumes.** The owning
+   package exports the type; a coordinating layer imports it. This is
+   the common case and the default assumption. A sibling domain that
+   needs the type does not import the owner (step 5): it defines its
+   own type (case 3), or an interface the owner's type satisfies, and
+   a coordinating layer passes the value across.
 
 2. **No single owner, shared contract.** The type represents a boundary
    contract between domains — an event, a message, a shared identifier.
