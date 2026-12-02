@@ -237,7 +237,10 @@ answer with no source is a guess and is not recorded. Take these:
   (a thing and its measurement, a recipe and a dish, a track and a
   recording, a team and its member), the exception does not apply. The
   prompt's words decide, not your reading of them. Do not argue the
-  uses away.
+  uses away. The exception never applies to the name of an outside
+  system, product or vendor the capability talks to: that names who
+  supplies the thing, not what the capability is responsible for, so
+  list candidates.
   - A numbered call has its number and source and no candidates. The
     capability keeps the prompt's noun. A repeated word under step 4 is
     never a reason to list candidates for the capability; any change
