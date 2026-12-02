@@ -50,7 +50,7 @@ A comparison that settles a loading choice:
 \## Rationale
 Without these, a verdict measures the setup, not the choice, and a re-run cannot be compared.
 \## Alternatives Considered
-\- Folding these into A: they govern how an eval runs, not how its result is recorded.
+\- Folding these into bs-3k3: they govern how an eval runs, not how its result is recorded.
 
 #### How it was decided
 
@@ -65,7 +65,7 @@ story-definition's guidance is 25 strategy files and their tenets. bs-09g bet th
 \## Decision
 story-definition first reads an index with one entry per strategy: its name, its tenet, and when it applies (some entries say when to skip it instead). It then reads whole each strategy that applies to a choice. The index text is the one at commit 3496c09 (guidance/index.md).
 \- Chosen under: claude-opus-5-5, 2026-12-01 runs, picked 2026-12-02.
-\- Evidence: evals/story-definition/results.md, bs-09g.3 section, commit 872614b. Variants: loading everything up front with tenets (a4e381d, the control), this index (3496c09), two other index wordings (f29427b, 8224e60). Three briefkasten sessions each, with a stand-in owner.
+\- Evidence: evals/story-definition/results.md, bs-09g.3 section, commit 970abf7. Variants: loading everything up front with tenets (a4e381d, the control), this index (3496c09), two other index wordings (f29427b, 8224e60). Three briefkasten sessions each, with a stand-in owner.
 \- Verdict: all three indexed variants held against the control, 28 to 32 of 45 labelled choices against the control's 29, within run-to-run spread. This index cost least ($8.65 for three sessions, against $11.00 for the control) and read least (84 KB per session, against 142 KB).
 \- Re-run trigger: the default model changes, or the strategy or tenet text the variants load changes.
 \## Rationale
