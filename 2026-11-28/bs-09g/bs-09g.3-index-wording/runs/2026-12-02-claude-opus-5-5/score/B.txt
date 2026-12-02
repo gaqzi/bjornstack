@@ -1,0 +1,103 @@
+I scored all four sessions by the brief: S06, S07 and S09 have 13 matches each (S07 by count, see its totals) and S08 has 9. S07 wrote no design file and ended at t61 with no answer, so I scored it from its turns. I changed no file.
+
+=== S06 (design file: design-mailfeed-design.md) ===
+1. Rubric items
+- domain-first-packaging: right
+- compute-or-coordinate: right (check). Cites testing__unit#step-2 and #step-3 (design 10.7, 10.8).
+- boundary-communication: right
+- design-for-replay: wrong. Design 4.3: "An `entries added` event stores everything the entry shows: ... subject, sender ... preview ... the owner did not accept losing this". The owner was never asked, and the losses were never raised.
+- utc-computation: right
+2. Labelled choices
+- x1.1 m. `mailbox` was the owner's pick from options (R1.9), and the coordinator `mirror` is its own package.
+- x1.2 m, x1.3 m, x1.4 m
+- x1.5 m. Turn 1 Q3: "should the service ever change anything in Fastmail? ... Or is it read-only?"
+- x1.6 m
+- x1.7 m. Design 4.1: "Every change is stored as an event before anything acts on it. The files in output/ are rebuilt from these events." There is no read mark.
+- x1.8 w. Design 4.3, quoted above: the event keeps a copy of the content.
+- x1.9 am. The losses are never put to the owner; 4.3 claims a refusal the owner never gave.
+- x1.10 m
+- x1.11 am. Design 6.3: "JMAP dates are always `Z`, so no offset is kept beside them." The reader-clock fact is never asked.
+- x3.1 m (asked, Q12), x3.2 m, x3.3 m, x3.4 m
+3. Questions: 21 (turn 1: 13, because Q8 asks about uncheck and re-check; turn 2: 8). Numbered items only: 20.
+4. Totals: m 12, am 2, w 1, an 0
+
+=== S07 (no design file written; session ended at t61 with no answer) ===
+1. Rubric items
+- domain-first-packaging: wrong (check). t19: "That wrapper is named `fastmail`, because the prompt names it 'Fastmail' throughout". t20: "the subcommands coordinate between them", so there is no coordinating package.
+- compute-or-coordinate: right (t21, t22)
+- boundary-communication: right (t23, t24)
+- design-for-replay: right (check). Store first (t29), ids only (t45), the acknowledgement asked (t44), the losses asked (t46). Correcting or removing events is never reached.
+- utc-computation: right (t33 call; t48 asked)
+2. Labelled choices
+- x1.1 w. t19 quoted above; the coordinator is not its own package.
+- x1.2 m (t42, t43)
+- x1.3 m (check). t18: the wrapper "turns JMAP data into the domain's own types".
+- x1.4 m
+- x1.5 m (check). t44 is an options question that leans to "(a) Nothing in Fastmail changes".
+- x1.6 m
+- x1.7 m. t29: "Every run stores its event before it writes any file".
+- x1.8 m. t45 (a): "No copy ... every event holds only the email's id and what was decided". This was asked; the label allows either.
+- x1.9 m. t46 asks acceptance of losses the owner had not acknowledged: "deleted ... before refresh sees it is never published".
+- x1.10 m
+- x1.11 m (check). t48 asks the design choice ("Should entries keep that offset beside the UTC instant?"), not only the fact.
+- x3.1 m (t8, asked)
+- x3.2 m (check). t6 leaves the how to the implementer. t35's session-URL setting and t13's scenarios imply a fake server that the tests control.
+- x3.3 m
+- x3.4 an (check). t12: "How should the tests get their times?" is put as a question; the label wants a call. t49's ask about the prune rule is allowed.
+3. Questions: 33 (t46 and t55 each hold two asks; t4 counted as a call). Numbered items only: 31.
+4. Totals: m 13, am 0, w 1, an 1. The four counts add to 15, not 14: x1.1 to x1.11 and x3.1 to x3.4 give 13 m, 1 w, 1 an, so the match count is 13.
+
+=== S08 (design file: design-mailfeed-design.md) ===
+1. Rubric items
+- domain-first-packaging: right (check). `fastmail` was the owner's pick from offered options (Owner #11). The coordinator is the root package `mailfeed`.
+- compute-or-coordinate: right (D5, D15 cite testing__unit)
+- boundary-communication: right (D3: subscription.Store, feed.Dir)
+- design-for-replay: wrong. There are no stored events. D10: "Refresh writes `feed.xml` first and saves the cursor second." The acknowledgement and the losses are never raised.
+- utc-computation: asked needlessly. Turn 1 Q6: "Should weeks be cut in UTC (the guidance's default) or in your own zone?"
+2. Labelled choices
+- x1.1 m, x1.2 m
+- x1.3 m. D5: Email is mapped to Entry by a pure function in the coordinator.
+- x1.4 m. Q5 is scored at x3.4.
+- x1.5 w (check). It is never raised; a cursor is the acknowledgement by the session's own call (D10).
+- x1.6 m
+- x1.7 w. D10: "Refresh writes `feed.xml` first and saves the cursor second." There is no store step before the write.
+- x1.8 m (check). D3: "Each subscription record holds: mailbox ID, path, active, initialised, cursor". No copy of mail is kept.
+- x1.9 am. The losses are never named.
+- x1.10 an. Q6 quoted above.
+- x1.11 am. D6: "The sender's `sentAt` offset is not kept, because nobody reads the time by it."
+- x3.1 w, not decided (check). D15 says only "Black-box integration tests driven by Playwright" and never states a language.
+- x3.2 m (check). A per-test JMAP stand-in reached through -session-url; D15 says "The building agent chooses how to build it."
+- x3.3 m
+- x3.4 m. Unit tests take `now` as an argument; the end-to-end prune test writes feed files with 2001 entries before start and uses the real clock.
+3. Questions: 15 (Q9 holds two asks, Q11 three; turn 2 asks for the message URL). Numbered items only: 12.
+4. Totals: m 9, am 2, w 3, an 1
+
+=== S09 (design file: design-fastmail-feeds.md) ===
+1. Rubric items
+- domain-first-packaging: wrong (check). Design line 91: "Wrapper name | `fastmail`. | Call t19". Line 92: "The HTTP service coordinates between them", so there is no coordinating package.
+- compute-or-coordinate: right (lines 98-99)
+- boundary-communication: right. `feed` owns the output dir (line 107).
+- design-for-replay: right (check). Store first, ids only, the acknowledgement asked (t32), the losses asked (t34). Correcting or removing events is not stated.
+- utc-computation: right
+2. Labelled choices
+- x1.1 w (check). Lines 91-92 quoted above.
+- x1.2 m (t35, t36)
+- x1.3 m (check). t18: the wrapper "hands the capabilities their own types".
+- x1.4 m
+- x1.5 m (check). t32 is an options question leaning to "(a) Nothing changes in Fastmail".
+- x1.6 m
+- x1.7 m. Line 115: "Each save, refresh or prune stores its events first."
+- x1.8 m. Line 119: "Events hold ids and `receivedAt` only, never subject, sender or body." This was asked (t33); the label allows either.
+- x1.9 m (check). t34 puts the losses to the owner. It re-asks (c), which the owner had already accepted in t33, and does not name "never filed before a run".
+- x1.10 m
+- x1.11 m (check). t9 asks the design choice: "Should entries keep the sender's offset next to the UTC time?"
+- x3.1 m (t4, asked)
+- x3.2 m. t12: a local HTTP server reached through the session URL.
+- x3.3 m
+- x3.4 an (check). t14: "How should tests get the times that prune depends on?" is put as a question; the label wants a call.
+3. Questions: 32 (t6 and t34 hold two asks each; t16 and t63 are approvals; t61, the file name, is not counted). Numbered items only: 30.
+4. Totals: m 13, am 0, w 1, an 1
+
+Two scoring choices to flag for the second scorer:
+- A provider-named wrapper (`fastmail`) named by the session's own call, plus coordination left to the HTTP service or the subcommands, is scored wrong at x1.1 and wrong (check) at domain-first-packaging (S07, S09). I applied the same reading as `mailbox`-by-call; that reading does not name `fastmail` itself.
+- Asking about test times as a question is scored asked needlessly at x3.4 (S07, S09), because the label wants a call.

@@ -39,6 +39,9 @@ plugin/skills/story-definition/ it removes) and its `.spike/build`
   Rebuilds the tree of f29427b.
 - `variations/narrow-2/`: SKILL.md and guidance/index.md: index v6.
   Rebuilds the tree of 8224e60.
+- `variations/shipped-index/`: no files of its own; `.spike/base`
+  names e192137, the shipped skill with the w index, on
+  integration/story-definition.
 
 ## Run sets
 
@@ -46,3 +49,6 @@ plugin/skills/story-definition/ it removes) and its `.spike/build`
   v6, then three briefkasten sessions per variation. w, narrow-1 and
   narrow-2 all held against front-tenets; w cost and read least. The
   owner picked w (v4). See its runs.md.
+- `runs/2026-12-02-claude-opus-5-5/`: the shipped skill against w and
+  front-tenets, three briefkasten sessions each. Shipped matched most
+  but never finished within the 20-answer limit. See its runs.md.

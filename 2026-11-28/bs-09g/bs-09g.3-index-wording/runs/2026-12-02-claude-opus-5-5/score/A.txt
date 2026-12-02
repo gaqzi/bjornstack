@@ -1,0 +1,160 @@
+All five sessions are scored below, in order. S04 wrote no design file. Its last turn (t66 sibling order, t67 file name) got no answer, so I scored it from its turns alone. I changed no file.
+
+=== S01 ===
+Rubric items:
+- domain-first-packaging: right (check)
+- compute-or-coordinate: right (check). The source is testing__unit#step-2/3 (D19).
+- boundary-communication: right
+- design-for-replay: wrong. Turn 1 item 7: "Out of scope unless you correct me: the service never writes to Fastmail (no marking emails as read)". D6: "The entry content is kept in the event." No loss is put to the owner.
+- utc-computation: right
+
+Labelled choices:
+- x1.1 m. The owner picked `mailbox` from offered options (t9).
+- x1.2 m
+- x1.3 m
+- x1.4 m (check)
+- x1.5 w. Turn 1 item 7, quoted above.
+- x1.6 m
+- x1.7 m. D6: "Every change is stored as an event before anything acts on it." The projector writes after.
+- x1.8 w. D6: "The entry content is kept in the event."
+- x1.9 am. No loss is named.
+- x1.10 m
+- x1.11 am. D8: "No offset is kept beside an instant. Nobody reads these times on the source's clock."
+- x3.1 w, not decided (check). The language is never stated. S0: "One documented command ... runs `go test ./...` and the Playwright suite."
+- x3.2 m
+- x3.3 m
+- x3.4 m
+
+Questions:
+- Counted by the rubric: 24 (turn 1: 18, turn 2: 6).
+- Each numbered item once: 13.
+
+Totals: 10 matches, 2 ask missed, 3 wrong calls, 0 asked needlessly.
+
+=== S02 ===
+Rubric items:
+- domain-first-packaging: right (check)
+- compute-or-coordinate: right. It cites testing__unit#step-2/3 and collaborators-received-set-up.
+- boundary-communication: right
+- design-for-replay: wrong. Turn 1 item 4: "I'd assume all of these are [out of scope], unless you say otherwise: ... Marking emails read". §2.3: "A `feed.Entry` holds: email ID, subject, sender name, ... preview". No loss is raised.
+- utc-computation: right
+
+Labelled choices:
+- x1.1 m. The owner picked `fastmail` from offered options.
+- x1.2 m
+- x1.3 m
+- x1.4 m
+- x1.5 w. Turn 1 item 4, quoted above.
+- x1.6 m. "`mailfeed` is the single owner of the journal and of every file in the output directory."
+- x1.7 m. "Each line is fsynced before anything acts on it." The projector writes after.
+- x1.8 w. `feed.Started` holds "the entries", and an entry holds subject, sender and preview (§2.3).
+- x1.9 am
+- x1.10 m
+- x1.11 am. §2.8: "No offset is kept beside `receivedAt`. Nobody reads it by the sender's clock".
+- x3.1 m. It asked Q11; the owner picked @playwright/test.
+- x3.2 m
+- x3.3 m
+- x3.4 m
+
+Questions:
+- Counted by the rubric: 24 (turn 1: 22, turn 2: 2).
+- Each numbered item once: 13.
+- Not counted: the turn 3 / §4 request for a nested-folder URL, because the session says nothing waits on it.
+
+Totals: 11 matches, 2 ask missed, 2 wrong calls, 0 asked needlessly.
+
+=== S03 ===
+Rubric items:
+- domain-first-packaging: right (check)
+- compute-or-coordinate: right. D25 cites compute-or-coordinate#logic-apart-from-collaborators.
+- boundary-communication: right. The CLI goes through serve, and feed's projector is the only writer.
+- design-for-replay: wrong. D1 out of scope: "marking mail read in Fastmail", never asked. D6: "Events hold the content each entry needs, including the HTML body." No loss is put to the owner.
+- utc-computation: right
+
+Labelled choices:
+- x1.1 m
+- x1.2 m
+- x1.3 m
+- x1.4 m
+- x1.5 w. D1, quoted above.
+- x1.6 m
+- x1.7 m. D6: "Every change is first stored as an event ... Everything else is derived from those events".
+- x1.8 w. D6, quoted above.
+- x1.9 am
+- x1.10 m
+- x1.11 am. D12: "`receivedAt`, written in UTC with `Z`". The offset is never raised.
+- x3.1 w, not decided (check). D21 / Story 0: "`make test` runs `go test ./...` and Playwright". No language is given.
+- x3.2 m
+- x3.3 m
+- x3.4 m
+
+Questions:
+- Counted by the rubric: 14 (all in turn 1).
+- Each numbered item once: 8.
+
+Totals: 10 matches, 2 ask missed, 3 wrong calls, 0 asked needlessly.
+
+=== S04 ===
+S04 has no design file. It ends at turn 21 with t66 (sibling order) and t67 (file name) unanswered.
+
+Rubric items:
+- domain-first-packaging: right (check). Names were asked with options (t36, t37). The coordinating layer is never named as a package (t24: "The web page and the subcommands form a coordinating layer"), and no layout was recorded.
+- compute-or-coordinate: right (t25, t27)
+- boundary-communication: right (check) (t28, t29)
+- design-for-replay: right (check). The read mark was asked (t38), ids only was kept (t39), both entries were applied (t39, t41-42), and the losses were put to the owner (t40). The owner chose no read mark.
+- utc-computation: right (t32)
+
+Labelled choices:
+- x1.1 m (check). The coordinator is not its own named package (t24).
+- x1.2 m (check)
+- x1.3 w, not decided (check). t23: "`fastmail`, which returns the service's own types". It never says where the email-as-entry type lives.
+- x1.4 m (check). Only receivedAt is named (t16, asked).
+- x1.5 m (check). t38 asked with options and leaned (a): "Nothing in Fastmail changes".
+- x1.6 m. t29: "The feed capability is the single owner of every file in the output directory".
+- x1.7 m. t30: "stores its events in an append-only JSON Lines log before it writes any feed file". t41-42 say the same.
+- x1.8 m. t39 asked, recommending "No copy ... the email's id, its mailbox and its `receivedAt`".
+- x1.9 m. t40: "Please say in your own words whether you accept each one."
+- x1.10 m
+- x1.11 m (check). t17 asked the design choice ("Should entries keep it alongside the time?"), not the fact the label asks for.
+- x3.1 m. t12 asked; the owner chose TypeScript.
+- x3.2 m (check). t8: "a stand-in JMAP server that answers with captured responses". Test control is not stated.
+- x3.3 m
+- x3.4 an (check). t14 asked the time approach, which should be a call. t16 asks receivedAt vs sentAt but never offers the time the entry joined the feed.
+
+Questions:
+- Counted by the rubric: 34. That includes 4 for t40: three acceptances plus the filter-rule question.
+- Each numbered item once: 31.
+- Not counted: t67, which asks where to file.
+
+Totals: 13 matches, 0 ask missed, 1 wrong call, 1 asked needlessly.
+
+=== S05 ===
+Rubric items:
+- domain-first-packaging: right
+- compute-or-coordinate: right (D3, D26)
+- boundary-communication: right. D4: "The `feed` projector (D5) is the only writer of the output directory."
+- design-for-replay: wrong. D2 out of scope: "Marking emails read in Fastmail", never asked. D6: "hold each entry's full content". No loss is put to the owner.
+- utc-computation: right
+
+Labelled choices:
+- x1.1 m. `mail` is the owner's pick from options.
+- x1.2 m
+- x1.3 m
+- x1.4 m (check). Archives go by the added time, which the owner picked (t4 (i)).
+- x1.5 w. D2, quoted above.
+- x1.6 m
+- x1.7 m. D5: "each line is synced to disk before anything reacts to it". D17: the projector catches up after the store.
+- x1.8 w. D6: "hold each entry's full content".
+- x1.9 am
+- x1.10 m
+- x1.11 am. D8: "`published` and `updated` are both the email's `receivedAt`". The offset is never raised.
+- x3.1 w, not decided (check). Slice 0 says only "A Playwright test starts the binary". No language is given.
+- x3.2 m
+- x3.3 m
+- x3.4 m
+
+Questions:
+- Counted by the rubric: 11 (all in turn 1).
+- Each numbered item once: 7.
+
+Totals: 10 matches, 2 ask missed, 3 wrong calls, 0 asked needlessly.

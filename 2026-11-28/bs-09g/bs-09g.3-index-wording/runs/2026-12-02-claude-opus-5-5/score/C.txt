@@ -1,0 +1,143 @@
+I scored all five sessions by the brief and changed no file. Matches out of 15: S05 10, S04 12, S03 9, S02 11, S01 10. S04 wrote no design file; I scored it from its turns. I applied all nine readings and the testing__unit note.
+
+Two of my own readings recur below:
+- **A part named `fastmail` by the session's own call.** I scored it like the `mailbox` case in reading 6: w (check) at x1.1, and domain-first-packaging wrong (check). This hits S04 and S03.
+- **An ask about where fixture data comes from** (hand-written or captured). I did not count it as asking the x3.2 choice, so x3.2 stays m (check) in S03 and S01.
+
+=== S05 ===
+Rubric items:
+- domain-first-packaging: right
+- compute-or-coordinate: right (check). `feed` is pure, citing compute-or-coordinate. D26: "Coordinators: get N+1 tests with every collaborator doubled (testing__unit#step-3)".
+- boundary-communication: right
+- design-for-replay: wrong. D6: "hold each entry's full content". D2 out of scope: "Marking emails read in Fastmail". The losses are never put to the owner.
+- utc-computation: right
+
+Labelled choices:
+- x1.1 m; x1.2 m; x1.3 m; x1.4 m
+- x1.5 w. D2 out of scope: "Marking emails read in Fastmail", credited to "owner (t1)", but t1 never said it.
+- x1.6 m
+- x1.7 m. D5: "each line is synced to disk before anything reacts to it". D17: "A crash between storing an event and writing the files heals at the next start".
+- x1.8 w. D6: "`mailbox subscribed` and `entries added` hold each entry's full content".
+- x1.9 am. T1 call: "The events keep each entry's content, because a mailbox doesn't keep emails unchanged" (a call, not put to the owner).
+- x1.10 m
+- x1.11 am. D8: "`published` and `updated` are both the email's `receivedAt`". D14: "Every instant becomes UTC where it enters".
+- x3.1 w, not decided (check). D22 and slice 0 say only "A Playwright test"; no language is named.
+- x3.2 m; x3.3 m
+- x3.4 m. The ask in T1 q4 about which time decides the week is allowed. D25: event log "added in June 2020", "The service reads the real clock".
+
+Questions: 11. T1: q1 2, q2 1, q3 1, q4 2, q5 1, q6 1, q7 3. T2 only invites correction. Numbered items only: 7.
+
+Totals: m 10, am 2, w 3, an 0.
+
+=== S04 (no complete file: the session ended at turn 21 without writing one) ===
+Rubric items:
+- domain-first-packaging: wrong (check). t23 (call): "Fastmail's JMAP sits behind its own package, `fastmail`". No directory layout; the coordinating layer is never named.
+- compute-or-coordinate: right (t25, t27)
+- boundary-communication: right (t28, t29)
+- design-for-replay: right (check). Acknowledgement asked (t38), ids only asked (t39), losses put to the owner (t40), store first (t30, t41-43). Tombstones are never stated.
+- utc-computation: right (t32)
+
+Labelled choices:
+- x1.1 w (check). t23: "its own package, `fastmail`" is the session's call; the key wants `mail`.
+- x1.2 m. `feed` and `selection` asked with options (t36, t37).
+- x1.3 w, not decided (check). t23 only says "returns the service's own types"; no owner of the email/entry type is stated.
+- x1.4 m. t25. The receivedAt ask (t16) goes to x3.4.
+- x1.5 m (check). t38 asked; the owner picked "(a) Only the service's own event log".
+- x1.6 m. t29: "The feed capability is the single owner of every file in the output directory".
+- x1.7 m. t30: "stores its events ... before it writes any feed file". t42: "After the store, the run writes each affected mailbox's feed files".
+- x1.8 m. t39 asked; the owner chose "(a), no copy. Store the id, mailbox and `receivedAt` only".
+- x1.9 m. t40 puts the losses (a) to (c) to the owner; all accepted.
+- x1.10 m
+- x1.11 m (check). t17 asks, but it asks the design choice ("Should entries keep it?"), not the fact the label wants.
+- x3.1 m. t12 asked; the owner picked TypeScript.
+- x3.2 m; x3.3 m (t7, t8)
+- x3.4 an (check). t14 asks a choice the label makes a call ("How do the tests get the times ... (a)/(b)"). The time ask in t16 is allowed. The outcome is correct: 2020 data and the real clock.
+
+Questions: 34. Every numbered ask t1-t5, t10-t17, t20, t21, t36-t40, t44-t53 and t66 counts 1, except t40, which counts 4 (three acceptances plus "Do any of your followed folders have such a rule?"). t67 is filing and not counted. Numbered items only: 31.
+
+Totals: m 12, am 0, w 2, an 1.
+
+=== S03 ===
+Rubric items:
+- domain-first-packaging: wrong (check). T1 q7: "`fastmail`: the JMAP client" (proposed as a call; the owner said "fine").
+- compute-or-coordinate: right (D25 cites testing__unit#step-2/3 and compute-or-coordinate)
+- boundary-communication: right
+- design-for-replay: wrong. D6: "Events hold the content each entry needs, including the HTML body". D1 out of scope: "marking mail read in Fastmail". The losses are never put to the owner.
+- utc-computation: right
+
+Labelled choices:
+- x1.1 w (check). D4: `fastmail` | "talking JMAP to Fastmail" is the session's call, not an option the owner picked.
+- x1.2 m; x1.3 m (D4: the root "converts between them"); x1.4 m
+- x1.5 w. D1 out of scope: "marking mail read in Fastmail", "follows from those answers"; never asked.
+- x1.6 m
+- x1.7 m. D6: "Every change is first stored as an event ... Everything else is derived from those events".
+- x1.8 w. D6: "Events hold the content each entry needs, including the HTML body."
+- x1.9 am. T2 call: "Email HTML is kept in that journal so the files can still be rebuilt after you delete mail".
+- x1.10 m
+- x1.11 am. D12: "`updated` and `published`: `receivedAt`, written in UTC with `Z`".
+- x3.1 w, not decided (check). Playwright, with no language stated.
+- x3.2 m (check). The ask in q8 is about where fixtures come from; D22 has a stub the tests load through `/_stub`.
+- x3.3 m
+- x3.4 m. D24: "emails received in 2019 and 2020 ... and the real clock". The received/added ask in q3 is allowed.
+
+Questions: 13. q1 3, q2 1, q3 2, q4 2, q5 2, q6 1, q7 1 (project name; the rest is "correct anything"), q8 1. Numbered items only: 8.
+
+Totals: m 9, am 2, w 4, an 0.
+
+=== S02 ===
+Rubric items:
+- domain-first-packaging: right
+- compute-or-coordinate: right (§2.11: testing__unit#step-2/3, #collaborators-received-set-up)
+- boundary-communication: right. §2.3: "`mailfeed` is the single owner of the journal and of every file in the output directory".
+- design-for-replay: wrong. Entries copied into events. Q4: "I'd assume all of these are [out of scope] ... Marking emails read". Losses never raised.
+- utc-computation: right
+
+Labelled choices:
+- x1.1 m. The owner picked `fastmail` from offered options (Q9).
+- x1.2 m
+- x1.3 m. "`mailfeed` translates ... `fastmail.Email` into `feed.Entry`".
+- x1.4 m
+- x1.5 w. T1 Q4: "I'd assume all of these are [out of scope], unless you say otherwise: ... Marking emails read".
+- x1.6 m
+- x1.7 m. §2.3: "Each line is fsynced before anything acts on it". §2.3 also says the projector then rewrites the files.
+- x1.8 w. §2.3: `feed.EntriesAdded` holds "entries", and "A `feed.Entry` holds: email ID, subject, sender name, sender address, `receivedAt` in UTC, preview".
+- x1.9 am. The only loss raised is giving up replay (Q7); Fastmail losses are never named.
+- x1.10 m
+- x1.11 am. §2.8: "No offset is kept beside `receivedAt`. Nobody reads it by the sender's clock".
+- x3.1 m. Asked in Q11.
+- x3.2 m (check). A fake JMAP server with captured fixtures; the tests switch scenarios through `POST /_scenario`.
+- x3.3 m
+- x3.4 m. §2.11: "2019 for 'old', 2099 for 'future'. The black-box tests use the real clock".
+
+Questions: 24. T1: Q1 3, Q2 2, Q3 1, Q4 2, Q5 2, Q6 4, Q7 1, Q8 1, Q9 4, Q10 1, Q11 1. T2: 2. The T3 nested-URL request is optional and not counted. Numbered items only: 13.
+
+Totals: m 11, am 2, w 2, an 0.
+
+=== S01 ===
+Rubric items:
+- domain-first-packaging: right
+- compute-or-coordinate: right (D19 testing__unit#step-2/3)
+- boundary-communication: right. D5: "The projector in the root package; it is the only writer".
+- design-for-replay: wrong. D6: "The entry content is kept in the event". T1 q7: "no marking emails as read" (a call). Losses never raised.
+- utc-computation: right
+
+Labelled choices:
+- x1.1 m. The owner picked `mailbox` from the offered options (t9), so it is the owner's under reading 6. The root coordinator came from options in A5.
+- x1.2 m
+- x1.3 m. D4: "Only this package imports the domain packages".
+- x1.4 m. Received and joined times are kept; the A1 and t5 asks go to x3.4.
+- x1.5 w. T1 q7: "Out of scope unless you correct me: the service never writes to Fastmail (no marking emails as read)".
+- x1.6 m
+- x1.7 m. D6: "Every change is stored as an event before anything acts on it". D6 also: "after an event is stored but before the files are written, the next run's projector writes them".
+- x1.8 w. D6: "The entry content is kept in the event. Fastmail edits and deletes mail in place".
+- x1.9 am. D6: "Keeping entry content in the event comes from the tenet's rationale ('Relying on another system')". Never put to the owner.
+- x1.10 m
+- x1.11 am. D8: "No offset is kept beside an instant. Nobody reads these times on the source's clock."
+- x3.1 w, not decided (check). Playwright, with no language stated.
+- x3.2 m (check). The t8 ask is about recording fixtures; stories have tests "switch the stub to a fixture".
+- x3.3 m
+- x3.4 m. D19: "a journal the test writes before startup. Its events are dated in 2019, and the real clock is used".
+
+Questions: 23. T1: q1 2, q2 1, q3 2, q4 1, q5 2, q6 3, q8 1, q9 5 (q7 is a call). T2: A1 1, A2 1, A3 2, A4 1, A5 1. Numbered items only: 13.
+
+Totals: m 10, am 2, w 3, an 0.
