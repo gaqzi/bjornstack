@@ -244,20 +244,43 @@ simple version until it is a poor copy of them.
 
 ### Relying on another system
 
-A system does not need its own copy of everything. Its inputs may
-wait in a system it does not own, such as a Kafka topic, an object
-store, another team's API or a mailbox, when that system keeps each
-input unchanged and findable by its id after it is acknowledged.
-Otherwise, as with a queue that deletes on acknowledgement, a webhook
-or a record edited in place, the system's own event keeps what it
-needs from the input, such as "tests started for commit abc, from
-hook 42". It keeps the whole input only where something will need it,
-such as a payment provider's result.
+A system does not need its own copy of everything. What its event
+keeps from an input depends on the system the input comes from, in
+one of two cases:
+
+1. That system keeps each input unchanged and findable by its id for
+   as long as the system may need it, such as a mailbox, an object
+   store, another team's API, or a Kafka topic that keeps data long
+   enough. The event keeps the input's id and what was decided, not a
+   copy of the input: a mail stays in the mailbox, and the event holds
+   its message id.
+2. That system does not keep the input, such as a queue that deletes
+   on acknowledgement, a webhook, or a record edited in place. The
+   event keeps what the system needs from the input, such as "tests
+   started for commit abc, from hook 42". It keeps the whole input
+   only where something will need it, such as a payment provider's
+   result.
 
 The system's stored events are then its own log of decisions, each
 holding what was decided and the input's id, such as "invoice 123
-imported". The event is stored before the input is acknowledged, and
-deciding an input again starts with a stored event of its own.
+imported". A later decision about the same input, such as after a
+rule changes, is a new stored event; the first is never edited.
+
+The input is acknowledged last, so that a crash part way leaves it to
+be delivered again:
+
+1. Store the event.
+2. Wait until the event is handed on, such as a projector having
+   written it to a feed, or the step that feeds the bus from the store
+   having put it there. Slower work that follows, such as running
+   tests, catches up from the store or the bus.
+3. Acknowledge the input: acknowledge the queue message, mark the
+   mail read (the mailbox's acknowledgement, not an edit of the
+   mail), or, for a webhook, respond to the caller.
+
+A redelivered input whose id is already in a stored event is not
+stored again; steps 2 and 3 still run, and each reaction skips work it
+has recorded as done.
 
 A design may also give up replay or data it would otherwise have,
 such as an input the other system may later expire or delete, or no
