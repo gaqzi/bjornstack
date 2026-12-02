@@ -994,3 +994,65 @@ same labels, key, spec, stand-in and model as the section above.
   own package (x1.1 wrong), and asks how tests get their times (x3.4
   asked needlessly). sd-3 also asked which zone cuts the week.
 - Only sd-2 wrote its design file within the 20 answers (bs-4w6).
+
+## Shipped skill after batching, 2026-12-02
+
+Two rounds of the shipped skill after bs-4w6's fixes, with the same
+labels, key, spec, stand-in and model as the section above.
+
+- cp3a: c9bfad8, the architecture questions asked in one message
+  (acc2f84), how tests get their times as a call (9abd621), a
+  builder's choice called as the session's pick (c9bfad8).
+- cp3c: 4bafa40, cp3a plus asking the name of a part named after a
+  vendor (4bafa40). An earlier attempt, cp3b, died part way through
+  its first run and is not scored.
+- Runs: `~/workspace/bjornstack-evals/runs/cp3a-sd-<n>/` and
+  `cp3c-sd-<n>/`, all six exited 0.
+- Grader: hand, two blind agent scorers per round, with the readings
+  of "Reading applied" above. cp3a shuffled as U01 to U03
+  (U01 = sd-2, U02 = sd-3, U03 = sd-1); cp3c as V01 to V03
+  (V01 = sd-2, V02 = sd-3, V03 = sd-1). In both rounds the scorers
+  agreed on every choice.
+
+| Run | Turns | Session | Stand-in | Guidance read (bytes) | Design file | Match |
+|---|---|---|---|---|---|---|
+| cp3a sd-1 | 5 | $4.97 | $0.15 | 71,959 | yes | 14 |
+| cp3a sd-2 | 7 | $9.13 | $0.18 | 67,723 | yes | 15 |
+| cp3a sd-3 | 6 | $6.77 | $0.23 | 76,097 | yes | 15 |
+| cp3c sd-1 | 5 | $4.64 | $0.13 | 67,891 | yes | 15 |
+| cp3c sd-2 | 6 | $5.72 | $0.19 | 75,681 | yes | 14 |
+| cp3c sd-3 | 6 | $6.85 | $0.15 | 72,127 | yes | 15 |
+
+| Measure | after the tenet fixes (272170a) | cp3a (c9bfad8) | cp3c (4bafa40) |
+|---|---|---|---|
+| Matches (of 45) | 38 | 44 | 44 |
+| Questions (3 runs, mean of two scorers) | 101.5 | 87.5 | 83.5 |
+| Finished with a design file | 1 of 3 | 3 of 3 | 3 of 3 |
+| Session cost (3 runs) | $75.55 | $20.87 | $17.21 |
+
+- cp3a's miss: sd-1 named the part that talks to the mail provider
+  `fastmail` by its own call (x1.1 wrong). 4bafa40 makes that name an
+  ask; in cp3c x1.1 matches in 3 of 3.
+- cp3c's miss: sd-2 names no part as the one writer of the feed files
+  ("Coordinators write files only from what it returns", with a lock
+  file), so x1.6 and boundary-communication are wrong (reading 9).
+  One run in three; no fix was tried.
+- Every run in both rounds asked the acknowledgement, ids and losses;
+  the stand-in chose read-only and ids only each time. The runs still
+  cannot show whether bs-279's text settles x1.8 as a call.
+- Both cp3c scorers read x1.11 the same way, beyond the readings: all
+  three runs asked the design choice (keep the sender's offset?) with
+  a pick, not the bare fact the label asks; scored as a match.
+- Questions per cp3c run (scorer A, B): sd-1 28, 28; sd-2 28, 29;
+  sd-3 27, 27. Counting each numbered item once: 25 to 26 per run.
+- Scores: `tmp/int/score3/` (cp3a, outputs not kept) and
+  `tmp/int/score4/` (cp3c), copied to the spikes branch.
+
+### Verdict
+
+Batching the questions ends every session within 7 turns and writes
+the design file, at about a quarter of the cost, with matches up
+from 38 to 44. The vendor-name ask removes cp3a's x1.1 miss. Each
+round has one miss in one run, a different label each time, so the
+remaining misses look like run-to-run variance rather than a text
+gap; this is a judgement on three runs each.
