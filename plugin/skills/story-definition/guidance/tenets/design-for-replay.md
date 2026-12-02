@@ -39,6 +39,9 @@ VIOLATIONS:
   - An in-process event bus hands the event to its listeners before
     writing it; the process stops between the two and the email has gone
     out while the event is lost.
+  - A queue message is acknowledged, or a webhook answered, before
+    its event is stored; the process stops and the input is gone, with
+    no event to redo it from.
 - **state-as-only-record.** State as the only record — a row is updated or deleted with no stored
   event behind the change, so the row's new value is the only trace and
   a step with a bug cannot be found or corrected by running it again.
