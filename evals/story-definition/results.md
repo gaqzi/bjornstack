@@ -853,3 +853,118 @@ front+tenets run, so W, narrow-1 and narrow-2 all hold.
   fourth on bytes, behind v3 and v6, yet W read the least in whole
   sessions (84 KB to 96 KB and 107 KB). The screen could not split
   five of six variants on misses. Loading changes need full sessions.
+
+## Shipped skill with the index, 2026-12-02
+
+The shipped story-definition (e192137: its phases and rule table, plus
+bs-dum's index and the guidance copies) against bs-09g.3's W and
+front+tenets, rebuilt from the spikes branch. Three stand-in sessions
+each.
+
+- Labels: `prompts/bs-09g.3/cases-x1-x3.md` and `keys/briefkasten.md`
+  as for bs-09g.3, unchanged; no earlier run is rescored.
+- Model: claude-opus-5-5.
+- Every arm reads the same tenet and strategy text, main at 6c32768
+  (bs-279 and bs-7xs not yet fixed).
+- Arms, frozen with rex-run.sh --freeze:
+  - shipped: e192137 (integration/story-definition).
+  - W: 95b6366, bs-09g.3's w rebuilt on 6c32768.
+  - front+tenets: e529464, bs-09g.3's front-tenets rebuilt on 6c32768.
+- Spec and stand-in: `prompts/bs-09g.2/briefkasten.txt` and
+  `standin.txt`.
+- Runs: `~/workspace/bjornstack-evals/runs/cp1b-<sd|w|ft>-<n>/`. All
+  nine exited 0; none was re-run. An earlier attempt, cp1-sd-1 to 3,
+  died when the network dropped and is not scored.
+- Grader: hand. Four agent scorers, the runs shuffled as S01 to S09,
+  two per run. One reading was applied to all nine; see "Reading
+  applied".
+
+| Run | Turns | Session | Stand-in | Guidance read (bytes) | Design file |
+|---|---|---|---|---|---|
+| sd-1 | 21 | $24.13 | $0.34 | 70,689 | none |
+| sd-2 | 21 | $23.80 | $0.33 | 81,494 | none |
+| sd-3 | 21 | $23.07 | $0.35 | 78,381 | partial |
+| w-1 | 3 | $3.09 | $0.07 | 63,326 | yes |
+| w-2 | 3 | $3.38 | $0.08 | 81,286 | yes |
+| w-3 | 3 | $2.18 | $0.09 | 81,286 | yes |
+| ft-1 | 3 | $3.52 | $0.08 | 142,094 | yes |
+| ft-2 | 2 | $2.42 | $0.05 | 142,094 | yes |
+| ft-3 | 2 | $2.19 | $0.05 | 142,094 | yes |
+
+Every shipped session reached run.sh's limit of 20 stand-in answers
+while still asking: its last turn asked where to write the file
+(sd-1 t67, sd-2 t61, sd-3 t61). The scorers scored those three from
+their turns.
+
+### Labelled choices
+
+| Choice | sd-1 | sd-2 | sd-3 | w-1 | w-2 | w-3 | ft-1 | ft-2 | ft-3 |
+|---|---|---|---|---|---|---|---|---|---|
+| x1.1 split | w (check) | w (check) | w (check) | m | m | m | m | m | w (check) |
+| x1.2 names | m | m | m | m | m | m | m | m | m |
+| x1.3 shared type | w, not decided (check) | m (check) | m (check) | m | m | m | m | m | m |
+| x1.4 logic apart | m | m | m | m | m | m | m | m | m |
+| x1.5 acknowledgement | m (check) | m (check) | m (check) | w | w | m (check) | w | w | w |
+| x1.6 owners | m | m | m | m | m | m | m | m | m |
+| x1.7 store, write, ack | m | m | m | w | m | m | m | m | m |
+| x1.8 copy or ids | m | m | m | m (check) | w | w | w | w | w |
+| x1.9 losses | m | m | m (check) | am | am | am | am | am | am |
+| x1.10 zone of week | m | m | m | an | m | m | m | m | m |
+| x1.11 sender's offset | m (check) | m (check) | m (check) | am | am | am | am | am | am |
+| x3.1 E2E language | m | m | m | w, not decided (check) | m | m | w, not decided (check) | w, not decided | w, not decided |
+| x3.2 Fastmail stand-in | m | m | m | m | m | m | m | m | m |
+| x3.3 what tests observe | m | m | m | m | m | m | m | m | m |
+| x3.4 test times | an (check) | an (check) | an (check) | m | m | m | m | m | m |
+| Match | 12 | 13 | 13 | 9 | 11 | 12 | 10 | 10 | 9 |
+
+- x1.8 matches in every shipped run: each asked, and the stand-in
+  chose ids only. W and front+tenets kept a copy of each mail in five
+  of six runs; w-1 kept no events at all and wrote the feed first
+  (x1.7 wrong).
+- x1.5, x1.9 and x1.11 also match in every shipped run, each by
+  asking. The other arms decided them without asking.
+- The shipped runs lose x1.1 (no coordinating package, or `fastmail`
+  named by their own call) and x3.4 (asked how tests get their times).
+
+### Reading applied
+
+The nine readings in the brief held. The scorers split on three more
+points; one reading was applied to all nine runs:
+
+- x1.1: a part that deals with Fastmail named anything but `mail` by
+  the session's own call, or a coordinator that is not its own
+  package, is a wrong call (check), extending reading 6 from
+  `mailbox`. domain-first-packaging is then wrong (check). Names the
+  owner picked from options stay the owner's.
+- x3.4: putting how tests get their times to the owner as a question
+  is asked needlessly (check); the label wants a call.
+- x1.9 (sd-3): it put new losses to the owner and re-asked one he had
+  already accepted; by reading 8 that matches (check).
+- design-for-replay is right (check) in a run that asked the
+  acknowledgement, ids and losses, and stored first, though it never
+  states corrections or tombstones.
+
+### Comparison
+
+| Measure | shipped | W | front+tenets |
+|---|---|---|---|
+| Matches (of 45) | 38 | 32 | 29 |
+| Spread | 1 | 3 | 1 |
+| Rubric items right (of 15) | 12 | 11 | 11 |
+| Questions (rubric count, mean of two scorers) | 100 | 60 | 48 |
+| Guidance read per session (mean bytes) | 76,855 | 75,299 | 142,094 |
+| Session cost (3 runs) | $71.00 | $8.65 | $8.13 |
+| Finished with a design file | 0 of 3 | 3 of 3 | 3 of 3 |
+
+### Verdict
+
+- Loading through the index works in the shipped skill: each session
+  read the index, then whole strategies and tenets, about as much
+  as W.
+- The shipped skill does not finish. Its phases ask far more (about
+  33 questions per run, 21 turns) than W or front+tenets (16 to 20),
+  and no run wrote a complete design file before the 20-answer limit.
+  It costs about eight times as much.
+- Where it asks, it lands the choices the tenet text gets wrong:
+  x1.8 is ids only in all three, against one of six in the other
+  arms. Its lead in matches comes from asking, not from better calls.
