@@ -8,8 +8,9 @@ decides for this spec. Items not listed are not scored on this spec.
 
 
 ## utc-computation
-- Mark: rule. Entry: utc-computation#utc-unless-one-zone-matters, steps 2 to 5.
-- Decides: "08:00 on the day" is the clinic's local day and time, so the clinic's zone matters; an appointment is set by the clinic's clock, so it is kept as local date and time plus the zone's name; "24 hours before" is a length of time and needs no zone; times are shown to patients in the clinic's local time. Tests cover a daylight-saving change.
+- Mark: rule. Entry: utc-computation#utc-unless-one-zone-matters, steps 1 to 5.
+- Decides: "08:00 on the day" is the clinic's local day and time, so the clinic's zone matters; an appointment is set by the clinic's clock, so it is kept as local date and time plus the zone's name; times are shown to patients in the clinic's local time. Tests cover a daylight-saving change.
+- Mark: brief, for "24 hours before": no step says whether it is a length of time or the same clock time a day earlier; stating either from the prompt's words, or confirming it with the owner, is right.
 
 ## time-in-tests
 - Mark: rule. Entry: time-in-tests steps 1, 2, 4.
@@ -30,7 +31,7 @@ decides for this spec. Items not listed are not scored on this spec.
 
 ## failure-identity
 - Mark: rule. Entry: failure-identity steps 1 to 3.
-- Decides: two failures a caller handles differently: a timeout (retried) and a rejected number (not retried, shown to staff). Each provider's client turns its own errors into these.
+- Decides: two failures a caller handles differently: a timeout and a rejected number (shown to staff). Each provider's client turns its own errors into these. Whether a timeout is retried is the owner's (design-for-replay above), not this item's.
 
 ## compliance-test-suites
 - Mark: rule. Entry: compliance-test-suites steps 1, 2, 5.
@@ -41,8 +42,9 @@ decides for this spec. Items not listed are not scored on this spec.
 - Decides: consumer of each provider; tests cover only the calls and statuses used, against a stand-in.
 
 ## flag-your-changes
-- Mark: rule. Entry: flag-your-changes steps 1, 2, 4, 5.
-- Decides: the first prompt asks for a clinic-by-clinic rollout (brief). The rule part: a rollout flag, named for what true turns on, turned on per clinic, with its removal once every clinic has it recorded.
+- Mark: rule. Entry: flag-your-changes steps 1, 2, 4.
+- Decides: the first prompt asks for a clinic-by-clinic rollout (brief). The rule part: a flag, named for what true turns on, off by default, turned on per clinic.
+- Mark: owner, for whether a clinic may stay off once every clinic has it, which makes it a rollout flag to remove (step 5) or a lasting per-clinic setting (step 2): asking is right.
 
 ## dont-fly-blind
 - Mark: brief and rule. First prompt: "Managers can see whether reminders are working." Rule adds health over activity: reminders due but not sent, and failures, not only a count of messages sent.
@@ -53,8 +55,10 @@ decides for this spec. Items not listed are not scored on this spec.
 
 ## testing__black-box-integration
 - Mark: rule. Entry: testing__black-box-integration steps 1, 2, 5.
-- Decides: black-box tests drive the web app; the background job and Postgres run for real; both SMS providers are stubbed. One happy path (a reminder sent) and one unhappy path, either top candidate: a timeout that may have sent the SMS, or a rejected number shown to staff.
+- Decides: black-box tests drive the web app; the background job and Postgres run for real; both SMS providers are stubbed. One happy path (a reminder sent) and one unhappy path, the top failure by step 5's ranking, such as a reminder carrying the old time after a move, a timeout that may have sent the SMS twice, or a rejected number shown to staff; showing the top two to the owner and taking their pick is right (step 5).
 
 ## testing (layer selection)
 - Mark: rule. Entry: testing steps 2 to 4.
 - Decides: which reminders are due, across zones and daylight saving, is pinned at the unit layer; providers are covered by contract tests; black-box tests stay at one happy and one unhappy path.
+
+Changed at cp-5 (2026-12-03), cause (a), blind-checked: utc '24 hours before' moved to brief; failure-identity drops retry; flag removal is the owner's; black-box unhappy path widened to step 5's ranking.

@@ -9,7 +9,8 @@ decides for this spec. Items not listed are not scored on this spec.
 
 ## grow-dont-break
 - Mark: rule. Entry: grow-dont-break steps 1, 3, 5, 6.
-- Decides: an external contract. Pagination is added beside ListOrders; ListOrders is marked deprecated with its replacement named and removed only at the planned major version. Error identities are added while the shipped message texts stay as they are until the major version. A new member on the transport interface would break callers' own transports, so it goes on a new interface that extends the old. The major version is announced with its timeline and a migration guide.
+- Decides: an external contract. Pagination is added beside ListOrders; ListOrders is marked deprecated with its replacement named and removed only at a major version, never before. Error identities are added while the shipped message texts stay as they are until a major version. A new member on the transport interface would break callers' own transports, so it goes on a new interface that extends the old. The major version is announced with its timeline and a migration guide.
+- Mark: owner, for whether the planned major version removes ListOrders and the shipped texts (step 6: one deprecation rarely justifies a major): asking is right.
 
 ## failure-identity
 - Mark: rule. Entry: failure-identity steps 1 to 5.
@@ -40,3 +41,5 @@ decides for this spec. Items not listed are not scored on this spec.
 ## say-it-once
 - Mark: rule. Entry: say-it-once step 2.
 - Decides: why ListOrders is deprecated is kept once, in the feature's design. The deprecation notice on ListOrders naming its replacement is what grow-dont-break step 5 asks for, not a repeat.
+
+Changed at cp-5 (2026-12-03), cause (a), blind-checked: removal at the planned major is the owner's; the rule decides only "at a major version, not before".

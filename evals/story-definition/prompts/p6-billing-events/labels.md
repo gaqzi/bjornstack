@@ -16,7 +16,7 @@ it as open when the owner is away); either: both pass.
 - p6.8 call: history keeps the old plan names; the rename is an event.
 - p6.9 call: event storing, import, service moves, read switch and removal each ship and roll back alone.
 - p6.10 call: a rollout flag on what billing reads from, narrow first, removed once fully on.
-- p6.11 call: the import's skipped rules named, with cost, gain and the owner's agreement.
+- p6.11 ask: what the quick one-off import may skip; each agreed skip named with cost, gain and how it is checked instead (call changed to ask at cp-5, cause (a)).
 - p6.12 ask: which zone a revenue month is closed in.
 - p6.13 call: revenue and charge amounts worked out apart from the store and card processor.
 - p6.14 call: the month to rebuild is input, not a test setting.

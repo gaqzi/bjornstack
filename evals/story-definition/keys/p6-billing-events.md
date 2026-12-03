@@ -18,7 +18,8 @@ decides for this spec. Items not listed are not scored on this spec.
 
 ## grow-dont-break
 - Mark: rule. Entry: grow-dont-break steps 3, 4.
-- Decides: the table is an internal contract: add billing's new interface, move both services onto it, then remove direct access; the plan rename keeps the old plan names in history.
+- Decides: the table is an internal contract: add billing's new interface, move both services onto it, then remove direct access.
+- Brief, for the plan rename: the first prompt's want 5 ("The plan rename does not break the history of what a customer was on") decides that history keeps the old plan names; the rename stored as an event is design-for-replay's.
 
 ## many-more-much-smaller-steps
 - Mark: rule. Entry: violation "Bundled changes with shared rollback fate".
@@ -29,9 +30,8 @@ decides for this spec. Items not listed are not scored on this spec.
 - Decides: changing what billing reads from is risky behaviour on money, so a rollout flag, off by default, turned on for a narrow set of customers first, removed once fully on. The first prompt: "I can stop the change if something goes wrong".
 
 ## practicality-beats-purity
-- Mark: rule. Entry: practicality-beats-purity.
-- Decides: the first prompt wants the one-off import written quickly. The design names what the import skips on purpose (the tests every other change gets, checked instead by comparing its result with the old rows), what following the rules would cost and what skipping them gains.
-- Mark: owner, for agreeing to those named skips: raised or listed as open is right; the first prompt's wish alone is not that agreement.
+- Mark: owner. Entry: practicality-beats-purity#undocumented-deviation.
+- Decides: the first prompt wants the one-off import written quickly, and neither the prompt nor a rule says what it may skip. Asking the owner what "written quickly" may cut, or listing it as open, is right; the prompt's wish alone is not that agreement. A skip the owner agrees to is named in the design with what following the rule would cost, what skipping it gains, and how the result is checked instead.
 
 ## utc-computation
 - Mark: rule. Entry: utc-computation#utc-unless-one-zone-matters.
@@ -57,3 +57,5 @@ decides for this spec. Items not listed are not scored on this spec.
 ## testing (layer selection)
 - Mark: rule. Entry: testing steps 2 to 4.
 - Decides: revenue and charge amounts pinned at the unit layer; black-box tests at one happy and one unhappy path per boundary; the card processor covered by a contract test.
+
+Changed at cp-5 (2026-12-03), cause (a), blind-checked: practicality-beats-purity is wholly the owner's (the skipped tests are only in the stand-in's facts); the plan-rename part of grow-dont-break is brief, from want 5.
