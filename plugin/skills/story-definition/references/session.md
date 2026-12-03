@@ -36,8 +36,10 @@ its index entry says to skip it:
 - compliance-test-suites, when two or more implementations stand, or
   are planned to stand, behind one interface, such as two providers,
   or a provider and a fake that keeps state it serves back through
-  the interface. A stub only the tests use, which returns fixed
-  responses or only records calls, is not such a fake. It settles the
+  the interface. A stub only this feature's own tests use, which
+  returns fixed responses or only records calls, is not such a fake;
+  an implementation the system's users run, even one that replays
+  recorded responses, is one of the implementations. It settles the
   suite they all pass.
 
 Settle each as a call with the step it cites, or the skip it took,
