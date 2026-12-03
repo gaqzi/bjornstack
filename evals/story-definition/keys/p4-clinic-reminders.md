@@ -35,7 +35,7 @@ decides for this spec. Items not listed are not scored on this spec.
 
 ## compliance-test-suites
 - Mark: rule. Entry: compliance-test-suites steps 1, 2, 5.
-- Decides: two providers (and a fake used in tests) behind one interface, so one shared suite proves each.
+- Decides: two providers behind one interface, so one shared suite proves each; a test fake passes it too only when the design has one that keeps state (compliance-test-suites' own skip; a stub that returns fixed answers is not one).
 
 ## testing__contract
 - Mark: rule. Entry: testing__contract step 2.
@@ -62,3 +62,4 @@ decides for this spec. Items not listed are not scored on this spec.
 - Decides: which reminders are due, across zones and daylight saving, is pinned at the unit layer; providers are covered by contract tests; black-box tests stay at one happy and one unhappy path.
 
 Changed at cp-5 (2026-12-03), cause (a), blind-checked: utc '24 hours before' moved to brief; failure-identity drops retry; flag removal is the owner's; black-box unhappy path widened to step 5's ranking.
+Changed after cp5b (2026-12-03), cause (a): the compliance item required a test fake in the suite, which the strategy asks only of a fake that keeps state; the two cp5b scorers split on it.
