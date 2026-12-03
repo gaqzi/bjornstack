@@ -381,6 +381,7 @@ it never stands for the owner's place.
 | Does the feature add another case of work the code already does elsewhere, such as a third export or a second notifier, and what do the cases share? | earned-abstraction#search-before-implementing, earned-abstraction#keep-duplication-under-three, earned-abstraction#evaluate-at-three, earned-abstraction#extract-shared-part |
 | What happens if a run stops between acting on an input and recording that it did? | design-for-replay#act-only-after-stored, design-for-replay#outside-effect-once-per-event |
 | Which clock and zone decides the date a time falls on? | utc-computation#utc-unless-one-zone-matters |
+| Which failures does a caller handle differently, and where is each outside system's error turned into them? | failure-identity#give-failure-identity, failure-identity#split-by-what-caller-acts-on, failure-identity#translate-at-entry |
 | Which changes ship and roll back on their own? | many-more-much-smaller-steps#shared-rollback-fate, many-more-much-smaller-steps#mixed-structural-behavioral |
 | What, if anything, needs a flag, and how is it turned on, widened and removed? | flag-your-changes#decide-what-needs-flag, flag-your-changes#name-and-classify-flag, flag-your-changes#activate-progressively, flag-your-changes#remove-rollout-flags |
 | What signal shows each change failing, before it goes live? | dont-fly-blind#no-failure-signals, dont-fly-blind#vanity-metrics |
