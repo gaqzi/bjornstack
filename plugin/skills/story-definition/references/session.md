@@ -19,8 +19,8 @@ message consumer, or the database itself when the guarantee lives
 there), what state it observes to judge the result, and what is stubbed
 at the network boundary, which may be nothing.
 
-Read these two strategies whole before you settle the entry point and
-the pair: testing, which places each test in a layer, and
+Read the testing strategies whole before you settle the entry point
+and the pair: testing, which places each test in a layer, and
 testing__black-box-integration, which says what the tests that drive
 the entry point run for real and what they stub. Cite
 testing__black-box-integration#real-inside-stub-outside for what is
@@ -129,14 +129,13 @@ the whole of its rule; a story scenario that already holds stays, and
 its test passes from the start. The black-box budget is decided
 separately, below.
 
-This section and "Two budgets, kept apart" below follow the testing
-strategy, read whole at the start of this phase. Cite its steps as
-the source of each test decision: testing#budget-each-layer and
+Cite testing#budget-each-layer and
 testing__black-box-integration#one-happy-one-unhappy for the pair and
-the unhappy pick, testing#push-tests-down and
-testing#layer-by-what-you-verify for the layer each rule is proven in,
-such as escaping or a date format pinned in unit tests of the function
-that holds it.
+the unhappy pick. Say once in the epic's verification, or the story's
+Notes when there is no epic, which kinds of
+logic are proven in unit tests rather than through the entry point,
+such as escaping or a date format, citing testing#push-tests-down and
+testing#layer-by-what-you-verify; no story lists the unit tests.
 
 To pick the unhappy path here, list the failures a consumer could hit
 and rank by how hard they are to undo and who pays: data lost or
@@ -223,7 +222,7 @@ split decision, and the exit test below does not apply.
 Take each question in turn. What the codebase runs is a fact, read
 from the code, or from the first prompt when there is no code to read.
 With no code to read, a tool the prompt does not name and no actor
-would notice, such as the test runner or what runs background jobs,
+would notice, such as the test runner,
 is a builder's choice (case 3 under "Technical choices the design
 points to"): state your pick, never ask it.
 Settle the question by the first of these that fits:
@@ -380,14 +379,14 @@ it never stands for the owner's place.
 | Which business capabilities does the system own, each named by a noun? | domain-first-packaging#identify-domains, domain-first-packaging#name-for-domain, domain-first-packaging#no-sibling-domain-imports (how the capabilities refer to one another), structure-is-intent#tree-shows-boundaries, and for the name of what a package exports, domain-first-packaging#exports-extend-package-name |
 | Which steps decide on data, kept apart from the steps that call outside systems? | compute-or-coordinate#logic-apart-from-collaborators, testing__unit#collaborators-received-set-up |
 | Which one part owns each piece of data that more than one part writes or reads? | boundary-communication#find-shared-data, boundary-communication#single-owner (tenet: no-shared-fate), and for each part that reads or writes that data without its owner, boundary-communication#remove-back-doors |
-| Does the feature add another case of work the code already does elsewhere, such as a third export or a second notifier, and what do the cases share? | earned-abstraction#search-before-implementing, earned-abstraction#evaluate-at-three, earned-abstraction#extract-shared-part |
+| Does the feature add another case of work the code already does elsewhere, such as a third export or a second notifier, and what do the cases share? | earned-abstraction#search-before-implementing, earned-abstraction#keep-duplication-under-three, earned-abstraction#evaluate-at-three, earned-abstraction#extract-shared-part |
 | What happens if a run stops between acting on an input and recording that it did? | design-for-replay#act-only-after-stored, design-for-replay#outside-effect-once-per-event |
 | Which clock and zone decides the date a time falls on? | utc-computation#utc-unless-one-zone-matters |
 | Which changes ship and roll back on their own? | many-more-much-smaller-steps#shared-rollback-fate, many-more-much-smaller-steps#mixed-structural-behavioral |
 | What, if anything, needs a flag, and how is it turned on, widened and removed? | flag-your-changes#decide-what-needs-flag, flag-your-changes#name-and-classify-flag, flag-your-changes#activate-progressively, flag-your-changes#remove-rollout-flags |
 | What signal shows each change failing, before it goes live? | dont-fly-blind#no-failure-signals, dont-fly-blind#vanity-metrics |
 | Which of the feature's names does a package export, and what stays unexported? | intentionally-public#default-unexported, intentionally-public#promote-on-concrete-need |
-| Where is the feature's reasoning kept, such as why something is deprecated? | say-it-once#feature-reasoning-in-design-doc |
+| Where is the reasoning behind the feature's design kept? | say-it-once#feature-reasoning-in-design-doc |
 
 When you propose the name of what a capability's package exports, such
 as the type that holds its main thing, apply
@@ -396,7 +395,9 @@ Write the qualified name, package then export, and check that the
 export repeats no word of the package name: the export adds what is
 new. When a word repeats, pick another export name first. Cite that
 step as the source. Check too that the name says all the export does,
-with no abbreviation, citing be-your-name#overloaded-names. It does not choose the package name; that stays
+citing be-your-name#overloaded-names, and that a short name is used
+only where its definition is in sight, citing
+be-your-name#short-name-far-from-definition. It does not choose the package name; that stays
 with the rows above.
 
 Read each entry in the rule file before citing it; the table says where
@@ -430,11 +431,12 @@ before acting, so Losses below is never a reason to ask about this
 order.
 
 Whenever the feature touches a system it does not own, ask whether it
-changes anything there, unless a rule entry in the table above decides
-it, such as boundary-communication#remove-back-doors for a part that
-reads another part's data directly; then state it as a call. When the
-feature reads inputs from such a system, also ask what marks an input
-as handled there. When its
+changes anything there. Inside the feature's own system, the one
+exception is another part that reads or writes data the feature makes one part own:
+boundary-communication#remove-back-doors decides that its direct
+access goes, so state that as a call. When
+the feature reads inputs from a system it does not own, also ask what
+marks an input as handled there. When its
 inputs wait in such a system, such as a topic, an object store or
 another team's API, also take design-for-replay's "Relying on another
 system" section, which has no id. Cite
@@ -512,9 +514,11 @@ When one zone matters, a time set by that clock, such as an
 appointment at 09:00, is kept as local date and time plus the zone's
 name, never as a UTC instant, citing
 utc-computation#utc-unless-one-zone-matters; each occurrence is
-converted to UTC when it is needed. Code or an owner's answer that
-keeps such times in UTC today is a fact about the code, not the
-answer: state the change to local time plus zone as a call.
+converted to UTC when it is needed. Code that keeps such times in UTC
+today is a fact about the code, not the answer: state the change to
+local time plus zone as a call. An owner who decides to keep UTC
+decides against the rule: record it as theirs, with the step it
+breaks and their reason in their words.
 
 The same question also calls out a time that enters with a zone a
 reader may care about, such as a photo's capture time from the
@@ -644,7 +648,8 @@ with its source, or
 an open decision for each question in the table and the two
 first-slice decisions, and no answer is without a source (the
 rule entry, the first prompt's words, the owner, the session's pick,
-owner deferred, or the session's pick for a builder's choice).
+owner deferred, the session's pick for a builder's choice, or the
+skip in the strategy's index entry, cited).
 
 ### 4. Skeleton
 
