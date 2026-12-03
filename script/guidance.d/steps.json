@@ -4,7 +4,10 @@
     "compute-or-coordinate",
     "structure-is-intent",
     "no-shared-fate",
-    "practicality-beats-purity"
+    "practicality-beats-purity",
+    "many-more-much-smaller-steps",
+    "dont-fly-blind",
+    "be-your-name"
   ],
   "split": {
     "utc-computation": {

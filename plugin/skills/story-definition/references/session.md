@@ -19,6 +19,13 @@ message consumer, or the database itself when the guarantee lives
 there), what state it observes to judge the result, and what is stubbed
 at the network boundary, which may be nothing.
 
+Read these two strategies whole before you settle the entry point and
+the pair: testing, which places each test in a layer, and
+testing__black-box-integration, which says what the tests that drive
+the entry point run for real and what they stub. Cite
+testing__black-box-integration#real-inside-stub-outside for what is
+stubbed and what runs for real, such as the database.
+
 A stub passes the tests whether or not the system it stands for still
 behaves that way. Each of these two strategies is read whole unless
 its index entry says to skip it:
@@ -121,6 +128,15 @@ failing first, not a cap on what the stories may say. Each story expresses
 the whole of its rule; a story scenario that already holds stays, and
 its test passes from the start. The black-box budget is decided
 separately, below.
+
+This section and "Two budgets, kept apart" below follow the testing
+strategy, read whole at the start of this phase. Cite its steps as
+the source of each test decision: testing#budget-each-layer and
+testing__black-box-integration#one-happy-one-unhappy for the pair and
+the unhappy pick, testing#push-tests-down and
+testing#layer-by-what-you-verify for the layer each rule is proven in,
+such as escaping or a date format pinned in unit tests of the function
+that holds it.
 
 To pick the unhappy path here, list the failures a consumer could hit
 and rank by how hard they are to undo and who pays: data lost or
@@ -359,9 +375,15 @@ it never stands for the owner's place.
 |----------|--------------|
 | Which business capabilities does the system own, each named by a noun? | domain-first-packaging#identify-domains, domain-first-packaging#name-for-domain, domain-first-packaging#no-sibling-domain-imports (how the capabilities refer to one another), structure-is-intent#tree-shows-boundaries, and for the name of what a package exports, domain-first-packaging#exports-extend-package-name |
 | Which steps decide on data, kept apart from the steps that call outside systems? | compute-or-coordinate#logic-apart-from-collaborators, testing__unit#collaborators-received-set-up |
-| Which one part owns each piece of data that more than one part writes or reads? | boundary-communication#find-shared-data, boundary-communication#single-owner (tenet: no-shared-fate) |
+| Which one part owns each piece of data that more than one part writes or reads? | boundary-communication#find-shared-data, boundary-communication#single-owner (tenet: no-shared-fate), and for each part that reads or writes that data without its owner, boundary-communication#remove-back-doors |
+| Does the feature add another case of work the code already does elsewhere, such as a third export or a second notifier, and what do the cases share? | earned-abstraction#search-before-implementing, earned-abstraction#evaluate-at-three, earned-abstraction#extract-shared-part |
 | What happens if a run stops between acting on an input and recording that it did? | design-for-replay#act-only-after-stored, design-for-replay#outside-effect-once-per-event |
 | Which clock and zone decides the date a time falls on? | utc-computation#utc-unless-one-zone-matters |
+| Which changes ship and roll back on their own? | many-more-much-smaller-steps#shared-rollback-fate, many-more-much-smaller-steps#mixed-structural-behavioral |
+| What, if anything, needs a flag, and how is it turned on, widened and removed? | flag-your-changes#decide-what-needs-flag, flag-your-changes#name-and-classify-flag, flag-your-changes#activate-progressively, flag-your-changes#remove-rollout-flags |
+| What signal shows each change failing, before it goes live? | dont-fly-blind#no-failure-signals, dont-fly-blind#vanity-metrics |
+| Which of the feature's names does a package export, and what stays unexported? | intentionally-public#default-unexported, intentionally-public#promote-on-concrete-need |
+| Where is the feature's reasoning kept, such as why something is deprecated? | say-it-once#feature-reasoning-in-design-doc |
 
 When you propose the name of what a capability's package exports, such
 as the type that holds its main thing, apply
@@ -369,7 +391,8 @@ domain-first-packaging#exports-extend-package-name before you show it.
 Write the qualified name, package then export, and check that the
 export repeats no word of the package name: the export adds what is
 new. When a word repeats, pick another export name first. Cite that
-step as the source. It does not choose the package name; that stays
+step as the source. Check too that the name says all the export does,
+with no abbreviation, citing be-your-name#overloaded-names. It does not choose the package name; that stays
 with the rows above.
 
 Read each entry in the rule file before citing it; the table says where
@@ -504,7 +527,7 @@ the first that fits:
 When the owner hands this back, the handing-back steps above apply;
 the pick names no zone or place.
 
-**Technical choices the design points to.** Besides the five
+**Technical choices the design points to.** Besides the table's
 questions, technical choices come up as the design takes shape: how
 something is written, answered, named, stored or ordered. Take each
 when the session reaches it, in any phase, before a draft relies on
@@ -594,7 +617,7 @@ design with no such decision names no step as broken.
 
 **Exit test:** when the phase ran, the epic's design holds an answer,
 with its source, or
-an open decision for each of the five questions and the two
+an open decision for each question in the table and the two
 first-slice decisions, and no answer is without a source (the
 rule entry, the first prompt's words, the owner, the session's pick,
 owner deferred, or the session's pick for a builder's choice).
