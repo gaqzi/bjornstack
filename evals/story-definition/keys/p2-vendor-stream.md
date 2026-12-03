@@ -31,7 +31,7 @@ Held out: no skill change may be made after reading its transcripts.
 
 ## scrub-on-entry
 - Mark: rule. Entry: scrub-on-entry steps 1 to 6.
-- Decides: the vendor message is the entry; acted-on fields are part number, price, currency, quantity and both times; any other field is dropped. Price above zero, quantity zero or more, a known currency. A bad message is refused whole with every violation named.
+- Decides: the vendor message is the entry; acted-on fields are part number, price, currency, quantity and both times; any other field is dropped. Quantity zero or more (an item can be out of stock), a known currency; which prices are valid is a domain rule the spec does not state, so asking it, or stating it from the owner's answer, is right. A bad message is refused whole with every violation named.
 - Mark: owner, for where a refused message goes (the queue has no caller to answer).
 
 ## testing__contract
@@ -57,3 +57,5 @@ Held out: no skill change may be made after reading its transcripts.
 ## time-in-tests
 - Mark: rule. Entry: time-in-tests steps 1, 2.
 - Decides: "more than five minutes behind" and "has stopped" are decisions given the current time (step 1.1): the instant is read once per check and passed in, and tests pass fixed instants.
+
+Changed at cp-5 (2026-12-03), cause (a), blind-checked: "price above zero" is not in the spec and scrub-on-entry does not decide which values are valid. The P2 runs' scrub-on-entry failures stand on their other grounds (no source cited, unknown fields not dropped, one reason per message).
