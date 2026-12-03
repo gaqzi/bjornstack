@@ -1244,3 +1244,112 @@ p4-clinic-reminders`, runs `cp4b-p4-clinic-reminders-<n>`, all exited
 - No run treated the owner as away this time. The runs that asked
   rose from 29 to 31 questions to 37 to 50; the new calls did not
   cut asking elsewhere. flag-your-changes is still asked in 3 of 3.
+
+## Example projects after the cp-5 fixes, 2026-12-03
+
+Provisional: the owner has not ruled on the project list, the
+stand-in sheets, the keys, the labels or stand-in runs as the verdict.
+
+Five rounds on the tuning projects P3 to P6, three stand-in sessions
+each, after fixing what the cp-4 failures showed was the skill's
+fault. P2 stayed held out and ran once, at the end.
+
+- Command: `bash tmp/int/cp5/par.sh <round> <commit> <projects>`.
+  All 60 tuning runs exited 0.
+- Runs: `~/workspace/bjornstack-evals/runs/<round>-<project>-<n>/`.
+- Model: claude-opus-5-5. No baseline arm was run.
+- Grader: two blind opus scorers per project and round, runs shuffled
+  as P01 to P03, with `tmp/int/scoreP/brief.md`. Scores and mappings:
+  `tmp/int/scoreP/<project>-<round>/`.
+- A run passes when no key item is wrong, missed or late.
+- Two scorer readings were added after cp5b (brief.md): an owner item
+  the owner answered unasked, recorded as the owner's, is right; a
+  size rule is right when the design says no slice was cut for size.
+- Keys changed between rounds only for unfair key items, each with a
+  "Changed at cp-5" note in the key.
+- Sessions on P3 to P6 cost $573.33 over the five rounds.
+
+| Round | Skill commit | What changed before it |
+|---|---|---|
+| cp5a | 96e2b2a | owner present unless told away; strategy reads in Verification and the architecture table; key fixes |
+| cp5b | e6da1cb | the new text narrowed after review |
+| cp5c | 25a5e86 | the pair budget; parts before second features |
+| cp5d | 077de23 | failure identities in the architecture table; P4 and P5 key fixes |
+| cp5e | a8efe66 | a shipped fake counts as an implementation; parts ordered first |
+
+### Runs passing, scorer A / scorer B
+
+| Project | cp-4 | cp5a | cp5b | cp5c | cp5d | cp5e |
+|---|---|---|---|---|---|---|
+| P3 CSV export | 0 / 0 | 3 / 3 | 3 / 3 | 2 / 3 | 2 / 2 | 3 / 3 |
+| P4 clinic reminders | 0 / 0 | 2 / 0 | 0 / 0 | 2 / 1 | 1 / 3 | 1 / 1 |
+| P5 client library | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 1 | 0 / 0 | 1 / 2 |
+| P6 billing events | 0 / 0 | 2 / 3 | 1 / 0 | 3 / 3 | 2 / 1 | 2 / 2 |
+
+cp5b's P5 and P6 failures were mostly a key part of mine that was
+itself unfair (P5 shipped texts) and the volunteered-answer reading,
+both fixed before cp5c.
+
+### Pass rules on the last round (cp5e)
+
+| Project | Every run (A / B) | 2 of 3 (A / B) |
+|---|---|---|
+| P3 | PASS / PASS | PASS / PASS |
+| P4 | FAIL / FAIL | FAIL / FAIL |
+| P5 | FAIL / FAIL | FAIL / PASS |
+| P6 | FAIL / FAIL | PASS / PASS |
+
+At cp-4 every project failed both rules.
+
+### Questions per run
+
+| Project | cp-4 | cp5c | cp5d | cp5e |
+|---|---|---|---|---|
+| P3 | 10, 0, 1 | 8, 16, 9 | 16, 13, 15 | 12, 12, 11 |
+| P4 | 37, 50, 48 | 43, 40, 30 | 34, 34, 43 | 31, 26, 42 |
+| P5 | 14, 13, 17 | 26, 31, 28 | 47, 23, 33 | 47, 34, 43 |
+| P6 | 38, 41, 40 | 34, 40, 38 | 40, 39, 40 | 41-44, 40-49, 49-65 |
+
+P4 is the cp4b re-run. P5 rose because its runs now ask: at cp-4 all
+three treated the owner as away and asked almost nothing. Most of the
+rest are owner items: 64 to 78% of P4 and P6 asks were the owner's
+kind. Questions did not fall overall.
+
+### Still failing on cp5e
+
+- P4 first-slice, 2 of 3: slice 1 cut by layer for size (about 650
+  and 750 estimated lines). The strategy allows a layer cut when no
+  other cut is left (thin-vertical-slice#one-slice-not-split case 3);
+  the key does not foresee a size cut. Unresolved whether the key or
+  the skill is wrong.
+- P4 flag-your-changes, 1 of 3: flag removal decided from the prompt,
+  not asked.
+- P5 grow-dont-break, 1 of 3: ListOrders rebuilt on paging. Scorer A
+  also failed one run's size cut (about 700 lines).
+- P6, 1 of 3: no mismatch or double-charge signal (dont-fly-blind);
+  scorer A also the unflagged view swap and a bundled slice.
+- Size cuts: scorers reported a slice cut on an estimate of changed
+  lines in 5 of the 13 cp5e runs (P4 twice, P5 once, P6 once, P2),
+  four of them by layer. First-slice failed on P4 twice and P2 under
+  both scorers, and on P5 under scorer A; P6's was scored right.
+  Whether the key or the skill is wrong here is not settled.
+
+### P2, held out, one run at the end
+
+`cp5e-p2-vendor-stream-1` on a8efe66, exit 0, 7 turns, $13.83.
+Scores: `tmp/int/scoreP/p2-vendor-stream-cp5e/`.
+
+| Measure | cp-4 (3 runs) | cp5e (1 run) |
+|---|---|---|
+| Passes, A / B | 0 of 3 / 0 of 3 | FAIL / FAIL |
+| Questions | 41, 44, 41 | 50 (45 if five "my guess" asks are calls) |
+
+- Wrong under both: first-slice (slice 1 cut by layer on an estimate
+  of about 900 lines) and compute-or-coordinate (latest-wins kept in
+  the store, the session's pick). Scorer A also fails
+  flag-your-changes, a rollout flag that exists only because of the
+  layer cut.
+- Asked needlessly under both: package names (domain-first-packaging)
+  and the v1 pin (testing__contract).
+- The P2 key changed once at cp-5, for an unfair item only (96e2b2a,
+  with a note). P2's transcripts drove no fix.
