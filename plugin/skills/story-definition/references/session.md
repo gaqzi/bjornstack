@@ -395,11 +395,10 @@ it. Say it in the design with
 design-for-replay#act-only-after-stored cited, as an order: store the
 event, then write, then acknowledge the input. Name each step the run
 takes after the store (each file written), as one call per step. The
-acknowledgement is a step in the order only once its question is
-answered; until then it is not stated.
-Once the acknowledgement is settled, or listed open, the design names
-it as the step after the store, and says the stored event comes before
-it. Design-for-replay's loss exceptions never cover storing
+acknowledgement enters the order once it is asked or listed open, as
+the step after the store, and the design says the stored event comes
+before it. While it is open, the design names that step and says what
+acknowledges the input only once the owner answers. Design-for-replay's loss exceptions never cover storing
 before acting, so Losses below is never a reason to ask about this
 order.
 
