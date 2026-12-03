@@ -172,16 +172,17 @@ not what the system does. Each clause is one phrase with no list in it.
 Ask why the actor wants this until the answer is a single reason; that
 is the outcome. If two reasons remain, it is two sentences: keep either
 one here and the other becomes a second feature. The capability is what
-gives them the reason kept. Each other thing the draft mentioned is one
-of two kinds: a check on that capability (a field written, a place it is
+gives them the reason kept. A kind, case or trigger of the same
+capability, such as another export format or another reminder, is a
+part of this feature, never a second feature. Each other thing the
+draft mentioned is one of two kinds: a check on that capability (a field written, a place it is
 shown, an input refused), which goes in the acceptance; or something the
 actor would still want without this capability, which is a second
 feature. A sentence that carries the checks reads as a paragraph.
-A kind, case or trigger of the same capability is a part of this
-feature, not a second feature. A second feature that the first prompt
-asks for stays in this session as its own epic in the same file, with
-its own sentence, black-box pair, design answers and stories. Only a
-second feature nobody asked for goes out of scope.
+A second feature that the prompt or the owner asks for stays in this
+session as its own epic, filed with this one, with its own sentence,
+black-box pair, design answers and stories. Only a second feature
+nobody asked for goes out of scope.
 
   Not a sentence:  As a human ending a session, I need a pick in the
                    close dialog to land in the log as the outcome, my
@@ -196,7 +197,7 @@ Asking why: the log should read as what I said because someone will
 later ask why. The capability that gives that is the words kept
 verbatim. The source and the no-repeat rule are checks on it. The pick
 landing as the outcome is wanted even when no words were given, so it
-is a second feature, and the slices phase gives it its own story.
+is a second feature, with its own epic filed beside this one.
 Keeping "what happened" instead, with the pick as the capability and
 the words as the second feature, would have been as valid.
 
