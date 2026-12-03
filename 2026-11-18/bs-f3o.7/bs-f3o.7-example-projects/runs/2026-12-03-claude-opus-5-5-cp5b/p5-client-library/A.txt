@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. All wrote a file and asked before drafting. 10 key items.
+P01: right 9, grow owner MISSED (never asked whether the major removes ListOrders and the texts). labels m15 am1 (p5.3b). questions 35.
+P02: right 8, grow owner MISSED (texts at the major never raised), intentionally-public AN(check) (t25). labels m13 am1 w1 (p5.4) an1 (p5.9). questions 34.
+P03: right 8, grow rule AN(check) (t63 ListOrders paging put to owner), grow owner MISSED (texts assumed terse until the major). labels m14 am1 an1 (p5.1). questions 31.

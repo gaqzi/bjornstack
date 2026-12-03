@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. 10 key items.
+P01: right 9, compliance WRONG (t16 leaves the recorded transport out: "it serves fixed responses"). labels m15 w1 (p5.12). questions 26.
+P02: right 9, be-your-name AN (t65). labels m15 an1 (p5.10). questions 31.
+P03: right 9, first-slice owner WRONG(check) (owner's "most wanted" not used for the order). labels m15 am1 (p5.14). questions 28.

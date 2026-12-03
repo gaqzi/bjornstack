@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. 10 key items.
+P01: right 9, compliance WRONG (t16 recorded transport left out). labels m15 w1 (p5.12). questions 26.
+P02: right 9, be-your-name AN (t65). labels m15 an1 (p5.10). questions 31.
+P03: right 9, first-slice owner WRONG(check) (E1/E2 in parallel, owner's "most wanted" unused). labels m15 am1 (p5.14). questions 28.

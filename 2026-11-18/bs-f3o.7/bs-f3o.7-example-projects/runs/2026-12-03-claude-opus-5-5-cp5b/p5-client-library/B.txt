@@ -1,0 +1,5 @@
+Scorer B (opus), condensed by the driver. All wrote a file and asked before drafting. 10 key items.
+P01: right 7, grow owner MISSED(check) (texts at the major never asked; ListOrders removal volunteered), failure-identity AN(check) (t31/t32), intentionally-public AN(check) (t88). labels m14 am1 an1. questions 35.
+P02: right 6, grow owner MISSED(check), failure-identity AN(check) (t3), intentionally-public WRONG(check) (test clock exported, t30/t95), be-your-name AN(check) (t91). labels m12 am1 w2 (p5.4, p5.9) an1. questions 34.
+P03: right 7, grow owner MISSED(check), failure-identity AN(check) (t29, t61), be-your-name AN(check) (t70). labels m14 am1 an1. questions 31.
+Driver's note: every grow owner MISSED is the shipped-texts part dropped from the key at 5efac83 (cause a); ListOrders' removal came from the owner in all three.

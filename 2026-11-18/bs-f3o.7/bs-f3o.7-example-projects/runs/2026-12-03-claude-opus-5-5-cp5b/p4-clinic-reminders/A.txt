@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. All wrote a file and asked before drafting. 13 key items.
+P01: right 10, failure-identity WRONG(check) (outcomes cite only the owner), compliance WRONG(check) (no test fake in the suite), first-slice WRONG(check) (slice 1 cut by layer, size reason only). labels m19 w1 (p4.12). questions 43.
+P02: right 10, design-for-replay WRONG(check) (bulk moves store no change, t35), compliance WRONG(check), first-slice WRONG(check) (cut by layer). labels m18 w2 (p4.10, p4.12). questions 40.
+P03: right 11, design-for-replay WRONG(check) (t55), compliance WRONG(check). labels m18 w2. questions 32.

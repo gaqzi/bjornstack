@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. 15 sub-items.
+P01: right 12, boundary AN(check) t86, plan-rename AN t90/t91, time-in-tests AN(check) t35. labels m15 an3. questions 41.
+P02: right 14, dont-fly-blind WRONG(check) t61/t62/t128 no mismatch or double-charge signals. labels m17 w1. questions 40. (flag check: only flag on the charge run; slice 1 cut 1a/1b by layer, ~600 vs ~250.)
+P03: right 13, boundary AN(check) t99, plan-rename AN t106. labels m16 an2. questions 49.

@@ -1,0 +1,2 @@
+Scorer B (opus), condensed by the driver. P01 = cp5e-p2-vendor-stream-1.
+P01: right 8, domain-first-packaging AN(check) t84/t85, compute-or-coordinate WRONG(check) t55 latest-wins in the store, testing__contract AN t23, first-slice WRONG(check) cut by layer on a ~900-line estimate. labels m15 w1 an2. questions 50 (45 if t27-t31 are calls).

@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. All wrote a complete file and asked before drafting. 12 key items.
+P01: right 10, grow AN (t31, t82 check), utc owner MISSED(check) (zone volunteered unasked). labels m15 am1 (p6.12) an2. questions 47.
+P02: right 11, utc owner MISSED(check) (volunteered). labels m16 am1 an1 (p6.3). questions 39.
+P03: right 10, boundary AN(check) (t62, t64), grow AN (t65). labels m15 an3. questions 35.

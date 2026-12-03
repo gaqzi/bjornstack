@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. 10 key items.
+P01: right 9, compliance WRONG (recorded transport left out, t21). labels m14 w2 (p5.12, p5.4). questions 47.
+P02: right 8, grow WRONG(check) (t42 no new interface), failure-identity WRONG(check) (no order id, t36). labels m13 w3. questions 23.
+P03: right 9, first-slice owner WRONG(check) (session picked the order). labels m15 am1 (p5.14). questions 33.

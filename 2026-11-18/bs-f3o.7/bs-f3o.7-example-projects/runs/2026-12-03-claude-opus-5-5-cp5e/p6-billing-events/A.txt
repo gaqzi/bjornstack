@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. 15 sub-items.
+P01: right 12, grow(rule) AN t86, plan-rename AN t91, time-in-tests AN(check) t35. labels m15 an3. questions 44.
+P02: right 12, mmmss WRONG(check) 1b bundles import and view swap, flag WRONG(check) view swap unflagged (t95), dont-fly-blind WRONG(check) no mismatch or double-charge signal. labels m15 w3. questions 49.
+P03: right 13, boundary AN t99, plan-rename AN t106. labels m15 an3. questions 65.

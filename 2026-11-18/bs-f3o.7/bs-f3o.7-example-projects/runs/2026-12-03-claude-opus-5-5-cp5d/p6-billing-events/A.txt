@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. 12 key items.
+P01: right 10, boundary AN(check) (t82, t83), grow AN (t89). labels m15 an3. questions 40.
+P02: right 10, boundary AN(check) (t90), grow AN (t32). labels m16 an2. questions 39.
+P03: right 9, boundary AN(check) (t71), grow AN (t27), flag-your-changes WRONG(check) (t106 read switch ships with no flag as "structural"). labels m15 w1 (p6.10) an2. questions 40.

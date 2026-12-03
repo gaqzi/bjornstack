@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. 13 key items.
+P01: right 12, utc MISSED(check) (no daylight-saving test). labels m18 w1 (p4.4) an1 (p4.2). questions 43.
+P02: right 12, first-slice WRONG(check) (t112 cuts the 24-hour part by estimated size). labels m20. questions 40.
+P03: right 13. labels m20. questions 30.

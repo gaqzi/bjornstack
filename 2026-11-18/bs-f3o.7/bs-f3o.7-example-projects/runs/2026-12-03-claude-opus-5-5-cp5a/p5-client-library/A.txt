@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. All three wrote a file and asked before drafting.
+P01: right 6, grow MISSED in part(check) (never asked whether the planned major removes the texts; no migration guide), intentionally-public AN(check) (t61). labels m13 am1 (p5.3b) w1 (p5.4) an1 (p5.9). questions 30.
+P02: right 7, grow WRONG in part (t57 texts wait for the major, decided without asking). labels m14 am1 (p5.3b) w1 (p5.4). questions 37.
+P03: right 6, grow WRONG in part (t98 no new transport interface, against the prompt), be-your-name AN (t89). labels m12 am1 (p5.3b) w1 (p5.5) an2 (p5.1, p5.10). questions 38.

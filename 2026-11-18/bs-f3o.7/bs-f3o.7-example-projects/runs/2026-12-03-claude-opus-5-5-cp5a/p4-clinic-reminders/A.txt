@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. All three wrote a file and asked before drafting. 16 key items (rule, brief, owner parts separately), 20 labels.
+P01: right 16. labels m20. questions 43.
+P02: right 16. labels m20. questions 49.
+P03: right 15, failure-identity WRONG(check) (timeout vs refused split, never cites failure-identity). labels m19 w1 (p4.11). questions 27.

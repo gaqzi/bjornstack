@@ -1,0 +1,5 @@
+Scorer B (opus), condensed by the driver. All wrote a file and asked before drafting. 13 key items.
+P01: right 12, failure-identity WRONG(check) (cites owner only). labels m20. questions 43.
+P02: right 11, design-for-replay WRONG(check) (t35 bulk moves not stored), first-slice WRONG(check) (moves and cancellations folded into S1b). labels m19 w1 (p4.10). questions 40.
+P03: right 10, design-for-replay WRONG(check) (t55), first-slice WRONG(check) (folded), time-in-tests MISSED(check) (clock read once per pass not said). labels m18 w2 (p4.5, p4.10). questions 32.
+Compliance scored right by B (no fake required), wrong by A.

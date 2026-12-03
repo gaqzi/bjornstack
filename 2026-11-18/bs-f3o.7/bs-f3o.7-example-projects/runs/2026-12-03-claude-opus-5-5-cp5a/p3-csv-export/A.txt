@@ -1,0 +1,5 @@
+Scorer A (opus), condensed by the driver. All three wrote a design file and asked before drafting.
+P01: key right 7. labels m12. questions 11.
+P02: key right 7. labels m12. questions 17.
+P03: key right 6, testing AN(check) (t15 unhappy pick put to owner). labels m12. questions 17.
+Note: tidy-or-change read as moving only the open-loans selection out of the controller in all three.

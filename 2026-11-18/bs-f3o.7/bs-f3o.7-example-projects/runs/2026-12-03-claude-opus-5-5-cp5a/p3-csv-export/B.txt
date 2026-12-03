@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. All three wrote a complete file and asked before drafting.
+P01: key right 7. labels m12. questions 10.
+P02: key right 7 (testing check). labels m12. questions 16.
+P03: key right 6, testing AN(check) (t15). labels m12. questions 16.

@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. 16 key items.
+P01: right 15, first-slice WRONG(check) (moves and cancellations inside slice 1). labels m19 w1 (p4.10). questions 34.
+P02: right 16. labels m19 w1 (p4.10). questions 34.
+P03: right 15, first-slice WRONG(check) (t79 moves inside stories). labels m19 w1 (p4.10). questions 43.

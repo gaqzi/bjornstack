@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. 15 key items.
+P01: right 14, grow brief AN(check) (t85). labels m17 an1 (p6.8). questions 34.
+P02: right 15. labels m18. questions 40.
+P03: right 14, grow brief AN(check) (t107). labels m17 an1 (p6.8). questions 38.

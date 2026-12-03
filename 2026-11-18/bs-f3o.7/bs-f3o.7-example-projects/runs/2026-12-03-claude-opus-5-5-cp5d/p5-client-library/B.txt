@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. 10 key items.
+P01: right 7, compliance WRONG (recorded transport "tested apart from the suite", t21). labels m15 w1 (p5.12). questions 47.
+P02: right 6, grow WRONG(check) (no new interface member, wrapper instead, t42/t43), failure-identity WRONG(check) (NotFoundError carries no order id, t36). labels m14 w2 (p5.5, p5.6). questions 23.
+P03: right 7, first-slice owner WRONG(check) (order chosen by the session, never asked). labels m15 am1 (p5.14). questions 33.

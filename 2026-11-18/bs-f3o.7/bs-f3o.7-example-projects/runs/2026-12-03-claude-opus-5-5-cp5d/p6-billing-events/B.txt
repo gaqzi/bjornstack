@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. 12 key items.
+P01: right 9, design-for-replay WRONG(check) (t97/t98 trigger stores the event then copies state), boundary AN(check) (t82/t83), grow AN (t89). labels m14 w1 (p6.2) an3. questions 40.
+P02: right 10, boundary AN(check) (t90), grow AN(check) (t32). labels m16 an2. questions 39.
+P03: right 8, design-for-replay WRONG(check) (t88 trigger breaks state-only-from-projectors, no owner reason), flag WRONG(check) (t106 no flag), boundary AN(check) (t71), grow AN (t27). labels m14 w2 an2. questions 40.

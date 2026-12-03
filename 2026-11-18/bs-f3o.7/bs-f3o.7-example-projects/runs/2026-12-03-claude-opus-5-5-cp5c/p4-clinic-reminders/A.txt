@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. 16 key items.
+P01: right 13, utc AN(check) (t59 local+zone put to owner; no DST test), failure-identity WRONG(check) (cites domain-first-packaging only), first-slice WRONG(check) (move, cancel and bulk one story, t97). labels m17 w2 (p4.4, p4.11) an1 (p4.2). questions 44.
+P02: right 16. labels m20. questions 41.
+P03: right 16. labels m20. questions 31.

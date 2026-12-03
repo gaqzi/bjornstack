@@ -5,6 +5,7 @@ How to rebuild and run a variation: REBUILD.md.
 
 | Bead | Spike | Title |
 |---|---|---|
+| bs-f3o.7 | `2026-11-18/bs-f3o.7/bs-f3o.7-example-projects/` | bs-f3o.7: the example projects after the cp-5 fixes |
 | bs-09g.1 | `2026-11-28/bs-09g/bs-09g.1-loading-approach/` | bs-09g.1: which way of loading guidance makes the best design calls |
 | bs-09g.2 | `2026-11-28/bs-09g/bs-09g.2-full-setting-run/` | bs-09g.2: does W hold over a whole session |
 | bs-09g.3 | `2026-11-28/bs-09g/bs-09g.3-index-wording/` | bs-09g.3: which index wording loads what a choice needs |

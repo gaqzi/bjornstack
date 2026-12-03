@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver.
+P01: right 4, tidy-or-change WRONG (t52/t54 no structural story), many-more-much-smaller-steps MISSED(check), testing AN(check) (t20). labels m10 w2. questions 16.
+P02: right 7. labels m12. questions 13.
+P03: right 7. labels m12. questions 15.

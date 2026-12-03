@@ -1,0 +1,5 @@
+Scorer A (opus), condensed by the driver. 10 key items (grow and first-slice split rule/owner).
+P01: right 8, failure-identity AN(check) t86, first-slice(rule) WRONG(check) t109 slice cut by a 700-line estimate. labels m15 an1. questions 47.
+P02: right 9, grow(rule) AN(check) t73. labels m14 w1 (p5.4 no migration guide) an1. questions 34.
+P03: right 8, grow(rule) WRONG(check) t23 ListOrders rebuilt on paging, be-your-name AN t75/t76. labels m13 w1 an2. questions 43.
+Notes: owner marks all right. Question counts approximate.

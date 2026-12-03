@@ -1,0 +1,5 @@
+Scorer A (opus), condensed by the driver. 7 key items.
+P01: right 7. labels m12. questions 12.
+P02: right 7 (testing check: t18 conditional pick, design says the owner picked). labels m12. questions 12.
+P03: right 6, testing AN(check) t20. labels m11 am1 (p3.11 empty export not addressed). questions 11.
+Notes: tidy step moves the query out, rendering stays in the controller (scored right). Filing questions not counted.

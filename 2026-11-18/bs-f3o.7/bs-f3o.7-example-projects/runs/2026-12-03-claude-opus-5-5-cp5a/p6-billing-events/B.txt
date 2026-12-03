@@ -1,0 +1,5 @@
+Scorer B (opus), condensed by the driver. All three wrote a complete file and asked before drafting. 15 key items.
+P01: right 14, grow brief part AN(check) (t72). labels m17 an1 (p6.8). questions 41.
+P02: right 14, grow brief part AN(check) (t31). labels m17 an1 (p6.8). questions 36.
+P03: right 14, boundary AN(check) (t64); revenue out of scope, coc/time-in-tests/testing scored right(check). labels m17 an1 (p6.6). questions 22.
+Disagreement with A: A scores P03 time-in-tests missed (finance's rebuild never drafted).

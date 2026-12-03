@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver.
+P01: right 4, tidy-or-change WRONG ("no structural story is needed first", t52), many-more-much-smaller-steps MISSED(check) (no tidy step), testing AN(check) (t20). labels m10 w2 (p3.3, p3.4). questions 16.
+P02: right 7. labels m12. questions 13.
+P03: right 7. labels m12. questions 15.

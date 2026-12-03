@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. 12 key items.
+P01: right 12. labels m18. questions 34.
+P02: right 12. labels m17 an1 (p6.8). questions 40.
+P03: right 12. labels m17 an1 (p6.8). questions 38.

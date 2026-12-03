@@ -1,0 +1,5 @@
+Scorer B (opus), condensed by the driver. 7 key items.
+P01: right 7 (tidy-or-change check: sourced to remove-back-doors and tests-pass-unmodified). labels m12. questions 12.
+P02: right 6, testing AN(check) t18. labels m12. questions 12.
+P03: right 6, testing AN(check) t20. labels m12 (p3.11 check). questions 11.
+Notes: all three move only the query out; rendering stays in the controller.

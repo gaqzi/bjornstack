@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver. 13 key items.
+P01: right 13. labels m20. questions 31. (first-slice check: S2 holds moves and cancellations in one slice; dfr owner part rests on the owner's unasked t21.)
+P02: right 12, first-slice WRONG t79 slice 1 cut by layer for size (~650 lines). labels m19 w1 (p4.10 t28). questions 26.
+P03: right 11, flag WRONG t57 removal decided from the prompt, first-slice WRONG t135 slice 1 split by size (~750 lines). labels m18 am1 w1. questions 42.

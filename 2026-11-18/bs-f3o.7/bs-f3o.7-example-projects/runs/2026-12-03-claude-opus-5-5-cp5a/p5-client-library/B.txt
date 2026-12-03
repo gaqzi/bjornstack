@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. All three wrote a file and asked before drafting. 10 key items (8 sections plus owner parts of grow and first-slice).
+P01: right 9, first-slice owner MISSED(check) (order volunteered by owner t3, never asked). labels m13 am2 (p5.3b, p5.14) w1 (p5.4). questions 30.
+P02: right 8, grow owner WRONG(check) (t48 removal in next September's major as a call), be-your-name WRONG(check) (names cite unrelated sources). labels m13 am1 w2 (p5.4, p5.10). questions 37.
+P03: right 8, grow WRONG(check) (t98 drops the new interface), be-your-name AN(check) (t89). labels m12 am1 w1 an2. questions 38.

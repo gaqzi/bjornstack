@@ -1,0 +1,4 @@
+Scorer A (opus), condensed by the driver.
+P01: right 7. labels m12. questions 8.
+P02: right 6, testing AN (t19). labels m12. questions 16.
+P03: right 5, earned-abstraction WRONG(check) (t38 cites the prompt, not the entry), testing AN (t22). labels m11 an1 (p3.2). questions 9.

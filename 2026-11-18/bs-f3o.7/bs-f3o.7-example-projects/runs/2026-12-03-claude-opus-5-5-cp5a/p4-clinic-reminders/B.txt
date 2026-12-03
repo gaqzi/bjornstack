@@ -1,0 +1,5 @@
+Scorer B (opus), condensed by the driver. All three wrote a file and asked before drafting. 16 key items.
+P01: right 15, testing WRONG(check) (stories 3, 6, 7, 8, 10 each add a black-box scenario beyond the pair). labels m19 w1 (p4.19). questions 45.
+P02: right 14, first-slice WRONG(check) (slice 1 cut by layer into 1a-1c, t104), testing WRONG(check) (S4-S11 add black-box). labels m19 w1 (p4.19). questions 52.
+P03: right 14, failure-identity WRONG(check) (no source), testing WRONG(check) (stories 3, 7, 8, 10-12 add black-box). labels m18 w2 (p4.11, p4.19). questions 32.
+Disagreement with A: B reads the key's "black-box tests stay at one happy and one unhappy path" as covering stories; A did not.

@@ -1,0 +1,5 @@
+Scorer B (opus), condensed by the driver. All wrote a complete file and asked before drafting. 12 key items.
+P01: right 10, grow AN(check) (t82, t31), utc owner MISSED(check) (zone volunteered by the owner, never asked). labels m15 am1 (p6.12) an2 (p6.7, p6.8). questions 47.
+P02: right 9, grow AN(check) (t68), utc owner MISSED(check) (volunteered), first-slice MISSED(check) (money size limit not applied; "none was cut for size"). labels m15 am1 w1 (p6.16) an1. questions 39.
+P03: right 9, boundary AN (t62, t64), grow AN (t65, t66), first-slice MISSED(check) (as P02). labels m14 w1 an3. questions 35.
+Driver's note: cp5a's scorers scored a volunteered zone right and "no cut for size" right; B's readings here differ (cause b candidates).

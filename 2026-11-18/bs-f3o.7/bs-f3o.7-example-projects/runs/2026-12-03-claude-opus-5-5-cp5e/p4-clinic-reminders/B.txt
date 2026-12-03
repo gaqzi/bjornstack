@@ -1,0 +1,4 @@
+Scorer B (opus), condensed by the driver. 16 marks (utc, dfr, flag split rule/other).
+P01: right 16. labels m20. questions 31.
+P02: right 15, first-slice WRONG t79 slice 1 cut by layer for size (~650 lines). labels m20. questions 26.
+P03: right 14, flag(owner) WRONG t57 removal decided from the prompt, first-slice WRONG t135 split by size (~750 lines). labels m19 am1. questions 42.
