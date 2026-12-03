@@ -613,6 +613,14 @@ slice has no marks and no size reason: nothing is cut.
 While the owner is away, an unsettled one of these two goes under
 "Open decisions for the user" like the rest.
 
+**When the prompt asks for a part done quickly or only once**, such
+as a one-off import, ask the owner which of the usual rules that part
+may skip, with your pick. Record each skip the owner agrees to with
+what following the rule would cost and what skipping it gains, and how
+its result is checked instead, citing
+practicality-beats-purity#undocumented-deviation. While the owner is
+away, list it under "Open decisions for the user".
+
 **When the owner decides against a thin-vertical-slice step**, they may.
 Tell them in that message which step the decision breaks, by
 `<file>#<id>` (for example, "this decision breaks
