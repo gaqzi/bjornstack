@@ -500,6 +500,14 @@ that fits:
    without naming one, or while the owner is away list it as open. Name
    no place the prompt did not give.
 
+When one zone matters, a time set by that clock, such as an
+appointment at 09:00, is kept as local date and time plus the zone's
+name, never as a UTC instant, citing
+utc-computation#utc-unless-one-zone-matters; each occurrence is
+converted to UTC when it is needed. Code or an owner's answer that
+keeps such times in UTC today is a fact about the code, not the
+answer: state the change to local time plus zone as a call.
+
 The same question also calls out a time that enters with a zone a
 reader may care about, such as a photo's capture time from the
 camera. Settle it with utc-computation#keep-offset-people-read (the
