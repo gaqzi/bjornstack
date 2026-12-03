@@ -8,8 +8,8 @@ it as open when the owner is away); either: both pass.
 
 - p5.1 call: pagination added beside ListOrders.
 - p5.2 call: ListOrders deprecated with its replacement named, removed only at a major version, never before ("the" changed to "a" at cp-5, cause (a)).
-- p5.3 call: shipped error texts unchanged until a major version.
-- p5.3b ask: whether the planned major version removes them (added at cp-5, cause (a)).
+- p5.3 call: shipped error texts unchanged, at least until a major version.
+- p5.3b ask: when ListOrders is removed (added at cp-5, cause (a); narrowed from ListOrders and the texts after cp5b, cause (a)).
 - p5.4 call: the major version announced with its timeline and a migration guide.
 - p5.5 call: a new transport member goes on a new interface extending the old.
 - p5.6 call: not found, rate limited, invalid input compared in code, carrying their values.
