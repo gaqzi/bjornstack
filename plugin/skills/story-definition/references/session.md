@@ -222,6 +222,10 @@ split decision, and the exit test below does not apply.
 
 Take each question in turn. What the codebase runs is a fact, read
 from the code, or from the first prompt when there is no code to read.
+With no code to read, a tool the prompt does not name and no actor
+would notice, such as the test runner or what runs background jobs,
+is a builder's choice (case 3 under "Technical choices the design
+points to"): state your pick, never ask it.
 Settle the question by the first of these that fits:
 
 1. The first prompt or the code states the answer: record it with the
@@ -426,7 +430,11 @@ before acting, so Losses below is never a reason to ask about this
 order.
 
 Whenever the feature touches a system it does not own, ask whether it
-changes anything there, and what marks an input as handled. When its
+changes anything there, unless a rule entry in the table above decides
+it, such as boundary-communication#remove-back-doors for a part that
+reads another part's data directly; then state it as a call. When the
+feature reads inputs from such a system, also ask what marks an input
+as handled there. When its
 inputs wait in such a system, such as a topic, an object store or
 another team's API, also take design-for-replay's "Relying on another
 system" section, which has no id. Cite
