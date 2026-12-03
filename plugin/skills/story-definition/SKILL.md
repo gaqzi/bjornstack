@@ -177,10 +177,11 @@ of two kinds: a check on that capability (a field written, a place it is
 shown, an input refused), which goes in the acceptance; or something the
 actor would still want without this capability, which is a second
 feature. A sentence that carries the checks reads as a paragraph.
-A second feature that the first prompt asks for stays in this
-session: it gets its own sentence, every phase settles it too, and
-the slices phase gives it its own stories. Only a second feature the
-prompt never asked for goes out of scope.
+A kind, case or trigger of the same capability is a part of this
+feature, not a second feature. A second feature that the first prompt
+asks for stays in this session as its own epic in the same file, with
+its own sentence, black-box pair, design answers and stories. Only a
+second feature nobody asked for goes out of scope.
 
   Not a sentence:  As a human ending a session, I need a pick in the
                    close dialog to land in the log as the outcome, my
@@ -556,8 +557,8 @@ When one rule has many instances (validation rules, thresholds, a
 calculation over cases), write a Scenario Outline with an Examples
 table: one row per instance, every row a requirement. The outline
 counts as one scenario however long the table is. Say in one line,
-the last line of the acceptance, which rows or scenarios run through
-the black-box layer, or that none do. It comes after every scenario
+the last line of the acceptance, which scenarios run through the
+black-box layer, or that none do. It comes after every scenario
 and every checklist item, as in the sorted example under The story,
 and outside the gherkin fence when there is one.
 A story adds none unless its rule is reached through a boundary the
@@ -586,7 +587,7 @@ story with two or three written-out scenarios on each side of its rule
 is normal, not a smell.
 
 **Outline example** (one rule, three instances, no black-box row:
-the epic's unhappy scenario already submits an invalid form):
+the form is the boundary the epic's pair already covers):
 
 ```
 Scenario Outline: an invalid field is refused with its reason
