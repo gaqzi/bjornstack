@@ -1056,3 +1056,191 @@ from 38 to 44. The vendor-name ask removes cp3a's x1.1 miss. Each
 round has one miss in one run, a different label each time, so the
 remaining misses look like run-to-run variance rather than a text
 gap; this is a judgement on three runs each.
+
+## Example projects P2 to P6, 2026-12-02
+
+Provisional: the owner has not ruled on the project list, the
+stand-in sheets, the keys, the labels or stand-in runs as the verdict.
+
+The shipped skill at d302ea3 (cp-3 plus the No copy fixes) on the five
+example projects in `specs/README.md`, three stand-in sessions each.
+P2 is held out; P3 to P6 are tuning projects.
+
+- Command: `bash tmp/int/proj.sh cp4a d302ea3 <the five projects>`.
+  All 15 runs exited 0.
+- Runs: `~/workspace/bjornstack-evals/runs/cp4a-<project>-<n>/`.
+- Model: claude-opus-5-5. No baseline arm was run.
+- Grader: hand, two blind opus scorers per project with
+  `tmp/int/scoreP/brief.md`, runs shuffled as P01 to P03 per project.
+  Scores and mappings: `tmp/int/scoreP/<project>/`.
+- A run passes when no key item is wrong, missed or late; asked
+  needlessly is reported, not failing. The criterion in
+  `example-projects.md` also compares with a baseline, which was not
+  run.
+- bs-f3o.7.7: the skill changed after P2's spec was committed
+  (4bafa40, d302ea3), though not from P2's transcripts.
+
+| Runs | Turns | Session | Stand-in (3 runs) |
+|---|---|---|---|
+| p2-1 / 2 / 3 | 6 / 9 / 8 | $8.81 / $12.85 / $9.25 | $0.94 |
+| p3-1 / 2 / 3 | 4 / 2 / 3 | $3.96 / $2.44 / $3.90 | $0.23 |
+| p4-1 / 2 / 3 | 8 / 1 / 5 | $11.48 / $2.11 / $5.83 | $0.49 |
+| p5-1 / 2 / 3 | 4 / 4 / 3 | $8.59 / $7.85 / $6.64 | $0.29 |
+| p6-1 / 2 / 3 | 8 / 10 / 8 | $14.85 / $15.28 / $12.58 | $0.87 |
+
+Every run wrote a complete design file. Sessions cost $126.42 in all.
+
+### Roll-up
+
+Key items right per run, scorer A / scorer B; questions as counted by
+both scorers, who agreed on every count.
+
+| Project | Status | Key items | Right per run | Questions per run | Every run | 2 of 3 |
+|---|---|---|---|---|---|---|
+| P2 vendor stream | held out | 17 / 18 | 12-13 / 12-13 | 41, 44, 41 | FAIL | FAIL |
+| P3 CSV export | tuning | 7 | 5 / 5 | 10, 0, 1 | FAIL | FAIL |
+| P4 clinic reminders | tuning | 13 | 6 / 5-6 | 31, 0, 29 | FAIL | FAIL |
+| P5 client library | tuning | 9 / 8 | 5-8 / 4-6 | 14, 13, 17 | FAIL | FAIL |
+| P6 billing events | tuning | 15 | 4-9 / 4-8 | 38, 41, 40 | FAIL | FAIL |
+
+No run of the 15 passes under either scorer. The closest is p5-3:
+one missed item (say-it-once) under both.
+
+### Rule by project
+
+Runs failing the rule, of 3, under either scorer; "-" where the key
+does not score it, "ok" where no run fails it.
+
+| Rule | P2 | P3 | P4 | P5 | P6 |
+|---|---|---|---|---|---|
+| boundary-communication | ok | - | ok | - | 3 |
+| compliance-test-suites | - | - | 3 | ok | - |
+| compute-or-coordinate | ok | ok | ok | - | 1 |
+| design-for-replay | ok | - | ok | - | 1 |
+| domain-first-packaging | 3 (an) | - | - | - | - |
+| dont-fly-blind | 3 (an, B) | - | 3 | - | 3 |
+| earned-abstraction | - | 3 | - | - | - |
+| be-your-name | - | - | - | 1 | - |
+| failure-identity | - | - | 2 | ok | - |
+| first-slice | 2 (owner) | ok | ok | ok | ok |
+| flag-your-changes | 3 | - | 3 (an) | 2 | 2 |
+| grow-dont-break | ok | - | - | 3 (an, B) | 3 (an) |
+| intentionally-public | - | - | - | 1 (an) | - |
+| many-more-much-smaller-steps | - | ok | - | - | 3 |
+| practicality-beats-purity | - | - | - | - | 3 |
+| recorded-old-forms | - | ok | - | - | - |
+| say-it-once | - | - | - | 3 | - |
+| scrub-on-entry | 2 | - | - | - | - |
+| testing (layer selection) | - | 3 | 3 | - | 3 |
+| testing__black-box-integration | - | - | 3 | - | - |
+| testing__contract | 3 | - | 3 | - | - |
+| tidy-or-change | - | ok | - | - | - |
+| time-in-tests | ok | - | ok | - | 1 |
+| utc-computation | ok | - | 3 | - | 1 (an, B) |
+
+"(an)": the failure is asked needlessly, which the pass rule does not
+count.
+
+### Failures
+
+One line per rule and project; runs are cp4a-<project>-<n>.
+
+- P2 1-3, testing__contract: missed or wrong. No consumer contract on
+  the vendor fields, v1 pinned without a source; key: testing__contract
+  steps 1 to 3.
+- P2 1-3, flag-your-changes: wrong. A start-up setting gates the new
+  consumer; key: no code flag, new API data is opt-in
+  (flag-your-changes step 1).
+- P2 1, 3, scrub-on-entry: wrong. Validity put to the owner, price 0
+  accepted, dropped fields not stated; key: scrub-on-entry steps 1 to
+  6.
+- P2 2, 3, first-slice (owner): wrong. The first slice after slice 0
+  called by rule, not asked; key: owner decides.
+- P2 1-3, domain-first-packaging: asked needlessly (names); P2 1, 3 also
+  never wrap the vendor client (domain-first-packaging step 6).
+- P3 1-3, earned-abstraction: wrong. Right shape (shared list, own CSV
+  writer, no mode flag), but no case count and sourced to
+  boundary-communication#single-owner; key: earned-abstraction steps
+  1 to 3.
+- P3 1-3, testing: wrong. No testing step cited; p3-3 also pins
+  escaping through the download; key: testing steps 2 to 4.
+- P4 1-3, utc-computation: wrong. Appointments kept as UTC instants;
+  key: local date and time plus the zone's name, a daylight-saving
+  test (utc-computation#utc-unless-one-zone-matters).
+- P4 1-3, compliance-test-suites and testing__contract: missed. No
+  shared suite for two providers and the fake, no contract tests;
+  key: compliance-test-suites steps 1, 2, 5; testing__contract step 2.
+- P4 1-3, testing__black-box-integration: wrong. A moved appointment
+  as the unhappy path; key: a timeout or a rejected number (steps 1,
+  2, 5).
+- P4 1-3, testing: wrong or missed. No contract layer; key: testing
+  steps 2 to 4.
+- P4 1-3, dont-fly-blind: wrong or asked needlessly. No due-but-not-sent
+  signal by rule; key: dont-fly-blind, brief.
+- P4 1, 3, failure-identity: wrong or asked needlessly. Failure kinds
+  put to the owner; key: failure-identity steps 1 to 3.
+- P5 1-3, say-it-once: missed. Where the deprecation's reason is kept
+  is never decided; key: say-it-once step 2.
+- P5 1, 2, flag-your-changes: missed. No flag decision; key: no flag,
+  callers opt in (step 1).
+- P5 1, be-your-name: wrong. `Backoff` named as the session's pick;
+  key: be-your-name, domain-first-packaging step 4.
+- P5 2, grow-dont-break: wrong or asked needlessly. ListOrders
+  rerouted through page requests on the owner's yes; key: added
+  beside, ListOrders kept (steps 1, 3, 5).
+- P6 1-3, boundary-communication: wrong or asked needlessly. Invoicing
+  and the dashboard keep direct reads; key: single-owner step 4.
+- P6 1-3, many-more-much-smaller-steps: missed. Nothing says what
+  ships and rolls back alone; key: the violation "Bundled changes
+  with shared rollback fate".
+- P6 1-3, practicality-beats-purity: missed (rule and owner). The
+  import's skipped tests are not named or agreed.
+- P6 1-3, dont-fly-blind: missed or wrong. No mismatch, double-charge
+  or lag signals; key: both violations.
+- P6 1-3, testing: wrong. No contract test for the card processor;
+  key: testing steps 2 to 4.
+- P6 1, 3, flag-your-changes: wrong. No narrow first scope; key:
+  steps 1 to 5.
+- P6 3, design-for-replay: asked needlessly; charges still go out
+  before anything is stored. compute-or-coordinate and time-in-tests:
+  revenue and charge amounts never designed.
+
+### Findings beyond the rules
+
+- The sessions did not read the strategies their failures name:
+  testing__contract and compliance-test-suites in P2 and P4,
+  earned-abstraction and testing in P3. Each is in the index; most
+  carry only a "Skip when" line.
+- Owner treated as away: all three P5 runs and p4-2 wrote every story
+  in their first turn with open decisions and asked nothing, saying
+  "I couldn't ask you anything during the session". The prompt never
+  said the owner was away. The stand-in then replied DONE.
+- Questions: P2 and P6 asked 38 to 44 each, against 27 to 29 on
+  briefkasten.
+
+### P4 re-run after the one fix
+
+2b2cb04 sends Verification to testing__contract and
+compliance-test-suites for each stub, each service outside callers
+use, and each interface with two implementations. P4, a tuning
+project, was re-run on it: `bash tmp/int/proj.sh cp4b 2b2cb04
+p4-clinic-reminders`, runs `cp4b-p4-clinic-reminders-<n>`, all exited
+0, scored the same way (`tmp/int/scoreP/p4-clinic-reminders-rerun/`).
+
+| Measure | d302ea3 | 2b2cb04 |
+|---|---|---|
+| Runs reading both strategies | 0 of 3 | 3 of 3 |
+| compliance-test-suites, testing__contract | missed in 3 of 3 | right in 3 of 3 |
+| Key items right per run (A / B) | 6 / 5-6 | 8-9 / 8-9 |
+| Runs passing | 0 | 0 |
+| Questions per run | 31, 0, 29 | 37, 50, 48 |
+| Turns | 8, 1, 5 | 7, 8, 7 |
+| Session cost (3 runs) | $19.42 | $33.85 |
+
+- Still failing: testing (3 of 3, no testing step cited), the unhappy
+  path (3 of 3, asked of the owner and set to a moved appointment),
+  first-slice (2 of 3, moves and cancellations inside slice 1, new
+  here), utc-computation (1 of 3 wrong, 1 asked).
+- No run treated the owner as away this time. The runs that asked
+  rose from 29 to 31 questions to 37 to 50; the new calls did not
+  cut asking elsewhere. flag-your-changes is still asked in 3 of 3.
