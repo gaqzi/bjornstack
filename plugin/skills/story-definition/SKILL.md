@@ -40,8 +40,12 @@ and stop.
 **Starting from an epic or bead:** read its description, design, and
 acceptance first. Ask only about the gaps.
 
-**When the user cannot answer** (they are away, or the session is
-non-interactive): sort each question by what would answer it. A fact
+**When the user cannot answer**: the user is away only when the
+first prompt or the user says so. Otherwise they are present, even
+when the session runs one turn at a time or has no tool for asking:
+end the turn with your numbered questions and wait for the answer.
+While they are away, sort each question by what would answer it. A
+fact
 the code does not settle but the user's setup or docs would is
 recorded with the assumption you made under a heading "Assumptions
 made in the user's absence". What the system should do in a case the
