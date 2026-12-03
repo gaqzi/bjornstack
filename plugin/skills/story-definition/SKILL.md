@@ -177,6 +177,10 @@ of two kinds: a check on that capability (a field written, a place it is
 shown, an input refused), which goes in the acceptance; or something the
 actor would still want without this capability, which is a second
 feature. A sentence that carries the checks reads as a paragraph.
+A second feature that the first prompt asks for stays in this
+session: it gets its own sentence, every phase settles it too, and
+the slices phase gives it its own stories. Only a second feature the
+prompt never asked for goes out of scope.
 
   Not a sentence:  As a human ending a session, I need a pick in the
                    close dialog to land in the log as the outcome, my
