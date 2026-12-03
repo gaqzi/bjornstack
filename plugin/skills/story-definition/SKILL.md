@@ -556,8 +556,9 @@ the last line of the acceptance, which rows or scenarios run through
 the black-box layer, or that none do. It comes after every scenario
 and every checklist item, as in the sorted example under The story,
 and outside the gherkin fence when there is one.
-A story adds one only when the epic's black-box pair cannot show its
-rule, and prefers none; a story with no epic carries that pair
+A story adds none unless its rule is reached through a boundary the
+epic has no black-box pair for, and then adds that boundary's pair; a
+story with no epic carries that pair
 itself, one scenario per side of its rule. The rest are pinned in
 unit tests of the function that holds the rule; the story names
 neither the function nor the tests. The story

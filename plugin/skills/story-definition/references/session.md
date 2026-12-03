@@ -150,8 +150,8 @@ Take the top one. For a "remember me" login:
     degraded, no wrong outcome yet
 
 Every other failure, however high it ranks, either becomes a scenario
-of the story whose rule it shows, whose black-box line adds it when the
-epic's pair cannot show it, or goes in the out-of-scope list, so it is
+of the story whose rule it shows, proven in unit tests, or goes in
+the out-of-scope list, so it is
 decided rather than forgotten. Out of scope is for a failure the user
 or the request has ruled out; one the request did not settle and no story's rule
 shows, while the user is away, is an open decision, as Before starting
@@ -169,9 +169,9 @@ own happy and unhappy path.
 **Two budgets, kept apart.** The scenarios are the requirement, and
 they are as expressive as the rules demand. The black-box test suite is
 slow, so it is budgeted per feature: the epic's pair per boundary is
-its floor, and a story adds a black-box scenario only when its rule
-changes what the entry point does in a way that pair cannot show, and
-prefers none. Rows of a table and cases that differ only in values
+the whole budget (testing#budget-each-layer). A story adds no
+black-box scenario, unless its rule is reached through a boundary the
+epic has no pair for; then it adds that boundary's pair. Rows of a table and cases that differ only in values
 never add black-box tests. Everything else is proven in unit tests,
 which the implementer writes whether or not the story names them. The
 story's black-box line names the scenario or row it adds, or says
