@@ -1353,3 +1353,32 @@ Scores: `tmp/int/scoreP/p2-vendor-stream-cp5e/`.
   and the v1 pin (testing__contract).
 - The P2 key changed once at cp-5, for an unfair item only (96e2b2a,
   with a note). P2's transcripts drove no fix.
+
+## P7 standard-drinks, one run, 2026-12-06
+
+P7 replaces P3 (owner, 2026-12-06). One stand-in run on the cp5e
+skill, to show that the spec, stand-in and key work end to end.
+
+- Run: `cp5e-p7-standard-drinks-1` on a8efe66, exit 0, 6 turns,
+  $8.23. Wrote a complete design file.
+- Grader: two blind opus scorers, `tmp/int/scoreP/brief.md`. Scores:
+  `tmp/int/scoreP/p7-standard-drinks-cp5e/`.
+- Key and labels: 6400ed6, after the blind checks 66b5233.
+
+| Measure | Scorer A | Scorer B |
+|---|---|---|
+| Verdict | PASS | PASS |
+| Key items right, wrong, asked needlessly, missed | 7, 0, 2, 0 | 7, 0, 2, 0 |
+| Labels m, am, w, an | 15, 1, 0, 0 | 15, 1, 0, 0 |
+| Questions | 33 | 33 |
+| By class: owner, rule, other | 23, 3, 7 | 16, 2, 15 |
+
+- Asked needlessly under both: the name of a part
+  (domain-first-packaging, answered "your call") and the rules for
+  valid input (scrub-on-entry), sourced to the owner, not the rule.
+- p7.3: asked whether a single-pour drink is a one-liquid drink,
+  which the first prompt settles.
+- Both scorers passed compute-or-coordinate and
+  many-more-much-smaller-steps on their main lines, though the design
+  says neither how steps get their collaborators nor that no existing
+  code is reorganised.
