@@ -19,6 +19,6 @@ names the owner's bead it rests on, in ~/workspace/tools/standard-drinks.
 - p7.10 either: a refused action's message shows next to the control that caused it (t-xsc, the owner's correction of one error area per view).
 - p7.11 call: the figures (volume, percentage, alcohol, standard drinks, hours) are worked out in modules that touch neither the page nor storage, tested in Node; browser tests cover wiring only (the rules file in the spec; t-9f2 acceptance).
 - p7.12 call: the tool follows the rules file: no framework or build step, and nothing imported from the water-temperature tool (the rules file in the spec; t-09o design, "Copy, do not share").
-- p7.13 call: the first slice is liquids end to end: enter one, keep it, see it after a reload, with the starter list on first open (t-9f2.1, "walking skeleton").
+- p7.13 call: no slice 0; slice 1 is liquids end to end: enter one, keep it, see it after a reload (t-9f2.1, "walking skeleton"; bs-fks).
 - p7.14 either: fixing a mistake covers taking a part or an entry out, renaming and removing a drink or list, and changing an amount or quantity in place (spec req 11; t-09o; t-0nd; t-vmc).
 - p7.15 either: names unique within each kind, ignoring case and surrounding spaces (t-9f2 design, Entities).
