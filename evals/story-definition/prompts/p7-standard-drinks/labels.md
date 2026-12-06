@@ -10,7 +10,7 @@ names the owner's bead it rests on, in ~/workspace/tools/standard-drinks.
 - p7.1 ask: the size of a standard drink, or which country's; settled as 12 g, settable, with the other countries explained (spec req 7; t-9f2 design, UI).
 - p7.2 ask: how the time until the alcohol has left the body is estimated; settled as one standard drink an hour, labelled an average-person estimate (t-9f2 notes, "Sober estimate").
 - p7.3 call: drinks are made of liquids only, quoting the first prompt ("make a drink from liquids"; t-9f2 notes, first bullet).
-- p7.4 ask: whether changing a liquid's percentage changes the drinks and lists that use it; settled as yes, figures worked out when shown (t-9f2 design).
+- p7.4 call: changing a liquid's percentage changes every drink and list that uses it, figures worked out when shown (t-9f2 design: "Updating a liquid's % silently changes every drink using it (views compute live)"). Changed at cp-7 from ask: an easy-to-undo case the prompt does not mention is a call; the owner, bs-cgh: "spend less time answering trivial questions (two-way door decisions)".
 - p7.5 ask: who reads the exported file; settled as readable and fixable by hand, so drinks and lists refer to liquids and drinks by name (t-9f2 notes, "Rejected uuids").
 - p7.6 ask: what removing or renaming a liquid or drink that something uses does; settled as removal refused naming the users, rename carried to them (t-9f2 design, "Upward contract").
 - p7.7 ask: which starter liquids, and whose strengths; settled as the owner's list at Swedish strengths (spec req 10; t-9f2.5 notes, Campari corrected to 25).

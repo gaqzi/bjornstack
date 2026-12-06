@@ -23,6 +23,6 @@ it as open when the owner is away); either: both pass.
 - p4.15 call: signals for reminders due but not sent and for failures, not only a sent count.
 - p4.16 call: slice 0 for the first background job, wiring only.
 - p4.17 either: which reminder kind comes first.
-- p4.18 ask: whether a booking made under 24 hours ahead still gets the 24-hour reminder.
+- p4.18 call: a booking made under 24 hours ahead gets no 24-hour reminder, because the booking's confirmation already does what the reminder is for; the call names why the reminder exists (changed at cp-7 from ask; the owner, bs-cgh: "the call would be noted as no reminder because confirmation fulfills the same role").
 - p4.19 call: black-box tests run Postgres for real and stub both providers; one happy, one unhappy path.
 - p4.20 call: reminder timing pinned at the unit layer.
