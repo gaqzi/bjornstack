@@ -22,8 +22,8 @@ P7 replaces P3, the CSV export:
 
 - P3 passed every run at cp5e and most runs since cp5a, so it no
   longer tells a better skill from a worse one.
-- Lost with it: tidy-or-change and earned-abstraction, which only P3
-  covered. P7's rules file gives recorded-old-forms a new case.
+- Lost with it: tidy-or-change, earned-abstraction and
+  recorded-old-forms, which only P3 covered (coverage.md).
 - P3's files stay; the cp-5 results cite them.
 
 ## P7's goals, from your beads
