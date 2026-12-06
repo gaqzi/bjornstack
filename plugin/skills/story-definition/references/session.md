@@ -634,8 +634,12 @@ strategies/thin-vertical-slice.md, in the order of the questions above (the firs
   it is cut.
   1. It has parts someone can use apart, such as kinds, cases or
      triggers: each part the prompt names is its own vertical slice,
-     the most wanted first. A part is never dropped, and a cut by rule
-     is not a cut by part.
+     the most wanted first. A want that names several kinds, cases or
+     triggers someone can use apart names one part for each: "when a
+     parcel is delayed or lost" is two triggers, each handled its own
+     way, so two slices; "a form saved twice or from two tabs keeps
+     the last edit" is one rule for both, so one slice. A part is
+     never dropped, and a cut by rule is not a cut by part.
   2. It is too large to review, and the user does it in several
      actions or it covers many of something: cut it by what the user
      does (ask, wait, receive) first, or by how much it covers. When
