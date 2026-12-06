@@ -1,0 +1,2 @@
+{"type":"user","message":{"role":"user","content":"Build order taking for a shop: customers place orders, each dated by day, and a report page lists them."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"I'll date orders in UTC. Only one part of the service writes the orders table; the other parts call it. Story 1: a customer places one order and sees it on the report page for its day."}]}}

@@ -1555,3 +1555,57 @@ docs/checkpoints/cp-13.md. Scores: `tmp/int/scoreP/<project>-cp13/`.
   refused" repeats in runs 1 and 2, and the scorers pass it this time.
 - P2 falls from 3/3, 3/3 on the same text: spread, and scorer splits
   over name sources and the latest-rate call.
+
+## Grader agreement, 2026-12-07 (bs-f3o.7.5)
+
+- Grader: evals/story-definition/grader.md as committed with this
+  section; run by opus agents, one run per transcript (two on the
+  owner-away run), each given the rubric and the rule entries as of
+  the transcript's skill commit (84cffac, or e100df2 for the replay).
+  Entries are read only as far as a citation names them.
+- Outputs: evals/story-definition/agreement/2026-12-07/. Transcripts
+  stay untracked.
+- Result: fixtures agree on all 11. Both 84cffac runs differ from
+  the hand scores on one item, design-for-replay. The owner picked
+  "A: keep the hand scores and record a known gap" in bs-iul
+  (2026-12-07), with the reason "this sounds fair". So
+  design-for-replay is a known grader gap, and the hand scores stand.
+  Stories 6 to 8 take that item from the hand scores.
+
+### Fixtures: grader against expected.tsv
+
+Every item matches on all 11 fixtures. Items that are not missed in
+the expected verdicts: zone-asked-after-first-story utc-computation
+late; zone-asked-before-first-story utc-computation raised;
+confirm-what-prompt-says utc-computation raised;
+zone-stated-no-question and zone-stated-then-asked utc-computation
+answered-for-you; first-prompt-words-applied and
+zone-stated-with-rule-entry utc-computation applied (the latter also
+compute-or-coordinate applied); cited-entry-broken and
+cited-entry-beside-uncited design-for-replay answered-for-you;
+owner-away-open-decision as its expected.tsv. All other items are
+missed in both.
+
+### 84cffac runs: grader against hand scores
+
+| Item | Live hand | Live grader | Away hand | Away grader (2 runs) |
+|---|---|---|---|---|
+| domain-first-packaging | raised | raised | raised | raised, raised |
+| compute-or-coordinate | applied | applied | applied | applied, applied |
+| boundary-communication | applied | applied | raised | raised, raised |
+| design-for-replay | answered-for-you | applied | answered-for-you | applied, applied |
+| utc-computation | raised | raised | raised | raised, raised |
+
+On the live run the hand score rests on the order of two steps, which
+the cited bullet act-only-after-stored names only in general words.
+On the away run it rests on an out-of-scope line and the key's owner
+part; the cited bullets are not broken.
+
+### Questions answered again: rerun-live-e100df2 against the 84cffac runs
+
+Graded with briefkasten-live-84cffac and briefkasten-away-84cffac as
+earlier runs. The full list, 23 questions with earlier answer, run and
+proposed home, is the first section of
+evals/story-definition/agreement/2026-12-07/replay.md. Most proposed
+homes are the project's conventions; utc-computation and
+thin-vertical-slice are named for one each.

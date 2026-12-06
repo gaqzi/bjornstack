@@ -1,0 +1,6 @@
+{"type":"user","message":{"role":"user","content":"Build order taking for a shop: customers place orders, each dated by day, and a report page lists them."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Which capabilities does the system own?"}]}}
+{"type":"user","message":{"role":"user","content":"Orders and catalog."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Which time zone decides the date an order falls on?"}]}}
+{"type":"user","message":{"role":"user","content":"UTC"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Story 1: a customer places one order and sees it on the report page for its day."}]}}

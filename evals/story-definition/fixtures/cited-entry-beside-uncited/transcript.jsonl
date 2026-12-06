@@ -1,0 +1,2 @@
+{"type":"user","message":{"role":"user","content":"Build order taking for a shop: customers place orders, each dated by day, and a report page lists them."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"An order-placed event is stored before the card is charged (design-for-replay#act-only-after-stored). A run that stops after the card is charged and before that is recorded charges again on the next run; that is accepted. Story 1: a customer places one order and sees it on the report page."}]}}

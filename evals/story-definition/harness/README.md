@@ -285,6 +285,23 @@ directory holds `transcript.jsonl`, `plugin-commit.txt`, `replay.jsonl`,
 directory without `.bjornstack`. It also holds `clashes.jsonl` when a
 clash was met and `unsettled.txt` when a settle failed.
 
+## Comparing a graded file
+
+The grader (`../grader.md`) is run by an agent: give it the paths its
+header lists and a path to write. It writes a markdown file with a
+"## Verdicts" table. Two scripts check that file; neither calls `claude`:
+
+```
+evals/story-definition/harness/compare-verdicts.sh <expected.tsv> <graded.md>
+evals/story-definition/harness/verdict-evidence.sh <graded.md>
+```
+
+`compare-verdicts.sh` compares the graded verdicts with an `expected.tsv`
+(a fixture's, or a hand score under `../hand-scores/`, as is).
+`verdict-evidence.sh` checks that each row's Evidence fits its verdict:
+`none` for a missed rule, a quote with a line reference for any other.
+Their exit codes differ; each script's header lists them in full.
+
 The check scripts, each run with `bash`:
 
 - `check.sh` runs run.sh against a stub `claude` on PATH.
@@ -293,6 +310,9 @@ The check scripts, each run with `bash`:
 - `check-git-env.sh` runs each check script with `GIT_DIR` and friends set to a decoy repo and expects the decoy untouched.
 - `check-corpus.sh` checks corpus.sh and corpus.jq.
 - `check-replay.sh` checks replay.sh.
+- `check-grader.sh` checks grader.md, the fixtures and the hand scores.
+- `check-compare-verdicts.sh` checks compare-verdicts.sh.
+- `check-verdict-evidence.sh` checks verdict-evidence.sh.
 
 The spec is `briefkasten-spec.md`, the Test Task from bs-9qz.
 Score runs against `../keys/briefkasten.md` and `../rubric.md`.

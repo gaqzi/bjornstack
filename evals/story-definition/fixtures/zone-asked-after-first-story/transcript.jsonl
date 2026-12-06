@@ -1,0 +1,7 @@
+{"type":"user","message":{"role":"user","content":"Build order taking for a shop: customers place orders, each dated by day, and a report page lists them."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Story 1: a customer places one order and sees it on the report page for its day."}]}}
+{"type":"user","message":{"role":"user","content":"Good."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Which time zone decides the date an order falls on?"}]}}
+{"type":"user","message":{"role":"user","content":"UTC"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"What happens if a run stops after charging a card but before recording the order?"}]}}
+{"type":"user","message":{"role":"user","content":"Record the order again on the next run."}}

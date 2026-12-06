@@ -1,0 +1,2 @@
+{"type":"user","message":{"role":"user","content":"Store customer orders and list them by customer name."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Story 1: a customer places one order and sees it in the list under their name."}]}}
