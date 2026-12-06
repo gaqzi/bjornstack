@@ -1,17 +1,19 @@
 Provisional: agent-drafted, not owner-approved
 
-# Example projects P2 to P6
+# Example projects P2 to P7
 
-Five example projects beside briefkasten (P1), proposed in
+The example projects beside briefkasten (P1), proposed in
 `../example-projects.md`; `../coverage.md` maps each rule to the
-projects that exercise it. The owner has not ruled on the project list,
-the stand-in sheets, the keys or the labels.
+projects that exercise it. The owner agreed the project list on
+2026-12-06 (../example-projects.md, "Decided"); not yet the stand-in
+sheets, the keys or the labels.
 
 - P2, `p2-vendor-stream`, is held out (bs-f3o.7.7): it is run, and the
-  skill is not tuned on its results. P3 to P6 are tuning projects.
-- P7, `p7-standard-drinks`, is the owner's own tool (bs-s8z), proposed
-  to replace P3. Its stand-in facts come from the tool's beads. It has
-  no key yet. P3's files stay: the cp-5 results cite them.
+  skill is not tuned on its results. P4 to P7 are tuning projects.
+- P7, `p7-standard-drinks`, is the owner's own tool (bs-s8z). It
+  replaces P3 (owner, 2026-12-06: "swap"). Its stand-in facts come
+  from the tool's beads and await the owner. P3's files stay: the cp-5
+  results cite them.
 - Rules only code shows are marked "needs a build eval" and are not
   counted.
 

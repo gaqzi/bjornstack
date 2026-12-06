@@ -4,8 +4,8 @@ Provisional: agent-drafted, not owner-approved
 
 **Still relevant?** Yes. These projects are what the skill is judged
 on: cp-4 and cp-5 ran on them (docs/checkpoints/cp-5.md). What is new:
-you asked to swap one for standard-drinks (bs-s8z). This page proposes
-that swap and lists what is left for you to decide.
+you asked to swap one for standard-drinks (bs-s8z), and on 2026-12-06
+you agreed the swap and the rules below. P7's goals are still open.
 
 ## The set
 
@@ -41,18 +41,24 @@ Two gaps:
   evening". The spec names both.
 - No source says how drinks are compared beyond each table's figures.
 
-## What you decide
+## Decided, 2026-12-06
 
-1. Swap P3 for P7 (recommended), or a different project.
-2. Correct any of P7's 14 facts that is wrong; silence keeps them.
-3. Pass rule: every run, or 2 of 3 (cp-5 shows both).
-4. Stand-in runs as the verdict. The epic says never on the held-out
-   project; cp-5 used them. Recommended: yes.
+Your answers, verbatim:
+
+1. Swap P3 for P7: "swap".
+2. P7's goals: "I don't see the fact, they should've been included
+   here so I could see them when I was asked to respond to them".
+   Still open; it will be asked again with the facts inline.
+3. Pass rule: "what do you suggest,do that. it's the same as all other
+   runs." Taken: a project passes when 2 of its 3 runs pass, under
+   each scorer. Why: on near-identical skills, pass counts moved by
+   one or two runs between cp-5 rounds, so "every run" fails on noise.
+4. Stand-in runs as the verdict, the held-out project included:
+   "sure".
 
 The earlier draft's other calls (build-only rules left out of
 "covered", 3 runs per arm, agent scorers) ran as agent calls through
-cp-5; say if you want one reopened. P7 needs a key before its first
-run; that is agent work.
+cp-5; say if you want one reopened.
 
 Detail: coverage.md (rule by project), specs/README.md (files per
 project).

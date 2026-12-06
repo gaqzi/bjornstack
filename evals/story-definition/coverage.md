@@ -5,9 +5,9 @@ Provisional: agent-drafted, not owner-approved
 P1 is briefkasten (existing key and bs-09g.3 labels). P2 and P4 to
 P7 are the projects in this folder; each cell matches an item in that
 project's key.md. P2 is held out; P4 to P7 are tuning projects. P7,
-the owner's standard-drinks tool, is proposed to replace P3, the CSV
-export (bs-s8z); P3's column is gone from the grid, and its key stays
-in keys/. "build" marks a rule only code shows: it needs a build eval
+the owner's standard-drinks tool, replaces P3, the CSV export
+(bs-s8z; owner, 2026-12-06). P3's column is gone from the grid; its
+key stays in keys/. "build" marks a rule only code shows: it needs a build eval
 and is not counted as covered.
 
 ## Tenets (12)
