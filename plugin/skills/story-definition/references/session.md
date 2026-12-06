@@ -237,7 +237,7 @@ Settle the question by the first of these that fits:
    when the first prompt or the code gives none of the cases the
    exception names; ask only the fact those leave open, never the
    decision the entry already makes.
-3. The item is a detail of the session's own design, as case 2 under
+3. The item is a detail left to the session, as case 2 under
    "Technical choices the design points to" defines it, and none of
    that case's exclusions holds: state your pick as a call, as that
    case says.
@@ -249,7 +249,7 @@ Settle the question by the first of these that fits:
 
 Every recorded answer names where it came from: the rule entry as
 `<file>#<id>`, the first prompt's words, the owner, "the session's
-pick" for a detail of the session's own design (step 3 of this list),
+pick" for a detail left to the session (step 3 of this list),
 or, for an
 item a present owner handed back, "the session's pick, owner
 deferred". An
@@ -320,8 +320,8 @@ answer with no source is a guess and is not recorded. Take these:
 
 While the owner is away, every item no source settles goes under
 "Open decisions for the user", using that heading exactly. An item a
-rule entry or the prompt settles, or a detail of the session's own
-design (step 3), is recorded as answered with its source and is never
+rule entry or the prompt settles, or a detail left to the session
+(step 3), is recorded as answered with its source and is never
 listed there. Each entry
 holds the item, the pick you would make, its reason and the stories
 that rest on it, including a "none" the prompt does not state (no
@@ -573,7 +573,7 @@ alternative. For any other choice, take the first that fits:
    the owner to confirm, reword or check it. The runner-up is named
    only when nearly as good. A second choice is its own call when it
    has its own source.
-2. A detail of the session's own design. This case never applies
+2. A detail left to the session. This case never applies
    when any of these holds; go on to case 3:
    - this skill or a rule entry says to ask it, in any phase, such as
      the asks above, what the actor does next with an output, a name
@@ -583,21 +583,39 @@ alternative. For any other choice, take the first that fits:
    - it picks between two readings of the first prompt's or the
      owner's own words;
    - one of the options you see would leave a want of the first
-     prompt unmet as the prompt words it;
+     prompt unmet as the prompt words it, while another option meets
+     it in all its words;
    - the options differ in what happens to something the first
      prompt asks for, in a case the prompt mentions, such as a
      timeout, a move, a rollout or a redelivered message;
    - the options differ in what data is kept, removed or refused;
    - the options name different zones, countries, locales or
      currencies.
-   Otherwise, when the choice decides how a part the session proposed
-   behaves, a part the first prompt does not ask for, even after the
-   owner accepted it, such as the threshold of an alert it added, or
-   how its sums share out a remainder, and the prompt and the answers
-   so far say nothing that decides it, state your pick as a call
-   whose source is "the session's pick" and its reason in at most six
-   words. The owner may correct it by its number. While the owner is
-   away it goes in the design with that source, as case 4 does.
+   When no reading of a want's words can hold in a case, such as a
+   notice due a week before an event booked two days ahead, the
+   exclusions for two readings and for a want left unmet do not
+   apply; the others still do.
+   When none of the exclusions holds, the choice decides how a part
+   behaves, and the prompt and the answers so far say nothing that
+   decides it, state your pick as a call. The part is one of these:
+   - a part the session proposed, a part the first prompt does not
+     ask for, even after the owner accepted it, such as the threshold
+     of an alert it added, or how its sums share out a remainder;
+   - a part the first prompt asks for, in a case neither the prompt
+     nor the owner's answers mention, when the pick is easy to undo
+     (changing it later changes only code, with no kept data to
+     repair) and it is not a builder's choice (case 4), such as which
+     day's exchange rate converts a price the prompt asks to show. A
+     call on a day or a date never settles which zone it falls in.
+   Derive the pick from what the part is for: name why it exists, and
+   pick what serves that in this case. A shipping email exists so the
+   buyer knows when the parcel comes; for an order collected in the
+   shop the buyer already has it, so the call is no email.
+   The call's source is "the session's pick" and its reason, one short
+   clause naming what the part is for and why this case does or does
+   not need it. The owner may correct it by its number. While the
+   owner is away it goes in the design with that source, as case 4
+   does.
 3. Neither the design nor a rule points to an answer, and the choice
    changes what the actor can do or what a rule of the domain decides:
    ask it as a numbered question with the options and your pick, as
@@ -698,7 +716,7 @@ an open decision for each question in the table and the two
 first-slice decisions, and no answer is without a source (the
 rule entry, the first prompt's words, the owner, the session's pick,
 owner deferred, the session's pick for a builder's choice or a
-detail of the session's own design, or the
+detail left to the session, or the
 skip in the strategy's index entry, cited).
 
 ### 4. Skeleton
