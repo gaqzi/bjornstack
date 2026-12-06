@@ -53,11 +53,13 @@ request did not cover, such as an upload in a file format the request
 never named, is a decision the user has not made: write it as a
 question under a heading "Open decisions for the user", not as an
 assumption and not only as an out-of-scope line, which would decide
-it. Each entry says which stories it affects; continue. Stop only
-when an assumption or an open decision would change the feature's
-goal, not merely its shape, when a story assumes a capability no
-story provides, as The story says, or when the question is a spike,
-as above.
+it. A detail of the session's own design is the exception, when
+case 2 of references/session.md, "Technical choices the design
+points to", makes it a call. Each entry says which stories it
+affects; continue. Stop only when an assumption or an open decision
+would change the feature's goal, not merely its shape, when a story
+assumes a capability no story provides, as The story says, or when
+the question is a spike, as above.
 
 **Short path.** For a bug, or filling one acceptance field, skip to
 [The story](#the-story) and the handoff checklist. A single story that
@@ -75,18 +77,23 @@ answers with "t4: ..." and can give direction on any thread, a call
 included, not only answer a question. There are two kinds of thread:
 
 - **A question** is a decision the first prompt, the code and the rules
-  leave open. Give it its number, the options you see and the one you
-  would pick, and ask for an answer. Never say or imply that no answer,
-  or silence, accepts your pick. Several questions in one message each
-  have their own number and each is asked for. A question never
-  carries its own fallback and never says what happens without an
+  leave open, other than a detail of the session's own design that
+  references/session.md makes a call ("Technical choices the design
+  points to", case 2). Give it its number, the options you see and the
+  one you would pick, and ask for an answer. Never say or imply that no
+  answer, or silence, accepts your pick. Several questions in one
+  message each have their own number and each is asked for. A question
+  never carries its own fallback and never says what happens without an
   answer, such as "if not, my pick stands" or "I'd treat that as
   settled; say if not": a pick with a fallback is a call hidden in a
   question.
-- **A call** is a decision the prompt, the code or a rule settles, and
-  a technical choice that they point to (references/session.md,
-  "Technical choices the design points to"). A domain choice is a
-  call only when the prompt, the code or a rule settles it. A thread
+- **A call** is a decision the prompt, the code or a rule settles, a
+  technical choice that they point to, and a detail of the session's
+  own design (references/session.md, "Technical choices the design
+  points to"). A domain choice is a
+  call only when the prompt, the code or a rule settles it, or when it
+  is a detail of the session's own design (case 2 there, which says
+  what is never one). A thread
   settles it only when the owner's answer there states that choice.
   State a call, never ask it, and never ask the owner to confirm it.
   Every call is one sentence of this form and nothing else, with no
@@ -98,8 +105,9 @@ included, not only answer a question. There are two kinds of thread:
   `t<n> (call): <choice>, because <source>; not <runner-up>: <at most six words>.`
   The source is one of: the prompt's words in quotes, `<file>:<line>`
   of the code, `<file>#<id>`, `<file>, <section>` for a rule entry
-  with no id, a thread number, or, for a builder's choice only
-  (references/session.md, "Technical choices the design points to"),
+  with no id, a thread number, or, only for a builder's choice or a
+  detail of the session's own design (references/session.md,
+  "Technical choices the design points to"),
   `the session's pick: <reason>`. Your own understanding of how
   something works is not a source. A choice with several parts is one
   call per part. Example:

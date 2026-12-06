@@ -224,7 +224,7 @@ Take each question in turn. What the codebase runs is a fact, read
 from the code, or from the first prompt when there is no code to read.
 With no code to read, a tool the prompt does not name and no actor
 would notice, such as the test runner,
-is a builder's choice (case 3 under "Technical choices the design
+is a builder's choice (case 4 under "Technical choices the design
 points to"): state your pick, never ask it.
 Settle the question by the first of these that fits:
 
@@ -237,15 +237,22 @@ Settle the question by the first of these that fits:
    when the first prompt or the code gives none of the cases the
    exception names; ask only the fact those leave open, never the
    decision the entry already makes.
-3. Otherwise ask the owner a numbered question, with the options you
+3. The item is a detail of the session's own design, as case 2 under
+   "Technical choices the design points to" defines it, and none of
+   that case's exclusions holds: state your pick as a call, as that
+   case says.
+4. Otherwise ask the owner a numbered question, with the options you
    see and the one you would pick; record the answer as the owner's. While the owner is away, list it under "Open decisions
    for the user" with the stories it affects, as Before starting in
    SKILL.md says, and record no answer for it. If the owner hands the
    question back, see below.
 
 Every recorded answer names where it came from: the rule entry as
-`<file>#<id>`, the first prompt's words, the owner, or, for an item a
-present owner handed back, "the session's pick, owner deferred". An
+`<file>#<id>`, the first prompt's words, the owner, "the session's
+pick" for a detail of the session's own design (step 3 of this list),
+or, for an
+item a present owner handed back, "the session's pick, owner
+deferred". An
 answer with no source is a guess and is not recorded. Take these:
 
 - An assumption is not a source.
@@ -313,8 +320,9 @@ answer with no source is a guess and is not recorded. Take these:
 
 While the owner is away, every item no source settles goes under
 "Open decisions for the user", using that heading exactly. An item a
-rule entry or the prompt settles is recorded as answered with its
-source and is never listed there. Each entry
+rule entry or the prompt settles, or a detail of the session's own
+design (step 3), is recorded as answered with its source and is never
+listed there. Each entry
 holds the item, the pick you would make, its reason and the stories
 that rest on it, including a "none" the prompt does not state (no
 worker, queue or scheduler needed). In the design the item reads
@@ -564,12 +572,37 @@ alternative. For any other choice, take the first that fits:
    the owner to confirm, reword or check it. The runner-up is named
    only when nearly as good. A second choice is its own call when it
    has its own source.
-2. Neither the design nor a rule points to an answer, and the choice
+2. A detail of the session's own design. This case never applies
+   when any of these holds; go on to case 3:
+   - this skill or a rule entry says to ask it, in any phase, such as
+     the asks above, what the actor does next with an output, a name
+     chosen from candidates, what a quick part may skip, how the
+     feature is cut and which slice comes first, or an approval;
+   - it is a fact about the code or an outside system;
+   - it picks between two readings of the first prompt's or the
+     owner's own words;
+   - one of the options you see would leave a want of the first
+     prompt unmet as the prompt words it;
+   - the options differ in what happens to something the first
+     prompt asks for, in a case the prompt mentions, such as a
+     timeout, a move, a rollout or a redelivered message;
+   - the options differ in what data is kept, removed or refused;
+   - the options name different zones, countries, locales or
+     currencies.
+   Otherwise, when the choice decides how a part the session proposed
+   behaves, a part the first prompt does not ask for, even after the
+   owner accepted it, such as the threshold of an alert it added, or
+   how its sums share out a remainder, and the prompt and the answers
+   so far say nothing that decides it, state your pick as a call
+   whose source is "the session's pick" and its reason in at most six
+   words. The owner may correct it by its number. While the owner is
+   away it goes in the design with that source, as case 4 does.
+3. Neither the design nor a rule points to an answer, and the choice
    changes what the actor can do or what a rule of the domain decides:
    ask it as a numbered question with the options and your pick, as
    in "Numbered threads" in SKILL.md. While the owner is away, list
    it under "Open decisions for the user".
-3. Otherwise it is a builder's choice: any answer leaves the actor
+4. Otherwise it is a builder's choice: any answer leaves the actor
    able to do the same things, such as how settings are passed, what a
    file, binary or module is called, how a number is padded, or the
    order of a list the actor's own tools sort. State your pick as a
@@ -650,7 +683,8 @@ with its source, or
 an open decision for each question in the table and the two
 first-slice decisions, and no answer is without a source (the
 rule entry, the first prompt's words, the owner, the session's pick,
-owner deferred, the session's pick for a builder's choice, or the
+owner deferred, the session's pick for a builder's choice or a
+detail of the session's own design, or the
 skip in the strategy's index entry, cited).
 
 ### 4. Skeleton
