@@ -17,9 +17,8 @@ and slice 1 the second, and slice 0 exists only when there is
 groundwork to do.
 
 "Too large" for slice 0 means doing business work. For slice 1 it
-means carrying parts someone could use apart, or more than a
-reviewer can read as one change. "Too small" for slice 1 means
-nothing anyone can use. A feature can fail by being split when it
+means carrying parts someone could use apart. "Too small" for slice 1
+means nothing anyone can use. A feature can fail by being split when it
 should not be, or by not being split when it should; step 3 checks
 both.
 
@@ -35,6 +34,12 @@ so less of it fits; generated code and test data need less, so more
 fits. Code is cheap to produce in bulk, but a large change is rarely
 good, and small steps keep the work from running ahead of what has
 been checked.
+
+Slice 1 is never cut by layer. It is the walking skeleton: it proves
+the feature's path end to end and sets the pattern later slices copy,
+and a layer of it proves neither. The first real slice is usually
+larger than later ones, because it carries the feature's first
+scaffolding, so it may go past the size limits rather than be cut.
 
 ### Serving Many More Much Smaller Steps
 
@@ -90,7 +95,7 @@ kept and grown.
 - **Tidy or Change**: when existing code must be reshaped before a
   slice can reach it, that reshaping is a structural change that lands
   before the slice.
-- **Flag Your Changes**: a slice 0 or a partial slice 1 can ship
+- **Flag Your Changes**: a slice 0 or a slice 1 can ship
   wired but switched off, and be turned on when it is ready.
 - **Earned Abstraction**: slice 0 is wiring, not abstraction. It
   builds only what its one path needs, and shared pieces wait until

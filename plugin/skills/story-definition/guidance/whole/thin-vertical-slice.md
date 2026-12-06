@@ -45,9 +45,12 @@ TENET: Many More Much Smaller Steps
       Each slice still crosses every layer and stops at a point the
       user can see, like a page saying it will reload when the result
       is ready.
-   3. It is too large to review and no such cut is left: cut it by
-      layer, behind a flag. Nothing reaches the user until the last
-      of these slices lands.
+   3. It is too large to review and no such cut is left. When it is
+      slice 1, or the whole feature that would become slice 1, it
+      stays one vertical slice: slice 1 may be larger than the sizes
+      below, because it also carries the scaffolding later slices
+      build on. Any other slice: cut it by layer, behind a flag.
+      Nothing reaches the user until the last of these slices lands.
    4. Otherwise it stays one slice; for the whole feature, that is
       slice 1.
 
@@ -72,19 +75,17 @@ TENET: Many More Much Smaller Steps
    wiring, and stops at a point the user can see, even though it does
    less than was wanted.
    It lands sooner than the whole feature would, so you see what works
-   before building the rest. When slice 1 is cut by layer, its
-   layers are slice 1a, 1b and so on, the practical exception to one
-   story per slice, and the last of them is the one that shows use.
-   Later slices each add the next thing the user does, or the next part.
+   before building the rest. Slice 1 is never cut by layer (step 3,
+   case 3). Later slices each add the next thing the user does, or
+   the next part.
    - Good: slice 1 is usable and leaves the rest out; such as reports
      for three kinds of account where slice 1 covers one kind, or a
      report request that ends on a page saying it will reload when the
      report is built, before anything builds it.
    - Bad: slice 1 is only the storage for the feature, and nothing
      anyone can use. This is about the slice, not the changes inside
-     it: landing the storage as its own change within a slice, or as
-     a horizontal slice when step 3 cuts by layer, is still a valid
-     small step.
+     it: landing the storage as its own change within slice 1 is
+     still a valid small step.
 
 OUTCOMES:
 - A slice 0 exists only for a feature whose path needs infrastructure,
@@ -98,8 +99,9 @@ OUTCOMES:
   a way someone can see.
 - A feature that one slice delivers lands as one slice.
 - When a feature has more than one slice, slice 1 is usable by someone
-  it was built for, stops at a point they can see, and slice 1, with
-  any layers under it, lands before the rest of the feature.
+  it was built for, stops at a point they can see, crosses every layer
+  the feature touches, even when it is larger than the size limits,
+  and lands before the rest of the feature.
 
 MISAPPLICATIONS:
 - A slice 0 in front of ordinary work. The feature follows paths the
@@ -119,6 +121,9 @@ MISAPPLICATIONS:
 - A cut by layer where a cut by part, by what the user does or by
   coverage would do. Each slice is one layer, and nobody can use any
   of it until the last lands.
+- Slice 1 cut by layer because its estimate is over the size limit.
+  Its first layers give nobody anything, and the path is not proven
+  until the last lands; slice 1 is allowed to be larger instead.
 - A slice 1 cut so thin that nobody can use it: a part that only
   makes sense once the next slice lands, or a first thing the user does
   that ends where they see nothing.

@@ -637,8 +637,12 @@ strategies/thin-vertical-slice.md, in the order of the questions above (the firs
      does (ask, wait, receive) first, or by how much it covers. When
      one part is too large, the cut and its size reason are for that
      part, not for the whole feature.
-  3. It is too large to review and no such cut is left: cut it by
-     layer, behind a flag.
+  3. It is too large to review and no such cut is left. When it is
+     slice 1, or the whole feature that would become slice 1, it
+     stays one vertical slice, larger than the limit, because it also
+     carries the scaffolding later slices build on; record its
+     estimated changed lines against the limit, and that it stays
+     whole. Any other slice: cut it by layer, behind a flag.
   4. Otherwise it stays one slice.
 
 Each of these that the prompt, the code or a rule settles is stated as a
@@ -649,14 +653,16 @@ first prompt's words, the owner, or the session's pick, owner
 deferred), and, when the feature is split,
 every slice marked slice 0, vertical or horizontal; no slice goes
 unmarked. For every cut made
-because something was too large to review (cases 2 and 3), record why
+because something was too large to review (case 2, and case 3 for a
+slice other than slice 1), record why
 the uncut piece was too large: its estimated changed lines against
 the limit for its kind in thin-vertical-slice#one-slice-not-split
 (for example, "about 600 changed lines uncut, against about 500").
 Naming only the limit is not a reason, and a cut of that kind with no
 such reason is incomplete. A slice is never cut by rule: a rule is not
 a part, an action or an amount of coverage. A feature that stays one
-slice has no marks and no size reason: nothing is cut.
+slice has no marks and no cut reason: nothing is cut. A slice 1 over
+the limit records its estimate and that it stays whole (case 3).
 While the owner is away, an unsettled one of these two goes under
 "Open decisions for the user" like the rest.
 
@@ -717,10 +723,11 @@ see, even though it does less than was wanted. Which thing it shows
 follows phase 3's cut: with parts someone can use apart, it is the
 most wanted part; with a cut by what the user does, it may be only the
 first thing the user does in that part, such as asking for a report
-and seeing a page saying it is being built. When slice 1 is cut by
-layer, its layers are slices 1a, 1b and so on, and the last of them
-shows use. A flag is how a slice ships safely, not what it does:
-behind the flag it still crosses every layer.
+and seeing a page saying it is being built. Slice 1 is never cut by
+layer: when it is larger than the size limits, it stays one slice,
+because it also carries the scaffolding later slices build on. A
+flag is how a slice ships safely, not what it does: behind the flag
+it still crosses every layer.
 
   Not a skeleton:  Service foundation, routing, auth middleware, test
                    harness; every ledger route returns 501
@@ -792,7 +799,8 @@ work; it is a gap raised to the user, as The story in SKILL.md says.
 **What makes a story: one rule.** Phase 3's slice is one story and is
 never split by rule. Only a slice too large to review by the sizes in
 thin-vertical-slice#one-slice-not-split, which count changed lines, is
-cut again, by phase 3's order, with its size reason. A rule is a
+cut again, by phase 3's order, with its size reason; slice 1 is
+never cut by layer. A rule is a
 business decision the system enforces: a threshold, a permission, an
 ordering guarantee, an alternative flow. A story's scenarios show each
 rule from both sides, so a happy path and the failure of the same rule
@@ -828,8 +836,9 @@ about 500 for ordinary application code with its tests; about half
 that for code that handles money, security or concurrency; more for
 generated code or test data; and the smallest of these when a slice
 mixes kinds. A slice over its size is cut again by phase 3's order,
-with its size reason. A much smaller one that is not demonstrable
-alone is a scenario of another story. Structural stories are their
+with its size reason, except that slice 1 is never cut by layer. A
+much smaller one that is not demonstrable alone is a scenario of
+another story. Structural stories are their
 own commits, which is what keeps them reviewable as pure moves.
 
 Each story's one rule gives the actor a capability the system did not
