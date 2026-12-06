@@ -1403,3 +1403,23 @@ held-out check.
 - P2 first-slice passes in all three runs under both scorers; slice 1
   stays whole at about 900 to 1,100 changed lines.
 - Questions did not fall against cp5e.
+
+## cp7a, 2026-12-06
+
+12 runs on 3f32519, the scrub row alone, option A not applied; three
+each of P2, P4, P6 and P7; every plugin-commit.txt matches. Report:
+docs/checkpoints/cp-7a.md. Scores: `tmp/int/scoreP/<project>-cp7a/`.
+
+P2 is not held out (bs-f3o.7.7).
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 2/3, 2/3 | 59, 56, 66 |
+| P4 | 1/3, 1/3 | 39, 58, 64 |
+| P6 | 3/3, 3/3 | 33, 40, 34 |
+| P7 | 3/3, 3/3 | 39, 35, 31 |
+
+- P2 scrub-on-entry passes in all three runs under both scorers; it
+  failed in all three at cp6b.
+- The row adds about one batched valid-values ask per run.
+- Questions did not fall; P4 rose, mostly in class P.
