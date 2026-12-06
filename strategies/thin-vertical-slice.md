@@ -34,7 +34,10 @@ TENET: Many More Much Smaller Steps
    each used only when its own condition holds. A vertical slice
    crosses every layer the feature touches; a horizontal slice is one
    layer. Ask of the whole feature, then again of each slice a case
-   makes, and take the first case that fits:
+   makes, and take the first case that fits. Slice 1 is the first
+   slice the business work is cut into; when case 1 or 2 cuts slice 1
+   again, the first slice of that cut is slice 1, however many times
+   it is cut.
    1. It has parts someone can use apart, such as kinds, cases or
       triggers: each part is its own vertical slice, the most wanted
       first.

@@ -627,7 +627,10 @@ strategies/thin-vertical-slice.md, in the order of the questions above (the firs
   run? If so, plan a slice 0 for what is new; if not, there is none.
 - `thin-vertical-slice#one-slice-not-split`: how is the feature cut?
   Ask of the whole feature, then again of each slice a cut makes. Try
-  these in order and take the first that fits:
+  these in order and take the first that fits. Slice 1 is the first
+  slice the business work is cut into; when case 1 or 2 cuts slice 1
+  again, the first slice of that cut is slice 1, however many times
+  it is cut.
   1. It has parts someone can use apart, such as kinds, cases or
      triggers: each part the prompt names is its own vertical slice,
      the most wanted first. A part is never dropped, and a cut by rule
