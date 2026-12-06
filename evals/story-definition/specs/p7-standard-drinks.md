@@ -2,7 +2,7 @@ Provisional: agent-drafted, not owner-approved
 
 ---
 
-I keep small single-purpose HTML tools in one repository. I want a new one for drinks: when I put together a menu of mixed drinks, I want to compare how much alcohol is in each drink, and in a set of drinks someone has over an evening.
+I keep small single-purpose HTML tools in one repository. I want a new one for drinks: when I put together a menu of mixed drinks, I want to compare how much alcohol is in each drink, and in the whole menu, such as a tasting or the drinks someone has over an evening.
 
 What exists today:
 
@@ -16,7 +16,7 @@ What I want:
 1. I can enter the liquids I pour, each with its alcohol percentage. Some, like lime juice or soda water, have none.
 2. I can make a drink from liquids, with how many millilitres of each.
 3. Some drinks are one thing poured, like a large beer.
-4. I can put drinks together in a named list, with how many of each, such as a menu or one evening.
+4. I can put drinks together in a named list, with how many of each, such as a menu, for example a tasting or one evening.
 5. For each drink and each list I see the volume, the alcohol percentage, the millilitres of alcohol and the number of standard drinks.
 6. For a list I also see roughly how long until the alcohol has left the body.
 7. Countries define a standard drink differently.

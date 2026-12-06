@@ -38,7 +38,8 @@ of the tool exists to mine; the commits point to claude.ai sessions.
 Two gaps:
 
 - Your words say "making a menu"; the beads say "a tasting, an
-  evening". The spec names both.
+  evening". Answered in decision 2: a tasting and an evening are
+  examples of a menu.
 - No source says how drinks are compared beyond each table's figures.
 
 ## Decided, 2026-12-06
@@ -46,9 +47,36 @@ Two gaps:
 Your answers, verbatim:
 
 1. Swap P3 for P7: "swap".
-2. P7's goals: "I don't see the fact, they should've been included
-   here so I could see them when I was asked to respond to them".
-   Still open; it will be asked again with the facts inline.
+2. P7's goals: first "I don't see the fact, they should've been
+   included here so I could see them when I was asked to respond to
+   them". Asked again with the facts inline; every line was kept
+   (silence keeps a line), and the one answer was "making a menu, a
+   tasting, or an evening are examples of menus in context". The
+   goals:
+   - A standard drink is 12 g, as in Sweden; it can be changed, with
+     UK 8, AU/NZ/IE 10 and US 14 explained (t-9f2).
+   - Time until sober is one standard drink an hour, shown as an
+     average-person estimate; no weight, sex or blood alcohol (t-9f2).
+   - A drink is made of liquids only; a large beer is a one-liquid
+     drink (t-9f2).
+   - Changing a liquid's % changes every drink and list using it
+     (t-9f2).
+   - The export is readable and fixable by hand (t-9f2).
+   - An import with a missing liquid or drink is refused whole,
+     naming it (t-9f2).
+   - Removing something in use is refused, naming the users; a rename
+     carries to them (t-9f2).
+   - Names are unique per kind; case and spaces don't count (t-9f2).
+   - Starter liquids at Swedish strengths, Campari 25 (t-9f2.5).
+   - A refusal shows next to what you clicked (t-xsc).
+   - Fixing a mistake: remove a part or entry, rename or remove a
+     drink or list, change an amount in place (t-09o, t-0nd, t-vmc).
+   - One change is saved once (t-bv4).
+   - You compare by reading the drinks and lists tables. My
+     inference: no source says more.
+   - A menu is what you make; a tasting and an evening are examples
+     of a menu. Your words: "making a menu, a tasting, or an
+     evening are examples of menus in context".
 3. Pass rule: "what do you suggest,do that. it's the same as all other
    runs." Taken: a project passes when 2 of its 3 runs pass, under
    each scorer. Why: on near-identical skills, pass counts moved by

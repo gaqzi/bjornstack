@@ -7,7 +7,8 @@ Every fact below is taken from that repo's beads; its source is in
 brackets and is stripped from standin.txt. No Claude Code session of
 the tool was found to mine: its commits point to claude.ai web
 sessions. The ruling gives the purpose, comparing drinks when making
-a menu; the beads say a tasting or an evening. The spec names both.
+a menu; the beads say a tasting or an evening. The owner ruled that
+a tasting and an evening are examples of a menu.
 
 The text of ../standin-base.md, then:
 
