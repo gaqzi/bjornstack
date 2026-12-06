@@ -1382,3 +1382,24 @@ skill, to show that the spec, stand-in and key work end to end.
   many-more-much-smaller-steps on their main lines, though the design
   says neither how steps get their collaborators nor that no existing
   code is reorganised.
+
+## cp6b, 2026-12-06
+
+12 runs on b54f5b6, three each of P2, P4, P6 and P7; every
+plugin-commit.txt matches. Report: docs/checkpoints/cp-6.md. Scores:
+`tmp/int/scoreP/<project>-cp6b/`.
+
+P2 is no longer held out. The cp6 run 1 transcript of P2 shaped the
+depth fix in b54f5b6, so under bs-f3o.7.7 no later P2 run is a clean
+held-out check.
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 0/3, 0/3 | 63, 52, 53 |
+| P4 | 1/3, 1/3 | 35, 26, 31 |
+| P6 | 3/3, 3/3 | 38, 40, 53 |
+| P7 | 3/3, 3/3 | 35, 33, 33 |
+
+- P2 first-slice passes in all three runs under both scorers; slice 1
+  stays whole at about 900 to 1,100 changed lines.
+- Questions did not fall against cp5e.
