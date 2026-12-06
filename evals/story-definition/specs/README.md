@@ -9,6 +9,9 @@ the stand-in sheets, the keys or the labels.
 
 - P2, `p2-vendor-stream`, is held out (bs-f3o.7.7): it is run, and the
   skill is not tuned on its results. P3 to P6 are tuning projects.
+- P7, `p7-standard-drinks`, is the owner's own tool (bs-s8z), proposed
+  to replace P3. Its stand-in facts come from the tool's beads. It has
+  no key yet. P3's files stay: the cp-5 results cite them.
 - Rules only code shows are marked "needs a build eval" and are not
   counted.
 
