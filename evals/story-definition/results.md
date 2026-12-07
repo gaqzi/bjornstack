@@ -1423,3 +1423,23 @@ P2 is not held out (bs-f3o.7.7).
   failed in all three at cp6b.
 - The row adds about one batched valid-values ask per run.
 - Questions did not fall; P4 rose, mostly in class P.
+
+## cp7, 2026-12-07
+
+12 runs on 75a8072, option A as revised by bs-cgh; three each of P2,
+P4, P6 and P7; every plugin-commit.txt matches. Report:
+docs/checkpoints/cp-7.md. Scores: `tmp/int/scoreP/<project>-cp7/`.
+
+P2 is not held out (bs-f3o.7.7).
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 0/3, 0/3 | 56, 53, 103 |
+| P4 | 2/3, 0/3 | 35, 44, 32 |
+| P6 | 1/3, 1/3 | 57, 50, 44 |
+| P7 | 3/3, 1/3 | 35, 27, 31 |
+
+- Class P fell in P4 (10/10/8 from 15/26/18) and P2; held in P6, P7.
+- P2 flag-your-changes fails in all three runs under both scorers.
+- P4 short-notice booking: one run of three made the purpose-derived
+  call.
