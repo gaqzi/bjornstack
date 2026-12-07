@@ -1518,3 +1518,21 @@ docs/checkpoints/cp-11.md. Scores: `tmp/int/scoreP/<project>-cp11/`.
 
 - No run asks a capability's name (all six P2 and P7 runs at cp10).
 - P2 scorers split on grow-dont-break stated without a rule cited.
+
+## cp12, 2026-12-07
+
+12 runs on ac92a8b: every call names the options it turned down; a
+name or package-structure call lists them with why the pick won, in
+the design; every plugin-commit.txt matches. Report:
+docs/checkpoints/cp-12.md. Scores: `tmp/int/scoreP/<project>-cp12/`.
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 3/3, 3/3 | 38, 31, 33 |
+| P4 | 3/3, 3/3 | 29, 37, 33 |
+| P6 | 3/3, 1/3 | 28, 32, 32 |
+| P7 | 1/3, 1/3 | 26, 30, 26 |
+
+- No run asks a capability's name.
+- P7 run 2 bundles three kinds into slice 1; run 3 calls an owner
+  item (refused whole).
