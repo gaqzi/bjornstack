@@ -221,7 +221,8 @@ implementation concern — test it in the implementation's own file.
 ### Hand-rolled doubles vs. auto-generated mocks
 
 Most coordinator tests use auto-generated mocks — specify return
-values per test, verify calls happened. This works when the
+values per test and compare the output they lead to (Unit Testing
+step 3.6). This works when the
 coordinator's relationship to the collaborator is simple: call a
 method, get a result, pass it along. The Unit Testing strategy's
 all-or-none mocking rule applies regardless of which approach you

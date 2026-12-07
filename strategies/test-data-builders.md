@@ -1,8 +1,9 @@
 # Test Data Builders
 TENET: Highlight the Difference
 
-1. **builder-per-domain-type.** Define a builder per domain type that produces a complete, valid
-   instance with production-realistic defaults for every field — not
+1. **builder-per-domain-type.** Define a builder per domain type, named for that type, never
+   for its mechanism (such as "helpers", "utils", "fixture" or
+   "state"), that produces a complete, valid instance with production-realistic defaults for every field — not
    zero values, not random data, not placeholder strings. This
    baseline is what all tests deviate from.
    - Bad: a builder whose user has an empty name, so every test sets
@@ -19,6 +20,16 @@ TENET: Highlight the Difference
    project. The entry point provides discoverability — all available
    builders in one place — and the composition reads as a sentence
    describing the test's data: "a user, persisted, with email X."
+   - A builder that one test file needs lives in that file: a
+     function that returns the realistic default with the test's
+     overrides applied, through a mutation function. A cluster of
+     overrides that recurs (step 5) is a function in the same file
+     that calls it with its own overrides first, named for the domain
+     state. Named modifiers and edge cases (steps 4 and 6) come when
+     it moves; step 4's rule on overrides that restate a default holds
+     from the start. It moves under the entry point the moment a
+     second test file in its domain needs it, or a test outside its
+     domain does; not before.
    - Test doubles (Unit Testing step 3.3) stay in their test file.
      Each consumer depends only on the operations it calls, so its
      double is a few lines, often a single function. Copying one is
@@ -44,6 +55,10 @@ TENET: Highlight the Difference
    the user builder, not inline construction. Defaults stay
    consistent across the dependency chain, and a change to the
    user's defaults propagates automatically.
+   - This holds however few fields the related type has: a
+     coordinate inside an order gets its own builder, which the
+     order's default calls, and a test that changes one of its
+     fields passes an instance from that builder, never a literal.
    - Tests customize composed objects by passing pre-built instances
      as overrides (step 4): "an order, with user (a user, with
      email X)."
@@ -60,6 +75,13 @@ TENET: Highlight the Difference
      a mutation function rather than a dedicated modifier. This
      prevents the builder API from growing unbounded with
      single-use methods.
+   - Give the modifiers a shared prefix, such as "with", so a
+     composition reads as a sentence and modifiers stand apart from
+     state methods and from the type's own accessors.
+   - An override that sets a field to the value it already holds at
+     that point in the composition says nothing about the test; it
+     means a builder or state method is missing. Exception: a time the
+     test is about (Time in Tests step 1).
    - Good: the overrides say what the test is about; such as
      `a.User(withEmail("x"))` composing named modifiers, or a mutation
      function for a one-off field combination.
@@ -69,8 +91,9 @@ TENET: Highlight the Difference
    Common categories include lifecycle states ("Persisted",
    "Expired") and business-case states ("Grandfathered",
    "OverLimit") — but name the state for what it represents in the
-   domain, not for which category it falls into. State methods
-   compose with each other and with single-field modifiers.
+   domain, not for which category it falls into or for what a test
+   checks. State methods compose with each other and with
+   single-field modifiers.
 6. **declare-edge-cases.** Declare the builder's edge cases: everything that isn't the happy
    path — invalid, unexpected, or merely quirky values a consumer has
    to handle, or at least be aware of. "Edge cases" is the one name
@@ -115,7 +138,7 @@ OUTCOMES:
 - Named state methods describe domain concepts ("Persisted",
   "Expired", "Grandfathered"), not field combinations — reading a
   test reveals intent, not mechanics.
-- Every builder declares its edge cases by name, and its collection
+- Every shared builder declares its edge cases by name, and its collection
   of them always matches the named variants — a test reaches every
   known edge case through one call.
 - Assertions use the same builders as setup, making each assertion
@@ -130,17 +153,23 @@ MISAPPLICATIONS:
   fields before use because the defaults aren't realistic enough to
   stand alone. Every test still specifies five fields, just through
   a different API.
-- Premature extraction — a builder for a type used in only one test
-  within the same domain, adding indirection without earning the
-  "highlight the difference" benefit.
+- Premature extraction — a builder for a type used in only one test,
+  adding indirection without earning the "highlight the difference"
+  benefit. A type nested in a value another builder constructs is
+  used wherever that builder is (step 3).
 - Test-specific state methods instead of domain states —
   "ForTestUserCreation" instead of "Persisted." State methods should
   name what the domain recognizes, not what a specific test needs.
-SKIP WHEN: Types with few fields where inline construction already
-highlights the difference (a coordinate with x and y). Or a type
-constructed in only one test file within the same domain — until a
-second file needs it or it's needed cross-domain, inline construction
-is sufficient.
+SKIP WHEN: Take the first that fits:
+1. A value a test changes inside a value another builder
+   constructs: never skipped; the test passes an instance from its
+   builder (step 3).
+2. A value with few fields that a test passes on its own, as an
+   argument, where inline construction already highlights the
+   difference (a coordinate passed to a distance function): skip, in
+   any number of test files.
+3. A value constructed in only one test: skip — inline construction
+   is sufficient.
 
 ---
 <!-- Rationale below — read when creating protocols, reviewing, or

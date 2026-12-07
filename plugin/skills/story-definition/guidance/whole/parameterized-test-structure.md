@@ -15,6 +15,9 @@ TENET: Highlight the Difference
      returns authentication error" not "test3" or "error case."
    - Bad: a case that leaves out `expectedError` because it is empty;
      it looks like a case that set it empty on purpose.
+   - A field's value may come from a builder with overrides (Test Data
+     Builders): every field means every column of the case, not every
+     field of the object a builder makes.
 3. **encode-assertion-difference.** When assertion logic varies between cases, encode the difference
    as an assertion function — each case carries its own assertion
    and the test body calls it uniformly.
@@ -31,6 +34,9 @@ TENET: Highlight the Difference
      not the shape of the case.
 4. **one-test-body.** Write a single test body that executes identically for every case.
    No conditionals. The body is a template; the cases are the data.
+5. **every-test-named-branch-free.** Every test, in a table or not, at any layer, is named as
+   step 2 names a case, for its situation and expected outcome, and
+   has no conditionals in its body; vary the data instead.
 
 OUTCOMES:
 - Case names read as specifications — scanning the case list reveals
@@ -55,4 +61,4 @@ SKIP WHEN: 1-2 cases — individual test functions are clearer. Cases
 that don't share a single code path — they're separate tests.
 Coordinator tests where each case tests a different collaborator's
 failure — the Unit Testing strategy's N+1 pattern gives these their
-own structure.
+own structure. Step 5 still applies to these tests.

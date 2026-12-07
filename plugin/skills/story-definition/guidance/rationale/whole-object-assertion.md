@@ -83,7 +83,7 @@ WOA and TDB are mutually reinforcing but serve different tenets:
 - **WOA → TDB**: Whole-object assertion is often the trigger that
   justifies extracting a builder. When a test needs a full expected
   object and inline construction is getting noisy across multiple
-  tests, that's the signal from step 3's sub-bullet. WOA creates the
+  tests, that's the signal from step 3's no-builder sub-bullet. WOA creates the
   demand that TDB fulfills.
 
 TDB step 7 ("use builders for both test input and expected values")
@@ -104,3 +104,11 @@ arbitrary test data).
   factories. WOA step 2 extends the same tenet to assertion
   values — determinism isn't just for setup, it's for expectations
   too.
+- **Unit Testing**: In a coordinator's unit test, step 1's compared
+  value is the coordinator's output, and the expected value is built
+  as step 3 says. What a double received becomes part of the
+  compared value only as Unit Testing step 3.6 allows.
+- **Black Box Integration**: A black-box test reads state held outside
+  the code's own values only through the public interface (Black Box
+  Integration step 1); step 1 here reads it through that interface
+  into the expected value's shape.

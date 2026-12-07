@@ -36,10 +36,12 @@ svc2.Save(name)` — is `toUpper` computation? Is it a hidden collaborator?
 
 Neither. A trivial inline transform (one operation or a short chain of
 them) is still coordination. Its effect is checked where its result goes:
-in what the coordinator passes to the next collaborator, or in the result
-it returns, which the test compares as a whole. If `toUpper` disappeared or was wrong, the mock expectation on
-`svc2.Save` would catch it — the test already covers this behavior without
-separate logic tests.
+in a call the next collaborator's double was set up for, or in the result
+it returns, which the test compares as a whole (step 3.6). If `toUpper`
+disappeared or was wrong, the double for `svc2`, set up for the exact
+name, would refuse the call — the test already covers this behavior
+without separate logic tests. Whether `Save` happened at all is the
+question step 3.6 answers.
 
 A transform is computation when checking it needs test cases of its own:
 coordinator tests that vary the input only to see what the transform makes
@@ -62,8 +64,8 @@ coordinating validation, not performing it. The handler receives a request,
 calls a collaborator to scrub it into domain types, then calls services
 with clean data. The scrubbing collaborator is tested separately as
 computation. The handler's test mocks the scrubber like any other
-collaborator and verifies the wiring: raw input goes in, scrubbed output
-gets passed along.
+collaborator and verifies the wiring: raw input goes in, and the
+services' doubles are set up for the scrubbed data only.
 
 ### Signatures that say what they work on
 
@@ -169,3 +171,9 @@ are the only layer and this strategy covers it.
   first (defining interfaces via mocks), computation tests second
   (satisfying them). The consistent error interface from step 3.4 is
   what makes one unhappy path integration test sufficient.
+- **Whole-Object Assertion**: Step 3.6's comparison is WOA step 1
+  applied to a coordinator: one comparison of the whole output, with
+  an expected value built as WOA step 3 says, and, where the compared
+  value is built from builders, a first test that proves the default
+  (WOA step 4), which for a coordinator is its success path test, not
+  one more test beside it.

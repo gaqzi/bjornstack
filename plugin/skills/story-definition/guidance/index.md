@@ -40,7 +40,7 @@ Skip when: Tests that don't share mutable infrastructure. Computation tests have
 
 ## parameterized-test-structure
 Parameterized Test Structure. TENET: Highlight the Difference
-Skip when: 1-2 cases — individual test functions are clearer. Cases that don't share a single code path — they're separate tests. Coordinator tests where each case tests a different collaborator's failure — the Unit Testing strategy's N+1 pattern gives these their own structure.
+Skip when: 1-2 cases — individual test functions are clearer. Cases that don't share a single code path — they're separate tests. Coordinator tests where each case tests a different collaborator's failure — the Unit Testing strategy's N+1 pattern gives these their own structure. Every test, in a table or not, at any layer, is still named as step 2 says and has no conditionals in its body.
 
 ## public-api-surface-testing
 Public API Surface Testing. TENET: Be Your Name
@@ -60,7 +60,7 @@ Skip when: Data you validated on entry to this service and haven't re-read from 
 
 ## test-data-builders
 Test Data Builders. TENET: Highlight the Difference
-Skip when: Types with few fields where inline construction already highlights the difference (a coordinate with x and y). Or a type constructed in only one test file within the same domain — until a second file needs it or it's needed cross-domain, inline construction is sufficient.
+Skip when: Take the first that fits: (1) a type nested in a value another builder constructs: never skipped (step 3); (2) a type with few fields, where inline construction already highlights the difference (a coordinate with x and y passed as an argument): skip; (3) a type constructed in only one test: skip — inline construction is sufficient.
 
 ## testing
 Test Layer Selection. TENET: Don't Fly Blind

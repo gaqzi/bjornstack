@@ -14,6 +14,8 @@ TENET: Many More Much Smaller Steps
    collaborator. Each mocked collaborator is a contract: "I need
    something that does this." Interfaces emerge from the coordinator's
    needs, not from speculation about what computation will be required.
+   These unit tests, and those of step 3, are part of every feature,
+   whether or not its story names them.
 3. **computation-collaborators-demand.** Implement the computation that collaborators demand. Write unit tests
    for each computation node, then implement it. Computation only
    exists because a coordinator wants to collaborate with it. Errors

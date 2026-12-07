@@ -15,7 +15,9 @@ TENET: Don't Fly Blind
    background processors run for real. Other services, third-party APIs,
    and managed infrastructure are stubbed or replaced with local
    equivalents. The line: if it deploys as part of this service, it's
-   real; if it's across a service boundary, it's stubbed.
+   real; if it's across a service boundary, it's stubbed. Stub at the
+   network boundary, so the service's own client code still makes the
+   real call.
    - Good: real if it deploys with this service; such as the
      service's own database and workers running for real, or a queue
      replaced by a local equivalent like localstack.

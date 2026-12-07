@@ -27,7 +27,7 @@ TENET: Compute or Coordinate
    2. **collaborators-received-set-up.** Verify every collaborator is received fully set up, not created.
       If the coordinator constructs its own dependencies, reads
       global state, or calls package functions that do real work —
-      I/O, or domain logic with branches — those are hidden
+      I/O, randomness, or domain logic with branches — those are hidden
       collaborators: they can't be replaced in tests. A value built
       inside one call only to fit its data to an interface the
       coordinator doesn't own may not be one; Rationale, "Signatures
@@ -50,7 +50,14 @@ TENET: Compute or Coordinate
       its work, not its signature.
    3. **double-every-collaborator.** Replace every direct collaborator with a test double. All of them,
       never a subset. Where a double lives, and when to reuse one,
-      follows Test Data Builders step 2.
+      follows Test Data Builders step 2. A double without state has
+      no default response: each test sets every response it gives,
+      with a value distinctive enough to trace into the coordinator's
+      output, and a call the test did not set up, including one with
+      other arguments than it set up, fails. A stateful double, which
+      Compliance Test Suites step 1 puts under its interface's
+      compliance suite, answers from the state the test gives it
+      instead.
    4. **n-plus-one-tests.** Write N+1 tests: one error-path test per collaborator that can
       fail, plus one happy-path test where all collaborators succeed.
       Each error-path test verifies that this coordinator's own error
@@ -58,11 +65,35 @@ TENET: Compute or Coordinate
       internal collaborator failed. User-facing coordinators deliver
       errors appropriately for their context (HTTP status codes,
       user-safe messages), either directly or via a formatting
-      collaborator.
+      collaborator. Where the compared value is built from builders,
+      the happy-path test is Whole-Object Assertion step 4's default
+      test.
    5. **excess-tests-signal-mixing.** If the test count significantly exceeds N+1, or the coordinator
       contains conditionals beyond error checks or a transform that
       needs test cases of its own, it's likely mixing computation into
-      coordination — extract the logic.
+      coordination — extract the logic. The same holds when a test
+      can't be written from the coordinator's signature and its
+      collaborators' interfaces alone, without reading its body. When
+      the tests alone don't show a reader the coordinator's
+      collaborators, the order data flows through them and the errors
+      it handles, rewrite the tests until they do.
+   6. **compare-output.** Check each test by comparing the coordinator's output with an
+      expected value built from the responses the test set up. Those
+      responses are the only way that output can exist, so the
+      comparison proves the doubles were called as intended. A check
+      that every call the test set up was made may run beside the
+      comparison, but a test that checks only which calls were made
+      proves nothing. The call check stands in for no effect: each
+      effect still takes the first of these that fits:
+      1. The effect shows in what the coordinator returns: compare
+         that.
+      2. The effect does not show there: change the design so it
+         does, such as returning the events the work produced for
+         something else to apply.
+      3. That change is not reasonable here: make what a double
+         recorded about its calls, or the state a stateful double
+         ends with, part of the compared value, and write beside it in
+         the test why the design change was not reasonable.
 
 OUTCOMES:
 - Computation tests use real values only — no test doubles.
@@ -72,6 +103,11 @@ OUTCOMES:
 - Coordinator test count approximates N+1: one error path per failable
   collaborator plus one success path.
 - Coordinator test failures indicate wiring problems, not logic problems.
+- A coordinator's tests alone show its collaborators, the order data
+  flows through them and the errors it handles.
+- Coordinator tests compare output with values built from the
+  responses they set up; a test that compares a double's recorded
+  calls or a stateful double's end state says beside them why.
 - Coordinators with more than four direct collaborators are rare, and
   each has been checked for a domain concept that would combine some
   of them.
