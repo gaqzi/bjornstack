@@ -50,6 +50,29 @@ TENET: Don't Fly Blind
    the test where it's visible.
    - Bad: a production bug in a pure function fixed with another
      integration test.
+6. **adds-something-new.** Each test adds something new and says it as
+   narrowly as it can. Check two things of every test: it covers a case
+   or piece of logic no other test in the suite covers, and its setup
+   and assertions write out only what that case needs. The rest comes
+   from defaults, so a whole-object comparison still checks every field
+   (whole-object-assertion#assert-complete-object). Combine a test that
+   fails the first check with the test that covers its case, or drop it;
+   cut from a test whatever its case does not need. A limit is the one
+   exception to the first check: test at least two values where the
+   outcome first changes, the first and the next, such as 2 and 3 for
+   "refused at 2 or more"; together they count as one case and show a
+   range. The last value before the change, such as 1, is a case of its
+   own. Do not add a value picked far past them to show the range.
+   Beyond that, use judgement: a range too complex for a few examples
+   needs a property-based test, not more example tests. The number of
+   tests is not the measure: many tests are fine when each covers its
+   own case.
+   - Good: each test covers its own case with only what that case
+     needs; such as one test per branch of a discount rule, or a
+     date-parsing test that builds only the date string it parses.
+   - Bad: six tests drafted for a story where two cover the outcomes
+     that matter, and the other four repeat the same cases with other
+     values, beyond the two that show a limit.
 
 OUTCOMES:
 - Every new feature has at least one black box integration test proving
@@ -58,6 +81,8 @@ OUTCOMES:
 - Black box integration tests stub everything outside the service boundary.
 - Bug fixes include a test at the lowest layer that would have caught
   the bug.
+- Each test covers a case or piece of logic no other test covers, and
+  writes out only what that case needs.
 
 MISAPPLICATIONS:
 - Unit tests only, no black box integration test proving the wiring —
@@ -65,6 +90,11 @@ MISAPPLICATIONS:
 - BB integration tests for everything because "it's more realistic" —
   a slow, brittle suite where failures don't localize and every
   investigation starts with "which layer broke?"
+- Distinct cases merged into one test that no longer names each case,
+  to cut the count — a failure no longer says which case broke.
+- A black-box test dropped because a unit test checks the same outcome,
+  when no other black-box test runs its path — a unit test does not run
+  the wiring.
 SKIP WHEN: The code is a pure library with no integration boundaries —
 unit tests are the only layer that applies, and the Unit Testing strategy
-covers it directly.
+covers it directly. adds-something-new still applies.
