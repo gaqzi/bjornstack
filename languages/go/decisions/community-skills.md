@@ -98,7 +98,7 @@ row. Drop rows have "-".
 | <a id="row-41"></a>41 | T `references/integration-testing.md:97-126`, `:159-161`; eval 12.1-12.2, 12.4, 12.6 | testify suite: `SetupSuite` starts infrastructure, `TearDownSuite` stops it | adapt | Starting shared infrastructure once is fine; Isolated Test Execution step 2 forbids suite setup that creates state tests change | [bb-infra-lifecycle](#rule-bb-infra-lifecycle) | Pattern mappings | judgment |
 | <a id="row-42"></a>42 | T `references/integration-testing.md:64-78`, `:128-139`; eval 12.3 | Truncate and reseed shared data before each test | drop | Isolated Test Execution steps 2 and 4: per-test factories, no clearing between tests | [dropped](#drop-42) | — | - |
 | <a id="row-43"></a>43 | T `references/integration-testing.md:164-195` | Embedded SQL fixtures loaded by an exported `SetupDB` in the production package | drop | Shared seed data (row 42) and a test-only export (Public API Surface Testing misapplication) | [dropped](#drop-43) | — | - |
-| <a id="row-44"></a>44 | T `references/mocking.md:10-73` | testify/mock doubles verified with `AssertExpectations` | keep | Same rule as row 54 | [mock-expectations](#rule-mock-expectations) | Pattern mappings | guard candidate |
+| <a id="row-44"></a>44 | T `references/mocking.md:10-73` | testify/mock doubles verified with `AssertExpectations` | adapt | Same rule as row 54 | [mock-expectations](#rule-mock-expectations) | Pattern mappings | judgment |
 | <a id="row-45"></a>45 | T `references/mocking.md:75-141` | Organize mocks alongside the code they mock | already ours | bjornstack.md row 110 (coord-doubles): a double stays in the consumer's test file (Test Data Builders step 2), as T's own example does (`references/mocking.md:94-96`) | [coord-doubles](bjornstack.md#rule-coord-doubles) | Pattern mappings | judgment |
 | <a id="row-46"></a>46 | T `references/mocking.md:143-177` | Package-level fixture variables; `NewUser` with `uuid.New()` and `time.Now()` | drop | Contradicts builders-a, builders-ids, clock-inject and Isolated Test Execution steps 2-3 | [dropped](#drop-46) | — | - |
 | <a id="row-47"></a>47 | T `references/mocking.md:179-213`; eval 4.1-4.3 | Time-dependent code takes a clock; tests use a fake one (clockwork) | already ours | bjornstack.md row 74 (clock-inject); it names no clock library | [clock-inject](bjornstack.md#rule-clock-inject) | Pattern mappings | guard candidate |
@@ -108,7 +108,7 @@ row. Drop rows have "-".
 | <a id="row-51"></a>51 | TF `SKILL.md:51-66`; eval 2 | `assert.New(t)` / `require.New(t)`, named `is` and `must` | drop | test-whole-value uses the package functions, `require.Equal(t, ...)`; one form for all tests | [dropped](#drop-51) | — | - |
 | <a id="row-52"></a>52 | TF `SKILL.md:108`, `:189`; eval 1.5, 3.4 | Argument order `(expected, actual)`; `ErrorIs(err, target)` | keep | Go pitfall: a swapped order prints a backwards diff | [test-arg-order](#rule-test-arg-order) | Go pitfalls | tool: testifylint (named by TF `SKILL.md:196`) |
 | <a id="row-53"></a>53 | TF `SKILL.md:119-131`; eval 10 | `EventuallyWithT` with `*assert.CollectT` when the awaited outcome needs several checks | keep | Extends test-eventually (bjornstack.md row 85) without changing where it applies | [test-eventually-witht](#rule-test-eventually-witht) | Pattern mappings | guard candidate |
-| <a id="row-54"></a>54 | TF `SKILL.md:135`, `:187`; `references/mock.md:3`; eval 4.3, 5.5, 6.4 | Always verify a testify mock with `AssertExpectations(t)` | keep | `.Test(t)` (coord-doubles) catches unexpected calls, not missing ones | [mock-expectations](#rule-mock-expectations) | Pattern mappings | guard candidate |
+| <a id="row-54"></a>54 | TF `SKILL.md:135`, `:187`; `references/mock.md:3`; eval 4.3, 5.5, 6.4 | `AssertExpectations(t)` on every testify mock | adapt | The source runs it on every mock; here the output comparison proves the test (Unit Testing step 3.6), and `AssertExpectations` may run beside it, never in its place | [mock-expectations](#rule-mock-expectations) | Pattern mappings | judgment |
 | <a id="row-55"></a>55 | TF eval 4.4 | `.Once()` or `.Times(n)` to pin how often a call happens | keep | Eval-only rule; an unpinned count lets a duplicate call pass | [mock-calls](#rule-mock-calls) | Pattern mappings | judgment |
 | <a id="row-56"></a>56 | TF eval 4.5 | `mock.Anything` for a context argument | adapt | Only eval 4.5 names ctx, and only as an example of an argument that needs no specific matching | [mock-ctx-anything](#rule-mock-ctx-anything) | Pattern mappings | judgment |
 | <a id="row-57"></a>57 | TF `SKILL.md:137`; `references/mock.md:55-58`; eval 5.1-5.3 | `mock.MatchedBy` checking a few fields because a timestamp varies | adapt | Whole-Object Assertion steps 1-2: inject the source and match the whole value; a predicate only for step 2's fallbacks | [mock-match-whole](#rule-mock-match-whole) | Pattern mappings | judgment |
@@ -488,13 +488,19 @@ Differs: T truncates and reseeds in `SetupTest` and waits a fixed five
 seconds for the containers.
 ↩ row [41](#row-41)
 
-<a id="rule-mock-expectations"></a>**mock-expectations.** A testify mock with expectations is verified
-with `m.AssertExpectations(t)` before the test ends, directly or
-through `t.Cleanup`. `.Test(t)` (coord-doubles) catches unexpected
-calls; only `AssertExpectations` catches expected calls that never
-happened.
+<a id="rule-mock-expectations"></a>**mock-expectations.** A coordinator test with a testify mock is
+proved by its output: it compares what the coordinator returns, and
+the state any stateful double ends with, with expected values built
+from what the test set up (Unit Testing step 3.6). It may also call
+`m.AssertExpectations(t)` beside that comparison, directly or through
+`t.Cleanup`, to catch an expected call that never happened, which
+`.Test(t)` (coord-doubles) does not. That check never stands in for
+the comparison, nor for an effect: an effect still takes Unit Testing
+step 3.6's cases.
 Source: TF `d68d80a` `SKILL.md:135`, `:187`, `references/mock.md:3`,
 eval 4.3; T `references/mocking.md:10-73`; read 2026-11-16.
+Differs: TF and T verify every mock with `AssertExpectations`, as the
+check that proves the test.
 ↩ rows [44](#row-44), [54](#row-54)
 
 <a id="rule-mock-calls"></a>**mock-calls.** When a test expects a call a fixed number of times,

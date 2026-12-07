@@ -639,8 +639,7 @@ Source: TD `mocks.md` "Mock style", `conventions.md`; TF
 `references/mock.md:3-82`, evals 4-6.
 Differs: TF eval 5 matches only a log entry's level and message. TD
 asks only for `.Test(t)`. The counts are added. `AssertExpectations`
-is allowed beside its output check, where G rows 44 and 54 require
-it.
+is allowed beside its output check, where TF and T require it.
 Rows: A 84, 108, 109, 110; G 44, 45, 54, 55, 56, 57, 58.
 
 **coord-doubles-story.** A builder for a coordinator's doubles
