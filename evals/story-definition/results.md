@@ -1536,3 +1536,22 @@ docs/checkpoints/cp-12.md. Scores: `tmp/int/scoreP/<project>-cp12/`.
 - No run asks a capability's name.
 - P7 run 2 bundles three kinds into slice 1; run 3 calls an owner
   item (refused whole).
+
+## cp13, 2026-12-07
+
+12 runs on ac92a8b again: a rerun of cp12 with no skill change, to
+measure run-to-run spread; every plugin-commit.txt matches. Report:
+docs/checkpoints/cp-13.md. Scores: `tmp/int/scoreP/<project>-cp13/`.
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 0/3, 1/3 | 39, 49, 46 |
+| P4 | 2/3, 2/3 | 34, 36, 25 |
+| P6 | 2/3, 3/3 | 33, 33, 25 |
+| P7 | 1/3, 3/3 | 34, 26, 21 |
+
+- Neither cp12 P7 failure comes from ac92a8b. The slice 1 bundle does
+  not repeat. The whole-file refusal called from the owner's "is
+  refused" repeats in runs 1 and 2, and the scorers pass it this time.
+- P2 falls from 3/3, 3/3 on the same text: spread, and scorer splits
+  over name sources and the latest-rate call.
