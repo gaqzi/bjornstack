@@ -1313,6 +1313,28 @@ beyond renames that follow the code.
 Source: bs-jo0.
 Rows: A 34, 35, 36, 37.
 
+**proto-mutants.** A reviewer of a story's diff plants three mutants.
+Each is a one-line change to a production line the diff touched, on a
+line that decides an outcome, such as a comparison turned from `>=`
+into `>`. The reviewer runs the suite on each mutant and reports each
+one the suite does not catch as input, expected and actual: an input
+no test covers on which the mutant and the story differ, the result
+the story asks for, and the result the mutant gives. A mutant that no
+input can tell from the original is replaced by another. The reviewer
+reverts every mutant before it reports, so the diff is unchanged after
+review.
+Source: bs-9kgv; bs-y5h.
+Differs: workflow plants mutants only for critical rules, at most ten
+per review (its decision wf-gck).
+Rows: none of its own.
+
+**proto-break-claims.** A reviewer who did not watch the change being
+written tries to break each claim of the story with concrete inputs,
+runs them, and reports each failure as input, expected and actual. It
+removes the inputs it added before it reports.
+Source: bs-y5h; bs-2rf.
+Rows: none of its own.
+
 ## Sources
 
 Table keys, for "Rows:" (all in `languages/go/decisions/`): A
@@ -1328,6 +1350,7 @@ Source keys, for "Source:":
 | owner comment, owner ruling | Comments on bs-f3o.2 by date and time; rulings S-1 to S-13 and R-1 to R-5 are in its comments "Owner rulings from go-decisions (2026-11-17)" and "Owner rulings, round 2 (2026-11-17)"; the rulings of 2026-11-04 are recorded on bs-f3o.2.1 and in `bjornstack.md`, "Owner rulings"; rulings Q2 and Q3 of 2026-11-17 are in a comment on bs-f3o.2.9 | read 2026-11-17 |
 | bs-01o, bs-6nd, bs-8bi, bs-8jx, bs-9sn, bs-bq9, bs-jo0 | Superseded Go guideline beads, description | closed 2026-03-21, read 2026-11-03 |
 | bs-luj | Bead comment, 2026-11-17 11:46 | read 2026-11-17 |
+| bs-9kgv, bs-y5h, bs-2rf | Owner ruling bs-9kgv, "Answer:" line; bs-y5h description, the review step's bullet; bs-2rf design, "an agent that watched the code being written" | read 2026-12-07 |
 | P0 | Phase 0 implementer briefs | briefkasten `b4bc5df`, read 2026-11-03 |
 | TD | workflow test-design Go references | plugin 1.16.0, read 2026-11-03 |
 | R | `tmp/research/bs-f3o.2/exp_test.go` | read 2026-11-03 |

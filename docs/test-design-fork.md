@@ -177,3 +177,25 @@ The preamble only points at SKILL.md's layer rules (Strategies rows 8,
 | 65 | Structure conventions | The suite lives in a `_test.go` file in the interface's package. | not carried: **compliance-suite** puts it in an ordinary file of package `<pkg>test`, since other packages cannot import a `_test.go` file |
 | 66 | Structure conventions | The suite is named `<Interface>Test` and groups `t.Run` by operation, then scenario. | **compliance-suite** |
 | 67 | Structure conventions | The suite follows the core naming, assertion and builder rules. | **test-names**, **test-whole-value**, **builders-a** |
+
+## Protocols
+
+Source files: `workflow/skills/test-design/SKILL.md` (Procedure,
+Self-check), mapped by bs-5rnf.3 in its own subsection, and
+`references/review.md`, mapped below. A destination here is a step
+of a protocol in `plugin/skills/`, cited as
+`<protocol>, "<section>" step N`.
+
+### references/review.md (bs-5rnf.5)
+
+| # | Source heading | Rule | Destination |
+|---|---|---|---|
+| 1 | Scope | Review a given file, every test file under a given directory, or with no argument the test files the latest diff changed. | not carried: the reviewer is handed one story's diff, so there is no argument to interpret |
+| 2 | Scope | For each test file, read the implementation it tests, so the layer classification is checked against the real code. | go-review, "When you read a unit test the diff adds or changes" step 1 |
+| 3 | Scope | Review only changed or added lines; read unchanged code for context and flag a violation only if one stands out. | not carried: go-review's section headings limit its steps to the tests the story's diff adds or changes, so no step repeats it |
+| 4 | Evaluate | Classify each test as solitary, sociable or black-box; a solitary test of impure code, or a sociable test with a real collaborator, is a layer violation and the most important finding. | go-review, "When you read a unit test the diff adds or changes" steps 1-3; the ranking of a layer violation as the most important finding is not carried: the report's form belongs to the reviewer-quality agent (bs-5rnf.8) |
+| 5 | Evaluate | Check the state-object rules and the writing rules. | go-review, "When you read any test the diff adds or changes" steps 1-3; the other state-object and writing rules are not carried here: go-red applies them as it writes the tests (bs-5rnf.3) |
+| 6 | Evaluate | Check the language-specific rules from the conventions file. | go-review, "When you read any test the diff adds or changes" step 2 and "When you read a unit test the diff adds or changes" step 7; the other go.md test rules are not carried here: go-red applies them (bs-5rnf.3), and bs-5rnf.6 places each go.md rule |
+| 7 | Evaluate | Report only violations; not every pattern is a violation in every situation. | not carried: the report's form belongs to the reviewer-quality agent that loads go-review (bs-5rnf.8) |
+| 8 | Output | Keep it short: every sentence names a problem or shows the fix. | not carried: the report's form belongs to the reviewer-quality agent (bs-5rnf.8) |
+| 9 | Output | List the files reviewed; group violations as Layer, State and Style, each with its rule, `file:line` and the fix; with none, say "No violations found." | not carried: the report's form belongs to the reviewer-quality agent (bs-5rnf.8) |

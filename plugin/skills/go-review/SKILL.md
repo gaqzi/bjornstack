@@ -1,0 +1,59 @@
+---
+name: go-review
+description: Reviews a Go diff. Loaded only by the reviewer-quality agent.
+disable-model-invocation: true
+---
+## When a story's diff is handed to you
+1. Plant three mutants, each a one-line change to a production line the diff
+   touched that decides an outcome; run the suite on each; report each it
+   misses as input / expected / actual (go.md proto-mutants).
+2. Before you report, replace a mutant that no input can tell from the
+   original (go.md proto-mutants).
+3. Give as input one no test covers on which the mutant and the story differ,
+   as expected the story's result, as actual the mutant's (go.md proto-mutants).
+4. Try to break each claim of the story with a concrete input; run it,
+   remove it, and report each failure as input / expected / actual
+   (go.md proto-break-claims).
+5. Revert every mutant before you report, so the diff is unchanged
+   (go.md proto-mutants).
+## When you read any test the diff adds or changes
+1. Flag a test that covers no case the others miss, or sets up more than its
+   case needs; tests at a limit's first and next value are kept as a pair
+   (testing#adds-something-new).
+2. Flag field-by-field assertions where one comparison of the whole value
+   fits (go.md test-whole-value).
+3. Flag an expected value computed by the test instead of built with the
+   input's builder (whole-object-assertion#expected-from-same-builder).
+## When you read a unit test the diff adds or changes
+1. Read the code it tests and classify that code as a computation or a
+   coordinator (testing__unit#classify-code-under-test).
+2. Flag a computation test that uses a test double
+   (testing__unit#real-inputs-no-doubles).
+3. Flag a coordinator test that keeps a real direct collaborator
+   (testing__unit#double-every-collaborator).
+4. Flag a call check such as `AssertExpectations` that stands for an output
+   or effect; also flag compared recorded calls with no note on why a design
+   change was not reasonable (testing__unit#compare-output).
+5. Flag a test that checks a repository write by its calls; it should compare
+   the end state of an in-memory fake that passes the repository's compliance
+   suite (testing__unit#compare-output).
+6. Flag a double without state that answers a call the test did not set up
+   (testing__unit#double-every-collaborator).
+7. Flag a testify mock of a single-method dependency; its double is an inline
+   function (go.md coord-doubles).
+## When you read a higher-layer test the diff adds or changes
+1. Flag one that only re-proves a rule a unit test covers; one happy and one
+   unhappy path, a path no lower layer reaches, and an escaped bug's test
+   stay (testing#push-tests-down).
+2. Flag each error case in a black-box suite beyond its one unhappy path,
+   except an escaped bug's test (testing#budget-each-layer).
+## When the story fixes a bug that escaped the tests
+1. Flag a fix whose bug is not proven, as a rule, by a black-box test of what
+   the user did (testing#escaped-bug-lowest-layer).
+2. Flag a fix without a test at the lowest layer that could have caught the
+   bug, where a layer below the black-box one could
+   (testing#escaped-bug-lowest-layer).
+## Guard list
+- none
+## Not a step
+- none
