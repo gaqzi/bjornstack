@@ -488,6 +488,12 @@ Human-Readable Subtest Names"; D:3523-3550.
 Differs: the Google guide asks for short case names without spaces.
 Rows: A 67, 89; B 2, 15, 16; C1 153, 154, 161; D 70; G 3, 21.
 
+**test-case-names.** A case name says only what sets the case apart.
+The outer `Test<Type>_<Method>` already names the context, so the case
+does not repeat the type or method.
+Source: TD `conventions.md` "Rules", rule 2.
+Rows: none of its own.
+
 **test-table.** A table test is a slice of cases run with `t.Run`.
 Each case names its fields and sets every one, zero values included,
 and carries the assertion functions that differ between cases. For a
@@ -615,19 +621,37 @@ Rows: A 69, 102; C2 139; D 42; G 171.
 **coord-doubles.** A single-method dependency is a function type, and
 its double is an inline function. A `testify/mock` double calls
 `.Test(t)` before use, so an unexpected call fails instead of
-panicking, and is checked with `m.AssertExpectations(t)`, which alone
-catches an expected call that never happened. A call expected a fixed
-number of times says so with `.Once()` or `.Times(n)`; successive
-results, such as a failure then a success, chain one `.Once()` each.
-An argument is matched against a whole expected value; `mock.MatchedBy`
+panicking. A call expected a fixed number of times says so with
+`.Once()` or `.Times(n)`, so one call more fails as a call the test
+did not set up (Unit Testing step 3.3); successive results, such as a
+failure then a success, chain one `.Once()` each. A test sets up only
+the calls it expects; an error-path test's setup usually ends at the
+call that fails. It may also call `m.AssertExpectations(t)` to check
+that every call it set up was made. That check runs beside Unit
+Testing step 3.6's output comparison and never stands for an effect:
+an effect that shows only as a call still takes 3.6 case 2 or 3. An
+argument is matched against a whole expected value; `mock.MatchedBy`
 only for Whole-Object Assertion step 2's fallbacks, never to check a
 few chosen fields. A ctx argument may be matched with `mock.Anything`.
 When setting up many doubles hides what a test checks, build them with
 a builder in the test file whose `Build(t)` calls `.Test(t)` on each.
 Source: TD `mocks.md` "Mock style", `conventions.md`; TF
 `references/mock.md:3-82`, evals 4-6.
-Differs: TF eval 5 matches only a log entry's level and message.
+Differs: TF eval 5 matches only a log entry's level and message. TD
+asks only for `.Test(t)`. The counts are added. `AssertExpectations`
+is allowed beside its output check, where G rows 44 and 54 require
+it.
 Rows: A 84, 108, 109, 110; G 44, 45, 54, 55, 56, 57, 58.
+
+**coord-doubles-story.** A builder for a coordinator's doubles
+(coord-doubles) has one method per call the coordinator makes, named
+for that event and taking the data the call receives or returns, such
+as `getReview(review)` or `getTriggerFail()`. A test chains them in the
+order the coordinator makes the calls, so its setup reads as what
+happened and how it ended.
+Source: TD `mocks.md` "Mock style", "Builder pattern for complex mock
+setups".
+Rows: none of its own.
 
 **doubles-home.** A test double stays in the test file that uses it. A
 stateful double, one whose later results depend on earlier calls, moves
@@ -826,6 +850,11 @@ object's builder. Builder methods have no doc comments. A state not
 written yet panics with its name instead of guessing.
 Source: bs-bq9; TD `builders.md`.
 Rows: A 27, 28, 29, 30, 81, 111, 114, 115, 116, 119; G 234.
+
+**builders-modify.** When tests use `Modify()` to set the same field in
+more than one test, that field gets a `With*` method.
+Source: TD `builders.md` "`Modify()` escape hatch".
+Rows: none of its own.
 
 **builders-states.** Recurring multi-field states are methods named for
 the domain state, such as `Persisted()` or `Expired()`. What is not the

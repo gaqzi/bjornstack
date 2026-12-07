@@ -78,3 +78,102 @@ Reviewing sections go to the protocols, in their own section.
 | 54 | Writing rules | No conditionals in a test body; vary the data, or an assertion function carried by the case. | parameterized-test-structure#every-test-named-branch-free, parameterized-test-structure#one-test-body, parameterized-test-structure#encode-assertion-difference |
 | 55 | Writing rules | Blank lines separate setup, action and assertion; no section comments. | not carried here: a test file's layout, for the Go test-writer protocol (bs-5rnf.3) |
 | 56 | Writing rules | One comparison per test; a test that needs two is missing a field. | whole-object-assertion#assert-complete-object (narrower: its SKIP WHEN still allows field-by-field checks for transforms between unrelated types and types with one or two fields. It stands for that SKIP WHEN's reasons: the properties of a transform between unrelated types read more clearly checked one by one, and a type with one or two fields has no unchecked field for a failure to hide in) |
+
+## Go
+
+Source files: `workflow/skills/test-design/references/go/conventions.md`,
+`mocks.md`, `builders.md` and `compliance-tests.md` (bs-hy2p.4). Rows
+follow each file's order; "(preamble)" is the text before a file's
+first heading. A destination here is a rule id in `languages/go.md`,
+in bold. A language-free part already mapped above names its
+Strategies row.
+
+### conventions.md
+
+| # | Source heading | Rule | Destination |
+|---|---|---|---|
+| 1 | (preamble) | Test files match `*_test.go`. | not carried: the go tool builds tests only from such files, so there is nothing to choose |
+| 2 | Mapping | The overrides factory is an options function, `defaultCalculator(withTaxRates(x))`. | **test-sut-options** (narrower: only for the code under test; a value built in one test file follows Strategies row 29, and a shared one **builders-a**) |
+| 3 | Mapping | A fluent builder is `a.Item().Banana().WithDiscount(d).Build()` in package `test/a`. | **builders-a** |
+| 4 | Mapping | A scenario is a builder method, `a.Review().IsValid().IsSaved()`. | **builders-states** (named for the domain state, not with an `Is` prefix, as its Differs says) |
+| 5 | Mapping | A scenario in the options form is an option bundle. | not carried: go.md uses options functions only for the code under test, and Strategies row 32 (test-data-builders#named-state-methods) already holds for any factory |
+| 6 | Mapping | The whole state is compared with `require.Equal(t, want, got, "expected ...")`. | **test-whole-value** |
+| 7 | Mapping | A table is a slice of cases run with `t.Run`, with strategy functions in the case struct. | **test-table** |
+| 8 | Mapping | A mock is a `testify/mock` with `.Test(t)`, or a function type. | **coord-doubles** (see Go row 35 for where coord-doubles goes further) |
+| 9 | Mapping | A retrying comparison is `require.Eventually`. | **test-eventually** (narrower: only for a black-box test's asynchronous outcome; code whose result depends on time gets a clock, **clock-inject**) |
+| 10 | Options function | The options function lives in the test file. | **test-sut-options** |
+| 11 | Options function | It is a config struct, an option type `func(*config)` and a loop applying the options over the defaults. | not carried: example code for a function local to one test file; **func-options** gives the production form |
+| 12 | Error plus state | A table case for a `(value, error)` result holds `assertError` and `assertResult`, and the body calls both for every case. | **test-table** |
+| 13 | Error plus state | The result assertion still compares the whole value, so the pair is the one place two assertions stand in for one comparison. | **test-table**, **test-whole-value** |
+| 14 | Error plus state | The example checks a typed error with `require.ErrorIs(t, err, &cart.UnknownTaxRate{})`. | not carried: wrong in Go; **err-is-fresh-pointer** says why and checks with `require.ErrorAs` |
+| 15 | Rules | Rule 1: tests are in `package foo_test`; unexported code is tested from an `internal/` package, or as a noted deliberate choice. | **test-pkg** (narrower: no deliberate-choice exit, since Public API Surface Testing has none, as its Differs says) |
+| 16 | Rules | Rule 2: the outer test is `Test<Type>_<Method>`, and subtest names are sentences. | **test-names** |
+| 17 | Rules | Rule 2: a subtest name says only what is unique about the case, since the outer name gives the context. | **test-case-names** (added) |
+| 18 | Rules | Rule 3: `require.*` over `assert.*`; `assert` only when deliberately collecting independent failures. | **test-require** |
+| 19 | Rules | Rule 4: `t.Helper()` comes first in every function that calls `t.Fatal`, `t.Error`, `require.*` or `assert.*`. | **test-helper** |
+| 20 | Rules | Rule 5: messages say "expected X to Y", not "should". | **test-messages** |
+| 21 | Rules | Rule 5: the message carries the intent, so no section comments are needed. | not carried: section comments are Strategies row 55, not carried for the reason given there |
+| 22 | Rules | Rule 6: a non-deterministic field gets an injected clock or id source. | **clock-inject** (an id source too: "Randomness follows the same order: inject its source") |
+| 23 | Rules | Rule 6: when injection is impractical, check the field differs, copy it into the expected value, then compare the whole. | **clock-inject** (narrower: `testing/synctest` is tried before the fallback, and the fallback checks the field was set, not that it changed) |
+| 24 | Rules | Rule 7: a raw struct literal where a builder exists is a smell; use the builder or add the missing `With*` method. | **test-whole-value**, **builders-a** |
+| 25 | Interface compliance | An interface with several implementations gets one exported suite taking a factory, run from each implementation's test. | **compliance-suite** |
+
+### mocks.md
+
+The preamble only points at SKILL.md's layer rules (Strategies rows 8,
+20 and 22) and has no row of its own.
+
+| # | Source heading | Rule | Destination |
+|---|---|---|---|
+| 26 | Mock Rule 1 | Mock a coordinator's direct collaborators, never a collaborator's own dependencies. | **coord-inject** |
+| 27 | Mock Rule 2 | A coordinator has about two tests per collaborator; investigate a count well above that. | not carried: open in bs-tqd (N+1 counting); meanwhile **coord-count** says about N+1, as testing__unit#n-plus-one-tests does |
+| 28 | Mock Rule 3 | A coordinator has at most three or four collaborators. | **coord-count** (softer: past four, look for a domain concept that combines some, as its Differs says) |
+| 29 | Smell 1: If-statements beyond error handling | In a coordinator the only acceptable `if` is `if err != nil`. | **coord-logic** (wider: a unit whose job is handling a failure may branch on its identity, as its Differs says) |
+| 30 | Smell 2: Collaborating with passed-in objects | A coordinator that calls methods on an argument has a hidden collaborator; extract the behaviour into an injected function type. | **coord-logic** (narrower: a method counts only if it needs test cases of its own) |
+| 31 | Smell 2: Collaborating with passed-in objects | The extracted behaviour is a standalone function tested on its own; in the coordinator test its double is an inline function returning a distinctive value, checked through the output. | **coord-logic**, **coord-doubles** (the output check is Strategies rows 20-21; see Go row 35) |
+| 32 | Smell 3: Global/package-level collaborators | A global dependency is a hidden collaborator; inject it. | **coord-globals** |
+| 33 | Smell 3: Global/package-level collaborators | Logging and metrics, and only those, may stay global; a small scope is no reason to keep another. | **coord-globals** (narrower: the logger lives in ctx, not in a global, as its Differs says) |
+| 34 | Mock style | A single-method dependency is a function type, and its double an inline function. | **coord-doubles** |
+| 35 | Mock style | A `testify/mock` calls `.Test(t)`, so an unexpected call fails instead of panicking. | **coord-doubles** (goes further: it pins counts with `.Once()` or `.Times(n)` and allows `m.AssertExpectations(t)` beside the output comparison, as testing__unit#compare-output does, never in place of it) |
+| 36 | Mock style | When raw `.On()` calls hide what a test checks, set the mocks up with a builder; inline mocks do for one or two simple collaborators. | **coord-doubles** |
+| 37 | Mock style | The mock builder's `Build(t)` calls `.Test(t)` on every mock. | **coord-doubles** |
+| 38 | Mock style | The mock builder reads as a sequence of events: one method per call, named for it, carrying the data the call receives or returns. | **coord-doubles-story** (added) |
+
+### builders.md
+
+| # | Source heading | Rule | Destination |
+|---|---|---|---|
+| 39 | The `test/a/` package convention | Shared builders live in package `test/a`, so a call reads `a.Review()`. | **builders-a** |
+| 40 | Struct and constructor | A builder is a `Builder<Type>` struct holding the value. | not carried: tests call `a.Review()` and never name the struct, so its name changes nothing a test reads |
+| 41 | Struct and constructor | The constructor applies the common states, so `a.Review().Build()` is usable as it stands. | **builders-a** |
+| 42 | Concern methods | Methods set groups of related fields into a meaningful state, and compose. | **builders-states** (named for the domain state, `Persisted()` rather than `IsSaved()`, as its Differs says) |
+| 43 | Concern methods | `IsValid()` sets the validated fields but not the persistence ones; `IsSaved()` sets a static id and timestamps; `IsNotSaved()` clears them. | not carried: which fields a state sets belongs to the domain type; **builders-states** keeps the named states and **builders-ids** the static id |
+| 44 | Concern methods | `IsInvalid()` returns a value that fails validation, typically zeroed. | not carried: **builders-states** declares named edge-case variants instead, as its Differs says |
+| 45 | Concern methods | A state not written yet starts as a panicking stub. | **builders-a** |
+| 46 | `With*` field modifiers | Each field tests customise gets a `With*` method; a raw literal written because one is missing means adding it. | **builders-a**, **test-whole-value** |
+| 47 | `Modify()` escape hatch | `Modify(fns ...func(*T))` covers one-off changes. | **builders-a** |
+| 48 | `Modify()` escape hatch | `Modify()` used for the same field across several tests becomes a `With*` method. | **builders-modify** (added) |
+| 49 | `Build()` | `Build()` takes no `*testing.T` and returns the value. | **builders-a** |
+| 50 | No comments on builder methods | Builder methods have no doc comments. | **builders-a**, **doc-comments** |
+| 51 | Composing nested builders | A value holding other domain values is built with their builders, and the parent's `With*` method takes built children, `WithContributingCause(a.BoundCause().Build())`. | **builders-a** (the built children: Strategies row 42, test-data-builders#delegate-to-related-builders, "a test that changes one of its fields passes an instance from that builder", which go.md does not restate) |
+| 52 | Static UUIDs | Each builder sets its own static UUID. | **builders-ids** |
+| 53 | Static UUIDs | A random UUID, when a test needs one, comes from a helper, `a.UUID()`. | **builders-ids** (narrower: a random id is only a test's scope identity on shared infrastructure, never a field default, as its Differs says) |
+| 54 | Smell: raw struct literals | A raw struct literal for a type with a builder is a smell; use the builder, adding the `With*` method it lacks. | **test-whole-value**, **builders-a** |
+| 55 | Creating a new builder | Steps 1-3 and 7-9: a file `test/a/<entityname>.go`, the struct, a constructor applying the common states, `With*` methods, `Modify()` and `Build()`. | **builders-a** (the struct's name is Go row 40) |
+| 56 | Creating a new builder | Steps 4-6 and 10: `IsValid()`, `IsSaved()`, `IsNotSaved()` and, where needed, `IsInvalid()`. | Steps 4-6: **builders-states** (named for the domain state, `Persisted()` rather than `IsSaved()`, as its Differs says; which fields each sets is not carried, as Go row 43 says). Step 10: not carried: **builders-states** declares named edge-case variants instead, as Go row 44 says |
+
+### compliance-tests.md
+
+| # | Source heading | Rule | Destination |
+|---|---|---|---|
+| 57 | (preamble) | A compliance suite states once that implementations behave the same, and runs against every one. | **compliance-suite** |
+| 58 | The pattern | An exported test function takes a factory returning a fresh instance per call, and covers every operation and error case through the interface only. | **compliance-suite** |
+| 59 | The pattern | The suite takes a ctx from its caller. | not carried: **compliance-suite** takes no ctx; each scenario uses its own `t.Context()` (**test-ctx**) |
+| 60 | Wiring concrete implementations | Each implementation plugs its constructor into the suite in a thin test. | **compliance-suite** |
+| 61 | Wiring concrete implementations | An implementation needing infrastructure starts it in its test, with a timeout and cleanup through `t.Cleanup`. | **compliance-suite**, **test-ctx** |
+| 62 | Why a factory, not a shared instance | Each scenario calls the factory for a fresh instance, for isolation, parallel safety and a known start. | **compliance-suite** |
+| 63 | Standard scenarios to cover | A storage suite covers each declared operation's success and error cases: missing fields, not found, empty, many, ordering, update and removal. | **compliance-suite** (by kind rather than per CRUD operation: success, the contract's errors, returned values not sharing stored state, and the builders' edge cases) |
+| 64 | When to use this pattern | Use it for an interface with two or more interchangeable implementations at a boundary; with one, test it directly and extract the suite when the second arrives. | **compliance-suite** (wider: one implementation plus a stateful test double also counts, as its Differs says) |
+| 65 | Structure conventions | The suite lives in a `_test.go` file in the interface's package. | not carried: **compliance-suite** puts it in an ordinary file of package `<pkg>test`, since other packages cannot import a `_test.go` file |
+| 66 | Structure conventions | The suite is named `<Interface>Test` and groups `t.Run` by operation, then scenario. | **compliance-suite** |
+| 67 | Structure conventions | The suite follows the core naming, assertion and builder rules. | **test-names**, **test-whole-value**, **builders-a** |
