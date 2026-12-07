@@ -267,6 +267,10 @@ answer with no source is a guess and is not recorded. Take these:
 - The first prompt's words are a source only when the words themselves
   state the answer. Words that merely mention a thing, such as a store
   the codebase uses, do not say where something else lives.
+- An owner's answer is a source only for what their words state; an
+  answer that accepts your guess states what the guess said, nothing
+  more. What it can point to is in case 1 of "Technical choices the
+  design points to".
 - An item is answered with its source, or open, never both: while the
   owner is present, do not write "open" on an item you then draft
   stories from. When part of it
@@ -576,9 +580,12 @@ alternative. For any other choice, take the first that fits:
    points to an answer, even though another would also work: state it
    as a call in the form SKILL.md gives, one sentence, nothing else on
    the line. A call is never confirmed and never asked: do not ask
-   the owner to confirm, reword or check it. The runner-up is named
-   only when nearly as good. A second choice is its own call when it
-   has its own source.
+   the owner to confirm, reword or check it. An owner's answer never
+   points to a choice one of case 2's exclusions holds for, such as
+   no refund drawn from what support does when a parcel is lost:
+   unless its words state the choice, ask it as case 3 says. The
+   runner-up is named only when nearly as good. A second choice is
+   its own call when it has its own source.
 2. A detail left to the session. This case never applies
    when any of these holds; go on to case 3:
    - this skill or a rule entry says to ask it, in any phase, such as
