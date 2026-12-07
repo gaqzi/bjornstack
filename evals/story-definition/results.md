@@ -1502,3 +1502,19 @@ Report: docs/checkpoints/cp-10.md. Scores:
 - Capability names still asked in all P2 and P7 runs (bs-f3o.7.40).
 - The question extractor now counts each thread once; cp9 P2 run 2
   recounts from 73 to 42.
+
+## cp11, 2026-12-07
+
+12 runs on 19c0164: a capability's name is a numbered call with its
+candidates (bs-uoz); every plugin-commit.txt matches. Report:
+docs/checkpoints/cp-11.md. Scores: `tmp/int/scoreP/<project>-cp11/`.
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 2/3, 0/3 | 37, 40, 33 |
+| P4 | 3/3, 3/3 | 32, 25, 27 |
+| P6 | 3/3, 3/3 | 36, 45, 45 |
+| P7 | 1/3, 3/3 | 26, 28, 25 |
+
+- No run asks a capability's name (all six P2 and P7 runs at cp10).
+- P2 scorers split on grow-dont-break stated without a rule cited.
