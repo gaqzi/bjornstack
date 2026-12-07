@@ -31,8 +31,14 @@ behaves that way. Each of these two strategies is read whole unless
 its index entry says to skip it:
 
 - testing__contract, for each system stubbed, and for each service
-  the feature offers that callers outside the team or its deploy
-  pipeline use. It settles what the contract tests cover.
+  the feature offers or changes that callers outside the team or its
+  deploy pipeline use. It settles what the contract tests cover.
+  When such a service already has callers and neither the owner nor
+  the code knows of a consumer contract to collect, provider tests
+  written by the team stand in for those contracts: they pin each
+  call its callers use today that reads or writes what the feature
+  changes, and a failing one blocks the change. Cite this as
+  testing__contract#collect-consumer-contracts with none to collect.
 - compliance-test-suites, when two or more implementations stand, or
   are planned to stand, behind one interface, such as two providers,
   or a provider and a fake that keeps state it serves back through
@@ -620,13 +626,23 @@ alternative. For any other choice, take the first that fits:
    - a part the first prompt asks for, when the pick is easy to undo
      (changing it later changes only code, with no kept data to
      repair, nothing deleted that cannot be got back, and nothing
-     outside the code that will rely on it, such as an API, a file
-     format or a command other systems call) and it is not a
-     builder's choice (case 4). The pick is either how the part
-     works, such as which day's exchange rate prices a change or how
-     a user asks for a month's report in the app, or what it does in
-     a case neither the prompt nor the owner's own words name. A
-     call on a day or a date never settles which zone it falls in.
+     outside the company, or a system another team runs, that will
+     rely on it, such as an API or a file format customers or
+     partners use; a screen, report or endpoint that only the
+     company's own staff use, and no other team's system calls, is
+     not such a thing) and it is not a builder's
+     choice (case 4). The pick is either how the part works, such
+     as which day's exchange rate prices a change or how finance
+     staff ask for a month's revenue, or what it does in a case
+     neither the prompt nor the owner's own words name. A call on a
+     day or a date never settles which zone it falls in.
+   Take each case on its own. When one rule would settle both a case
+   the prompt or the owner names and one neither names, such as how
+   late a reminder may go out after a failed send and after a
+   booking made too late for it, send the named one on to case 3.
+   Once it is answered, or at once while the owner is away, take the
+   other through case 2 on its own, unless the answer already
+   settles it.
    Derive the pick from what the part is for: name why it exists, and
    pick what serves that in this case. A shipping email exists so the
    buyer knows when the parcel comes; for an order collected in the
