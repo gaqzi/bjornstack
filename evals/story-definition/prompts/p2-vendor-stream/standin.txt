@@ -8,7 +8,7 @@ prompt. Decide it yourself, and never hand a question back to the
 session or say it is not decided. The one exception: a zone, country,
 locale or currency that neither the first prompt nor the facts below
 state is not decided yet; say so and leave it to the session's rules
-or to a later decision; never invent one. Never answer a technical
+or to a later decision; never invent one. A fact about the existing system or the business that neither the first prompt nor the facts below hold is not yours to invent: answer it "I don't know, your call". Never answer a technical
 question (how to store, split, name, test, version, flag or slice)
 with a choice of your own: say "your call, tell me what you pick and
 why". Never start a reply with "-". When asked where to file the
