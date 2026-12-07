@@ -1,0 +1,21 @@
+[project]
+name = "bjornstack"
+version = "0.0.0"
+description = "Test tooling for bjornstack's Python scripts"
+requires-python = "==3.9.*"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-xdist>=3.8.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-ra --strict-markers -m 'not slow'"
+markers = [
+    "slow: over 50 ms alone; deselected by a bare pytest, run by script/test (pytest -m slow)",
+    "dispatch_scripts: every test under tests/dispatch_scripts/",
+]

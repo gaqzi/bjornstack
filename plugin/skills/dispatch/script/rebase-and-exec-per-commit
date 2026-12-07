@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Run a command on every commit of the current branch, replayed onto <onto>.
+
+Usage: rebase-and-exec-per-commit <onto> <command>
+
+Exit 0: the command passed on every commit.
+Exit 1: the command failed on a commit; stderr names its subject.
+Exit 2: refused before any git write (bad input or repo state).
+Exit 3: the rebase stopped for another reason (conflict, hook).
+Exit 4: git ran the command on no commit or not on every one (git's error on stderr).
+Exit 128+n: interrupted by signal n.
+
+On exit 0 the branch is rebased onto <onto>, its commits replayed on top
+of it. On any other exit the branch is left at the head it had before the
+run.
+"""
+import os
+import signal
+import subprocess
+import sys
+
+USAGE = "usage: rebase-and-exec-per-commit <onto> <command>"
+HANDLED_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+class Refusal(Exception):
+    pass
+
+
+def parse_args(argv):
+    if len(argv) != 2:
+        raise Refusal(USAGE)
+    onto, command = argv
+    if not command.strip():
+        raise Refusal("empty command")
+    return onto, command
+
+
+def stopped_on_command(done_lines, command):
+    """True when the last executed todo line is the user's command."""
+    lines = [line for line in done_lines if line.strip()]
+    return bool(lines) and lines[-1].strip() == "exec " + command
+
+
+def ran_on_every_commit(passed_count, commit_count):
+    """True when the command passed on exactly the commits being replayed."""
+    return passed_count == commit_count
+
+
+def git(*args, env=None):
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, check=False, env=env
+    )
+
+
+def git_path(name):
+    return git("rev-parse", "--git-path", name).stdout.strip()
+
+
+def rebase_in_progress():
+    return any(os.path.exists(git_path(n)) for n in ("rebase-merge", "rebase-apply"))
+
+
+def subject_of(rev):
+    done = git("log", "-1", "--format=%s", rev)
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def check_repo_state(onto):
+    if rebase_in_progress():
+        raise Refusal(
+            "rebase in progress; finish it or run `git rebase --abort` first"
+        )
+    branch = git("symbolic-ref", "-q", "--short", "HEAD")
+    if branch.returncode != 0:
+        raise Refusal("not on a branch (HEAD is detached)")
+    branch = branch.stdout.strip()
+    status = git("status", "--porcelain", "--untracked-files=no").stdout
+    if status.strip():
+        raise Refusal("working tree has changes; commit or stash them first")
+    if git("rev-parse", "--verify", "--quiet", onto + "^{commit}").returncode != 0:
+        raise Refusal("unknown base " + onto)
+    if git("merge-base", onto, "HEAD").returncode != 0:
+        raise Refusal("%s shares no history with %s" % (onto, branch))
+    count = git("rev-list", "--count", onto + "..HEAD").stdout.strip()
+    if count == "0":
+        raise Refusal("no commits on top of " + onto)
+
+
+def read_done_lines():
+    try:
+        with open(os.path.join(git_path("rebase-merge"), "done")) as f:
+            return f.read().splitlines()
+    except OSError:
+        return []
+
+
+def report_stop(command):
+    """Print why the rebase stopped; return the exit code."""
+    if stopped_on_command(read_done_lines(), command):
+        print(
+            "command failed on '%s': %s" % (subject_of("HEAD"), command),
+            file=sys.stderr,
+        )
+        return 1
+    subject = subject_of("REBASE_HEAD")
+    detail = " on '%s'" % subject if subject else ""
+    print("rebase stopped%s (conflict or other failure)" % detail, file=sys.stderr)
+    for path in git("diff", "--name-only", "--diff-filter=U").stdout.split():
+        print("conflict in " + path, file=sys.stderr)
+    return 3
+
+
+def abort_rebase_if_running():
+    if rebase_in_progress():
+        git("rebase", "--abort")
+
+
+def raise_exit_on_signal(signum, _frame):
+    raise SystemExit(128 + signum)
+
+
+def count_commits(onto):
+    return int(git("rev-list", "--count", onto + "..HEAD").stdout.strip())
+
+
+def run_rebase(onto, command):
+    """Run the rebase, echoing its stdout; return (exit code, passed lines)."""
+    env = dict(os.environ, GIT_SEQUENCE_EDITOR=":")
+    proc = subprocess.Popen(
+        [
+            "git", "rebase",
+            "--exec", command,
+            "--exec", "git log -1 --format='passed %s'",
+            onto,
+        ],
+        env=env,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    passed = 0
+    try:
+        for line in proc.stdout:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+            if line.startswith("passed "):
+                passed += 1
+        return proc.wait(), passed
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait()
+
+
+def main(argv):
+    try:
+        onto, command = parse_args(argv)
+        check_repo_state(onto)
+    except Refusal as refusal:
+        print(str(refusal), file=sys.stderr)
+        return 2
+    for sig in HANDLED_SIGNALS:
+        signal.signal(sig, raise_exit_on_signal)
+    try:
+        commit_count = count_commits(onto)
+        code, passed = run_rebase(onto, command)
+        if code != 0:
+            return report_stop(command)
+        return 0 if ran_on_every_commit(passed, commit_count) else 4
+    finally:
+        abort_rebase_if_running()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

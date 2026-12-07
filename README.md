@@ -163,11 +163,20 @@ claude plugin marketplace add gaqzi/bjornstack
 claude plugin install bjornstack@bjornstack
 ```
 
-The plugin carries `tenets/` and `strategies/` and one skill,
-`/bjornstack:story-definition`. The skill loads only when you name it.
-It is a fork of workflow's story-definition at commit 963e3e9 of
-skills--private; the text is unchanged apart from the plugin name and
-the line that stops it loading unless named.
+The plugin carries `tenets/`, `strategies/`, `languages/` (Go, plus
+the Node and Python conventions, marked unreviewed), `agents/` and two
+skills, `/bjornstack:story-definition` and `/bjornstack:dispatch`. The
+story-definition skill loads only when you name it. It is a fork of
+workflow's story-definition at commit 963e3e9 of skills--private; the
+text is unchanged apart from the plugin name and the line that stops it
+loading unless named.
+
+`/bjornstack:dispatch` hands defined stories to build and review agents
+and runs them to landed. It is a copy of workflow's dispatch at commit
+15133f5 of skills--private, with its `implementer`, `arbiter`,
+`reviewer-spec` and `reviewer-security` agents in `plugin/agents/`; the
+text is unchanged apart from the plugin name. Its `test-writer`, `green` and
+`reviewer-quality` agents are still workflow's.
 
 Other installation tooling is planned. For now, copy what you need.
 

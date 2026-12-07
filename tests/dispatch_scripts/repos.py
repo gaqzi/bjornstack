@@ -1,0 +1,177 @@
+"""The probe repo and the states the rebase script meets it in, built through a git driver."""
+
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+SEQUENCE_EDITOR = {"GIT_SEQUENCE_EDITOR": ":"}
+FAIL_WHERE_B_EXISTS = "test ! -e b.txt"
+
+
+def commit_file(git, root, name, text, subject):
+    (root / name).write_text(text)
+    git.must(root, "add", name)
+    git.must(root, "commit", "-q", "-m", subject)
+
+
+def probe_repo(git, base, *, probe_b_file="b.txt"):
+    """main holds "base" and "base lib"; S holds "probe a" then "probe b" on top, and is checked out."""
+    root = base / "repo"
+    root.mkdir()
+    git.must(root, "init", "-q", "-b", "main")
+    commit_file(git, root, "a.txt", "line\n", "base")
+    commit_file(git, root, "lib.txt", "old\n", "base lib")
+    git.must(root, "checkout", "-q", "-b", "S")
+    commit_file(git, root, "a.txt", "line changed by a\n", "probe a")
+    commit_file(git, root, probe_b_file, "b\n", "probe b")
+    return root
+
+
+def conflicting_base(git, root):
+    git.must(root, "checkout", "-q", "main")
+    git.must(root, "checkout", "-q", "-b", "B2")
+    commit_file(git, root, "a.txt", "line changed by B2\n", "B2")
+    git.must(root, "checkout", "-q", "S")
+
+
+def compatible_base(git, root):
+    git.must(root, "checkout", "-q", "main")
+    git.must(root, "checkout", "-q", "-b", "B2")
+    commit_file(git, root, "other.txt", "other\n", "B2")
+    git.must(root, "checkout", "-q", "S")
+
+
+def moved_base(git, root):
+    git.must(root, "checkout", "-q", "main")
+    commit_file(git, root, "other.txt", "other\n", "moved")
+    git.must(root, "checkout", "-q", "S")
+
+
+def stopping_hook(git, root):
+    hook = root / ".git" / "hooks" / "prepare-commit-msg"
+    hook.write_text('#!/bin/sh\n! grep -q "probe b" "$1"\n')
+    hook.chmod(0o755)
+
+
+def compatible_base_with_stopping_hook(git, root):
+    """A base B2 that does not conflict, plus a hook that fails the pick of "probe b".
+
+    An empty commit does not stop `git rebase --exec`, and a hook fires only when
+    a pick creates a commit. On the unmoved base the picks are fast-forwards that
+    create nothing, so the hook never runs; B2 makes the picks real commits.
+    Checked on git 2.53. The fake's fast-forward branch in `_pick` rests on the same fact.
+    """
+    compatible_base(git, root)
+    stopping_hook(git, root)
+
+
+def dirty_tracked_file(git, root):
+    (root / "lib.txt").write_text("edited\n")
+
+
+def untracked_file(git, root):
+    (root / "scratch.txt").write_text("untracked\n")
+
+
+def detached_at_probe_b(git, root):
+    git.must(root, "checkout", "-q", "--detach", "S")
+
+
+def reset_to_base(git, root):
+    git.must(root, "reset", "-q", "--hard", "main")
+
+
+def unrelated_history(git, root):
+    git.must(root, "checkout", "-q", "--orphan", "unrelated")
+    git.must(root, "rm", "-q", "-rf", ".")
+    commit_file(git, root, "x.txt", "x\n", "X")
+    git.must(root, "checkout", "-q", "S")
+
+
+def unchanged(git, root):
+    pass
+
+
+def rebase_started(git, root):
+    """A rebase that stopped on its first exec, so the rebase state stays on disk."""
+    git.run(root, "rebase", "--exec", "false", "main", env=SEQUENCE_EDITOR)
+
+
+def exec_failed_on_probe_b(git, root):
+    git.run(root, *rebase("main", FAIL_WHERE_B_EXISTS), env=SEQUENCE_EDITOR)
+
+
+def conflicted_on_probe_a(git, root):
+    conflicting_base(git, root)
+    git.run(root, *rebase("B2", "true"), env=SEQUENCE_EDITOR)
+
+
+def stopped_by_hook(git, root):
+    compatible_base_with_stopping_hook(git, root)
+    git.run(root, *rebase("B2", "true"), env=SEQUENCE_EDITOR)
+
+
+def linked_worktree(git, base):
+    """The same repo, with S checked out in a linked worktree (.git is a file)."""
+    root = probe_repo(git, base)
+    git.must(root, "checkout", "-q", "main")
+    linked = base / "linked"
+    git.must(root, "worktree", "add", "-q", str(linked), "S")
+    return linked
+
+
+def working_tree(root):
+    """Name to text of every file in the root, .git left out."""
+    return {
+        entry.name: entry.read_text()
+        for entry in sorted(Path(root).iterdir())
+        if entry.name != ".git"
+    }
+
+
+def rebase(onto, *execs):
+    """The argv of the script's rebase call: each command as an --exec, then the passed line, then onto."""
+    exec_args = [arg for command in execs for arg in ("--exec", command)]
+    return ["rebase", *exec_args, "--exec", "git log -1 --format='passed %s'", onto]
+
+
+@dataclass(frozen=True)
+class Outcome:
+    exit_code: int
+    stdout: str
+    stderr: str
+    branch: str
+    subjects: tuple
+    status: str
+    rebase_dir_exists: bool
+    done: str
+
+
+def outcome(**overrides):
+    clean = Outcome(
+        exit_code=0,
+        stdout="passed probe a\npassed probe b\n",
+        stderr="Successfully rebased and updated refs/heads/S.\n",
+        branch="S",
+        subjects=("base", "base lib", "probe a", "probe b"),
+        status="",
+        rebase_dir_exists=False,
+        done="",
+    )
+    return replace(clean, **overrides)
+
+
+def observed_after(git, root, *argv):
+    """Run a git call with the editor disabled, then read the state it left behind."""
+    result = git.run(root, *argv, env=SEQUENCE_EDITOR)
+    rebase_dir = root / git.must(root, "rev-parse", "--git-path", "rebase-merge")
+    done_file = rebase_dir / "done"
+    return Outcome(
+        exit_code=result.exit_code,
+        stdout=result.stdout,
+        stderr=result.stderr,
+        branch=git.must(root, "rev-parse", "--abbrev-ref", "HEAD"),
+        subjects=tuple(git.must(root, "log", "--format=%s", "--reverse").split("\n")),
+        status=git.run(root, "status", "--porcelain", "--untracked-files=no").stdout,
+        rebase_dir_exists=rebase_dir.exists(),
+        done=git.normalise(done_file.read_text()) if done_file.exists() else "",
+    )

@@ -1,0 +1,1503 @@
+---
+name: dispatch
+description: "Hands one or more defined stories to implementer agents and runs them to landed: each story is built in a worktree with a test-writer and a green agent, independent reviewers check the diff, bounded fix rounds follow, and the coordinator merges. Paces itself against the account's usage window. Load when the user wants to hand off, dispatch, delegate, or run stories or tickets with agents, asks an agent to build and review something unattended, says a story is ready for implementation, or asks to set up or check dispatch pacing. Not for defining or slicing stories (story-definition), for a quick change the user wants done inline, or for reviewing a diff that already exists (code-review)."
+argument-hint: "[--pace N] <story id, path, or pasted story>... [as dispatcher[, close out after main landed at <head>]] | setup-pacing"
+---
+
+# Dispatch
+
+You are the coordinator. You hold the state, choose the agents, judge
+the findings, and merge. You do not read the codebase in depth, write
+code, or review diffs yourself: each of those is someone else's context,
+and keeping it out of this session is the point. What reaches you is
+small: statuses, reports, findings, and escalation packets.
+
+The loop is generic: produce against an acceptance, review through
+independent lenses, iterate within a bounded number of rounds, escalate
+what cannot be decided, land. The code profile is the first; see
+`references/code-profile.md` for the roles, templates, and formats, and
+for the shape another profile fills.
+
+`setup-pacing` as the argument means the user wants the usage file
+installed or checked: read `references/pacing-setup.md` and follow it.
+
+## Before dispatching
+
+Check first for a standalone story whose change is skill text alone.
+A story with no epic whose text shows that every file it changes is
+skill text, the text an agent loads (SKILL.md, agents/*.md, a skill's
+references/*.md) or the other docs in a skill's directory such as its
+README, is not dispatched (decision wf-6r7). A story of an epic goes
+through dispatch with the rest of its epic, even when it changes only
+skill text. A story that also changes scripts, tests, or other code,
+or whose text names no files, is dispatched as usual. If any requested
+story is not dispatched, the dispatch stops before its first write: no
+ledger, branch, or worktree. Tell the user which stories they are and
+that each goes to a majordomo worker, which makes it directly; then
+wait for their answer and spawn nothing.
+
+A story is dispatchable when an agent can finish it with only the
+story, its epic, and the codebase. Check each story:
+
+- It names the entry point to drive and what to observe.
+- Every decision the implementer would otherwise have to make is in
+  the story's constraints or notes, or the epic.
+- It is one rule, structural or behavioural, not both.
+- Its dependencies have landed on main or on its epic's open feature
+  branch, or are earlier in this chain.
+
+If one fails a check, say which and send it back through
+story-definition rather than dispatching a guess. Then find out from
+the project's instructions where decisions are recorded (a tracker, a
+decision log, a file). If nothing says, the final report is the record
+and says so.
+
+## Chains
+
+Several stories in one dispatch form a chain. Order them so every
+story's dependencies come before it, and run them one at a time. There
+are no parallel waves yet.
+
+A chain is one feature: the stories of one epic, or a single story with
+no epic. When the requested stories span more than one feature (several
+epics, or several stories with no epic), do not send them back: tell the
+user each feature is its own dispatch and ask which to run first. The
+chain's stories land on its feature branch, not on main, and each story
+branches from that branch, so it starts from the code it needs. The
+feature's name, `<feature-name>` below, is
+`<epic-id>-<short-summary-slug>` (e.g. `wf-5xw-epic-review`); a story
+with no epic uses its own id the same way. The branch,
+`<feature-branch>` below, is `<feature-name>` in the user's own
+session, and `worktree-<feature-name>` in a dispatcher (Running as a
+dispatcher), where Claude Code adds the prefix. Main takes the feature only
+after its feature review, which waits until the epic has no open story
+left (see Feature review). A story is open while the project's tracker
+lists it under the epic as open or claimed (in progress) and the
+ledger does not record it as landed; a story with no epic is its own
+epic.
+
+An epic may be dispatched over several chains. A dispatch of an epic
+that already has an open feature branch and ledger, found by the epic id
+as `.dispatch/<epic-id>-*/` (a dispatcher also looks where Running as a
+dispatcher says), continues them: read its ledger, add the
+requested stories to its chain, and start no new branch or ledger. The
+name is kept; a slug is chosen only when none exists. A chain whose
+stories have all landed while its epic still has open stories is not the
+chain's end: report the stories landed on the branch and the epic's open
+stories, and leave the branch, its worktree, and the ledgers for the
+dispatch that continues the epic.
+
+When a story stops with `NEEDS_DECISION`, park it, unless What reaches
+the user takes it under the grant. Continue with the
+stories that do not depend on it, and park the ones that do. When no
+runnable story is left, stop the chain and report every parked story
+with its packet, so the user answers them in one sitting. The stop is
+not the chain's end; the ledgers stay (see Closing out). The chain
+ledger records the order, each story's status, and the pause state.
+
+A story added to the chain during the dispatch, one the user's
+request did not name, waits for the user's go before its implementer
+is spawned, even when the user picked the option that created it and
+even when it is a small structural story: picking an option approves
+the direction, not the story's text. File it and write its brief,
+then show the user the story's full text, what the brief adds to it,
+and any acceptance line the implementer would have to interpret. Only
+that story and the stories that depend on it wait; the others keep
+running, and the chain stays in flight, with no close-out, until the
+user answers. Shown once at filing, it is not shown again when the chain
+stops. A follow-up filed for a leftover finding (land and file) does
+not join the chain and is not dispatched here. Land and file means the
+feature lands, so the follow-up is filed outside the epic, linked as
+discovered from it, and never holds the feature review.
+
+## Running as a dispatcher
+
+This applies when the dispatch prompt ends with `as dispatcher`, or
+with `as dispatcher, close out after main landed at <head>` (the
+close-out suffix): the
+session is the dispatcher, a fresh background session started by
+majordomo, one per epic, and the human is not in it. The trailing
+`as dispatcher`, with or without the close-out suffix, is a marker, not a
+story argument. Every other
+dispatch is unchanged.
+
+Majordomo knows a dispatcher only through the contract in majordomo's
+`references/dispatch-contract.md`: the ledger directory's place, the
+`status`, `questions.md`, `calls.md` and `long-commands` files you
+write, and the messages you receive and send. This section writes and
+receives what that contract sets out; a change to any of them changes
+the contract with it.
+
+Feature worktree. A dispatcher works in its feature worktree and never
+in the main checkout, so its merges and rebases pass inside
+the sandbox. The worktree is `.claude/worktrees/<feature-name>` on
+branch `worktree-<feature-name>`, and its ledger directory is
+`.dispatch/<feature-name>/` inside it. Every `.dispatch/` path in this
+skill is relative to where you stand, which for a dispatcher is that
+worktree, and "your own checkout" and "the feature branch's worktree"
+are the same place. Run every `git` command as one plain command per
+Bash call, in that worktree only: no `cd`, `;`, `&&` or `-C`, which the
+harness refuses from a pinned session. The worktree is entered before
+any file is written, Set up step 1 included, in this order:
+
+1. Note the working directory you start in: it is the project root,
+   `<repo>` below. Until you have entered the worktree, read there and
+   write nothing.
+2. Choose the worktree. When the opening message carries "continue
+   <epic-id> from <ledger path>" and `<ledger path>` lies in
+   `<repo>/.claude/worktrees/<name>/`, that worktree is the one. When it
+   lies outside `.claude/worktrees/`, the dispatch started before
+   dispatchers had worktrees: enter none, work from the project root as
+   the user's own session does (Set up and Build, except Build step 2),
+   and skip steps 3 and 4 and the restore paragraph below (not the
+   ledger-path paragraph after it); the rest of
+   this section (`status`, `questions.md`, `calls.md`, Notice, Answer,
+   Land request, Main landed, Continue, Re-address) applies as written,
+   with `.dispatch/` at the project root. With no such line, search from
+   `<repo>` with the Glob tool for
+   `.claude/worktrees/<epic-id>-*/.dispatch/<epic-id>-*/ledger.md` and
+   for `.dispatch/<epic-id>-*/ledger.md`. The continue line is a
+   separate message and may not have arrived yet, so this search is also
+   the way when it has not: a later Continue line whose ledger path
+   disagrees with the worktree chosen "does not match" (Continue). Exactly
+   one match in a worktree is the one. A match only at `.dispatch/` is a
+   dispatch started before dispatchers had worktrees, handled as above.
+   More than one match in all: stop and say so in one clause, with
+   nothing written. No match: the epic has no feature yet, except for a
+   close-out start (Close-out start), which enters no worktree and
+   creates nothing, as the "stop before Set up" case says.
+3. Adopt the worktree found by entering it: `EnterWorktree` with its
+   `path`. It starts no new feature branch or ledger, and Set up adds
+   to the ledger it holds (Chains).
+4. For a feature with none, the first write is `EnterWorktree` with
+   `name` `<feature-name>`, the slug chosen by you. Its next steps are
+   plain commands, each its own: `git rev-parse main` prints M, the
+   local main's head; `git rev-parse HEAD` prints the worktree's head;
+   only when they differ (`EnterWorktree` may not honour
+   `worktree.baseRef`), `git reset --hard <M>`. When git refuses the
+   reset, create the ledger directory and exclude line as Set up step 1
+   does, write `status` with state `failed` and a `questions.md` entry
+   holding git's message, then stop.
+
+Set up step 1 then creates the ledger directory in the worktree, and
+Build step 1 only records the worktree in the chain ledger, with M and
+the branch `worktree-<feature-name>`.
+
+A restore does not start a new worktree. `claude respawn` takes no
+settings and a respawned session looks continuous, so you cannot see
+that a stop happened, and any message may find the session outside the
+worktree. Before acting on every answer, land request, "main landed",
+Continue, Re-address or pause's wake-up, run `pwd`; when it does not
+print the worktree's path, run `EnterWorktree` with that `path`. The
+check ends with Closing out's final report: a message after it gets
+no `pwd` and no `EnterWorktree`.
+
+Your ledger path, the one Continue and Re-address compare, is the
+absolute path of `ledger.md` in `.dispatch/<feature-name>/` of that
+worktree, or at the project root for an old-style dispatch.
+
+Two files go in `.dispatch/<feature-name>/`, beside the ledger, and a third,
+`long-commands`, is kept as set out after them.
+
+`status` is small and rewritten whole on every change to any field
+(state, story, questions), so it never shows a state the chain has
+left. One field per line, in this
+order and format:
+
+```
+epic: wf-X
+session: <session id>
+state: running
+story: wf-X.2
+questions: 0
+written: 2026-11-16T14:03
+```
+
+`state` is one of `running`, `paused until <time>`,
+`waiting on the human`, `ready to land`, `landed`, `failed`. `story`
+is the story in flight and is left out when none runs. `questions` is
+the number of entries in `questions.md` (0 when it is absent).
+`written` is the local time the file was written, to the minute. Write
+it first once Set up step 1 has created or found the ledger
+directory, whole, replacing any `status` there: state `running`, and
+`session:` directly after `epic:` if majordomo's opening message with
+your session id has already arrived, otherwise no `session` line yet.
+Reply nothing to the opening message and continue the chain; when it
+arrives later, rewrite `status` with `session:`. When the opening
+message or a Continue carries the line `Grant: unattended`, the chain
+is under the grant (What reaches the user). The dispatcher trusts the sender of
+the opening message or the Continue; it cannot authenticate it. The
+line is not kept in the ledger: a Continue without it leaves
+the chain under no grant, whatever the ledger or an earlier message
+held. Without the line the chain is under no grant.
+
+After a command of its own that ran 20 minutes or more by the clock (its
+start and end times, not an estimate), append `<whole minutes> <command>` to
+`long-commands` in `.dispatch/<feature-name>/`, beside `status`. A readable
+line is whole minutes (digits only), one space, then the command; any other
+line counts as no recorded run. Just before a command, and only when
+`long-commands` already holds a line for that same command, exactly, with 20
+minutes or more, rewrite `status` whole with a last line, after `written:`:
+`long command until: <HH:MM> <command>`. `HH:MM` is the start time plus the
+longest recorded run of that command. With no such line write no mark, so the
+first long run is never marked. Drop the mark at the next `status` write after
+the command ends.
+
+This section specifies these states: `running`; `ready to land`, as
+the landing paragraph says; `paused until <time>`, which a `PAUSE`
+writes and schedules its wake-up as Pacing says; `paused until <date
+time>`, which a `PAUSE_WEEK` writes and schedules nothing, as Pacing
+says; and `failed`, which a `BLOCKED` or a broken environment writes
+with the reason as a `questions.md` entry, then stops. Every other stop,
+when no story can run, writes state `waiting on the human`, asks
+nothing in this session, and stops. With no status file to write (a stop before Set up), it writes
+nothing: say so in one clause.
+
+Schedule a pause's wake-up yourself, since a wake-up fires only in the
+session that scheduled it. If it cannot be scheduled with
+`CronCreate`, do not fall back to the `sleep` Pacing names: write state
+`failed` with a `questions.md` entry saying the wake-up could not be
+scheduled, then stop.
+
+`questions.md` exists only while a question is open. One entry per
+question, headed by the story id (the epic id for the landing entry
+and for a landing escalation's entry);
+a story's lone entry keeps the plain id. Adding a second entry renames
+the existing plain one `<story-id> #1` and heads the new one `#2`; a
+later entry takes one past the highest open number under that id. An
+entry left after others are answered keeps its number, and a story
+whose entries are all answered starts plain again. You are the only
+writer of the file. An entry is the question first, then a
+`Category:` line (the value is one of the list in What reaches the
+user; `Land wf-X on main?` takes `commit-land`, though its yes is
+never recorded, and an entry that is no listed kind, such as a failed
+resume or a `failed` reason, takes `other`), then the
+recommendation and why, then the alternatives. Everything this skill would put to the user, and that
+waits on the human's answer (What reaches the user, a failed resume, the
+reason for state `failed`, and `Land wf-X on main?` below), is an entry
+here instead of a message, and is not also written to the ledger: the
+file holds it until the human's answer reaches you. While other stories
+can still run, state stays `running`; `waiting on the human` is written
+when none can.
+
+`calls.md` sits beside `questions.md` and holds every call you took
+without asking the human: a call a rule settled, with or without the
+grant, and a call taken under it (What reaches the user). A call a rule
+settled is a question that would otherwise go to the human (What
+reaches the user) and that a tenet, decision, memory or ruling
+answered. A memory settles only a question of fact (where something
+lives, how a tool behaves), never one that is the user's call (scope,
+behaviour, taste), and when a memory disagrees with a ruling the
+question is asked. Pacing, the ordinary choices of running the chain and a
+finding handled by the usual rounds are not calls. No recorded source
+settles a kind the grant keeps (the list in What reaches the user) or
+a failing suite on main: those are asked, grant or not. A ruling is
+only a user-ruling line What reaches the user names, a brief's
+Rulings entry not marked as taken under the grant, or a closed bead
+labelled `ruling`; a `call` line is never a ruling. Search the ruling
+beads with `bd list --status closed --label ruling --label asked:<category> --limit 0`, the category being the
+question's. A ruling bead is
+trusted by convention only: any agent can add the label, and nothing
+marks a bead as unfakeably the user's. Only two writers create one: dispatch's close-out and majordomo right after the user's pick; no worker, implementer or feedback creates one. A ruling is a bead, never a
+`bd remember`. When two ruling beads found for a question disagree,
+neither settles it: the question is asked, naming both beads by id and
+quoting each one's `Answer:` line, and the answer is recorded as a new
+ruling bead; the two old ones are left as they are. You are the only
+writer; write each entry when the call is taken, and next to it one
+ledger line, `<time> call <story id>: <question> - taken: <option> |
+source: <the rule, or no rule>`, which "Raise the rulings" reads.
+
+An entry is headed `## <story id>: <the decision taken>`: the
+decision written as one rule that reads on its own, in the form of a
+decision's title, never the question. Each entry is one `##` heading
+with its lines as plain text below it and no other heading inside it,
+so an editor that folds headings shows one line per call. A call no
+rule settled has these lines under its heading, in this order:
+
+- `Impact: <what the decision is meant to bring about>`
+- `Rests on: "<the goal sentence, verbatim>" (<the story or epic it
+  is quoted from>)`, or `Rests on: no goal sentence, the
+  recommendation only` when no goal sentence backs the call
+- `Example: <one concrete case and how it goes under the decision>`
+- `Asked: <the question as asked>`
+- `Why: <the recommendation's why and who gave it>`
+- `Source: no rule`
+
+A goal sentence is a sentence of the epic's or the story's description
+(its story sentence or its why) or of its acceptance, as the story
+tracker holds it. A call a rule settled is one line under its heading,
+`Source: <the rule's file:line or bead id>`. For example:
+
+```
+## wf-X.2: A retried upload resumes from its last confirmed chunk
+Impact: a dropped connection costs one chunk, not the whole file
+Rests on: "An interrupted upload never starts over" (wf-X.2)
+Example: a 40-chunk upload drops after chunk 30; the retry sends 31-40
+Asked: on retry, resume from the last chunk or restart the file?
+Why: resume, the implementer's recommendation; a restart breaks the acceptance
+Source: no rule
+
+## wf-X.3: Upload sizes are counted in bytes, never in chunks
+Source: CLAUDE.md:42
+```
+
+A call is no question: it is never counted in `questions`, sends no
+notice and is never answered.
+
+Notice. The recorded address of the human's session is the `from` of
+majordomo's opening message, of the latest Continue, or of the latest
+Re-address, whichever came last: every notice goes to it, and Answer,
+Land request and Main landed act only on messages from it. After each
+write of `status` that changes `questions`, send it one SendMessage
+line: `<epic>: <n> questions waiting`, with the new count (0 included). It is a hint, so a lost one loses nothing, but if it
+cannot be sent, build no workaround: write state `failed` with a
+`questions.md` entry saying the notice could not be sent, then stop;
+that write sends no notice.
+If the opening message has not arrived, there is no address yet, so
+send nothing and go on. Send nothing
+else to that session unasked: no landing, pause line, spawn, agent
+status or command output; a change to `state` or `story` that leaves
+`questions` as it was sends nothing. A reply to a request of
+majordomo's is not a push.
+
+Answer. The human's answer reaches you as a message from majordomo,
+`<heading>: <answer>`, the answer being the rest of the first line
+only. An answer that ends `(taken under the user's OK
+"<their words>", not the user's)` or `(taken from the goals "<goal
+sentence>", not the user's)` is majordomo's, not the user's: write it
+to `calls.md` as a call no rule settled, its Why quoting the user's
+words for the first; for the second, write the call entry that follows
+the answer line as sent, or, when none follows, one whose `Rests on:`
+quotes the goal sentence and whose Why names majordomo; and write a
+`call` ledger line, in place of the ruling line in
+the steps below, which are otherwise the same, except that a parked
+packet's answer goes under the brief's "Rulings" marked "taken under
+the user's OK, not the user's" or "taken from the goals, not the
+user's": it settles no later question and is left out of the Rulings a
+later brief copies. The heading is that of one
+`questions.md` entry (the
+plain story id, or `<story-id> #<n>`). Act on it only when `from` is
+the recorded address of the human's session, as Notice defines it; to
+any other sender reply that it does not match and change nothing, as for a heading that is no
+entry's. A reply for a wrong sender begins "sender mismatch", so that
+majordomo can tell it from a reply about the entry. In this order: write the ruling to the chain ledger as What reaches the user
+says, one line with the story, the category, the question asked and
+the options put (the entry is about to be deleted) and the answer and
+the why, if given, both in the user's own words, verbatim, in quotes; remove that entry from `questions.md`,
+delete the file when no entry remains, rewrite `status` with the new
+count, and with state `running` once the ruling lets a story run
+(`ready to land` is left as it is, except by Land request), send the notice the count change
+calls for, then act on the ruling as the section on the kind of
+question says (a parked packet's ruling is appended to the brief under
+"Rulings" and resumes its implementer, or spawns a fresh one as
+Build's Worktree gone says, and a resume that fails is
+handled as Continue says, Lost implementer included; that act step
+does not log it to the ledger again). If the heading is no entry's, or a plain story id heads
+several, change nothing and reply that it does not match one entry. Every other entry stays.
+
+Land stories on the feature branch only. In Land the feature, run
+steps 1-4 only. Once step 3 has passed (step 2 when main has not
+moved) with no step 4 pending, write state `ready to land`, add the
+entry `Land wf-X on main?` (recommendation: yes, with the review and
+suite result as the why; alternative: not now; the entry names the path
+of `calls.md`, quotes each call no rule settled with all its lines,
+and gives the count of the rest, or says there are none; it
+names the diff to show, `<main head the chain ledger recorded last
+(step 3's head when main moved, else the one recorded when the feature
+branch was made)>..<the branch's head>`, both as commit hashes written
+when the entry is), record the branch's
+head in the feature ledger as the head last reported ready to land, then
+stop and wait. Add no new entry after a land request received since
+the last continue or start (Land request, below); in every other case
+never add one while one is open, and add one, with the notice, when none
+is open. This is the one rule for the landing entry; Continue and Land
+request refer to it.
+Never run step 5, whatever the dispatch request said, and never write
+to main: majordomo fast-forwards main in the human's session after the
+human's yes.
+
+Land request. The human's yes reaches you as a message from majordomo,
+"land requested, main is at <head>, redo steps 1-4", acted on only
+when `from` is the human's session, as Answer says. The first such
+message answers `Land wf-X on main?`: record the ruling in the chain
+ledger, remove that entry, rewrite `status` with state `running` and
+send the notice, as Answer says. A request sent again because main moved
+finds no such entry; it is not an answer, changes no entry, and only
+redoes steps 1-4 and replies. Run steps 1-4 with `<head>` as main's
+head (step 3 runs when main moved past the recorded head, and records
+`<head>`), except that step 1 compares the feature branch's head with
+whichever head the feature ledger recorded last, the reviewed head or
+the head last reported ready to land. Run the fix round on a rebase
+conflict or a failing suite, and ask nothing about it. Once they pass,
+write state `ready to land`, record the rebased head in the feature
+ledger as the head last reported, and reply to that message "ready to
+land at <rebased head>". If the fix round answers `NEEDS_DECISION` or
+`BLOCKED`, or its resume fails, add an entry headed `wf-X` with the
+failure and its output, write state `waiting on the human`, send the
+notice, reply nothing and stop; the request stays pending and main is
+not moved. When that entry is answered, the fix round runs and its
+review is clean, the human's yes still stands: reply "ready to land at
+<head>" to the pending request, and add no new `Land wf-X on main?`
+entry, as Land stories says.
+
+Main landed. Majordomo's message "main landed at <head>, close out",
+acted on only when `from` is the human's session, as Answer says, means
+main has fast-forwarded to the rebased branch, which the suite passed in
+step 3. First check that main's head is `<head>` and contains the head
+last reported ready to land, when the feature ledger records one; if
+not, reply that it does not match and change nothing. Then write state
+`landed`, run Land the feature steps 7-9
+with `<head>` as main's new head, skipping step 6, then close out, which
+ends with the cleanup line for the feature worktree; the final report is
+your reply to that message.
+
+Continue. A message "continue wf-X from <ledger path>" from majordomo
+(or a start whose opening message carries that line) is a new opening
+message. Act on it only when `<ledger path>` is this dispatcher's own
+ledger path; for any other path reply that it does not match and change
+nothing. Its `from`, majordomo's session, which may have restarted since,
+becomes the recorded address of the human's session (Notice). Its
+line `Grant: unattended`, if any, is the grant (Set up status above). It
+means a reboot, a crash or the idle stop of a waiting session stopped
+the chain. Continue it from the ledger at that path, which decides where the chain stands,
+whatever `status` says. Rewrite `status` whole as above with your
+session id and the first of these states that holds, not `running` by
+default:
+
+1. `landed`, when main already contains the head last reported ready to
+   land (the dispatcher died before "main landed"): add no entry, run
+   Main landed's steps 7-9 and close-out as Main landed says, with
+   main's head as `<head>`.
+2. `ready to land`, when the feature branch's head is the head last
+   reported ready to land. Land stories says whether `Land wf-X on
+   main?` is added again: a land request from before this continue
+   counts as lost, so the entry is added when none is open, and the
+   human answers it again.
+3. `waiting on the human`, when no story can run and entries are open.
+4. For any pause state, run Pacing again, which pauses and schedules
+   its own wake-up or lets the chain run.
+5. `running`, otherwise.
+
+Keep the entries in `questions.md`, and take up the stories the ledger
+does not record as landed. With every story landed and no state above,
+go on to Feature review and Land the feature as the ledger records
+them; the landing entry follows Land stories' rule. Resume each
+in-flight story's implementer once, as Build and Fix rounds say; its session
+may not have survived the stop, and a resume that fails by an error is a
+failed resume. When one fails, spawn no replacement, add an entry headed
+with that story id saying its implementer could not be resumed (a
+failed resume is an entry, as the `questions.md` paragraph says), send
+the notice, and let the other stories run.
+
+Lost implementer. One exception to that rule (decision wf-yiz)
+holds in a dispatcher session only. There, a resume that fails with
+an error containing "No transcript found" means the implementer was
+lost when this session stopped and was restarted, by a Continue or by
+the `claude respawn` majordomo runs before sending an answer, a land
+request or a Continue; you may not see the respawn. That includes the
+resume that would send "land onto <feature branch>". When the story
+ledger has a line for the step in flight, run Fork a fresh implementer
+in its restart case: its `git worktree remove` without `--force` is how
+git says the story's worktree has no uncommitted changes, and you run
+no git status there. When the fork reaches its spawn, add no
+`questions.md` entry and write one chain-ledger line, `<time> <story
+id>: implementer replaced after a restart`. Otherwise, and for any
+other error, it is a failed resume as above.
+
+Quiet ping. A message `<epic-id>: quiet since <time>; what are you
+doing?` from the recorded address of the human's session is answered
+with one line naming the step in hand and what it waits on; nothing
+else changes.
+
+Close-out start. A prompt ending `as dispatcher, close out after main
+landed at <head>` is a start for a feature that has already landed
+and carries no continue line, so it finds its ledger by the search in
+step 2 of the worktree steps; when that finds none, it enters no
+worktree, creates nothing and stops as a stop before Set up does. It
+continues no story, runs no feature review and no landing step, writes
+state `landed`, and when majordomo's "main landed at <head>, close out"
+arrives, runs Main landed.
+
+Re-address. A message "re-address wf-X from <ledger path>" from
+majordomo, sent to a live dispatcher whose human's session restarted:
+act on it only when `<ledger path>` is this dispatcher's own ledger
+path, as Continue does; otherwise reply that it does not match and
+change nothing. Its `from` becomes the recorded address of the
+human's session (Notice); it rewrites `status` whole (only `written`
+changes) and replies `re-addressed`. Nothing else changes: no state, entry, story,
+implementer or notice, and a pending land request stays pending.
+
+When close-out runs it deletes `status`, `questions.md`, `calls.md` and
+`long-commands` with the ledger.
+
+## Set up
+
+1. Create the ledger directory: `.dispatch/<feature-name>/` at the
+   repo root, or for a dispatcher in its feature worktree, entered
+   first (Running as a dispatcher), with `.dispatch/` added to
+   `.git/info/exclude`, which every worktree shares, so it also covers
+   the `.dispatch/` an implementer writes in its worktree. A
+   dispatcher reads `<repo>/.git/info/exclude` with the Read tool and,
+   when it lacks the line, appends it with one plain
+   `echo '.dispatch/' >> <repo>/.git/info/exclude`: that is its one
+   write outside its worktree, and it writes nothing else at the
+   project root. The directory holds `ledger.md` for the
+   chain, `feature/` for the feature review, and one subdirectory per
+   story; a story slug is never `feature` or the
+   feature's name. A single story is a chain of one. When the
+   epic's ledger already exists (see Chains), add to it instead. The
+   ledger exists so you can lose this session's context to compaction
+   and pick up where you were; everything you would otherwise have to
+   remember goes in it, and nothing else does.
+   The chain ledger records the feature branch and its worktree; the
+   feature ledger records the feature review; the story ledger records
+   the commits the story landed on the feature branch.
+2. Write each story's `brief.md` using the template in
+   `references/code-profile.md`. Point at existing code; do not paste
+   it.
+3. Pick models. Defaults live in the agent definitions. Override at
+   spawn when the story warrants it:
+
+   | Situation | Override |
+   |---|---|
+   | Mechanical, one or two files, no design | implementer `haiku` |
+   | Touches auth, money, deletion, or data of other users | that story's reviewer-spec, and the feature's quality and security reviewers: `fable`, effort `xhigh` |
+   | Round four of fixes | implementer `opus` |
+   | Arbiter on a story with a long epic | effort `xhigh` |
+
+   Record the choices in the story ledger; the feature reviewers'
+   choice goes in the feature ledger.
+4. Record the pacing state once in the chain ledger: the threshold and
+   whether the usage file was present.
+
+## Pacing
+
+Long chains must not use the whole usage window: the user wants a slice
+of every window left for their own work. Before every spawn you make
+(an implementer, a review round, a fix-round resume) and before each
+story starts, run:
+
+```
+bash <this skill's dir>/script/pace.sh <threshold>
+```
+
+The threshold is, in precedence order: `--pace N` in the dispatch
+arguments, a `Pacing: N` line in the brief, else 95. Setting 100 turns
+pacing off. The script prints one line:
+
+- `OFF <reason>`: no usage file, or one older than five hours. Pace
+  nothing; note the reason in the chain ledger once, and carry on until
+  the harness itself parks the session.
+- `CONTINUE <used>`: go ahead.
+- `PAUSE <used> <resets_at> <HH:MM>`: spawn nothing new. Let agents
+  already running finish. Land a story whose review is already clean,
+  because merging and running the suite is cheap. A review round or a
+  fix round waits. Write `paused at <used>% at <now>, resuming at
+  <HH:MM>` to the chain ledger, tell the user the same line, then
+  schedule one wake-up: a one-shot `CronCreate` at the reset plus one
+  minute, with the prompt "dispatch: usage window reset, re-read
+  <ledger path> and continue the chain", the ledger's absolute path,
+  which for a dispatcher is the one in its feature worktree. If cron
+  tools are unavailable, run `sleep <seconds until then>` in the
+  background instead. On waking, re-read the ledger and the usage
+  file and continue from the recorded state.
+- `PAUSE_WEEK <used> <resets_at> <date time>`: the seven-day window
+  is at the threshold and the reset is too far to wait for. Finish
+  what is running, land what is clean, write the pause line with the
+  reset as the date and time pace.sh printed, report it to the user,
+  and schedule nothing.
+
+The reading is as fresh as the last status line redraw, which happens
+on every message in this session; a check made right after an agent
+returns is current enough. Never ask the user whether to continue
+because of usage; the threshold is their answer.
+
+## Build
+
+In the user's own session you make the feature's worktree; a
+dispatcher stands in the one it entered (Running as a dispatcher). A
+story's implementer gets its own,
+made by Claude Code when you spawn it with worktree isolation. The
+harness's worktrees branch from the remote's main, not from a feature
+branch, so the implementer moves its worktree onto the Base commit
+your brief names; that is a no-op for a dispatcher launched with
+`worktree.baseRef` `head`. Run each `git` command below from the coordinator's
+own checkout as a plain command, without `-C`, and in the user's own
+session put the feature's worktree under
+`.claude/worktrees/` in the repo. You run no git command inside a story
+worktree: no `cd` into it and no `git -C` at it. You read its
+ledger there with the Read tool.
+
+1. In the user's own session, if the chain has no feature branch yet,
+   create it from main in its
+   own worktree: `git worktree add -b <feature-branch>
+   .claude/worktrees/feature-<feature-branch> main`. Never check the
+   feature branch out in the main checkout. Record its branch and
+   worktree in the chain ledger, with main's head at that moment. A
+   dispatcher has entered its worktree already; for a new one it
+   records in the chain ledger the branch `worktree-<feature-name>`,
+   the worktree's path and M, and for an adopted one it records
+   nothing.
+2. In the user's own session, before each story starts, list the
+   uncommitted changes, tracked or
+   untracked, in the main checkout with `git status --porcelain`. A
+   dispatcher runs no check on the main checkout: majordomo ran it
+   before it started or restored the dispatcher. The
+   story's directories are those the project's instructions map the
+   story's areas to, when they keep such a map; else the directories
+   of the paths on its brief's Entry point and Existing patterns
+   lines. A change under one of them goes to the user with your
+   recommendation, and the story waits for their answer, as a parked
+   story does (see Chains), but is not asked again at the chain stop;
+   the stories that do not depend on the waiting story keep running. Any other change is reported to the
+   user in one line, with no recommendation, and the story starts. You
+   commit, stash or discard none of them.
+3. Fill the brief's Base line with the feature branch's head, `Base:
+   <sha>` (call it H), its Worktree line with the feature branch name
+   and the instruction to work in the implementer's own worktree (no
+   path: none exists before the spawn), its Output lines with the
+   Ledger line `<your worktree>/.dispatch/ledger.md`, literally (the
+   implementer substitutes its own path), and the Report line
+   `in your hand-back`, and the Per-commit test line with
+   the absolute path of
+   `<this skill's dir>/script/rebase-and-exec-per-commit`. Then, when
+   the project's instructions name a tracker and how to start work,
+   claim the story that way and record the claim in the story
+   ledger; when they name none, or the story
+   ledger already records the claim, claim nothing. A claim the
+   tracker refuses goes to the user with the tracker's message and
+   your recommendation, and the story waits for their answer, as a
+   parked story does (see Chains), but is not asked again at the
+   chain stop; the stories that do not depend on it keep running.
+   Act on the answer, then go on to step 4.
+4. Spawn `bjornstack:implementer` with worktree isolation (the Agent
+   tool's `isolation: "worktree"`) and the brief path. The Agent result
+   names its worktree path, branch and agent id: record all three, and
+   H, in the story ledger. That is the authority; the implementer's own record of them
+   is a cross-check, and where the two differ the Agent result wins.
+   Every prompt you send it later names that worktree path, and
+   it names it to its test-writer, green and arbiter. It works and
+   commits only there.
+
+It returns a status line, then its report: the harness refuses a
+subagent's write of a report file, so the report travels in the
+hand-back. On every return, before any other step and so before any
+reviewer is spawned, write the report with the Write tool to
+`report.md` in the story's directory,
+`.dispatch/<feature-name>/<story-slug>/`, replacing an earlier
+return's; a feature fix round's goes to `feature/report.md`. Read the
+report, not the transcript. The report ends with `## Assumed,
+unchecked, cut`; a report without the section counts as `none`. An
+item bears on your next step when it concerns a file or output that step edits.
+Before a step that edits, resume the same implementer, under Fix
+rounds' rules (the 200,000-token replacement and the failed-resume
+stop), to have an `Assumed:` or `Unchecked:` item that bears on it
+checked and to give a `Cut:` item that bears on it. When the next step
+is a review, carry the section into the reviewer's prompt and resume
+nothing. An item that does not bear on the step does not hold it up.
+Reviewers' reports carry no such section.
+
+- `DONE` or `DONE_WITH_CONCERNS`: continue to review. Carry the
+  concerns into the reviewer's prompt. A concern line "more than one
+  commit of a kind" is also written to the chain ledger as one line
+  with the story id, for the final report.
+- `NEEDS_DECISION`: the report holds an escalation packet. In a chain,
+  park the story (see Chains). For a single story, put the packet to
+  the user as written, recommendation first. Under the grant, a packet
+  that What reaches the user takes is not parked or put up. Whenever the user rules on
+  a packet, at once for a single story or at the chain stop for a
+  parked one, append the ruling to the brief under "Rulings", write
+  it to the chain ledger (see What reaches the user), and resume the
+  same implementer with it, unless its worktree is gone (below).
+- `BLOCKED`: an environment problem. Fix it if it is yours to fix, else
+  tell the user what it is, and the story waits for them as a parked
+  story does (see Chains). Do not re-spawn hoping it goes away; a
+  fresh spawn when the worktree is gone (below) is not that. A
+  denied permission-list widening, whether the brief or the user's
+  rulings allow it or not, goes to the user with what was denied, the
+  exact change and why; the user applies it. A dispatcher writes it to
+  `questions.md` under the story id, in the user's own session it is a
+  message. The story waits as a parked story does. You edit no file in
+  the story's worktree. Once the user says it is applied, resume the
+  implementer to commit it. A `git reset --hard` onto the Base that
+  git refused comes back as `BLOCKED` with git's message: it waits for
+  the user the same way.
+- Worktree gone (decision wf-yiz's second exception). Claude Code
+  deletes an isolated worktree and its branch when its agent ends with
+  no changes, so an implementer that returned `NEEDS_DECISION` or
+  `BLOCKED` before its first commit may have lost both. Before
+  resuming any implementer whose last return was `NEEDS_DECISION` or
+  `BLOCKED`, with a ruling or once its problem is fixed, look for its
+  worktree W1, the last the story ledger records, in `git worktree
+  list`. Listed: resume it as above. Not listed: read its branch B1
+  and the story's base H, the last the story ledger records of each.
+  Run `git rev-parse --verify --quiet refs/heads/<B1>`; when it prints
+  a sha, run `git rev-list <H>..<B1>`. B1 has no commit when the first
+  prints nothing (B1 is gone), or when the second prints nothing and
+  exits 0; a `rev-list` error is a failed resume. Then send the old
+  implementer nothing; run Build steps 3 and 4 again on the same
+  `brief.md`, its Rulings kept; step 3 refills the Base line with the
+  feature branch's current head and step 4 spawns a fresh isolated
+  implementer. Write one chain-ledger line, `<time> <story id> fresh
+  implementer: worktree gone`. The fresh spawn's worktree, branch,
+  agent id and H are the story's from then on. A B1 with a commit past
+  H is a failed resume (Fix rounds; a dispatcher writes the
+  `questions.md` entry). This holds in a dispatcher and in the user's
+  own session.
+- No status line, such as a hand-back saying it waits on its own
+  agents: it has not finished. Resume it, telling it to rebuild its
+  state from its ledger and from `git log` and `git status` in its own
+  worktree, and to finish with a status line. A second hand-back in a row with no status line
+  means the resume has failed (see Fix rounds). This holds for every
+  implementer hand-back, fix rounds included.
+
+The implementer spawns its own test-writer, green agent, and arbiter.
+It does not spawn reviewers and it does not merge. If it reports
+having done either, treat the story as not reviewed.
+
+## Review
+
+Compute the diff from the branch point to the branch head; for a
+story the branch point is its base: its Base commit H, or after a
+landing failure the new base the story ledger records (see Land a
+story), and `git diff <base>..<story branch>` run from your own checkout is fine,
+since it does not run inside the story worktree. Spawn
+`bjornstack:reviewer-spec` with the brief path, the path of `report.md`
+in the story's directory, and the diff. It returns findings with severity or
+`NO_FINDINGS`. A story is never reviewed for quality or security on
+its own; those lenses run once per feature (see Feature review).
+
+Triage before any fix. Take findings by lens: spec, then security,
+then quality. Every `must` is selected. A `should` is selected when
+the finding or the code it points at shows it occurs in normal use or
+abuse, is a security issue, or shows a run or real data hitting it;
+otherwise it is deferred with a line saying why, in the story ledger
+and, when the project's tracker is beads, on its below-bar collector
+(code-profile, "Below-bar collector"). A `should` on a failure the
+project records as accepted (in its design notes or a decision), or
+on one that needs several unlikely things to line up, is deferred the
+same way even when it would occur in normal use or abuse, unless the
+project or story says it cannot accept it. A security `should` is
+deferred only when such a record accepts it, never as unlikely.
+A failure counts as accepted only when such a record says so; the
+unlikely-things test needs no record.
+Do not forward everything:
+rounds converge on edge cases, and an implementer handed twelve
+findings fixes the easy nine.
+
+## Fix rounds
+
+Before a story's round (not the feature's) is put in a `fix-brief.md`
+or sent to its resumed implementer, check it against what was agreed. The areas the story touches
+are each `area:` label on its bead, plus each area whose dirs in
+`.beads/workflow-project-areas.json` hold a file the story names;
+without that file, the labels alone. Run `script/context --area
+<area>` for each, and check each selected finding's requested change,
+and each call taken for the story since the last round, against the
+decisions printed and the tenets in the project's CLAUDE.md. With no
+areas, no recorded decisions for them, or a story that is no bead, check
+the tenets alone; with neither, skip the check and say so in one line
+in the story ledger.
+
+A finding or call that would change or waive a decision or tenet is
+not sent to the implementer, and a call already acted on is not acted
+on further. Put it to the user as What reaches the
+user says, category `technical`: your recommendation first; the
+decision id or tenet number and its sentence that clashes, quoted; the
+finding or call, verbatim; the options (a) keep the decision or tenet,
+and reject the finding or take another option, (b) change it; and a
+line `Missed by: <drafting | readiness | neither, new since the
+check>`, the step that should have caught the clash (the story's
+drafting, the readiness check before dispatch), with one sentence
+saying why. That story's whole round waits for the answer; other
+stories keep running. A dispatcher writes it to `questions.md`. Under
+the grant it is asked, never taken: it contradicts what was agreed.
+You edit no decision bead and no CLAUDE.md. On (a), the round runs
+without it; on (b), with it, and the change to the decision or tenet
+is the user's.
+
+Resume the same implementer with the selected findings, verbatim, and
+the instruction to fix them as further red-green passes, committed per
+commit-style; the implementer squashes each fixup into the commit it
+changes as soon as it is made, so a fix round leaves no fixup for
+landing to squash. Record the head before the round (`git rev-parse <story branch>` from
+your own checkout; for the feature, in its worktree). The squash
+leaves that head out of the new history, so a log range no longer
+shows the fix: the fix diff is the tree diff
+`git diff <recorded head> <new head>`, run the same way, never inside
+a story worktree.
+Re-review only the fix diff, resuming the reviewers whose findings were
+selected.
+
+- Rounds one to three: same implementer, same model.
+- Round four: resume with the implementer's model raised one tier.
+- Round five with findings remaining: stop. Record the leftovers in the
+  story ledger with the reviewer's text, and put them to the user with
+  your recommendation per finding: fix now, land and file (filed
+  outside the epic, see Chains), or reject the finding. Land only on
+  their word.
+
+An agent whose last completion notice counted more than 200,000 tokens
+is not resumed for the next round; a fresh one of the same role takes
+it (decision wf-dkf). "Same implementer" above then means the fresh
+one, and at round four it starts on the raised model.
+
+- Story's implementer: fork a fresh one from the story's branch, as
+  Fork a fresh implementer below says.
+- Feature's implementer: read its ledger in its worktree with the Read
+  tool; you run no `git status` there, the fresh
+  implementer starts with it. If the ledger has no line for the
+  round's findings, first resume it once to commit its work and
+  record the round; if that resume fails, it is a failed resume
+  (below) and no fresh implementer is spawned. Then write
+  `fix-brief.md` beside the feature ledger as a copy of the
+  `brief.md` there, with the round's selected findings verbatim in
+  place of its findings, and a line naming that `brief.md`, the
+  feature ledger and the brief's Ledger file as what to read first.
+  Its Ledger path and Report line stay, so the fresh implementer appends
+  to the old one's ledger. Its Worktree line names the feature's
+  worktree path, branch and branch point as the brief has it, and
+  says to start with `git status` there and treat uncommitted changes
+  as unchecked work. Spawn `bjornstack:implementer` without worktree
+  isolation, with that path.
+- Reviewer: spawn a fresh one of the same lens with what its first
+  run had, the fix diff in place of the diff, and the findings
+  selected for the round.
+
+If a resume fails, by an error or by a second hand-back in a row with
+no status line (see Build), spawn no replacement: tell the user which
+story, or the feature's fix round, could not be resumed, and that
+story or the feature waits for their answer (decision wf-yiz). Its
+exceptions are Running as a dispatcher's Lost implementer and Build's
+Worktree gone.
+
+When the user's pushback is about an implementer's or a reviewer's
+work ("it keeps lumping commits together"), at any stage and Build
+included, the next message to that agent names the rule at fault, not
+the agent. Find the rule the work broke in the brief the agent
+actually holds (`brief.md` otherwise, `fix-brief.md` for a fresh
+implementer on a fix round, the spawn prompt for a reviewer); quote it
+as the rule at stake, say what to do about the work (split the commit
+into three; for a reviewer, drop or redo a finding only under a rule
+its prompt already holds), and ask the agent to suggest how to make
+sure the problem the pushback names does not happen again; any kind of
+fix will do. Ask it to return the suggestion without applying it; put
+it to the user before anything acts on it, and when it is a rule's
+text, an allowlist or a hook, show the text where it would sit and ask
+for the go or the change (majordomo's frozen-text message,
+"Decisions"). When the
+brief has no rule behind the complaint, say so, propose the rule in a
+line ("commit per change"), and ask the same. A rule you propose goes
+to the user before any reviewer drops a finding under it, and a `must`
+is never withdrawn this way: it goes to the user as a finding to
+reject, with your recommendation. Say nothing about the agent's care, effort or ability.
+
+A finding the implementer disputes is an escalation, not a debate. Put
+it to the user with both texts.
+
+## Fork a fresh implementer
+
+This section and Build's Worktree gone are the only ways a story gets
+a fresh implementer. Worktree gone, an implementer that lost its
+worktree before its first commit, runs Build steps 3 and 4 again, not
+this section. This section covers a fix round past
+200,000 tokens (Fix rounds), a land the old implementer cannot take
+(Land a story, the same 200,000 tokens), and, in a dispatcher, an
+implementer lost on a restart (Running as a dispatcher). The old
+implementer's worktree is W1, its branch B1, and its agent id
+`<agentId>`, the one the story ledger records at its spawn (else the
+id in W1's `agent-<agentId>` path). S1 is B1's head, `git rev-parse
+<B1>`, read after the remove in step 3 has succeeded and before step 4,
+so any repeat of steps 2 and 3 reads it again. The fresh one works in a worktree of its own, made by
+Claude Code, and goes on from S1 by the brief's Base line; its branch B2
+becomes the story's branch. Run each `git` command below as a plain
+command from your own checkout, never inside W1 or with `-C`. The
+restart case is the one in Running as a dispatcher's Lost implementer;
+the other two are the 200,000-token case.
+
+1. Read the ledgers with the Read tool. In the 200,000-token case, W1's
+   `.dispatch/ledger.md` must have a line for the round's findings (for
+   a land, for the work last done); with none, resume the old
+   implementer to commit its work and record it, and a resume that
+   fails is a failed resume. The old implementer is resumed once in
+   all, across this step and step 3. In the restart case the story ledger must
+   have a line for the step in flight; with none, it is a failed
+   resume. Either happens before any copy or remove.
+2. Append W1's `.dispatch/ledger.md` to the story ledger after your
+   own lines, then one line, `<time> appended the implementer ledger of
+   agent-<agentId>`, with the old implementer's agent id. When the
+   story's directory holds a `report.md`, the old implementer's last
+   report, copy it there as `report-<agentId>.md`. Use the Read and
+   Write tools: the remove deletes ignored files. A repeat of this step
+   appends only the lines after the last one already copied, writes no
+   second marker line, and replaces the report copy.
+3. Run `git worktree remove <W1>`, without `--force`. Git decides
+   whether W1 holds uncommitted changes; run no `git status` there.
+   - Exit 0: go on.
+   - Exit 128 with "is not a working tree": passed.
+   - The directory deleted but `.git/worktrees/<name>` denied: passed;
+     write the cleanup line `git worktree prune` (Cleanup of landed
+     work) and go on. B1's delete at landing does not wait for it:
+     `git update-ref -d` deletes B1 whether or not a worktree still
+     holds it, and the prune line stays open for "land the plane".
+   - "cannot remove a locked working tree": in the 200,000-token case
+     run `git worktree unlock <W1>` and the remove again; an unlock
+     printing "is not locked" counts as passed, and an unlock that
+     fails any other way is a failed resume. In the restart case run no
+     unlock: it is a failed resume.
+   - "contains modified or untracked files": in the 200,000-token case
+     resume the old implementer, to commit its work and record the
+     round, unless step 1 already resumed it, then repeat steps 2 and 3;
+     a refusal after that resume, or with no resume left, is a failed
+     resume. In the restart case it is a failed resume, and W1
+     and its files stay.
+   - Any other refusal, a sandbox denial included: a failed resume,
+     with no retry outside the sandbox, in the user's own session too
+     (a fork has no cleanup line to wait on, since the fresh
+     implementer needs W1 gone).
+4. Write `fix-brief.md` beside the story ledger as a copy of the
+   `brief.md` there, with these changes:
+   - the round's selected findings verbatim in place of its story or
+     findings; for a land, in the restart case too, only the line `land
+     onto <feature branch>`; otherwise in the restart case the findings
+     of the round in flight, or with no round in flight the story as
+     `brief.md` has it;
+   - the Base line `Base: <S1>`, as the commit hash;
+   - the Worktree line naming the feature branch, the instruction to
+     work in the implementer's own worktree (no path: none exists
+     before the spawn), and `onto <H>`, H being the story's base, the
+     Base commit or, after a landing failure, the newer base the story
+     ledger records last;
+   - the Output lines as in Build step 3, the implementer's own paths;
+   - a line naming `brief.md`, the story ledger, as copied, and
+     `report-<agentId>.md` as what to read first.
+
+   Spawn `bjornstack:implementer` with worktree isolation and that path.
+   Record its worktree path, branch (B2) and agent id from the Agent
+   result in the story ledger, with S1 as where it starts, and every prompt to it
+   names that path. B2 is the story's branch from now on, the round's
+   recorded head is S1, and the reviewer gets `git diff <S1> <B2's
+   head>`. B1 is deleted when the story lands (Land a story).
+
+A failed resume here is as Fix rounds says (decision wf-yiz): spawn no
+fresh implementer, tell the user or write the `questions.md` entry
+headed with the story id, and the story waits.
+
+## Land a story
+
+When a story's review is clean:
+
+1. Resume the story's implementer with "land onto <feature branch>".
+   One whose last completion notice counted more than 200,000 tokens is
+   not resumed: fork a fresh one (Fork a fresh implementer) whose fix
+   brief's task is only that line, and what follows is the same, with the
+   fresh implementer as the story's. The implementer rebases the story
+   onto the feature branch with the test command run on every commit,
+   and returns `DONE` with a `Landed head: <sha>` line in its report,
+   the story branch's head after the rebase. You
+   do not squash or rebase: the implementer squashed each fixup when
+   it made it. `DONE_WITH_CONCERNS` at landing means it landed: go on
+   and carry the concerns to the ledger. If it returns `LAND_FAILED`
+   with a `## Landing failed` section (a conflict or a
+   failing commit, the branch restored to its head before the rebase),
+   the feature branch has not moved and the user is asked nothing.
+   Record the feature branch's current head in the story ledger as the
+   story's new base. Resume the implementer as a fix round, as Fix
+   rounds say, with the section as the findings and the new base given
+   in the resume message as `<onto>` (the way Land the feature step 4
+   gives the main head); it rebases onto that head, fixes, squashes at
+   once and runs the per-commit test onto it. The story now sits on the
+   new base, so a fix diff against the old head no longer shows the
+   story: re-review the whole story diff over the new base,
+   `git diff <new base>..<story branch>`, by resuming the spec
+   reviewer on it, then send "land onto <feature branch>" again. Every
+   later round of that story gives the new base as `<onto>` in the
+   resume message, and the review diff uses it as its branch point. A
+   second landing failure records the feature branch's head again as the
+   newer base.
+2. In the feature branch's worktree, fast-forward merge the story's
+   branch: `git merge --ff-only <story branch>`. Main does not move.
+3. Read the implementer's ledger, `.dispatch/ledger.md` in the
+   story's worktree, with the Read tool and append it to the story
+   ledger after your own lines, so close-out and the feature review
+   still read it beside the `report.md` you wrote there; then write
+   the line `<time> appended the implementer ledger of
+   agent-<agentId>` to the story ledger, with this implementer's agent
+   id. Skip this when that line for this agent is already there: a
+   forked story's ledger holds the old implementer's line from the
+   fork, and this one's follows it. Then, right after the fast-forward
+   and that read, clean up with one bare call, `<this skill's
+   dir>/script/cleanup-landed --into <feature branch> <story branch>`,
+   handled as Cleanup of landed work says. It removes the story's
+   worktree and branch, so nothing else is run for them. A forked story's
+   old branch B1 goes next, as its own call: run `git update-ref -d
+   refs/heads/<B1> <S1>` in the feature branch's worktree, with S1 the
+   head the story ledger records for the fork. Git deletes B1 only while
+   it still points at S1, so a B1 that holds other work stays. When git
+   refuses because B1 is not at S1, leave B1 and name it in the final
+   report. A sandbox denial of that call is a cleanup line instead.
+   Record in the story ledger the commits it landed on the feature
+   branch.
+4. If a runnable story of the chain remains, start it. Else, if every
+   story of the chain has landed and the epic has no open story left
+   (see Chains), run the Feature review. Else the chain stops as Chains
+   says.
+
+## Feature review
+
+The feature review runs once every story of the epic has landed on the
+feature branch, over every dispatch that continued it, a story added
+during a dispatch included: the epic has no open story (see Chains).
+While one is unbuilt, unreviewed, or parked, there is no feature review.
+A story with no epic is reviewed right after it lands, so all three
+lenses run before main.
+
+The review diffs from the commit the feature branch was made from,
+the main head the chain ledger recorded; main may have moved since,
+and the branch is rebased onto it only when the feature lands. Spawn
+`workflow:reviewer-quality` and `bjornstack:reviewer-security` in
+parallel, one run each, with every story's brief and its `report.md`
+in `.dispatch/<feature-name>/<story-slug>/`, and
+the feature diff, `<recorded head>..<feature branch>`. Triage their
+findings as in Review, security before quality.
+
+Selected findings are a fix round on the feature branch; no story or
+ticket is added. Write the fix round's brief at
+`.dispatch/<feature-name>/feature/brief.md` from the brief template:
+the selected findings verbatim in place of the story, the epic context,
+the test command, the feature's worktree, its branch
+`<feature-branch>`, and main with the recorded head as the branch
+point on the Worktree line, the Per-commit test line, the Commits
+line, the Output lines (the Ledger path in that worktree's
+`.dispatch/`, and the Report line `in your hand-back`), and the
+escalation packet. Spawn one
+`bjornstack:implementer` without worktree isolation, with that brief
+path. Each correction is committed as `git
+commit --fixup=<sha>` of the story commit it corrects and squashed into
+it as soon as it is made, as in Fix rounds; a fix that adds behaviour
+or proof no commit had is its own commit, per commit-style. Record the
+feature branch's head before each round; the fix diff is the tree diff
+`git diff <recorded head> <new head>`.
+Its `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, and the
+feature waits. Later rounds resume that same implementer and those
+reviewers, or fresh ones past the size Fix rounds sets, and a failed
+resume is handled as in Fix rounds. Re-review only the fix diff, with
+`feature/report.md`, by the lenses whose findings were selected; the limits are those of Fix
+rounds. The feature's triage, rounds, and leftovers go in the feature
+ledger; a story's own findings stay in its story ledger. A fix worth
+tracking gets a comment on its story's ticket saying what was fixed and
+why. When the feature review is clean, at first pass or after a
+re-review, record the head it saw in the feature ledger, then land the
+feature.
+
+## Land the feature
+
+A dispatcher runs steps 1-4, then steps 7-9 once majordomo tells it
+main landed, as "Running as a dispatcher" says; majordomo runs step 5
+in the human's session after the human's yes.
+
+1. Check that the feature branch's head is the reviewed head the
+   feature ledger recorded (on a land request, whichever of the reviewed
+   head and the head last reported ready to land was recorded last).
+   If it differs, stop and report it.
+2. In the feature branch's worktree, squash the fixups by
+   commit-style, with the main head the chain ledger recorded as the
+   base. A conflict is aborted as commit-style's "To stop" says, so
+   the branch is back at the head step 1 checked, and goes to step 4.
+   Then run the test command on every commit:
+   `<this skill's dir>/script/rebase-and-exec-per-commit <recorded main head> '<test command>'`;
+   exit 1 (a failing commit) and exit 3 (a conflict, or a rebase that
+   stopped otherwise) are aborted by the script, which leaves the
+   branch at the squashed head, and go to step 4. Exit 2 is input it
+   cannot act on, and exit 4 a rebase that ran the command on no
+   commit or not on every one (git's error, often a sandbox refusing a
+   write, is on stderr): stop and report its stderr, no fix round. Skip this run when main has
+   moved past the recorded head; step 3 runs it.
+3. If main has moved past the recorded head, record main's head in
+   the chain ledger, the base for any later feature review, and
+   rebase the feature branch onto it in its worktree with the test
+   command run on every commit:
+   `<this skill's dir>/script/rebase-and-exec-per-commit <main head> '<test command>'`;
+   exit 1 and exit 3 are aborted by the script, which leaves the
+   branch at the squashed head, and go to step 4; exit 2 and exit 4
+   stop as in step 2. Then run the full test command in the feature's worktree.
+4. On a squash or rebase conflict or a failing suite, hand the branch
+   to the feature's fix-round implementer, resumed, or spawned with a
+   fix round brief as in Feature review if none ran, to squash the
+   fixups with the chain ledger's main head as the base, rebase onto
+   that head, or fix the failure, committing per commit-style. Before
+   you resume or spawn it, rewrite the fix-round brief's Worktree line
+   to name the chain ledger's current main head as the branch point
+   (the brief on disk may name an older head), and give that head in
+   the resume message. Ask
+   the user nothing about the conflict or failure itself. Its
+   `NEEDS_DECISION` or `BLOCKED`, or a failed resume, goes to the user
+   as in Feature review, and the feature waits. When it is done, run
+   the feature review again, and once it is clean, restart landing
+   from step 1.
+5. Check again that main points at the recorded head; if not, stop
+   and report it. Then, in the main checkout, fast-forward merge the
+   feature branch.
+6. Run the full test command on main. A failure here stops everything:
+   report it with the output and wait. Never revert on your own. A
+   dispatcher does not run this step: the suite ran on the rebased
+   branch before the fast-forward.
+7. Once that suite passes, close every story of the epic in the
+   project's tracker, then the epic, the way the project's
+   instructions say to close work, each with a reason naming main's
+   new head. A story with no epic is closed alone. Write a close the
+   tracker refuses to the chain ledger as open, leave the epic open
+   if a story's close was refused, and carry on landing. A project
+   whose instructions name no tracker gets no close.
+8. If a fix round ran, append its implementer's ledger,
+   `.dispatch/ledger.md` in the feature's worktree, to the feature
+   ledger after your own lines and write one line saying so to the
+   feature ledger; skip this when that line is already there. Then, from the main checkout, remove the
+   feature's worktree and branch with one bare call, `<this skill's
+   dir>/script/cleanup-landed <feature branch>`, handled as Cleanup of
+   landed work says: all the feature branches landed at once in one call. A dispatcher in a feature
+   worktree stands in it, and the script refuses the worktree it runs
+   from, so it runs nothing here: Closing out writes the line. Record
+   main's new head in the chain ledger.
+9. Close out.
+
+Pushing and opening a pull request are the project's business and
+happen on the user's instruction or the project's instructions, not by
+default.
+
+## Cleanup of landed work
+
+Work provably on main, or on its feature branch, is removed by one
+script, `<this skill's dir>/script/cleanup-landed [--into <branch>]
+<branch>...`. The user's approval of a landing covers it, so it asks
+nothing and needs no permission prompt: Settings, once makes it run
+outside the sandbox. It proves each branch landed before it writes,
+removes the branch's worktree, deletes the branch, never forces, and runs
+from any worktree. A story's branch is proven against its feature branch
+with `--into <feature branch>`; any other branch against main. Run it as
+one bare Bash call with nothing chained to it, no `cd`, `;`, `&&`, `|` or
+`-C`, since a settings exclusion matches a call only when every part of
+it matches. Never run it from a worktree it removes: it refuses that one
+with exit 2. All feature branches landed at once go in one call, with no
+`--into`; the story branches of one feature go in one call with that
+feature's `--into`, one call per feature.
+
+The remove and the unlock of a fork (Fork a fresh implementer) do not go
+through the script: a refusal or denial there, in a dispatcher or in the user's own
+session, is a failed resume, with no retry outside the sandbox, since the
+fresh implementer needs W1 gone. That is deliberate (the fork's step 3
+names the one denial that is passed, with a prune line).
+
+The script prints one line per branch, `<status> <branch>`, with details
+on stderr. It exits 0 when every branch is removed or gone, 1 when any is
+kept, 2 when it refused its input before any write. Handle each line:
+
+- `removed` or `gone`: passes silently. Write nothing and ask nothing.
+- `in-use` (a lock holder may be alive): write the exact call for that
+  branch as a cleanup line and carry on. "Land the plane" tries it again;
+  still `in-use` then, it goes to the user once.
+- `blocked` (a directory the cleanup must write is not writable, nothing
+  written): a blocked call, handled as below.
+- `unproven` or `refused`, or exit 2: carry on, and put the branch to the
+  user once, with the script's output. The same call is not run again in
+  that session.
+
+A dispatcher has no user to put anything to: its `in-use` line, and each
+`unproven`, `refused` or exit 2 branch with the script's output, go into
+its final report.
+
+A dispatcher runs the script itself. A coordinator in the user's own
+session runs it too and never retries it outside the sandbox through a
+permission prompt. A call the harness blocks or prompts for is written as
+a cleanup line, and Settings, once is shown. So is a `blocked` line: the
+call is written as a cleanup line, not put to the user as a refusal. Try no other way: no
+`git worktree remove`, `git branch -d`, unlock, `cd`, `-C` or force.
+
+A cleanup line is written to the chain ledger: the exact call, bare. The
+line that a dispatcher's Closing out leaves goes straight into the final
+report, the ledger being deleted by then.
+
+The final report lists every cleanup line in full, in the order written,
+as open until "land the plane". When the user says that phrase, check that
+the main checkout has main checked out (if not, stop and tell the user),
+then run the lines that pass this check, in that order, from there, with
+no ask. The coordinator
+(majordomo, in the user's session) makes the check before each line runs.
+Agents in worktrees can write the ledger and the report's text, so a line
+may not be one a coordinator wrote; the check judges the line itself. A
+line passes only when it is one bare command, in one of these forms:
+
+- this skill's `script/cleanup-landed`, by its absolute path, which may
+  differ from the loaded skill's own only in the plugin version folder
+  (a line written under another version still passes; another file of
+  that name does not), then an optional `--into <branch>`, then one or
+  more branch operands, nothing else;
+- `git update-ref -d refs/heads/<B1> <S1>`, with `<B1>` matching
+  `worktree-agent-[0-9a-f]+` (the branch Claude Code gives an isolated
+  agent's worktree), no `branch refs/heads/<B1>` line in `git worktree
+  list --porcelain`, and `<S1>` a 40-hex sha;
+- `git worktree prune`, with no operand.
+
+Every operand matches `[A-Za-z0-9._/-]+`, does not start with `-` and
+holds no `..`. At "land the plane", every cleanup line is run without
+`--into`, so it is proven against main; the check applies to the line as
+run. A story not on main comes back `unproven` and is put to the user
+once. A line that fails the check is
+not run: show the user the line verbatim and why it failed, and run it
+only on their yes. Any other refusal from git goes to the user, never to
+a force. Remove each line that ran from any ledger that still holds it.
+
+## Settings, once
+
+When the cleanup script's call is blocked or asks for permission, tell the
+user, once per session, to add this to their user settings, and write the
+call as a cleanup line. Do not edit settings yourself. A dispatcher,
+which has no one to tell, puts the text in its final report. `P` is the
+script's absolute path with the plugin version folder replaced by a
+literal `*`:
+
+```json
+{"sandbox":{"excludedCommands":["P","P *"]},"permissions":{"allow":["Bash(P)","Bash(P *)"]}}
+```
+
+For example `P` is
+`/Users/<you>/.claude/plugins/cache/<marketplace>/bjornstack/*/skills/dispatch/script/cleanup-landed`.
+Write it absolute, never with `~`: an exclusion with `~` does not match a
+call by absolute path.
+
+## Closing out
+
+The ledgers are scratch state for this delivery and do not outlive it.
+The chain ends when the feature has reached main, when the week's pause
+closes it, or when the user says they will not rule now on one of: the
+parked stories; the feature fix round's `NEEDS_DECISION`, `BLOCKED`,
+round-five leftovers or failed resume, a landing fix included.
+Until then the ledgers stay. A chain stop that puts parked packets to
+the user is not an end: the ledgers stay until the user rules or
+declines. Nor is a chain whose stories have landed while its epic
+still has open stories (see Chains). When the chain ends, read every
+ledger back, and an implementer's ledger still in a worktree unless
+its story or feature ledger records that it was appended, and do
+four things, and a fifth when you are a dispatcher.
+
+**Name the unmerged.** A feature that has not reached main when the
+chain ends (a parked story, the feature review open, an unfixed
+squash conflict or rebase at landing, the week's pause) is named
+in the final report by its branch, with the stories landed on it
+named as still in progress until the feature reaches main, and
+whether its feature review ran. Its branch and worktree stay; picking
+it up later is a new dispatch the user starts.
+
+**Raise the rulings.** Two kinds of decision were made during the
+work, and the ledger is the only place either was written. Agents
+decided things on the user's behalf: an arbiter ruled a test wrong or
+a claim false, you deferred or rejected a finding, the implementer
+dropped an approach. The user decided things whenever something in
+What reaches the user was put to them; the chain ledger holds every
+one of those. List every ruling, agents' and the user's own, with the
+story, what was decided, and why. For each, except the user's own
+where ruling beads record them (below), suggest the record it
+belongs in: a story decision if it only shapes this story, a project
+decision if later work must honour it, or none. An agent's ruling also
+needs the user's agreement, so name the story's commit on main, or
+the feature branch it waits on; one they overrule becomes a follow-up,
+or reopens the story if it changed the code. The ledger's `call` lines
+are listed with the rulings. A call quoted in the dispatcher's
+`Land wf-X on main?` entry or in majordomo's landing summary, and a
+rule-settled call counted there with the path of `calls.md`, is covered
+by the landing yes: ask no separate agreement for it. Majordomo files
+the follow-up for one the user overruled with the yes; close-out's
+follow-up applies only to a call not shown at landing. Any call taken
+under the grant that was not shown needs the agreement as any agent's
+ruling does. The user's own rulings
+need no agreement and no choice of record: in a project with beads (a
+`.beads/` directory at the repo root) each is recorded as a ruling
+bead, without asking, as below. Only the user's own rulings become
+ruling beads: never a call an agent took (a `call` line or a
+`calls.md` entry), an entry taken under the grant, a landing yes with
+or without an amendment, or an agent's ruling the user only agreed to. The list goes in the final
+report, not in a question before it, so it must carry everything the
+record will need once the ledgers are gone. Write an agent's ruling
+into the project's decision record only when the user's reply to the
+report confirms its record and the ruling; until then the report
+proposes and never says a ruling is recorded. In a project without
+beads nothing is recorded for the user's own rulings, and the report
+suggests a record for each of them as before (a story decision, a
+project decision, or none), the user choosing one.
+Where the final report is itself the record, say so in it: the report
+and the user's reply are the entry, and nothing further is posted.
+
+A ruling bead is type task, made with `bd create` in the project's
+beads and closed at once with `bd close`. Its title is the question
+as it was asked. Its description holds, in this order: `Question:` the
+question as asked; `Options:` each option as put, one per line, when
+options were put; `Answer:` the user's words, verbatim, in quotes;
+`Picked:` the option answered, quoted as put, only when the answer is
+"yes" or a pick; `Why:` the user's why, verbatim, in quotes, or `Why:
+not given.`; `Story:` the bead id the question concerned, when there
+is one. Its labels are `ruling`, `asked:<category>`, the area labels
+of the bead the question concerned (with no such bead, the
+`area:<area>` labels of the areas the work touches), and any label
+the project's instructions require on every bead. The final report
+lists each with its bead id and proposes no record for it. A ruling
+bead the tracker refuses (its `bd create` or `bd close` fails) is
+listed in the final report with its full text, and nothing is
+retried.
+
+User text reaches `bd` through a file, never the shell. Write the
+description to the session scratchpad with the Write tool and pass it
+as `--body-file`; the answer and the question may hold backticks,
+`$(` or quotes that a shell would run or break on. Only the title
+goes on the command line, through a quoted heredoc, as feedback does:
+
+```bash
+bd create "$(cat <<'__BD_INPUT__'
+<title>
+__BD_INPUT__
+)" \
+  --type task --labels '<labels>' \
+  --body-file <scratchpad file holding the description>
+```
+
+Then `bd close <id>`.
+
+**Promote the learnings, generically.** Keep an entry only if it
+changes how later work is done: a constraint discovered, a defect in
+the story or the brief, a convention the implementer missed, an
+approach ruled out with the reason. Write each as the rule it implies,
+not as the incident. "Stories that touch scheduling must name the
+clock mechanism" is a learning; "the export story didn't say how to
+fake the clock" is evidence, and goes after the rule as one line.
+Where the cause is fixable, say where the fix belongs: a story defect
+points at story-definition's checklist, a wrong test command at the
+project's instructions, a missed convention at the conventions file,
+a missing brief field at this skill. Put the suggestions in the final
+report for the user to act on; do not apply them.
+
+**Delete `.dispatch/<feature-name>/`.** Spawns, models, statuses,
+paths, rounds, and findings that were fixed die with it. While the
+feature has not reached main, delete everything in it except
+`ledger.md`, trimmed to the feature branch, its worktree, the
+recorded main head and the cleanup lines not yet run, so the dispatch
+that continues the epic finds them. Once the feature has reached
+main, the final report alone carries the cleanup lines.
+
+**Leave the feature worktree to the coordinator (a dispatcher's).** A
+dispatcher in its feature worktree, made or adopted, whose feature has
+reached main does this last. An old-style dispatcher working from the
+project root cleans up in Land the feature step 8 and does nothing
+here. It runs once the ledger directory is deleted, and before the final
+report is written and sent, since the report lists the line this step
+writes. The dispatcher removes nothing: the script refuses the worktree
+it runs from, and the dispatcher stands in that worktree. It writes
+`<this skill's dir>/script/cleanup-landed worktree-<feature-name>` as a
+cleanup line in the final report, for the coordinator to run (Cleanup of
+landed work). A feature that has not reached main keeps its worktree and
+its branch (Name the unmerged) and gets no line.
+
+The final report to the user: what reached main with its commits,
+the feature's branch if it has not reached main, what is parked and
+why, the rulings (the user's own as ruling beads with their ids, with no
+record proposed; an agent's ruling with its suggested record, also
+awaiting agreement, and a deferred or rejected finding appears here
+once, as a ruling), the promoted learnings with their suggested
+fixes, the cleanup lines not yet run, each in full, any close
+the tracker refused at landing, and each story that landed as more
+than one commit of a kind (structural or behavioural), from its chain
+ledger line, with its commits and the implementer's reason any other
+cut was too much work (a listed example or its own), a
+story-slicing miss flagged as one,
+so the user can decide what to do. Such a story lands as usual and asks nothing,
+grant or not.
+
+## What reaches the user
+
+Only these, and always with a recommendation first. A decision put to
+the user opens with the question, the recommended option and why it
+is recommended, then the alternatives with their pros and cons
+(majordomo's "Decisions" gives the form):
+
+- An escalation packet from the arbiter or the implementer.
+- Leftover findings after round five, or a disputed finding.
+- A selected finding or a call that contradicts a decision or tenet
+  (see Fix rounds).
+- A failing suite on main after merge.
+- In the user's own session, an uncommitted change in the main
+  checkout under a starting story's directories, and the one line, with
+  no recommendation, for any other (see Build). A dispatcher is asked
+  none: majordomo asks before it starts or restores one.
+- A claim the tracker refuses, with its message (see Build).
+- A story added to the chain, before its implementer is spawned.
+- A pause line.
+- The closing report.
+
+Every question put to the user on one of these, the closing report
+aside, is given a category when it is put, the nearest of these, and
+never another:
+
+- `commit-land`: commit, land, merge or push
+- `scope`: what is in or out of the work
+- `freeze-text`: wording to be frozen
+- `technical`: how to build or fix it
+- `process`: how the work is run
+- `undefined-behaviour`: behaviour no text defines
+- `taste-wording`: taste, wording or naming
+- `cost`: a cost gate
+- `other`: anything else; intent, why, acceptance and readiness
+  questions fall here
+
+Every ruling the user gives on one of these goes to
+the chain ledger as one line: the story, the category, what was asked,
+the options put, what they ruled, and why if they said, the ruling and
+the why quoted verbatim. Close-out
+reads it from there.
+
+Calls without a dispatcher. A dispatch with no dispatcher writes
+every call it takes without the user, a rule-settled one included
+("Running as a dispatcher" defines both), into its ledger: the layout
+of `calls.md` and the same `call` line.
+
+A case the acceptance leaves open that the story's stated why settles
+is taken as a call and listed at landing, grant or not, unless it is
+a kind the grant keeps (below): written as a call no rule settled,
+its `Rests on:` quoting the story's why.
+
+The unattended grant. A dispatch is under it when the request states
+the line `Grant: unattended` (a dispatcher: "Running as a dispatcher"
+says where it arrives); the line only carries the grant the user gave,
+and majordomo's "Cost and confirmation" defines what it removes and
+keeps. Without the line nothing above changes. A call taken under it
+is recorded as above, and a dispatcher writes no `questions.md` entry
+for it. Under it, an escalation packet or a leftover finding is
+treated in these ways, and every other kind above is put to the user as
+without the grant:
+
+- An escalation packet that carries a recommendation, when no tenet,
+  decision, memory or ruling settles the question and the
+  recommended option is none of the kept kinds listed below: the
+  implementer resumes with that option under "Rulings" in its brief,
+  marked "taken under the grant on <who>'s recommendation, not the
+  user's". Such an entry settles no later question and is left out of
+  the Rulings a later brief copies.
+- A packet with no recommendation is asked. Nothing is taken on the
+  coordinator's own pick.
+- A leftover finding that is not a `must` takes land and file or
+  reject when the reviewer named it, else land and file. A named fix
+  now would run past the round-five stop, which waives a rule the
+  project holds, so it is asked.
+- Any of these whose option is of a kind the grant keeps is asked, as
+  without the grant: landing on main or pushing, the text of a
+  decision, changing a permission or a hook, anything that contradicts
+  what was agreed (a story's text or acceptance changed, a rule the
+  project holds waived), a story with no why, a finding the implementer
+  disputes whatever option its reviewer named (a dispatcher writes its
+  `questions.md` entry), or a leftover `must` finding whatever option
+  its reviewer named. Majordomo's "Cost and confirmation" defines the
+  list; it is stated here because a dispatcher does not load
+  majordomo.
+- A failing suite on main is asked, grant or not.
+
+Everything else is yours to decide and record in the ledger. A
+question to the user that you could have answered from the ledger, the
+brief, or the project's instructions is a defect in this skill; note it
+in the ledger so the closing report can suggest the fix.

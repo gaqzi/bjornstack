@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""Delete branches and their worktrees, but only once their work is on main.
+
+Usage: cleanup-landed [--into <branch>] <branch>...
+
+Acts on the repo it is run in, from any of its worktrees. Each branch is
+handled in the order given; one kept branch does not stop the rest. A
+branch is removed only when its work is provably landed, all read before
+any write. With --into <T>, the proof is against T and is only that the
+branch's head is an ancestor of T; otherwise it is against main and any
+one of these holds:
+  - the branch's head is an ancestor of main;
+  - `git cherry main <branch>` prints no "+" line (a rebased branch);
+  - `git merge-tree --write-tree main <branch>` exits 0 and prints main's
+    own tree (a squashed branch).
+
+It never passes --force to git. It removes the branch's worktree with
+`git worktree remove`, which refuses a worktree with uncommitted changes,
+then deletes the branch with `git update-ref -d` on the sha it proved, so
+a branch that moved after the proof is kept. A locked worktree is
+unlocked only when the lock reason names a pid and no process has that
+pid; any other lock reason, or one that cannot be read, counts as a live
+holder. Before the first write it probes each directory the cleanup
+writes (the worktree's admin directory, the worktree's parent, and the
+branch's ref directories) by creating and deleting one file in each.
+Ignored files in a worktree go with it: check them first.
+
+Stdout, one line per branch, "<status> <branch>":
+  removed   the worktree (if any) and the branch are gone
+  gone      the branch did not exist
+  unproven  the work is not provably landed; stderr names the commits
+  in-use    the worktree's lock holder may be alive, or git's own listing
+            does not vouch for the worktree (unreadable, or its path and
+            branch not listed exactly once); stderr says which
+  blocked   a directory the cleanup must write is not writable; nothing
+            was written, stderr names the directory
+  refused   git refused to remove the worktree; the branch is no longer at
+            the proven sha; or a probe file could not be deleted; stderr
+            says which
+
+Exit 0: every branch removed or gone.
+Exit 1: any branch kept.
+Exit 2: input refused before any write (stderr says why).
+"""
+
+import os
+import re
+import signal
+import subprocess
+import sys
+import uuid
+
+USAGE = "usage: cleanup-landed [--into <branch>] <branch>..."
+MAIN = "main"
+BRANCH_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+LOCK_PID = re.compile(r"\bpid (\d+)\b")
+
+
+class Refusal(Exception):
+    pass
+
+
+def parse_args(argv):
+    """Return (into or None, branches); raise Refusal on bad usage."""
+    into = None
+    branches = []
+    args = list(argv)
+    while args:
+        arg = args.pop(0)
+        if arg == "--into":
+            if into is not None or not args:
+                raise Refusal(USAGE)
+            into = args.pop(0)
+        else:
+            branches.append(arg)
+    if not branches:
+        raise Refusal(USAGE)
+    return into, branches
+
+
+def is_branch_name(name):
+    return (
+        bool(BRANCH_NAME.match(name))
+        and ".." not in name
+        and not name.endswith((".lock", "/", "."))
+    )
+
+
+def lock_pid(reason):
+    """The pid a lock reason names, or None."""
+    found = LOCK_PID.search(reason or "")
+    return int(found.group(1)) if found else None
+
+
+def holder_state(reason):
+    """'stopped' only for a reason naming a pid that is not running."""
+    pid = lock_pid(reason)
+    if pid is None:
+        return "alive"
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return "stopped"
+    except (OSError, ValueError, OverflowError):
+        return "alive"
+    return "alive"
+
+
+def read_text(path):
+    """A file's text, or None when it does not exist or cannot be read."""
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def checked_out_branch(head_text):
+    prefix = "ref: refs/heads/"
+    if head_text and head_text.startswith(prefix):
+        return head_text[len(prefix) :].strip()
+    return None
+
+
+def registered_worktrees(common_dir):
+    """Map branch name -> {'path', 'locked'} for every checkout of the repo.
+
+    Read from git's own files, not `git worktree list`, which fails
+    outright when one lock file cannot be read. 'locked' is None for an
+    unlocked worktree, else the lock reason ("" when it cannot be read).
+    'admin' is the admin directory of a linked worktree (absent for main).
+    """
+    found = {}
+    main_branch = checked_out_branch(read_text(os.path.join(common_dir, "HEAD")))
+    if main_branch:
+        found[main_branch] = {"path": os.path.dirname(common_dir), "locked": None}
+    admin_root = os.path.join(common_dir, "worktrees")
+    for name in sorted(os.listdir(admin_root)) if os.path.isdir(admin_root) else []:
+        admin = os.path.join(admin_root, name)
+        gitdir = read_text(os.path.join(admin, "gitdir"))
+        branch = checked_out_branch(read_text(os.path.join(admin, "HEAD")))
+        if not gitdir or not branch:
+            continue
+        lock_file = os.path.join(admin, "locked")
+        locked = (read_text(lock_file) or "").strip() if os.path.exists(lock_file) else None
+        found[branch] = {
+            "path": os.path.dirname(gitdir.strip()),
+            "locked": locked,
+            "admin": admin,
+        }
+    return found
+
+
+def inside(path, folder):
+    path, folder = os.path.realpath(path), os.path.realpath(folder)
+    return path.startswith(folder + os.sep)
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=False)
+
+
+def branch_heads():
+    """Map exact branch name -> sha, from git's own listing of refs/heads."""
+    done = git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads")
+    if done.returncode != 0:
+        raise Refusal("cannot list branches: " + done.stderr.strip())
+    prefix = "refs/heads/"
+    heads = {}
+    for line in done.stdout.splitlines():
+        ref, sha = line.rsplit(" ", 1)
+        heads[ref[len(prefix) :]] = sha
+    return heads
+
+
+def worktree_listing():
+    """Return (stanzas, None), each stanza {'path', 'branch', 'locked'} as git lists it,
+    or (None, git's complaint) when the listing cannot be read."""
+    done = git("worktree", "list", "--porcelain")
+    if done.returncode != 0:
+        return None, done.stderr.strip()
+    stanzas = []
+    for block in done.stdout.split("\n\n"):
+        fields = {}
+        for line in block.splitlines():
+            key, _, value = line.partition(" ")
+            fields[key] = value
+        if "worktree" in fields:
+            stanzas.append(
+                {
+                    "path": fields["worktree"],
+                    "branch": fields.get("branch"),
+                    "locked": fields["locked"] if "locked" in fields else None,
+                }
+            )
+    return stanzas, None
+
+
+def untrusted_worktree(branch, entry, listing):
+    """Why git's listing does not vouch for this worktree, or None when it does."""
+    stanzas, complaint = listing
+    if stanzas is None:
+        return "git's worktree listing could not be read: %s" % complaint
+    real = os.path.realpath(entry["path"])
+    listed = [s for s in stanzas if os.path.realpath(s["path"]) == real]
+    on_branch = [s for s in stanzas if s["branch"] == "refs/heads/" + branch]
+    if len(listed) != 1 or len(on_branch) != 1 or listed[0]["branch"] != "refs/heads/" + branch:
+        return "git's worktree listing does not show %s exactly once on this branch" % real
+    return None
+
+
+def is_ancestor(sha, target_sha):
+    return git("merge-base", "--is-ancestor", sha, target_sha).returncode == 0
+
+
+def proven_on_main(sha, main_sha):
+    if is_ancestor(sha, main_sha):
+        return True
+    cherry = git("cherry", main_sha, sha).stdout.splitlines()
+    if not any(line.startswith("+") for line in cherry):
+        return True
+    merged = git("merge-tree", "--write-tree", main_sha, sha)
+    main_tree = git("rev-parse", main_sha + "^{tree}").stdout.strip()
+    return merged.returncode == 0 and merged.stdout.strip() == main_tree
+
+
+def unlanded_subjects(sha, into, target_sha):
+    if into is None:
+        lines = git("cherry", "-v", target_sha, sha).stdout.splitlines()
+        return [line[2:].split(" ", 1)[-1] for line in lines if line.startswith("+")]
+    return git("log", "--format=%s", "%s..%s" % (target_sha, sha)).stdout.splitlines()
+
+
+def validate(into, branches):
+    """Raise Refusal for anything it cannot act on; return the worktree map,
+    the git common dir and the map of branch name -> sha."""
+    for name in branches + ([into] if into else []):
+        if not is_branch_name(name):
+            raise Refusal("%s: not a branch name" % name)
+    heads = branch_heads()
+    for name in branches + ([into] if into else []):
+        for listed in heads:
+            if listed != name and listed.lower() == name.lower():
+                raise Refusal(
+                    "%s: differs only in case from branch %s" % (name, listed)
+                )
+    if MAIN in branches:
+        raise Refusal("refuses to delete main")
+    if into is not None:
+        if into in branches:
+            raise Refusal("target is the branch itself: " + into)
+        if into not in heads:
+            raise Refusal("target %s not found" % into)
+    elif MAIN not in heads:
+        raise Refusal("branch main not found")
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common.returncode != 0:
+        raise Refusal("not a git repo: " + common.stderr.strip())
+    common_dir = common.stdout.strip()
+    root = os.path.dirname(common_dir)
+    worktrees = registered_worktrees(common_dir)
+    here = git("rev-parse", "--show-toplevel").stdout.strip()
+    for name in branches:
+        entry = worktrees.get(name)
+        if entry is None or name not in heads:
+            continue
+        if not inside(entry["path"], os.path.join(root, ".claude", "worktrees")):
+            raise Refusal(
+                "%s: worktree is outside .claude/worktrees: %s"
+                % (name, entry["path"])
+            )
+        if here and os.path.realpath(here) == os.path.realpath(entry["path"]):
+            raise Refusal(
+                "%s: refuses to remove its own worktree: %s" % (name, entry["path"])
+            )
+    return worktrees, common_dir, heads
+
+
+def remove_worktree(entry):
+    """Remove the worktree; return git's complaint, or None on success."""
+    path = entry["path"]
+    unlocked = False
+    if entry["locked"] is not None:
+        done = git("worktree", "unlock", path)
+        if done.returncode != 0:
+            return done.stderr.strip()
+        unlocked = True
+    done = git("worktree", "remove", path)
+    if done.returncode == 0:
+        return None
+    if unlocked:
+        relock = ["--reason", entry["locked"]] if entry["locked"] else []
+        git("worktree", "lock", *relock, path)
+    return done.stderr.strip()
+
+
+def directories_written(branch, entry, common_dir):
+    """Existing directories whose entries the cleanup of this branch changes."""
+    dirs = []
+    if entry is not None:
+        if "admin" in entry:
+            dirs.append(entry["admin"])
+        dirs.append(os.path.dirname(entry["path"]))
+    heads = os.path.join(common_dir, "refs", "heads")
+    dirs.append(heads)
+    parts = branch.split("/")[:-1]
+    for i in range(1, len(parts) + 1):
+        dirs.append(os.path.join(heads, *parts[:i]))
+    return [d for d in dirs if os.path.isdir(d)]
+
+
+def probe_write(directory):
+    """Create and delete one file in directory.
+
+    Return (None, None) when both work, ("blocked", None) when the file
+    cannot be created, ("refused", error) when it cannot be deleted.
+    """
+    probe = os.path.join(directory, ".cleanup-probe-" + uuid.uuid4().hex)
+    try:
+        with open(probe, "x"):
+            pass
+    except PermissionError:
+        return "blocked", None
+    try:
+        os.remove(probe)
+    except OSError as error:
+        return "refused", error
+    return None, None
+
+
+def clean(branch, into, target_sha, worktrees, common_dir, heads, listing):
+    """Handle one branch; return its status word."""
+    sha = heads.get(branch)
+    if sha is None:
+        return "gone"
+    landed = is_ancestor(sha, target_sha) if into else proven_on_main(sha, target_sha)
+    if not landed:
+        subjects = unlanded_subjects(sha, into, target_sha)
+        print(
+            "%s is not on %s: %s" % (branch, into or MAIN, "; ".join(subjects)),
+            file=sys.stderr,
+        )
+        return "unproven"
+    entry = worktrees.get(branch)
+    if entry is None and listing[0] is None:
+        print(
+            "%s: git's worktree listing could not be read: %s" % (branch, listing[1]),
+            file=sys.stderr,
+        )
+        return "in-use"
+    stanzas = listing[0] or []
+    if entry is None and any(s["branch"] == "refs/heads/" + branch for s in stanzas):
+        print(
+            "%s: git's worktree listing shows it checked out but no registered worktree matches"
+            % branch,
+            file=sys.stderr,
+        )
+        return "in-use"
+    if entry is not None:
+        distrust = untrusted_worktree(branch, entry, listing)
+        if distrust is not None:
+            print("%s: %s" % (branch, distrust), file=sys.stderr)
+            return "in-use"
+        real = os.path.realpath(entry["path"])
+        vouching = [s for s in listing[0] if os.path.realpath(s["path"]) == real][0]
+        entry = dict(entry, locked=vouching["locked"], path=vouching["path"])
+    if entry is not None and entry["locked"] is not None:
+        if holder_state(entry["locked"]) == "alive":
+            print(
+                "%s: worktree is locked (%s)" % (branch, entry["locked"] or "no reason"),
+                file=sys.stderr,
+            )
+            return "in-use"
+    for directory in directories_written(branch, entry, common_dir):
+        problem, error = probe_write(directory)
+        if problem == "blocked":
+            print("%s: cannot write to %s" % (branch, directory), file=sys.stderr)
+            return "blocked"
+        if problem == "refused":
+            print(
+                "%s: cannot delete probe in %s: %s" % (branch, directory, error),
+                file=sys.stderr,
+            )
+            return "refused"
+    if entry is not None:
+        complaint = remove_worktree(entry)
+        if complaint is not None:
+            print("%s: %s" % (branch, complaint), file=sys.stderr)
+            return "refused"
+    done = git("update-ref", "-d", "refs/heads/" + branch, sha)
+    if done.returncode != 0:
+        print("%s: %s" % (branch, done.stderr.strip()), file=sys.stderr)
+        return "refused"
+    return "removed"
+
+
+def main(argv):
+    try:
+        into, branches = parse_args(argv)
+        worktrees, common_dir, heads = validate(into, branches)
+    except Refusal as refusal:
+        print(str(refusal), file=sys.stderr)
+        return 2
+    target_sha = heads[into or MAIN]
+    listing = worktree_listing()
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    code = 0
+    for branch in branches:
+        try:
+            status = clean(
+                branch, into, target_sha, worktrees, common_dir, heads, listing
+            )
+        except Exception as error:
+            print("%s: unexpected %r" % (branch, error), file=sys.stderr)
+            status = "refused"
+        print("%s %s" % (status, branch), flush=True)
+        if status not in ("removed", "gone"):
+            code = 1
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

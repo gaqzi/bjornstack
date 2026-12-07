@@ -1,0 +1,16 @@
+#!/bin/sh
+# Run the pytest suite from the repo root: the fast tests, then the slow
+# ones (the dispatch scripts' contract cases against real git), two workers.
+# Fails if either run fails. Takes no arguments: any argument prints a
+# usage line on stderr and exits 2, so a stale flag fails loudly.
+cd "$(dirname "$0")/.." || exit 2
+
+if [ "$#" -gt 0 ]; then
+	echo "usage: script/test" >&2
+	exit 2
+fi
+
+failed=0
+uv run --frozen pytest -m "not slow" || failed=1
+uv run --frozen pytest -m slow -n 2 || failed=1
+exit "$failed"
