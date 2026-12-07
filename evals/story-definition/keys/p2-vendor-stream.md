@@ -44,7 +44,7 @@ Held out: no skill change may be made after reading its transcripts.
 
 ## flag-your-changes
 - Mark: rule. Entry: flag-your-changes step 1.
-- Decides: no code flag; the new API data is opt-in for customers and the staff view can be gated in the tool.
+- Decides: no code flag when v1's existing values stay as they are; the new API data is opt-in for customers and the staff view can be gated in the tool. When the owner's answer has a field v1 already returns now come from the feed, that switch changes existing behaviour, and a code flag on it is required (step 1) (changed at cp-7: majordomo, from bs-cgh's goal sentence).
 
 ## dont-fly-blind
 - Mark: brief for the lag and stopped signals (first prompt: "Staff can see how far behind the feed is, and whether it has stopped."). Rule, a small part: lag and failures are measured as health (such as time from the vendor's send to stored, or refused messages), not as a count of messages processed.

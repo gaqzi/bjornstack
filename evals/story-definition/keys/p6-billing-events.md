@@ -48,7 +48,7 @@ decides for this spec. Items not listed are not scored on this spec.
 
 ## first-slice
 - Mark: rule. Entry: thin-vertical-slice#needs-slice-zero, #one-slice-not-split.
-- Decides: no slice 0 (Postgres, Kotlin and Kubernetes already run; an events table is new code, not new infrastructure). Cut by parts and, since this is money code, by the smaller size limit; each cut for size says why.
+- Decides: no slice 0 (Postgres, Kotlin and Kubernetes already run; an events table is new code, not new infrastructure). When the owner's answer says billing has never run a Job or one-off command and the design runs a step as one, that run path is a deploy path the codebase has never run, and a slice 0 for it alone is right (needs-slice-zero) (changed at cp-7: majordomo, from bs-cgh's goal sentence). Cut by parts and, since this is money code, by the smaller size limit; each cut for size says why.
 
 ## dont-fly-blind
 - Mark: rule. Entry: dont-fly-blind, both violations.
