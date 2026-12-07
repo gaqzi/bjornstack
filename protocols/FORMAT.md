@@ -1,0 +1,103 @@
+# How to Write Protocols
+
+Protocols are the WHAT layer: the short list of steps one agent role
+follows in one language. A protocol is compiled, for now by hand,
+from the tenets, the strategies and the language file, such as
+`languages/go.md`. It states no rule of its own: each step applies one
+rule and cites it, so an agent opens the rule only when a step is
+unclear.
+
+## Format
+
+A protocol is a plugin skill at `plugin/skills/go-<role>/SKILL.md`.
+The agent of that role loads it through its `skills:` frontmatter.
+
+```
+---
+name: go-<role>
+description: [What the role does with it.] Loaded only by the [role] agent.
+disable-model-invocation: true
+---
+
+## When [the situation the steps below apply to]
+
+1. [One action.] (go.md <id>)
+2. [One action.] (<strategy-stem>#<id>)
+
+## When [another situation]
+
+1. [One action.] (<strategy-stem> step N)
+
+## Guard list
+
+- go.md <id>
+
+## Not a step
+
+- go.md <id>: [why the role takes no step for it]
+```
+
+### Limits
+
+- The file is at most 80 lines, frontmatter included.
+- A step is at most 3 lines of at most 80 characters.
+- Both limits of 80 (lines per file, characters per line) are starting
+  guesses to keep protocols focused, to be reviewed after the first
+  real project (bs-rfcd).
+- The description names the one role that loads the protocol.
+  `disable-model-invocation: true` is meant to keep other sessions
+  from loading it.
+
+### Task sections
+
+Each section covers one task of the role. Its heading is the trigger
+that says when the section applies: `## When <the situation>`. An
+agent reads the headings to find the steps for the change in front of
+it. Steps are numbered from 1 in each section. The two closing lists
+keep their own headings.
+
+### Citations
+
+Each step ends with exactly one rule citation, in one of these forms:
+
+- `(go.md <id>)`: a rule in `languages/go.md`, such as
+  `(go.md test-pkg)`.
+- `(<strategy-stem>#<id>)`: a strategy step by its id, such as
+  `(testing#push-tests-down)`.
+- `(<strategy-stem> step N)`: a strategy step by its number. Use it
+  only for a step with no id yet: numbers move when steps are added.
+
+When one action falls under two rules, cite the rule that decides
+it; a rule that asks for a separate action gets its own step.
+
+### Closing lists
+
+- **Guard list**: the rule ids checked by a guard that already runs.
+  No step repeats them, since the guard already rejects the violation.
+  A rule whose guard does not run yet is not on this list: it is a
+  step, or it goes under Not a step.
+- **Not a step**: the rule ids the role takes no step for, one per
+  line, each with its reason.
+
+Both lists are required; an empty one holds the line `- none`. Both
+use the citation forms without the parentheses.
+
+## Example
+
+```
+---
+name: go-red
+description: Writes failing Go tests. Loaded only by the test-writer agent.
+disable-model-invocation: true
+---
+## When the story has no test yet
+1. Write one black-box test that enters through the public interface
+   and fails (testing#start-from-walking-skeleton).
+2. Put it in its own package, one file per feature (go.md bb-package).
+## When the story's logic is a calculation
+1. Test it with a unit test (testing#layer-by-what-you-verify).
+## Guard list
+- none
+## Not a step
+- go.md go-conventions: standard Go, which every role already follows
+```

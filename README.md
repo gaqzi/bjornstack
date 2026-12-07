@@ -33,7 +33,8 @@ bjornstack makes my standards explicit, layered, and enforceable:
 
 - **Tenets** — WHY: what matters and why
 - **Strategies** — HOW: abstract, language-agnostic techniques
-- **Protocols** — WHAT: stage-based workflows, generated and language-specific
+- **Protocols** — WHAT: short, language-specific steps, one protocol per
+  agent role ([protocols/FORMAT.md](protocols/FORMAT.md))
 - **Guards** — CHECK: mechanical enforcement, no judgment required
 
 The difference from a typical engineering standards doc is the focus on
@@ -97,18 +98,18 @@ See [strategies/FORMAT.md](strategies/FORMAT.md) for the full format spec.
 
 ### Protocols — WHAT
 
-Generated, stage-based workflows that compose tenets and strategies into
-concrete steps for a specific language. Instead of one document per strategy
-per language, protocols are organized by workflow stage — design,
-implementation, and review — each pulling in the relevant strategies as a
-coherent decision tree.
+Short lists of concrete steps for one agent role in one language, such as
+the Go test-writer. Instead of one document per strategy per language, each
+protocol holds only the steps its role takes, grouped by the situation they
+apply to, and each step cites the one rule it applies.
 
 Protocols are compiled from the layers above plus language configuration.
 When inputs change (a strategy is refined, a tenet is added), protocols
-are regenerated. This keeps the intellectual work in the input layers where
+are recompiled. This keeps the intellectual work in the input layers where
 it belongs and avoids a combinatorial maintenance burden across languages.
 
-See [docs/WORKFLOW.md](docs/WORKFLOW.md) for the full protocol architecture.
+See [protocols/FORMAT.md](protocols/FORMAT.md) for the format and
+[docs/WORKFLOW.md](docs/WORKFLOW.md) for the full protocol architecture.
 
 ### Guards — CHECK
 
