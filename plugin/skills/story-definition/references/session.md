@@ -700,7 +700,13 @@ strategies/thin-vertical-slice.md, in the order of the questions above (the firs
      parcel is delayed or lost" is two triggers, each handled its own
      way, so two slices; "a form saved twice or from two tabs keeps
      the last edit" is one rule for both, so one slice. A part is
-     never dropped, and a cut by rule is not a cut by part.
+     never dropped, and a cut by rule is not a cut by part. Whether
+     cases are one part is read from the want's words, never from the
+     design: cases the prompt names that someone sees handled each its
+     own way stay apart, even when one piece of the design covers them
+     all. A part the design already covers is still its own slice;
+     that slice may hold only the part's scenarios, and however
+     wanted, it is never the first slice.
   2. It is too large to review, and the user does it in several
      actions or it covers many of something: cut it by what the user
      does (ask, wait, receive) first, or by how much it covers. When
