@@ -1464,3 +1464,21 @@ P2 is not held out (bs-f3o.7.7).
 - P2 testing__contract fails in all three runs under both scorers.
 - P6 asks how finance gets a month's revenue in all three runs: the
   undo test's "nothing outside the code will rely on it" catches it.
+
+## cp9, 2026-12-07
+
+12 runs on ab05c65: staff-only interfaces as calls, provider pins
+with no consumer contract, split named and unnamed cases; every
+plugin-commit.txt matches. Report: docs/checkpoints/cp-9.md.
+Scores: `tmp/int/scoreP/<project>-cp9/`.
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 2/3, 2/3 | 51, 73, 44 |
+| P4 | 1/3, 1/3 | 32, 27, 33 |
+| P6 | 2/3, 2/3 | 33, 35, 34 |
+| P7 | 2/3, 2/3 | 25, 31, 29 |
+
+- P2 pins v1 in all three runs; P6 calls the finance month in all
+  three; P4 calls the short-notice booking in runs 1 and 3.
+- P4 first-slice fails in runs 2 and 3: slice 1 also covers moves.
