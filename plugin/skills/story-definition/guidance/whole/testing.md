@@ -14,9 +14,10 @@ TENET: Don't Fly Blind
    Integration tests are slow and broad — reserve them for behavior that
    unit tests can't see. Keep one higher-layer test, such as a wiring
    or black-box test, for each path no other layer can reach, even
-   when it looks like it duplicates a unit test. Otherwise, a
-   higher-layer test that only re-proves a rule a lower-layer test
-   already covers is removed.
+   when it looks like it duplicates a unit test, such as step 4's
+   happy and unhappy paths. Step 5's test for an escaped bug is kept
+   too. Otherwise, a higher-layer test that only re-proves a rule a
+   lower-layer test already covers is removed.
    - Good: the test sits at the cheapest layer that sees the failure;
      such as a unit test for a rounding error in a price calculation,
      or an integration test for a handler that is wired to the wrong
@@ -41,18 +42,27 @@ TENET: Don't Fly Blind
      stubbed — the system talks to real services, real databases, real
      third-party APIs. Runs against production or a non-prod environment
      that mirrors production's dependency graph.
-4. **budget-each-layer.** Budget each layer differently. Black box integration tests: one happy
-   path and one unhappy path per boundary — they're slow, so each must
-   earn its place. Contract tests: cover what we actually use and depend
-   on. End-to-end tests: major flows and areas with the most risk. The
-   balance requires judgment — when unclear, ask what failure would be
-   most expensive to miss, and test that path.
-5. **escaped-bug-lowest-layer.** When a bug escapes to a higher layer, add a test at the lowest layer
-   that would have caught it. A production bug that a unit test could
-   catch becomes a unit test, not another integration test. If no lower
-   layer could catch it, the bug is genuinely about integration — add
-   the test where it's visible.
-   - Bad: a production bug in a pure function fixed with another
+4. **budget-each-layer.** Budget each layer differently. Black box integration tests: one
+   happy path and one unhappy path per boundary — they're slow, so
+   each must earn its place. The unhappy path checks one error case,
+   which proves errors are rendered and passed on; the other error
+   cases are not repeated there, but left to the lower layer that
+   covers them, except a test step 5 keeps. Contract tests: cover what
+   we actually use and depend on. End-to-end tests: major flows and
+   areas with the most risk. The balance requires judgment — when
+   unclear, ask what failure would be most expensive to miss, and test
+   that path.
+5. **escaped-bug-lowest-layer.** When a bug escapes the tests, first prove it, as a rule, with a
+   black box integration test of what the user did. It shows the bug
+   as the user met it, and it finds where in the stack the failure is,
+   which is often not where you expected. That test covers its own
+   case, what the user did, and stays, even beside step 4's one error
+   case. Then dig down and add a test at the lowest layer that would
+   have caught it: a bug a unit test could catch gets a unit test, not
+   only another integration test. If no lower layer could catch it,
+   the bug is genuinely about integration, and the black box test is
+   its test.
+   - Bad: a production bug in a pure function fixed with only another
      integration test.
 6. **adds-something-new.** Each test adds something new and says it as
    narrowly as it can. Check two things of every test: it covers a case
@@ -84,7 +94,7 @@ OUTCOMES:
 - Each test exists at the cheapest layer that can catch its failure class.
 - Black box integration tests stub everything outside the service boundary.
 - Bug fixes include a test at the lowest layer that would have caught
-  the bug.
+  the bug, beside the black box test that proved it.
 - Each test covers a case or piece of logic no other test covers, and
   writes out only what that case needs.
 

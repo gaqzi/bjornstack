@@ -41,7 +41,8 @@ TENET: Don't Fly Blind
 5. **one-happy-one-unhappy.** Budget one happy path and one unhappy path per feature boundary. The
    happy path proves the full stack works for the core scenario. The
    unhappy path proves the system handles the most important failure mode
-   a consumer would hit.
+   a consumer would hit. Add to these any test Test Layer Selection
+   step 5 keeps for an escaped bug.
    - When unclear which failure to test: list the failure modes a consumer
      could hit at this boundary, rank by blast radius (data loss > wrong
      result > degraded experience > cosmetic), and test the top one.
@@ -59,7 +60,8 @@ OUTCOMES:
   internal functions doesn't break tests that only touch the public
   interface.
 - New integration tests are justified by a new feature boundary or a bug
-  that no lower layer could catch — not by new internal complexity.
+  that escaped the tests (Test Layer Selection step 5) — not by new
+  internal complexity.
 
 MISAPPLICATIONS:
 - Testing every code path through BB integration tests because "it's

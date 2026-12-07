@@ -41,7 +41,8 @@ TENET: Don't Fly Blind
 5. **one-happy-one-unhappy.** Budget one happy path and one unhappy path per feature boundary. The
    happy path proves the full stack works for the core scenario. The
    unhappy path proves the system handles the most important failure mode
-   a consumer would hit.
+   a consumer would hit. Add to these any test Test Layer Selection
+   step 5 keeps for an escaped bug.
    - When unclear which failure to test: list the failure modes a consumer
      could hit at this boundary, rank by blast radius (data loss > wrong
      result > degraded experience > cosmetic), and test the top one.
@@ -59,7 +60,8 @@ OUTCOMES:
   internal functions doesn't break tests that only touch the public
   interface.
 - New integration tests are justified by a new feature boundary or a bug
-  that no lower layer could catch — not by new internal complexity.
+  that escaped the tests (Test Layer Selection step 5) — not by new
+  internal complexity.
 
 MISAPPLICATIONS:
 - Testing every code path through BB integration tests because "it's
@@ -161,7 +163,7 @@ When a black box integration test fails, the diagnostic sequence is:
 reproduce the failure, identify the layer where the actual behavior diverges
 from expected, then add a unit test at that layer before fixing. This is the
 meta-strategy's step 5 in practice — the integration test caught it, now
-push the test down so a cheaper test catches it next time.
+add a cheaper test beneath it so that test catches it next time.
 
 ### Cross-cutting tenets
 
@@ -178,8 +180,9 @@ NSF and SII to make the signal reliable and interpretable.
 This sub-strategy provides the technique for the meta-strategy's step 3
 bullet: "Behavior as consumers see it → black box integration test." The
 meta-strategy selects when to use black box integration tests; this strategy
-explains how to write them. The meta-strategy's step 5 (push bugs to the
-cheapest layer) applies to all test layers and isn't repeated here.
+explains how to write them. The meta-strategy's step 5 (prove an
+escaped bug with a black box test, then add the cheapest-layer test)
+applies to all test layers and isn't repeated here.
 
 ### Cross-references
 

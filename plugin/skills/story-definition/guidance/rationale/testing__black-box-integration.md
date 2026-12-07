@@ -88,7 +88,7 @@ When a black box integration test fails, the diagnostic sequence is:
 reproduce the failure, identify the layer where the actual behavior diverges
 from expected, then add a unit test at that layer before fixing. This is the
 meta-strategy's step 5 in practice — the integration test caught it, now
-push the test down so a cheaper test catches it next time.
+add a cheaper test beneath it so that test catches it next time.
 
 ### Cross-cutting tenets
 
@@ -105,8 +105,9 @@ NSF and SII to make the signal reliable and interpretable.
 This sub-strategy provides the technique for the meta-strategy's step 3
 bullet: "Behavior as consumers see it → black box integration test." The
 meta-strategy selects when to use black box integration tests; this strategy
-explains how to write them. The meta-strategy's step 5 (push bugs to the
-cheapest layer) applies to all test layers and isn't repeated here.
+explains how to write them. The meta-strategy's step 5 (prove an
+escaped bug with a black box test, then add the cheapest-layer test)
+applies to all test layers and isn't repeated here.
 
 ### Cross-references
 
