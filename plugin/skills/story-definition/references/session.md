@@ -286,10 +286,11 @@ answer with no source is a guess and is not recorded. Take these:
 - domain-first-packaging#name-for-domain names each capability for the
   domain it owns: a business noun for what it is responsible for.
   Choosing that noun is this skill's step, below, and the entry is what
-  the recommendation is argued from. Every capability's name gets 3 to
+  the pick is argued from. Every capability's name is a numbered call,
+  never a question. It gets 3 to
   5 candidates, unless the prompt itself uses one noun for
   the capability and every use of it points at the same thing: then
-  state it as a numbered call. If the uses point at different things
+  it has no candidates. If the uses point at different things
   (a thing and its measurement, a recipe and a dish, a track and a
   recording, a team and its member), the exception does not apply. The
   prompt's words decide, not your reading of them. Do not argue the
@@ -297,25 +298,30 @@ answer with no source is a guess and is not recorded. Take these:
   system, product or vendor the capability talks to: that names who
   supplies the thing, not what the capability is responsible for, so
   list candidates.
-  - A numbered call has its number and source and no candidates. The
+  - A call with no candidates has its number and source. The
     capability keeps the prompt's noun. A repeated word under step 4 is
     never a reason to list candidates for the capability; any change
     goes to the export name, per the step 4 paragraph, without asking
     the owner for the package name.
-  - Candidates: for each, say what the name stresses and where it
-    misleads. Then recommend one, citing
-    domain-first-packaging#name-for-domain, and ask the owner to pick.
-    Err on giving options and why. Dig for names beyond the first one
-    that comes to mind.
+  - A call with candidates: dig for names beyond the first one that
+    comes to mind. Pick the one that best says what the capability is
+    responsible for, and state it as a call whose source is "the
+    session's pick" and that reason. Under the call line, list every
+    candidate, the pick included, each on its own line as
+    `<letter>. <name>: stresses <what>; misleads <where>.` These lines
+    are not part of the call, and the call names no runner-up. The
+    word picked is a detail left to the session, as case 2 under
+    "Technical choices the design points to" says. The pick chooses
+    the word only. Which thing the capability owns is settled before
+    it, as the identify-domains bullet says, and so is any zone,
+    country or market, when a candidate would name or imply one, as
+    case 2's exclusion for zones says. Do not ask the owner to
+    pick or confirm the word; they override it by its number and a
+    letter, such as "t5: b".
 
-  With the owner present, the candidates and the recommendation are
-  the one numbered question for that noun. While the owner is away,
-  each such noun is its own entry under "Open decisions for the user"
-  holding the candidates, what each stresses and where it misleads,
-  and the recommendation; the design reads "open, see Open decisions
-  for the user" and holds no pick. Until a capability's name is
-  answered, never write a candidate as its name. In a later call,
-  refer to it by the thread number that introduced it.
+  While the owner is away, the call goes in the design with its
+  source and its candidates under it, not under "Open decisions for
+  the user".
 - boundary-communication#single-owner settles who owns a piece of
   shared data: one owner, chosen among the parts the design names. When
   one part decides what values are valid and accepts the changes and
@@ -586,11 +592,18 @@ alternative. For any other choice, take the first that fits:
    unless its words state the choice, ask it as case 3 says. The
    runner-up is named only when nearly as good. A second choice is
    its own call when it has its own source.
-2. A detail left to the session. This case never applies
-   when any of these holds; go on to case 3:
+2. A detail left to the session. The word picked from candidates
+   for a capability's name is always one, as the name-for-domain
+   bullet under the answer sources says. What the capability owns is
+   settled as the identify-domains bullet says; when the jobs leave it
+   open, the exclusions below apply to it. The one for zones applies
+   to any zone, country or market a candidate names or implies, and
+   to that alone: it is settled first, and the word is still picked
+   after. Otherwise this case never
+   applies when any of these holds; go on to case 3:
    - this skill or a rule entry says to ask it, in any phase, such as
-     the asks above, what the actor does next with an output, a name
-     chosen from candidates, what a quick part may skip, how the
+     the asks above, what the actor does next with an output, what a
+     quick part may skip, how the
      feature is cut and which slice comes first, or an approval;
    - it is a fact about the code or an outside system;
    - it is a fact about the business that the pick depends on and

@@ -103,6 +103,9 @@ included, not only answer a question. There are two kinds of thread:
   `t<n> (call): <choice>, because <source>.`
   With a close runner-up:
   `t<n> (call): <choice>, because <source>; not <runner-up>: <at most six words>.`
+  A capability's name picked from candidates is followed by its
+  lettered candidates, each on its own line (references/session.md,
+  the name-for-domain bullet); they are not part of the call.
   The source is one of: the prompt's words in quotes, `<file>:<line>`
   of the code, `<file>#<id>`, `<file>, <section>` for a rule entry
   with no id, a thread number, or, only for a builder's choice or a
