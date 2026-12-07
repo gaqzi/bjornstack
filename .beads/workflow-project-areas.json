@@ -50,6 +50,40 @@
         "docs/",
         "scripts/"
       ]
+    },
+    "dispatch": {
+      "loads": [
+        "tenets",
+        "strategies"
+      ],
+      "rules": [],
+      "dirs": [
+        "plugin/skills/dispatch/",
+        "plugin/agents/",
+        "plugin/hooks/"
+      ]
+    },
+    "story-definition": {
+      "loads": [
+        "tenets",
+        "strategies"
+      ],
+      "rules": [],
+      "dirs": [
+        "plugin/skills/story-definition/",
+        "evals/story-definition/"
+      ]
+    },
+    "test-design": {
+      "loads": [
+        "tenets",
+        "strategies"
+      ],
+      "rules": [],
+      "dirs": [
+        "languages/node/",
+        "languages/python/"
+      ]
     }
   }
 }
