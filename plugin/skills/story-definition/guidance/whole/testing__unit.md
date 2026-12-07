@@ -87,13 +87,19 @@ TENET: Compute or Coordinate
       effect still takes the first of these that fits:
       1. The effect shows in what the coordinator returns: compare
          that.
-      2. The effect does not show there: change the design so it
-         does, such as returning the events the work produced for
-         something else to apply.
-      3. That change is not reasonable here: make what a double
-         recorded about its calls, or the state a stateful double
-         ends with, part of the compared value, and write beside it in
-         the test why the design change was not reasonable.
+      2. The effect is state a collaborator keeps, such as a
+         repository's records: its double is a stateful in-memory
+         implementation that passes the same compliance suite as the
+         real one (Compliance Test Suites), and the state it ends
+         with is part of the compared value. A write that tempts a
+         test to check calls means that double is missing.
+      3. Otherwise: change the design so the effect shows in what
+         the coordinator returns, such as returning the events the
+         work produced for something else to apply.
+      4. That change is not reasonable here: make what a double
+         recorded about its calls part of the compared value, and
+         write beside it in the test why the design change was not
+         reasonable.
 
 OUTCOMES:
 - Computation tests use real values only — no test doubles.
@@ -106,8 +112,9 @@ OUTCOMES:
 - A coordinator's tests alone show its collaborators, the order data
   flows through them and the errors it handles.
 - Coordinator tests compare output with values built from the
-  responses they set up; a test that compares a double's recorded
-  calls or a stateful double's end state says beside them why.
+  responses they set up, and with the state their stateful doubles
+  end with; a test that compares a double's recorded calls says
+  beside them why.
 - Coordinators with more than four direct collaborators are rare, and
   each has been checked for a domain concept that would combine some
   of them.

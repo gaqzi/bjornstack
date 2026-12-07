@@ -74,7 +74,10 @@ TENET: Fail Early and Loud
       except as the bullet below changes them. An argument with no
       builder takes a realistic value the test names once. For a
       coordinator the default holds the responses; each test sets up
-      from them only the calls it expects (Unit Testing step 3.3).
+      from them only the calls it expects (Unit Testing step 3.3). A
+      stateful double's default is the state it starts with, from its
+      builders, and the default expected value holds the state it ends
+      with.
    2. The default expected value is the compared value's builders
       with only the overrides that default input calls for.
    3. Both are functions in the file (Test Data Builders steps 2

@@ -34,11 +34,14 @@ TENET: Highlight the Difference
      Each consumer depends only on the operations it calls, so its
      double is a few lines, often a single function. Copying one is
      fine.
-   - The exception is a stateful double: one for a collaborator the
-     code under test calls more than once, where a later call's
-     result depends on an earlier one (marks a message read, then
-     fetches unread). Fetching, then marking what was fetched, is not
-     stateful: no call's result depends on another.
+   - The exception is a stateful double: one that keeps state, where
+     a later call's result depends on an earlier one (marks a message
+     read, then fetches unread), or where a test compares the state it
+     ends with (Unit Testing step 3.6 case 2), such as an in-memory
+     repository. Fetching, then marking what was fetched, is not
+     stateful by the first test, since no call's result depends on
+     another; it is by the second once a test compares the marks it
+     keeps.
    - A stateful double implements the interface the real
      implementation provides, and lives under the same entry point
      once a second test file in that interface's domain needs it, or

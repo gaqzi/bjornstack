@@ -629,7 +629,7 @@ the calls it expects; an error-path test's setup usually ends at the
 call that fails. It may also call `m.AssertExpectations(t)` to check
 that every call it set up was made. That check runs beside Unit
 Testing step 3.6's output comparison and never stands for an effect:
-an effect that shows only as a call still takes 3.6 case 2 or 3. An
+an effect that shows only as a call still takes 3.6 case 2, 3 or 4. An
 argument is matched against a whole expected value; `mock.MatchedBy`
 only for Whole-Object Assertion step 2's fallbacks, never to check a
 few chosen fields. A ctx argument may be matched with `mock.Anything`.
@@ -654,7 +654,8 @@ setups".
 Rows: none of its own.
 
 **doubles-home.** A test double stays in the test file that uses it. A
-stateful double, one whose later results depend on earlier calls, moves
+stateful double, one whose later results depend on earlier calls or
+whose state a test compares (Unit Testing step 3.6 case 2), moves
 under `test/a` once a second test file in its interface's domain, or a
 test outside that domain, needs it, and only after it passes that
 interface's compliance suite; before writing one, look there and in
