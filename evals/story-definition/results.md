@@ -1443,3 +1443,24 @@ P2 is not held out (bs-f3o.7.7).
 - P2 flag-your-changes fails in all three runs under both scorers.
 - P4 short-notice booking: one run of three made the purpose-derived
   call.
+
+## cp8, 2026-12-07
+
+12 runs on eb13d58, case 2 extended to how a requested part works
+(bs-cgh); three each of P2, P4, P6 and P7; every plugin-commit.txt
+matches. Report: docs/checkpoints/cp-8.md. Scores:
+`tmp/int/scoreP/<project>-cp8/`.
+
+P2 is not held out (bs-f3o.7.7).
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 0/3, 0/3 | 41, 47, 41 |
+| P4 | 2/3, 3/3 | 28, 34, 33 |
+| P6 | 2/3, 1/3 | 38, 47, 39 |
+| P7 | 2/3, 1/3 | 28, 23, 34 |
+
+- Class P fell in all four projects, 152 to 93 asks over twelve runs.
+- P2 testing__contract fails in all three runs under both scorers.
+- P6 asks how finance gets a month's revenue in all three runs: the
+  undo test's "nothing outside the code will rely on it" catches it.
