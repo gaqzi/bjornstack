@@ -580,15 +580,31 @@ alternative. For any other choice, take the first that fits:
      chosen from candidates, what a quick part may skip, how the
      feature is cut and which slice comes first, or an approval;
    - it is a fact about the code or an outside system;
+   - it is a fact about the business that the pick depends on and
+     no source gives, such as whether finance closes a month on its
+     last working day. Which option the owner would like is not such
+     a fact, and a pick that serves the part whatever the fact is,
+     such as the latest rate loaded, is still a call;
    - it picks between two readings of the first prompt's or the
-     owner's own words;
+     owner's own words, that is, the plain words already mean either
+     option. A detail the words do not touch, such as which day's
+     rate converts a price the prompt says only to show in euros, is
+     not a second reading;
    - one of the options you see would leave a want of the first
      prompt unmet as the prompt words it, while another option meets
      it in all its words;
    - the options differ in what happens to something the first
-     prompt asks for, in a case the prompt mentions, such as a
-     timeout, a move, a rollout or a redelivered message;
-   - the options differ in what data is kept, removed or refused;
+     prompt asks for, in a case the prompt or the owner's own words
+     name, such as a timeout, a move, a rollout or a redelivered
+     message, not a case only the session thought of;
+   - the options differ in what data is kept, removed or refused:
+     which records or fields, not the value a pick works out for
+     them, such as a price at one day's rate or another's. A
+     value that only records how the part did its work, such as the
+     rate it used, and that no person or other system reads as a
+     result, does not count, here or as kept data below; anything
+     taken from a person or an input, and anything removed or
+     refused, still does;
    - the options name different zones, countries, locales or
      currencies.
    When no reading of a want's words can hold in a case, such as a
@@ -601,11 +617,15 @@ alternative. For any other choice, take the first that fits:
    - a part the session proposed, a part the first prompt does not
      ask for, even after the owner accepted it, such as the threshold
      of an alert it added, or how its sums share out a remainder;
-   - a part the first prompt asks for, in a case neither the prompt
-     nor the owner's answers mention, when the pick is easy to undo
+   - a part the first prompt asks for, when the pick is easy to undo
      (changing it later changes only code, with no kept data to
-     repair) and it is not a builder's choice (case 4), such as which
-     day's exchange rate converts a price the prompt asks to show. A
+     repair, nothing deleted that cannot be got back, and nothing
+     outside the code that will rely on it, such as an API, a file
+     format or a command other systems call) and it is not a
+     builder's choice (case 4). The pick is either how the part
+     works, such as which day's exchange rate prices a change or how
+     a user asks for a month's report in the app, or what it does in
+     a case neither the prompt nor the owner's own words name. A
      call on a day or a date never settles which zone it falls in.
    Derive the pick from what the part is for: name why it exists, and
    pick what serves that in this case. A shipping email exists so the
