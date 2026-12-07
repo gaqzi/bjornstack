@@ -278,7 +278,13 @@ answer with no source is a guess and is not recorded. Take these:
 - domain-first-packaging#identify-domains settles which capabilities
   the system owns: a capability is a business noun for what the system
   does, and the jobs the first prompt names are its input. State each
-  capability you draw from them, with the entry cited. Ask which
+  capability you draw from them, with the entry cited. When the
+  prompt words two jobs as one thing, or one job as two, state how
+  you split them as one call before the names, citing the prompt's
+  words, with the other split on the call line and, in the design,
+  the option lines SKILL.md gives for a package-structure call. While
+  the owner is present they override it by its number and the split
+  they want. Ask which
   capabilities exist only when the prompt names no job to draw them
   from. The entry does not say which capability a piece of the
   feature belongs to when the jobs leave that open: only the prompt's
@@ -306,18 +312,21 @@ answer with no source is a guess and is not recorded. Take these:
   - A call with candidates: dig for names beyond the first one that
     comes to mind. Pick the one that best says what the capability is
     responsible for, and state it as a call whose source is "the
-    session's pick" and that reason. Under the call line, list every
-    candidate, the pick included, each on its own line as
-    `<letter>. <name>: stresses <what>; misleads <where>.` These lines
-    are not part of the call, and the call names no runner-up. The
+    session's pick" and that reason, naming the other candidates on
+    the call line as SKILL.md shows. In the design, under the call
+    line, list every candidate, the pick included, each on its own
+    line as `<letter>. <name>: stresses <what>; misleads <where>`, and
+    on each line but the pick's add `; loses: <why the pick is
+    better>`. These lines are not part of the call, and with the owner
+    present the message gives the call line alone. The
     word picked is a detail left to the session, as case 2 under
     "Technical choices the design points to" says. The pick chooses
     the word only. Which thing the capability owns is settled before
     it, as the identify-domains bullet says, and so is any zone,
     country or market, when a candidate would name or imply one, as
     case 2's exclusion for zones says. Do not ask the owner to
-    pick or confirm the word; they override it by its number and a
-    letter, such as "t5: b".
+    pick or confirm the word; while present, they override it by its
+    number and the candidate they want, such as "t5: ledger".
 
   While the owner is away, the call goes in the design with its
   source and its candidates under it, not under "Open decisions for
@@ -584,13 +593,16 @@ alternative. For any other choice, take the first that fits:
 
 1. The prompt, the code, a rule entry or a settled part of the design
    points to an answer, even though another would also work: state it
-   as a call in the form SKILL.md gives, one sentence, nothing else on
-   the line. A call is never confirmed and never asked: do not ask
+   as a call in the form SKILL.md gives, one sentence with its
+   `; not` options, nothing else on the line. A call is never
+   confirmed and never asked: do not ask
    the owner to confirm, reword or check it. An owner's answer never
    points to a choice one of case 2's exclusions holds for, such as
    no refund drawn from what support does when a parcel is lost:
-   unless its words state the choice, ask it as case 3 says. The
-   runner-up is named only when nearly as good. A second choice is
+   unless its words state the choice, ask it as case 3 says. Name
+   the other options a reader could expect on the call line, as
+   SKILL.md shows,
+   with one short reason they lost. A second choice is
    its own call when it has its own source.
 2. A detail left to the session. The word picked from candidates
    for a capability's name is always one, as the name-for-domain
@@ -682,14 +694,15 @@ alternative. For any other choice, take the first that fits:
    file, binary or module is called, how a number is padded, or the
    order of a list the actor's own tools sort. State your pick as a
    call whose source is "the session's pick" and its reason in at most
-   six words. The owner may correct it by its number. While the owner
+   six words, naming any option turned down as SKILL.md shows. The
+   owner may correct it by its number. While the owner
    is away it goes in the design with that source, not under "Open
    decisions for the user".
 
 Several calls that come up together are one message, each on its own
 line with its own number. Each call goes in the design, under the
-heading of the phase it belongs to, with its source and its runner-up
-when it has one. A "this rule has no id" remark, a size, a mark or
+heading of the phase it belongs to, with its source and the options
+it turned down. A "this rule has no id" remark, a size, a mark or
 any other detail goes on its own line in the design, never on the call line. While the owner is away no call is
 numbered and none is an open decision: each is in the design with its
 source, and an item with no source is listed as open instead.

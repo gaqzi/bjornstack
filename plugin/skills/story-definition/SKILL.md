@@ -97,15 +97,26 @@ included, not only answer a question. There are two kinds of thread:
   settles it only when the owner's answer there states that choice.
   State a call, never ask it, and never ask the owner to confirm it.
   Every call is one sentence of this form and nothing else, with no
-  second "because", no list inside a call and no sizes or counts
-  beyond the source. One call per line, with or without a list
-  marker, is fine:
+  second "because", no list inside a call except the `; not` options,
+  and no sizes or counts beyond the source. One call per line, with
+  or without a list marker, is fine:
   `t<n> (call): <choice>, because <source>.`
-  With a close runner-up:
-  `t<n> (call): <choice>, because <source>; not <runner-up>: <at most six words>.`
-  A capability's name picked from candidates is followed by its
-  lettered candidates, each on its own line (references/session.md,
-  the name-for-domain bullet); they are not part of the call.
+  When there were other options a reader could expect, name them, at
+  most four, with one reason they lost:
+  `t<n> (call): <choice>, because <source>; not <option>, <option>: <at most six words>.`
+  A name or package-structure call goes further in the design: a
+  capability's name or an export's name, how the feature splits into
+  capabilities, which part owns shared data, and which part
+  coordinates the others. There each such call with a real contender,
+  one no rule entry it cites rules out, is followed by its options,
+  the pick included, each on its own line as
+  `<letter>. <option>: <what it stresses or keeps together>` (a
+  name's line also says where it misleads), and on each line but the
+  pick's `; loses: <why the pick is better>`. Those lines are not part
+  of the call. With the owner present, the message states such a call
+  in the one-line form above; the owner asks why if they want it, and
+  overrides it by its number and the option they want. A file, binary
+  or module name is not such a call.
   The source is one of: the prompt's words in quotes, `<file>:<line>`
   of the code, `<file>#<id>`, `<file>, <section>` for a rule entry
   with no id, a thread number, or, only for a builder's choice or a
