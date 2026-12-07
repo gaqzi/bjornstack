@@ -1482,3 +1482,23 @@ Scores: `tmp/int/scoreP/<project>-cp9/`.
 - P2 pins v1 in all three runs; P6 calls the finance month in all
   three; P4 calls the short-notice booking in runs 1 and 3.
 - P4 first-slice fails in runs 2 and 3: slice 1 also covers moves.
+
+## cp10, 2026-12-07
+
+12 runs on 56f37d9: an owner's answer cited only for what it states;
+a covered part stays its own slice; every plugin-commit.txt matches.
+Report: docs/checkpoints/cp-10.md. Scores:
+`tmp/int/scoreP/<project>-cp10/`.
+
+| Project | Pass, A / B | Questions per run (classifier) |
+|---|---|---|
+| P2 | 1/3, 1/3 | 38, 42, 49 |
+| P4 | 2/3, 3/3 | 41, 24, 34 |
+| P6 | 3/3, 3/3 | 32, 32, 36 |
+| P7 | 2/3, 2/3 | 32, 31, 40 |
+
+- P4 first-slice right in all three runs; no timeout retry is
+  recorded as the owner's without asking.
+- Capability names still asked in all P2 and P7 runs (bs-f3o.7.40).
+- The question extractor now counts each thread once; cp9 P2 run 2
+  recounts from 73 to 42.
