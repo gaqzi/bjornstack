@@ -1,0 +1,39 @@
+diff --git a/client.go b/client.go
+index c61ddce..e537923 100644
+--- a/client.go
++++ b/client.go
+@@ -6,6 +6,7 @@ import (
+ 	"encoding/json"
+ 	"errors"
+ 	"fmt"
++	"math"
+ 	"net/http"
+ 	"net/url"
+ 	"strconv"
+@@ -173,10 +174,11 @@ func errorFromBody(status int, header http.Header, body []byte, now time.Time) e
+ 
+ // retryAfter reads a Retry-After header value, which is either a number
+ // of seconds or an HTTP date. A missing, unparseable, negative or past
+-// value is no wait.
++// value is no wait, and so is a number of seconds too large for a
++// time.Duration.
+ func retryAfter(value string, now time.Time) time.Duration {
+ 	if seconds, err := strconv.Atoi(value); err == nil {
+-		if seconds < 0 {
++		if seconds < 0 || int64(seconds) > math.MaxInt64/int64(time.Second) {
+ 			return 0
+ 		}
+ 		return time.Duration(seconds) * time.Second
+diff --git a/errors_test.go b/errors_test.go
+index a6f8f9c..b0f8917 100644
+--- a/errors_test.go
++++ b/errors_test.go
+@@ -216,6 +216,8 @@ func TestRetryAfter(t *testing.T) {
+ 		{name: "an HTTP date in the past is no wait", value: "Wed, 21 Oct 2026 07:27:00 GMT", want: 0},
+ 		{name: "an unparseable value is no wait", value: "soon", want: 0},
+ 		{name: "negative seconds are no wait", value: "-5", want: 0},
++		{name: "seconds that overflow a duration by a little are no wait", value: "9223372037", want: 0},
++		{name: "seconds far too large for a duration are no wait", value: "18446744074", want: 0},
+ 	}
+ 
+ 	for _, tc := range tests {

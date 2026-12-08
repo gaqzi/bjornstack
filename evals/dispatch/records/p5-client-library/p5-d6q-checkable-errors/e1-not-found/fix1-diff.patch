@@ -1,0 +1,85 @@
+diff --git a/contract_test.go b/contract_test.go
+index ff7d8cc..30b3f34 100644
+--- a/contract_test.go
++++ b/contract_test.go
+@@ -24,3 +24,51 @@ func TestTheErrorSchemaOfTheSpecListsTheCodesTheClientReads(t *testing.T) {
+ 		t.Errorf("Error code enum = [%s], want it to contain \"not_found\"", match[1])
+ 	}
+ }
++
++func TestTheErrorSchemaOfTheSpecDeclaresMessageAsAString(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	messageIsString := regexp.MustCompile(`(?s)\n    Error:\n.*?\n        message:\n\s+type: string\n`)
++
++	got := messageIsString.Match(spec)
++
++	if !got {
++		t.Errorf("Error schema does not declare message as type string in api/openapi.yaml")
++	}
++}
++
++func TestTheErrorSchemaOfTheSpecRequiresTheCode(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	required := regexp.MustCompile(`(?s)\n    Error:\n\s+type: object\n\s+required:\s*\[([^\]]*)\]`)
++
++	match := required.FindSubmatch(spec)
++
++	if match == nil {
++		t.Fatalf("Error schema has no required list in api/openapi.yaml")
++	}
++	if !regexp.MustCompile(`(^|[\s,])code([\s,]|$)`).Match(match[1]) {
++		t.Errorf("Error required = [%s], want it to contain \"code\"", match[1])
++	}
++}
++
++func TestTheErrorSchemaOfTheSpecRequiresTheMessage(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	required := regexp.MustCompile(`(?s)\n    Error:\n\s+type: object\n\s+required:\s*\[([^\]]*)\]`)
++
++	match := required.FindSubmatch(spec)
++
++	if match == nil {
++		t.Fatalf("Error schema has no required list in api/openapi.yaml")
++	}
++	if !regexp.MustCompile(`(^|[\s,])message([\s,]|$)`).Match(match[1]) {
++		t.Errorf("Error required = [%s], want it to contain \"message\"", match[1])
++	}
++}
+diff --git a/errors_test.go b/errors_test.go
+index 80efdfc..4f159a9 100644
+--- a/errors_test.go
++++ b/errors_test.go
+@@ -37,6 +37,24 @@ func TestErrorFromBody(t *testing.T) {
+ 			body:   `{"code":"internal","message":"upstream unavailable"}`,
+ 			want:   failure{NotFound: false, Message: "upstream unavailable"},
+ 		},
++		{
++			name:   "the not_found code is the not-found kind whatever the status and message",
++			status: 400,
++			body:   `{"code":"not_found","message":"no such order"}`,
++			want:   failure{NotFound: true, Message: "no such order"},
++		},
++		{
++			name:   "the status 404 with the internal code is of no known kind",
++			status: 404,
++			body:   `{"code":"internal","message":"upstream unavailable"}`,
++			want:   failure{NotFound: false, Message: "upstream unavailable"},
++		},
++		{
++			name:   "the internal code with a not-found message is of no known kind",
++			status: 500,
++			body:   `{"code":"internal","message":"order not found"}`,
++			want:   failure{NotFound: false, Message: "order not found"},
++		},
+ 		{
+ 			name:   "a body that is not JSON falls back to the status",
+ 			status: 502,

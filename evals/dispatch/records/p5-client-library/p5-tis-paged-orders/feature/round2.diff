@@ -1,0 +1,48 @@
+diff --git a/order_iterator.go b/order_iterator.go
+index 5d6db1b..af2e606 100644
+--- a/order_iterator.go
++++ b/order_iterator.go
+@@ -2,7 +2,7 @@ package orders
+ 
+ import (
+ 	"context"
+-	"fmt"
++	"errors"
+ )
+ 
+ // OrderIterator walks the orders of an account one at a time, fetching
+@@ -43,7 +43,7 @@ func (it *OrderIterator) Next() bool {
+ 			return false
+ 		}
+ 		if page.NextCursor != "" && page.NextCursor == it.cursor {
+-			it.err = fmt.Errorf("cursor %s did not advance", it.cursor)
++			it.err = errors.New("the next cursor did not advance")
+ 			it.done = true
+ 			return false
+ 		}
+diff --git a/order_iterator_test.go b/order_iterator_test.go
+index c81c33f..39262c1 100644
+--- a/order_iterator_test.go
++++ b/order_iterator_test.go
+@@ -183,16 +183,18 @@ func TestOrderIterator_AnAccountWithNoOrdersGivesNoOrdersAndNoError(t *testing.T
+ }
+ 
+ func TestOrderIterator_APageRepeatingTheCursorJustSentEndsTheIterationWithAnError(t *testing.T) {
++	const forged = "cur-b7\nforged log line"
+ 	script := threePages(func(s map[string]fetchResult) {
+-		s["cur-b7"] = fetchResult{Page: Page{NextCursor: "cur-b7"}}
++		s[""] = fetchResult{Page: Page{Orders: []Order{orderWithID("o-a1"), orderWithID("o-a2")}, NextCursor: forged}}
++		s[forged] = fetchResult{Page: Page{NextCursor: forged}}
+ 	})
+ 
+ 	got := iterate(script, 0)
+ 
+ 	check(t, got, readThreePages(func(w *walk) {
+ 		w.Received = []string{"o-a1", "o-a2"}
+-		w.Err = "cursor cur-b7 did not advance"
+-		w.Calls = []fetched{{Cursor: "", Ctx: callerCtx}, {Cursor: "cur-b7", Ctx: callerCtx}}
++		w.Err = "the next cursor did not advance"
++		w.Calls = []fetched{{Cursor: "", Ctx: callerCtx}, {Cursor: forged, Ctx: callerCtx}}
+ 	}))
+ }
+ 

@@ -68,7 +68,11 @@ plain run name is refused. Before rex is called it also refuses, with exit 2:
 run.sh refuses the same `--arm`, `--prompt` and `--stand-in` values.
 
 The eval home is `~/workspace/bjornstack-evals`, or
-`$BJORNSTACK_EVALS_HOME`. It holds only the runs and frozen copies.
+`$BJORNSTACK_EVALS_HOME`. The definitions live in `evals/`, not there.
+Apart from `builds/`, the dispatch builds (clone a bundle, below, and
+dispatch its stories to rebuild one), the eval home holds only output
+that setup.sh, freeze.sh and replay.sh rebuild: the frozen copies, the
+arm's config dir, `specs/`, the runs and their working dirs.
 Nothing creates it but you; rex-run.sh stops, naming it, when it is
 missing. Make it once:
 
@@ -79,6 +83,12 @@ missing. Make it once:
    `security add-generic-password -a "$USER" -s bjornstack-evals -w`.
    run.sh reads it for its own claude calls only; the first read may raise
    a macOS access prompt (click Allow). Nothing goes in a shell config.
+
+The story-definition eval's definitions live in `evals/story-definition/`.
+The dispatch eval's live in `evals/dispatch/`: its two starting projects
+as git bundles, with their starting stories as jsonl, under `projects/`,
+and the dispatch records of its two builds under `records/`.
+`git clone -b base <bundle> <dir>` restores a starting project.
 
 To run new plugin text, freeze it first: `rex-run.sh --freeze <commit>`
 opens the same tab and runs `freeze.sh` on a commit of this repo. It

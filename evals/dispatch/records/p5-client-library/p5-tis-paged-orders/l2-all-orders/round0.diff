@@ -1,0 +1,471 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index c36a487..9e439e1 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,6 +6,9 @@ repeat its changelog entry.
+ ## v1.5.0
+ 
+ - Add `Client.ListOrdersPage` to fetch orders one page at a time.
++- Add `Client.AllOrders` to walk every order, fetching pages as needed.
++- Deprecate `Client.ListOrders` in favour of `Client.AllOrders`. It will
++  be removed no earlier than the major version next September.
+ 
+ ## v1.4.0
+ 
+diff --git a/README.md b/README.md
+index 8c268e8..feef46e 100644
+--- a/README.md
++++ b/README.md
+@@ -15,12 +15,23 @@ order, err := client.GetOrder(ctx, "ord_1")
+ 
+ ## Listing orders
+ 
+-`ListOrders(ctx)` returns every order of the account in one call.
++`AllOrders(ctx)` walks every order of the account. It fetches pages as
++you go. Call `Next` until it returns false, then check `Err`.
+ 
+ ```go
+-all, err := client.ListOrders(ctx)
++it := client.AllOrders(ctx)
++for it.Next() {
++	process(it.Order())
++}
++if err := it.Err(); err != nil {
++	return err
++}
+ ```
+ 
++`ListOrders(ctx)` returns every order in one call. It is deprecated:
++use `AllOrders` instead. It will be removed no earlier than the major
++version next September.
++
+ `ListOrdersPage(ctx, cursor)` returns one page of orders. Pass an empty
+ cursor for the first page, then each page's `NextCursor` for the next.
+ `NextCursor` is empty on the last page. You can store a cursor and
+diff --git a/all_orders_test.go b/all_orders_test.go
+new file mode 100644
+index 0000000..1590966
+--- /dev/null
++++ b/all_orders_test.go
+@@ -0,0 +1,130 @@
++package orders_test
++
++// Black-box tests for AllOrders (p5-tis.2) and the contract check that a
++// recording made by the current release still replays.
++//
++// The orders API is stood in for by the local HTTP server of
++// paged_orders_test.go. Cursor following is coordination and its cases are in
++// the unit test order_iterator_test.go, so only the story's scenarios are
++// here, which is why the file is small. The later-page failure is the
++// epic's top unhappy path and is the black-box unhappy case.
++
++import (
++	"context"
++	"net/url"
++	"os"
++	"path/filepath"
++	"reflect"
++	"testing"
++
++	"example.com/orders"
++)
++
++// iteration is what a developer has after reading an AllOrders listing to
++// the end.
++type iteration struct {
++	Received []orders.Order
++	Err      string
++}
++
++// everyOrderOfA is the default: all of account A's orders and no error.
++func everyOrderOfA(overrides ...func(*iteration)) iteration {
++	it := iteration{Received: accountA(), Err: ""}
++	for _, o := range overrides {
++		o(&it)
++	}
++	return it
++}
++
++func readToTheEnd(client *orders.Client) iteration {
++	it := client.AllOrders(context.Background())
++	var got iteration
++	for it.Next() {
++		got.Received = append(got.Received, it.Order())
++	}
++	if err := it.Err(); err != nil {
++		got.Err = err.Error()
++	}
++	return got
++}
++
++func TestAllOrders_EveryOrderArrivesOnceAndTheIterationEndsWithoutError(t *testing.T) {
++	client := newClient(t)
++
++	got := readToTheEnd(client)
++
++	if want := everyOrderOfA(); !reflect.DeepEqual(got, want) {
++		t.Errorf("iteration = %d orders, err %q; want account A's %d orders in order, err %q", len(got.Received), got.Err, len(want.Received), want.Err)
++	}
++}
++
++func TestAllOrders_ASecondPageFailingEndsTheListingWithTheFirstPageAndAnError(t *testing.T) {
++	client, _ := newStubClient(t, accountA(), "c-100")
++
++	got := readToTheEnd(client)
++
++	want := everyOrderOfA(func(it *iteration) {
++		it.Received = accountA()[:100]
++		it.Err = "server error"
++	})
++	if !reflect.DeepEqual(got, want) {
++		t.Errorf("iteration = %d orders, err %q; want %d orders, err %q", len(got.Received), got.Err, len(want.Received), want.Err)
++	}
++}
++
++func TestAllOrders_AnAccountWithNoOrdersGivesNoOrdersAndNoError(t *testing.T) {
++	client, _ := newStubClient(t, nil, "")
++
++	got := readToTheEnd(client)
++
++	if want := everyOrderOfA(func(it *iteration) { it.Received = nil }); !reflect.DeepEqual(got, want) {
++		t.Errorf("iteration = %+v, want %+v", got, want)
++	}
++}
++
++func TestAllOrders_StoppingAfterTenOrdersLeavesTheAPIWithOneRequest(t *testing.T) {
++	client, log := newLoggedClient(t)
++	it := client.AllOrders(context.Background())
++
++	for i := 0; i < 10; i++ {
++		it.Next()
++	}
++
++	// The log is read because a page fetched ahead of need shows nowhere else:
++	// the developer receives the same ten orders either way.
++	if got, want := log.rawQueries(), []string{""}; !reflect.DeepEqual(got, want) {
++		t.Errorf("raw queries = %q, want %q", got, want)
++	}
++}
++
++// A recording made by the current release holds ListOrders's response in the
++// shape from before paging: no next_cursor. It replays only if ListOrders
++// still sends "GET /orders", which is what this guards. It passes before
++// AllOrders exists.
++func TestListOrders_ARecordingFromTheCurrentReleaseReplaysUnchanged(t *testing.T) {
++	dir := t.TempDir()
++	recording := `{
++  "method": "GET",
++  "path": "/orders",
++  "status_code": 200,
++  "header": {"Content-Type": ["application/json"]},
++  "body": "{\"orders\":[{\"id\":\"ord_rec1\",\"customer_id\":\"cus_rec\",\"quantity\":3,\"status\":\"shipped\"},{\"id\":\"ord_rec2\",\"customer_id\":\"cus_rec\",\"quantity\":1,\"status\":\"open\"}]}"
++}`
++	if err := os.WriteFile(filepath.Join(dir, url.PathEscape("GET /orders")+".json"), []byte(recording), 0o644); err != nil {
++		t.Fatalf("write recording: %v", err)
++	}
++	client := orders.NewClient(orders.NewRecordedTransport(dir))
++
++	got, err := client.ListOrders(context.Background())
++
++	if err != nil {
++		t.Fatalf("ListOrders: %v", err)
++	}
++	want := []orders.Order{
++		{ID: "ord_rec1", CustomerID: "cus_rec", Quantity: 3, Status: "shipped"},
++		{ID: "ord_rec2", CustomerID: "cus_rec", Quantity: 1, Status: "open"},
++	}
++	if !reflect.DeepEqual(got, want) {
++		t.Errorf("ListOrders = %+v, want %+v", got, want)
++	}
++}
+diff --git a/client.go b/client.go
+index 77169e5..090c3ef 100644
+--- a/client.go
++++ b/client.go
+@@ -22,6 +22,9 @@ func NewClient(transport Transport) *Client {
+ }
+ 
+ // ListOrders returns every order of the account.
++//
++// Deprecated: Use AllOrders to walk every order, or ListOrdersPage to
++// fetch one page at a time.
+ func (c *Client) ListOrders(ctx context.Context) ([]Order, error) {
+ 	var page struct {
+ 		Orders []Order `json:"orders"`
+diff --git a/order_iterator.go b/order_iterator.go
+new file mode 100644
+index 0000000..4431885
+--- /dev/null
++++ b/order_iterator.go
+@@ -0,0 +1,61 @@
++package orders
++
++import "context"
++
++// OrderIterator walks the orders of an account one at a time, fetching
++// the next page only when the current one is used up. Use it like a
++// bufio.Scanner: call Next until it returns false, read each order with
++// Order, then check Err. It is not safe for concurrent use.
++type OrderIterator struct {
++	ctx    context.Context
++	fetch  func(context.Context, string) (Page, error)
++	buffer []Order
++	cursor string
++	done   bool
++	order  Order
++	err    error
++}
++
++func newOrderIterator(ctx context.Context, fetch func(context.Context, string) (Page, error)) *OrderIterator {
++	return &OrderIterator{ctx: ctx, fetch: fetch}
++}
++
++// AllOrders returns an iterator over every order of the account. It
++// fetches pages as the caller advances, and no more than needed.
++func (c *Client) AllOrders(ctx context.Context) *OrderIterator {
++	return newOrderIterator(ctx, c.ListOrdersPage)
++}
++
++// Next moves to the next order and reports whether there is one. It
++// returns false at the end of the orders and after an error; Err tells
++// which.
++func (it *OrderIterator) Next() bool {
++	for len(it.buffer) == 0 {
++		if it.done {
++			return false
++		}
++		page, err := it.fetch(it.ctx, it.cursor)
++		if err != nil {
++			it.err = err
++			it.done = true
++			return false
++		}
++		it.buffer = page.Orders
++		it.cursor = page.NextCursor
++		it.done = page.NextCursor == ""
++	}
++	it.order = it.buffer[0]
++	it.buffer = it.buffer[1:]
++	return true
++}
++
++// Order returns the order Next moved to.
++func (it *OrderIterator) Order() Order {
++	return it.order
++}
++
++// Err returns the error that ended the iteration, or nil if it ended
++// at the last order.
++func (it *OrderIterator) Err() error {
++	return it.err
++}
+diff --git a/order_iterator_test.go b/order_iterator_test.go
+new file mode 100644
+index 0000000..774c463
+--- /dev/null
++++ b/order_iterator_test.go
+@@ -0,0 +1,176 @@
++package orders
++
++// Sociable unit tests for newOrderIterator, the coordinator that follows
++// cursors. Its one collaborator is the fetch function, which is stubbed here
++// with a script: every page the test lets it serve is written in the test,
++// and a cursor the script lacks is refused.
++//
++// The fetch function is also the recorder. The cursors and contexts it saw
++// are part of the compared state because they are the only place that cursor
++// passing, context passing and not fetching ahead show: a page fetched early
++// changes no order the caller receives.
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"reflect"
++	"testing"
++)
++
++type ctxKey struct{}
++
++const callerCtx = "caller-ctx"
++
++// fetched is one call the iterator made to fetch.
++type fetched struct {
++	Cursor string
++	Ctx    string
++}
++
++// walk is what the caller and the fetch function saw of one iteration.
++type walk struct {
++	Received     []string
++	Err          string
++	Calls        []fetched
++	MoreAfterEnd bool
++}
++
++type fetchResult struct {
++	Page Page
++	Err  error
++}
++
++func orderWithID(id string) Order {
++	return Order{ID: id, CustomerID: "cus_it", Quantity: 5, Status: "open"}
++}
++
++// threePages is the default script: pages of two, one and one orders,
++// chained by cursors, the last with no next cursor.
++func threePages(overrides ...func(map[string]fetchResult)) map[string]fetchResult {
++	script := map[string]fetchResult{
++		"":       {Page: Page{Orders: []Order{orderWithID("o-a1"), orderWithID("o-a2")}, NextCursor: "cur-b7"}},
++		"cur-b7": {Page: Page{Orders: []Order{orderWithID("o-b1")}, NextCursor: "cur-c9"}},
++		"cur-c9": {Page: Page{Orders: []Order{orderWithID("o-c1")}, NextCursor: ""}},
++	}
++	for _, o := range overrides {
++		o(script)
++	}
++	return script
++}
++
++// readThreePages is the default: all four orders, no error, and the three
++// fetches in cursor order.
++func readThreePages(overrides ...func(*walk)) walk {
++	w := walk{
++		Received: []string{"o-a1", "o-a2", "o-b1", "o-c1"},
++		Err:      "",
++		Calls: []fetched{
++			{Cursor: "", Ctx: callerCtx},
++			{Cursor: "cur-b7", Ctx: callerCtx},
++			{Cursor: "cur-c9", Ctx: callerCtx},
++		},
++		MoreAfterEnd: false,
++	}
++	for _, o := range overrides {
++		o(&w)
++	}
++	return w
++}
++
++// iterate reads up to limit orders (all when limit is 0) and then, when
++// reading to the end, asks Next once more so a fetch after the end or after
++// an error shows up.
++func iterate(script map[string]fetchResult, limit int) walk {
++	var w walk
++	fetch := func(ctx context.Context, cursor string) (Page, error) {
++		w.Calls = append(w.Calls, fetched{Cursor: cursor, Ctx: ctx.Value(ctxKey{}).(string)})
++		r, ok := script[cursor]
++		if !ok {
++			return Page{}, fmt.Errorf("script has no page for cursor %q", cursor)
++		}
++		return r.Page, r.Err
++	}
++	it := newOrderIterator(context.WithValue(context.Background(), ctxKey{}, callerCtx), fetch)
++	for n := 0; limit == 0 || n < limit; n++ {
++		if !it.Next() {
++			break
++		}
++		w.Received = append(w.Received, it.Order().ID)
++	}
++	if limit == 0 {
++		w.MoreAfterEnd = it.Next()
++	}
++	if err := it.Err(); err != nil {
++		w.Err = err.Error()
++	}
++	return w
++}
++
++func check(t *testing.T, got, want walk) {
++	t.Helper()
++	if !reflect.DeepEqual(got, want) {
++		t.Errorf("walk = %+v, want %+v", got, want)
++	}
++}
++
++func TestOrderIterator_FollowsEachPagesCursorToTheLastPage(t *testing.T) {
++	got := iterate(threePages(), 0)
++
++	check(t, got, readThreePages())
++}
++
++func TestOrderIterator_DoesNotFetchTheNextPageWhileTheBufferHoldsOrders(t *testing.T) {
++	got := iterate(threePages(), 2)
++
++	check(t, got, readThreePages(func(w *walk) {
++		w.Received = []string{"o-a1", "o-a2"}
++		w.Calls = []fetched{{Cursor: "", Ctx: callerCtx}}
++	}))
++}
++
++func TestOrderIterator_FetchesTheNextPageWhenTheBufferRunsOut(t *testing.T) {
++	got := iterate(threePages(), 3)
++
++	check(t, got, readThreePages(func(w *walk) {
++		w.Received = []string{"o-a1", "o-a2", "o-b1"}
++		w.Calls = []fetched{{Cursor: "", Ctx: callerCtx}, {Cursor: "cur-b7", Ctx: callerCtx}}
++	}))
++}
++
++func TestOrderIterator_AFailingPageEndsTheIterationWithThatErrorAndNextStaysFalse(t *testing.T) {
++	script := threePages(func(s map[string]fetchResult) {
++		s["cur-b7"] = fetchResult{Err: errors.New("page b7 refused")}
++	})
++
++	got := iterate(script, 0)
++
++	check(t, got, readThreePages(func(w *walk) {
++		w.Received = []string{"o-a1", "o-a2"}
++		w.Err = "page b7 refused"
++		w.Calls = []fetched{{Cursor: "", Ctx: callerCtx}, {Cursor: "cur-b7", Ctx: callerCtx}}
++	}))
++}
++
++func TestOrderIterator_AnEmptyMiddlePageWithANextCursorContinues(t *testing.T) {
++	script := threePages(func(s map[string]fetchResult) {
++		s["cur-b7"] = fetchResult{Page: Page{NextCursor: "cur-c9"}}
++	})
++
++	got := iterate(script, 0)
++
++	check(t, got, readThreePages(func(w *walk) {
++		w.Received = []string{"o-a1", "o-a2", "o-c1"}
++	}))
++}
++
++func TestOrderIterator_AnAccountWithNoOrdersGivesNoOrdersAndNoError(t *testing.T) {
++	script := map[string]fetchResult{"": {Page: Page{}}}
++
++	got := iterate(script, 0)
++
++	check(t, got, readThreePages(func(w *walk) {
++		w.Received = nil
++		w.Calls = []fetched{{Cursor: "", Ctx: callerCtx}}
++	}))
++}
+diff --git a/paged_orders_test.go b/paged_orders_test.go
+index 6c2a566..ab380bb 100644
+--- a/paged_orders_test.go
++++ b/paged_orders_test.go
+@@ -83,12 +83,22 @@ func newClient(t *testing.T) *orders.Client {
+ // newLoggedClient is newClient plus the log of the requests the stub got.
+ func newLoggedClient(t *testing.T) (*orders.Client, *requestLog) {
+ 	t.Helper()
+-	all := accountA()
++	return newStubClient(t, accountA(), "")
++}
++
++// newStubClient is newLoggedClient for any account's orders. The stub answers
++// a server error for the cursor failOn; an empty failOn fails no page.
++func newStubClient(t *testing.T, all []orders.Order, failOn string) (*orders.Client, *requestLog) {
++	t.Helper()
+ 	log := &requestLog{}
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+ 		"GET /orders": func(w http.ResponseWriter, r *http.Request) {
+ 			log.record(r)
+ 			cursor := r.URL.Query().Get(cursorParam)
++			if failOn != "" && cursor == failOn {
++				answer(500, `{"code":"server_error","message":"server error"}`)(w, r)
++				return
++			}
+ 			if cursor == "c-expired" {
+ 				answer(400, `{"code":"invalid_input","message":"invalid input"}`)(w, r)
+ 				return

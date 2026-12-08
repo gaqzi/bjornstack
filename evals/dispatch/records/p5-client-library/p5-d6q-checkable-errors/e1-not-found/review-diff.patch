@@ -1,0 +1,254 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index dc66d04..9caf2d6 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -3,6 +3,12 @@
+ Release notes for each version are published with the release and
+ repeat its changelog entry.
+ 
++## v1.5.0
++
++- Add `orders.ErrNotFound`. Test for it with `errors.Is`.
++- Deprecate matching on error message strings. It keeps working until
++  the next major version.
++
+ ## v1.4.0
+ 
+ - Add `orders.NewRecordingTransport` to record responses for
+diff --git a/README.md b/README.md
+index 83a41f0..30bb46e 100644
+--- a/README.md
++++ b/README.md
+@@ -23,8 +23,18 @@ all, err := client.ListOrders(ctx)
+ 
+ ## Errors
+ 
+-A failed call returns an error whose text is the API's message. These
+-messages are stable, and you can match on them:
++A failed call returns an error whose text is the API's message.
++
++Test for a missing order with `errors.Is`:
++
++```go
++if errors.Is(err, orders.ErrNotFound) {
++	// the order does not exist
++}
++```
++
++Matching on the message strings below is deprecated. It keeps working
++until the next major version.
+ 
+ | Message | When |
+ |---|---|
+diff --git a/client.go b/client.go
+index ae62acf..67573d7 100644
+--- a/client.go
++++ b/client.go
+@@ -67,15 +67,38 @@ func (c *Client) call(ctx context.Context, req *Request, out any) error {
+ 	return json.Unmarshal(resp.Body, out)
+ }
+ 
+-// errorFromResponse passes the API's error message on as the error's
+-// text. The README lists the messages callers rely on.
++// ErrNotFound is the error of a call for an order that does not exist.
++// Test for it with errors.Is.
++var ErrNotFound = errors.New("order not found")
++
++// apiError is an error the API reported. Its text is the API's message.
++type apiError struct {
++	code    string
++	message string
++}
++
++func (e *apiError) Error() string { return e.message }
++
++// Is reports whether e is of the kind target names.
++func (e *apiError) Is(target error) bool {
++	return target == ErrNotFound && e.code == "not_found"
++}
++
++// errorFromResponse turns a failed response into an error.
+ func errorFromResponse(resp *Response) error {
+-	var body struct {
++	return errorFromBody(resp.StatusCode, resp.Body)
++}
++
++// errorFromBody passes the API's error message on as the error's text,
++// and tells the kind of error by the API's code. The README lists the
++// messages callers rely on.
++func errorFromBody(status int, body []byte) error {
++	var parsed struct {
+ 		Code    string `json:"code"`
+ 		Message string `json:"message"`
+ 	}
+-	if err := json.Unmarshal(resp.Body, &body); err == nil && body.Message != "" {
+-		return errors.New(body.Message)
++	if err := json.Unmarshal(body, &parsed); err == nil && parsed.Message != "" {
++		return &apiError{code: parsed.Code, message: parsed.Message}
+ 	}
+-	return fmt.Errorf("unexpected status %d", resp.StatusCode)
++	return fmt.Errorf("unexpected status %d", status)
+ }
+diff --git a/client_test.go b/client_test.go
+index b3cce16..1252707 100644
+--- a/client_test.go
++++ b/client_test.go
+@@ -2,6 +2,7 @@ package orders_test
+ 
+ import (
+ 	"context"
++	"errors"
+ 	"net/http"
+ 	"net/http/httptest"
+ 	"testing"
+@@ -45,7 +46,20 @@ func TestGetOrderReturnsTheOrder(t *testing.T) {
+ 	}
+ }
+ 
+-func TestGetOrderOfAMissingOrderFailsWithTheAPIMessage(t *testing.T) {
++// failure is what a caller can observe of an error: its kind and its text.
++type failure struct {
++	NotFound bool
++	Message  string
++}
++
++func observe(err error) failure {
++	if err == nil {
++		return failure{Message: "<nil>"}
++	}
++	return failure{NotFound: errors.Is(err, orders.ErrNotFound), Message: err.Error()}
++}
++
++func TestGetOrderOfAMissingOrderIsTheNotFoundKindWithTheAPIMessage(t *testing.T) {
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+ 		"GET /orders/ord_404": answer(404, `{"code":"not_found","message":"order not found"}`),
+ 	})
+@@ -53,8 +67,25 @@ func TestGetOrderOfAMissingOrderFailsWithTheAPIMessage(t *testing.T) {
+ 
+ 	_, err := client.GetOrder(context.Background(), "ord_404")
+ 
+-	if err == nil || err.Error() != "order not found" {
+-		t.Errorf("GetOrder error = %v, want \"order not found\"", err)
++	got := observe(err)
++	want := failure{NotFound: true, Message: "order not found"}
++	if got != want {
++		t.Errorf("GetOrder error = %+v, want %+v", got, want)
++	}
++}
++
++func TestGetOrderOfAnUnknownKindOfFailureKeepsItsMessageAndIsNotNotFound(t *testing.T) {
++	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
++		"GET /orders/ord_1": answer(500, `{"code":"internal","message":"upstream unavailable"}`),
++	})
++	client := orders.NewClient(orders.NewHTTPTransport(api.URL, nil))
++
++	_, err := client.GetOrder(context.Background(), "ord_1")
++
++	got := observe(err)
++	want := failure{NotFound: false, Message: "upstream unavailable"}
++	if got != want {
++		t.Errorf("GetOrder error = %+v, want %+v", got, want)
+ 	}
+ }
+ 
+diff --git a/contract_test.go b/contract_test.go
+new file mode 100644
+index 0000000..ff7d8cc
+--- /dev/null
++++ b/contract_test.go
+@@ -0,0 +1,26 @@
++package orders_test
++
++import (
++	"os"
++	"regexp"
++	"testing"
++)
++
++// The client acts on the code field of the API's Error response. The
++// published spec must list every code value the client reads.
++func TestTheErrorSchemaOfTheSpecListsTheCodesTheClientReads(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	errorCodes := regexp.MustCompile(`(?s)\n    Error:\n.*?\n        code:\n.*?enum:\s*\[([^\]]*)\]`)
++
++	match := errorCodes.FindSubmatch(spec)
++
++	if match == nil {
++		t.Fatalf("Error schema has no code enum in api/openapi.yaml")
++	}
++	if !regexp.MustCompile(`(^|[\s,])not_found([\s,]|$)`).Match(match[1]) {
++		t.Errorf("Error code enum = [%s], want it to contain \"not_found\"", match[1])
++	}
++}
+diff --git a/errors_test.go b/errors_test.go
+new file mode 100644
+index 0000000..80efdfc
+--- /dev/null
++++ b/errors_test.go
+@@ -0,0 +1,63 @@
++package orders
++
++import (
++	"errors"
++	"testing"
++)
++
++// failure is what a caller can observe of an error: its kind and its text.
++type failure struct {
++	NotFound bool
++	Message  string
++}
++
++func observe(err error) failure {
++	if err == nil {
++		return failure{Message: "<nil>"}
++	}
++	return failure{NotFound: errors.Is(err, ErrNotFound), Message: err.Error()}
++}
++
++func TestErrorFromBody(t *testing.T) {
++	tests := []struct {
++		name   string
++		status int
++		body   string
++		want   failure
++	}{
++		{
++			name:   "the not_found code is the not-found kind with the body's message",
++			status: 404,
++			body:   `{"code":"not_found","message":"order not found"}`,
++			want:   failure{NotFound: true, Message: "order not found"},
++		},
++		{
++			name:   "the internal code is of no known kind and keeps the body's message",
++			status: 500,
++			body:   `{"code":"internal","message":"upstream unavailable"}`,
++			want:   failure{NotFound: false, Message: "upstream unavailable"},
++		},
++		{
++			name:   "a body that is not JSON falls back to the status",
++			status: 502,
++			body:   `<html>bad gateway</html>`,
++			want:   failure{NotFound: false, Message: "unexpected status 502"},
++		},
++		{
++			name:   "a JSON body without a message falls back to the status",
++			status: 503,
++			body:   `{"code":"internal"}`,
++			want:   failure{NotFound: false, Message: "unexpected status 503"},
++		},
++	}
++
++	for _, tc := range tests {
++		t.Run(tc.name, func(t *testing.T) {
++			got := observe(errorFromBody(tc.status, []byte(tc.body)))
++
++			if got != tc.want {
++				t.Errorf("errorFromBody(%d, %q) = %+v, want %+v", tc.status, tc.body, got, tc.want)
++			}
++		})
++	}
++}

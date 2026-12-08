@@ -1,0 +1,218 @@
+diff --git a/all_orders_test.go b/all_orders_test.go
+index 3912cbf..27d7109 100644
+--- a/all_orders_test.go
++++ b/all_orders_test.go
+@@ -1,19 +1,17 @@
+ package orders_test
+ 
+-// Black-box tests for AllOrders (p5-tis.2) and the contract check that a
++// Black-box tests for AllOrders and the contract check that a
+ // recording made by the current release still replays.
+ //
+ // The orders API is stood in for by the local HTTP server of
+ // paged_orders_test.go. Cursor following is coordination and its cases are in
+ // the unit test order_iterator_test.go, so only the story's scenarios are
+-// here, which is why the file is small. The later-page failure is the
++// here. The later-page failure is the
+ // epic's top unhappy path and is the black-box unhappy case.
+ 
+ import (
+ 	"context"
+-	"net/url"
+-	"os"
+-	"path/filepath"
++	"net/http"
+ 	"reflect"
+ 	"testing"
+ 
+@@ -112,20 +110,17 @@ func TestAllOrders_StoppingAfterTenOrdersLeavesTheAPIWithOneRequest(t *testing.T
+ // A recording made by the current release of an account over 100 orders
+ // carries a non-empty next_cursor (the spec's OrderPage requires it), and
+ // ListOrders still returns just that page. A ListOrders that followed cursors
+-// would send a second request, find no recording for it and fail. It passes
+-// before AllOrders exists.
++// would send a second request, find no recording for it and fail.
+ func TestListOrders_ARecordingFromTheCurrentReleaseReplaysUnchanged(t *testing.T) {
++	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
++		"GET /orders": answer(200, `{"orders":[{"id":"ord_rec1","customer_id":"cus_rec","quantity":3,"status":"shipped"},{"id":"ord_rec2","customer_id":"cus_rec","quantity":1,"status":"open"}],"next_cursor":"c-100"}`),
++	})
+ 	dir := t.TempDir()
+-	recording := `{
+-  "method": "GET",
+-  "path": "/orders",
+-  "status_code": 200,
+-  "header": {"Content-Type": ["application/json"]},
+-  "body": "{\"orders\":[{\"id\":\"ord_rec1\",\"customer_id\":\"cus_rec\",\"quantity\":3,\"status\":\"shipped\"},{\"id\":\"ord_rec2\",\"customer_id\":\"cus_rec\",\"quantity\":1,\"status\":\"open\"}],\"next_cursor\":\"c-100\"}"
+-}`
+-	if err := os.WriteFile(filepath.Join(dir, url.PathEscape("GET /orders")+".json"), []byte(recording), 0o644); err != nil {
+-		t.Fatalf("write recording: %v", err)
++	recorder := orders.NewClient(orders.NewRecordingTransport(orders.NewHTTPTransport(api.URL, nil), dir))
++	if _, err := recorder.ListOrders(context.Background()); err != nil {
++		t.Fatalf("recording ListOrders: %v", err)
+ 	}
++	api.Close()
+ 	client := orders.NewClient(orders.NewRecordedTransport(dir))
+ 
+ 	got, err := client.ListOrders(context.Background())
+diff --git a/client.go b/client.go
+index 090c3ef..b4e5f6e 100644
+--- a/client.go
++++ b/client.go
+@@ -56,6 +56,12 @@ func (c *Client) ListOrdersPage(ctx context.Context, cursor string) (Page, error
+ 	return parsePage(body)
+ }
+ 
++// AllOrders returns an iterator over every order of the account. It
++// fetches pages as the caller advances, and no more than needed.
++func (c *Client) AllOrders(ctx context.Context) *OrderIterator {
++	return newOrderIterator(ctx, c.ListOrdersPage)
++}
++
+ // parsePage reads a response body into a Page. It returns no page when
+ // the body is not a page.
+ func parsePage(body []byte) (Page, error) {
+diff --git a/order_iterator.go b/order_iterator.go
+index 4431885..5d6db1b 100644
+--- a/order_iterator.go
++++ b/order_iterator.go
+@@ -1,6 +1,9 @@
+ package orders
+ 
+-import "context"
++import (
++	"context"
++	"fmt"
++)
+ 
+ // OrderIterator walks the orders of an account one at a time, fetching
+ // the next page only when the current one is used up. Use it like a
+@@ -20,12 +23,6 @@ func newOrderIterator(ctx context.Context, fetch func(context.Context, string) (
+ 	return &OrderIterator{ctx: ctx, fetch: fetch}
+ }
+ 
+-// AllOrders returns an iterator over every order of the account. It
+-// fetches pages as the caller advances, and no more than needed.
+-func (c *Client) AllOrders(ctx context.Context) *OrderIterator {
+-	return newOrderIterator(ctx, c.ListOrdersPage)
+-}
+-
+ // Next moves to the next order and reports whether there is one. It
+ // returns false at the end of the orders and after an error; Err tells
+ // which.
+@@ -34,12 +31,22 @@ func (it *OrderIterator) Next() bool {
+ 		if it.done {
+ 			return false
+ 		}
++		if err := it.ctx.Err(); err != nil {
++			it.err = err
++			it.done = true
++			return false
++		}
+ 		page, err := it.fetch(it.ctx, it.cursor)
+ 		if err != nil {
+ 			it.err = err
+ 			it.done = true
+ 			return false
+ 		}
++		if page.NextCursor != "" && page.NextCursor == it.cursor {
++			it.err = fmt.Errorf("cursor %s did not advance", it.cursor)
++			it.done = true
++			return false
++		}
+ 		it.buffer = page.Orders
+ 		it.cursor = page.NextCursor
+ 		it.done = page.NextCursor == ""
+diff --git a/order_iterator_test.go b/order_iterator_test.go
+index 774c463..c81c33f 100644
+--- a/order_iterator_test.go
++++ b/order_iterator_test.go
+@@ -22,6 +22,10 @@ type ctxKey struct{}
+ 
+ const callerCtx = "caller-ctx"
+ 
++// maxFetches is how many fetches a stub serves before it fails the walk, so
++// an iterator that never stops ends the test instead of hanging it.
++const maxFetches = 10
++
+ // fetched is one call the iterator made to fetch.
+ type fetched struct {
+ 	Cursor string
+@@ -85,6 +89,9 @@ func iterate(script map[string]fetchResult, limit int) walk {
+ 	var w walk
+ 	fetch := func(ctx context.Context, cursor string) (Page, error) {
+ 		w.Calls = append(w.Calls, fetched{Cursor: cursor, Ctx: ctx.Value(ctxKey{}).(string)})
++		if len(w.Calls) > maxFetches {
++			return Page{}, errors.New("runaway: the iterator kept fetching")
++		}
+ 		r, ok := script[cursor]
+ 		if !ok {
+ 			return Page{}, fmt.Errorf("script has no page for cursor %q", cursor)
+@@ -174,3 +181,49 @@ func TestOrderIterator_AnAccountWithNoOrdersGivesNoOrdersAndNoError(t *testing.T
+ 		w.Calls = []fetched{{Cursor: "", Ctx: callerCtx}}
+ 	}))
+ }
++
++func TestOrderIterator_APageRepeatingTheCursorJustSentEndsTheIterationWithAnError(t *testing.T) {
++	script := threePages(func(s map[string]fetchResult) {
++		s["cur-b7"] = fetchResult{Page: Page{NextCursor: "cur-b7"}}
++	})
++
++	got := iterate(script, 0)
++
++	check(t, got, readThreePages(func(w *walk) {
++		w.Received = []string{"o-a1", "o-a2"}
++		w.Err = "cursor cur-b7 did not advance"
++		w.Calls = []fetched{{Cursor: "", Ctx: callerCtx}, {Cursor: "cur-b7", Ctx: callerCtx}}
++	}))
++}
++
++// cancelledWalk is what the caller and the fetch function saw of an
++// iteration whose context is cancelled during the first fetch.
++type cancelledWalk struct {
++	NextReturned  bool
++	ErrIsCanceled bool
++	Fetches       int
++}
++
++func TestOrderIterator_ACancelledContextStopsTheLoopBeforeAnotherFetch(t *testing.T) {
++	ctx, cancel := context.WithCancel(context.Background())
++	var got cancelledWalk
++	// The fetch function ignores its context, as a recorded transport does,
++	// and always answers an empty page with a cursor not seen before.
++	fetch := func(_ context.Context, _ string) (Page, error) {
++		got.Fetches++
++		if got.Fetches > maxFetches {
++			return Page{}, errors.New("runaway: the iterator kept fetching")
++		}
++		cancel()
++		return Page{NextCursor: fmt.Sprintf("cur-%d", got.Fetches)}, nil
++	}
++	it := newOrderIterator(ctx, fetch)
++
++	got.NextReturned = it.Next()
++	got.ErrIsCanceled = errors.Is(it.Err(), context.Canceled)
++
++	want := cancelledWalk{NextReturned: false, ErrIsCanceled: true, Fetches: 1}
++	if got != want {
++		t.Errorf("cancelled walk = %+v, want %+v", got, want)
++	}
++}
+diff --git a/paged_orders_test.go b/paged_orders_test.go
+index de3dda2..6e6000c 100644
+--- a/paged_orders_test.go
++++ b/paged_orders_test.go
+@@ -1,12 +1,12 @@
+ package orders_test
+ 
+-// Black-box tests for ListOrdersPage (p5-tis.1) and the consumer contract
++// Black-box tests for ListOrdersPage and the consumer contract
+ // check against api/openapi.yaml.
+ //
+ // The orders API is stood in for by a local HTTP server that holds account
+ // A's 250 orders and serves 100 per page. Cursor reading is a pure function
+ // and its rules are tabled in the unit test (page_test.go), so only the
+-// scenarios of the story are here, which is why the file is small.
++// scenarios of the story are here.
+ //
+ // The contract tests scan the spec line by line with the standard library
+ // because the module takes no dependencies and so has no YAML parser; the

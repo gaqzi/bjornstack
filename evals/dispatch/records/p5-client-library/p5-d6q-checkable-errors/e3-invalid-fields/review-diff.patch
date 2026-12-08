@@ -1,0 +1,316 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 0a48c8f..acbe6be 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -9,6 +9,9 @@ repeat its changelog entry.
+ - Add `orders.ErrRateLimited` and `orders.RateLimitedError`. Test for
+   the kind with `errors.Is`; read how long to wait from `RetryAfter`
+   with `errors.As`.
++- Add `orders.ErrInvalidInput`, `orders.InvalidInputError` and
++  `orders.FieldError`. Test for the kind with `errors.Is`; read the
++  refused fields from `Fields` with `errors.As`.
+ - Deprecate matching on error message strings. It keeps working until
+   the next major version.
+ 
+diff --git a/README.md b/README.md
+index 2ea9e4d..1b9df7a 100644
+--- a/README.md
++++ b/README.md
+@@ -45,6 +45,20 @@ if errors.Is(err, orders.ErrRateLimited) {
+ }
+ ```
+ 
++Test for an invalid request with `errors.Is`, and read which fields the
++API refused with `errors.As`:
++
++```go
++if errors.Is(err, orders.ErrInvalidInput) {
++	var invalid *orders.InvalidInputError
++	if errors.As(err, &invalid) {
++		for _, f := range invalid.Fields {
++			log.Printf("%s: %s", f.Field, f.Message) // Field is dotted when nested
++		}
++	}
++}
++```
++
+ Matching on the message strings below is deprecated. It keeps working
+ until the next major version.
+ 
+diff --git a/client.go b/client.go
+index 6750248..c61ddce 100644
+--- a/client.go
++++ b/client.go
+@@ -94,6 +94,34 @@ func (e *RateLimitedError) Error() string { return e.message }
+ // Is reports whether e is of the kind target names.
+ func (e *RateLimitedError) Is(target error) bool { return target == ErrRateLimited }
+ 
++// ErrInvalidInput is the error of a call the API refused as invalid.
++// Test for it with errors.Is. To learn which fields were refused, use
++// errors.As with *InvalidInputError.
++var ErrInvalidInput = errors.New("invalid input")
++
++// FieldError is one field the API refused, and why.
++type FieldError struct {
++	// Field is the field's name as the API spells it, dotted when the
++	// field is nested.
++	Field string
++	// Message is the API's reason for refusing the field.
++	Message string
++}
++
++// InvalidInputError is the error of a call the API refused as invalid.
++// Its text is the API's message.
++type InvalidInputError struct {
++	// Fields are the fields the API refused, in the order it sent them.
++	Fields []FieldError
++
++	message string
++}
++
++func (e *InvalidInputError) Error() string { return e.message }
++
++// Is reports whether e is of the kind target names.
++func (e *InvalidInputError) Is(target error) bool { return target == ErrInvalidInput }
++
+ // apiError is an error the API reported. Its text is the API's message.
+ type apiError struct {
+ 	code    string
+@@ -119,6 +147,10 @@ func errorFromBody(status int, header http.Header, body []byte, now time.Time) e
+ 	var parsed struct {
+ 		Code    string `json:"code"`
+ 		Message string `json:"message"`
++		Fields  []struct {
++			Field   string `json:"field"`
++			Message string `json:"message"`
++		} `json:"fields"`
+ 	}
+ 	if err := json.Unmarshal(body, &parsed); err == nil && parsed.Message != "" {
+ 		if parsed.Code == "rate_limited" {
+@@ -127,6 +159,13 @@ func errorFromBody(status int, header http.Header, body []byte, now time.Time) e
+ 				message:    parsed.Message,
+ 			}
+ 		}
++		if parsed.Code == "invalid_input" {
++			fields := make([]FieldError, 0, len(parsed.Fields))
++			for _, f := range parsed.Fields {
++				fields = append(fields, FieldError{Field: f.Field, Message: f.Message})
++			}
++			return &InvalidInputError{Fields: fields, message: parsed.Message}
++		}
+ 		return &apiError{code: parsed.Code, message: parsed.Message}
+ 	}
+ 	return fmt.Errorf("unexpected status %d", status)
+diff --git a/client_internal_test.go b/client_internal_test.go
+index a10dad7..13acaa5 100644
+--- a/client_internal_test.go
++++ b/client_internal_test.go
+@@ -3,6 +3,7 @@ package orders
+ import (
+ 	"context"
+ 	"net/http"
++	"reflect"
+ 	"testing"
+ 	"time"
+ )
+@@ -28,7 +29,7 @@ func TestGetOrderOfARateLimitedAPIIsTheRateLimitedKindWithTheWaitUntilTheRetryAf
+ 
+ 	got := observe(err)
+ 	want := failure{RateLimited: true, RetryAfter: 30 * time.Second, Message: "rate limit exceeded"}
+-	if got != want {
++	if !reflect.DeepEqual(got, want) {
+ 		t.Errorf("GetOrder error = %+v, want %+v", got, want)
+ 	}
+ }
+diff --git a/client_test.go b/client_test.go
+index 1252707..1847cc0 100644
+--- a/client_test.go
++++ b/client_test.go
+@@ -48,15 +48,20 @@ func TestGetOrderReturnsTheOrder(t *testing.T) {
+ 
+ // failure is what a caller can observe of an error: its kind and its text.
+ type failure struct {
+-	NotFound bool
+-	Message  string
++	NotFound     bool
++	InvalidInput bool
++	Message      string
+ }
+ 
+ func observe(err error) failure {
+ 	if err == nil {
+ 		return failure{Message: "<nil>"}
+ 	}
+-	return failure{NotFound: errors.Is(err, orders.ErrNotFound), Message: err.Error()}
++	return failure{
++		NotFound:     errors.Is(err, orders.ErrNotFound),
++		InvalidInput: errors.Is(err, orders.ErrInvalidInput),
++		Message:      err.Error(),
++	}
+ }
+ 
+ func TestGetOrderOfAMissingOrderIsTheNotFoundKindWithTheAPIMessage(t *testing.T) {
+@@ -89,6 +94,21 @@ func TestGetOrderOfAnUnknownKindOfFailureKeepsItsMessageAndIsNotNotFound(t *test
+ 	}
+ }
+ 
++func TestCreateOrderRejectedAsInvalidInputIsTheInvalidInputKindWithTheAPIMessage(t *testing.T) {
++	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
++		"POST /orders": answer(422, `{"code":"invalid_input","message":"invalid input","fields":[{"field":"quantity","message":"must be at least 1"},{"field":"customer","message":"is required"}]}`),
++	})
++	client := orders.NewClient(orders.NewHTTPTransport(api.URL, nil))
++
++	_, err := client.CreateOrder(context.Background(), orders.NewOrder{Quantity: 0})
++
++	got := observe(err)
++	want := failure{InvalidInput: true, Message: "invalid input"}
++	if got != want {
++		t.Errorf("CreateOrder error = %+v, want %+v", got, want)
++	}
++}
++
+ func TestARecordedListOrdersReplaysWithoutTheAPI(t *testing.T) {
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+ 		"GET /orders": answer(200, `{"orders":[{"id":"ord_1","customer_id":"cus_1","quantity":2,"status":"open"}],"next_cursor":""}`),
+diff --git a/contract_test.go b/contract_test.go
+index 299bb14..d15ccd1 100644
+--- a/contract_test.go
++++ b/contract_test.go
+@@ -103,3 +103,37 @@ func TestTheErrorSchemaOfTheSpecRequiresTheMessage(t *testing.T) {
+ 		t.Errorf("Error required = [%s], want it to contain \"message\"", match[1])
+ 	}
+ }
++
++func TestTheErrorCodeEnumOfTheSpecContainsInvalidInput(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	errorCodes := regexp.MustCompile(`(?s)\n    Error:\n.*?\n        code:\n.*?enum:\s*\[([^\]]*)\]`)
++
++	match := errorCodes.FindSubmatch(spec)
++
++	if match == nil {
++		t.Fatalf("Error schema has no code enum in api/openapi.yaml")
++	}
++	if !regexp.MustCompile(`(^|[\s,])invalid_input([\s,]|$)`).Match(match[1]) {
++		t.Errorf("Error code enum = [%s], want it to contain \"invalid_input\"", match[1])
++	}
++}
++
++func TestTheErrorSchemaOfTheSpecDeclaresFieldsAsAnArrayOfFieldAndMessageStrings(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	fields := regexp.MustCompile(`(?s)\n    Error:\n.*?\n        fields:\n\s+type: array\n.*?items:\n\s+type: object\n\s+required:\s*\[([^\]]*)\]\n\s+properties:\n\s+field:\n\s+type: string\n.*?\n\s+message:\n\s+type: string\n`)
++
++	match := fields.FindSubmatch(spec)
++
++	if match == nil {
++		t.Fatalf("Error schema does not declare fields as an array of objects with string field and message in api/openapi.yaml")
++	}
++	if !regexp.MustCompile(`^\s*field\s*,\s*message\s*$|^\s*message\s*,\s*field\s*$`).Match(match[1]) {
++		t.Errorf("Error fields items required = [%s], want field and message", match[1])
++	}
++}
+diff --git a/errors_test.go b/errors_test.go
+index f947cf4..4aa424d 100644
+--- a/errors_test.go
++++ b/errors_test.go
+@@ -3,6 +3,7 @@ package orders
+ import (
+ 	"errors"
+ 	"net/http"
++	"reflect"
+ 	"testing"
+ 	"time"
+ )
+@@ -10,10 +11,12 @@ import (
+ // failure is what a caller can observe of an error: its kind, its text and,
+ // for a rate limit, how long to wait.
+ type failure struct {
+-	NotFound    bool
+-	RateLimited bool
+-	RetryAfter  time.Duration
+-	Message     string
++	NotFound     bool
++	RateLimited  bool
++	InvalidInput bool
++	RetryAfter   time.Duration
++	Fields       []FieldError
++	Message      string
+ }
+ 
+ func observe(err error) failure {
+@@ -21,10 +24,15 @@ func observe(err error) failure {
+ 		return failure{Message: "<nil>"}
+ 	}
+ 	var limited *RateLimitedError
++	var invalid *InvalidInputError
+ 	got := failure{
+-		NotFound:    errors.Is(err, ErrNotFound),
+-		RateLimited: errors.Is(err, ErrRateLimited),
+-		Message:     err.Error(),
++		NotFound:     errors.Is(err, ErrNotFound),
++		RateLimited:  errors.Is(err, ErrRateLimited),
++		InvalidInput: errors.Is(err, ErrInvalidInput),
++		Message:      err.Error(),
++	}
++	if errors.As(err, &invalid) && len(invalid.Fields) > 0 {
++		got.Fields = invalid.Fields
+ 	}
+ 	if errors.As(err, &limited) {
+ 		got.RetryAfter = limited.RetryAfter
+@@ -145,13 +153,50 @@ func TestErrorFromBody(t *testing.T) {
+ 			body:   `{"code":"internal"}`,
+ 			want:   failure{NotFound: false, Message: "unexpected status 503"},
+ 		},
++		{
++			name:   "the invalid_input code is the invalid-input kind with the body's message and its fields in the API's order",
++			status: 422,
++			header: http.Header{},
++			now:    errorsNow,
++			body:   `{"code":"invalid_input","message":"invalid input","fields":[{"field":"quantity","message":"must be at least 1"},{"field":"customer","message":"is required"}]}`,
++			want: failure{InvalidInput: true, Message: "invalid input", Fields: []FieldError{
++				{Field: "quantity", Message: "must be at least 1"},
++				{Field: "customer", Message: "is required"},
++			}},
++		},
++		{
++			name:   "an invalid_input field keeps the API's dotted spelling of a nested field",
++			status: 422,
++			header: http.Header{},
++			now:    errorsNow,
++			body:   `{"code":"invalid_input","message":"invalid input","fields":[{"field":"shipping_address.postcode","message":"is not a valid postcode"}]}`,
++			want: failure{InvalidInput: true, Message: "invalid input", Fields: []FieldError{
++				{Field: "shipping_address.postcode", Message: "is not a valid postcode"},
++			}},
++		},
++		{
++			name:   "the invalid_input code without fields is still the invalid-input kind with no fields",
++			status: 422,
++			header: http.Header{},
++			now:    errorsNow,
++			body:   `{"code":"invalid_input","message":"invalid input"}`,
++			want:   failure{InvalidInput: true, Message: "invalid input"},
++		},
++		{
++			name:   "the invalid_input code without a message falls back to the status with no kind and no fields",
++			status: 422,
++			header: http.Header{},
++			now:    errorsNow,
++			body:   `{"code":"invalid_input","fields":[{"field":"quantity","message":"must be at least 1"}]}`,
++			want:   failure{Message: "unexpected status 422"},
++		},
+ 	}
+ 
+ 	for _, tc := range tests {
+ 		t.Run(tc.name, func(t *testing.T) {
+ 			got := observe(errorFromBody(tc.status, tc.header, []byte(tc.body), tc.now))
+ 
+-			if got != tc.want {
++			if !reflect.DeepEqual(got, tc.want) {
+ 				t.Errorf("errorFromBody(%d, %v, %q) = %+v, want %+v", tc.status, tc.header, tc.body, got, tc.want)
+ 			}
+ 		})

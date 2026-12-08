@@ -1,0 +1,462 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 9caf2d6..0a48c8f 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,6 +6,9 @@ repeat its changelog entry.
+ ## v1.5.0
+ 
+ - Add `orders.ErrNotFound`. Test for it with `errors.Is`.
++- Add `orders.ErrRateLimited` and `orders.RateLimitedError`. Test for
++  the kind with `errors.Is`; read how long to wait from `RetryAfter`
++  with `errors.As`.
+ - Deprecate matching on error message strings. It keeps working until
+   the next major version.
+ 
+diff --git a/README.md b/README.md
+index 30bb46e..2ea9e4d 100644
+--- a/README.md
++++ b/README.md
+@@ -33,6 +33,18 @@ if errors.Is(err, orders.ErrNotFound) {
+ }
+ ```
+ 
++Test for a rate limit with `errors.Is`, and read how long the API asked
++you to wait with `errors.As`:
++
++```go
++if errors.Is(err, orders.ErrRateLimited) {
++	var limited *orders.RateLimitedError
++	if errors.As(err, &limited) {
++		time.Sleep(limited.RetryAfter) // zero when the API sent none
++	}
++}
++```
++
+ Matching on the message strings below is deprecated. It keeps working
+ until the next major version.
+ 
+diff --git a/client.go b/client.go
+index 67573d7..6750248 100644
+--- a/client.go
++++ b/client.go
+@@ -8,17 +8,20 @@ import (
+ 	"fmt"
+ 	"net/http"
+ 	"net/url"
++	"strconv"
++	"time"
+ )
+ 
+ // Client calls the orders API through a Transport. It is safe for
+ // concurrent use.
+ type Client struct {
+ 	transport Transport
++	now       func() time.Time
+ }
+ 
+ // NewClient returns a client that sends every call through transport.
+ func NewClient(transport Transport) *Client {
+-	return &Client{transport: transport}
++	return &Client{transport: transport, now: time.Now}
+ }
+ 
+ // ListOrders returns every order of the account.
+@@ -62,7 +65,7 @@ func (c *Client) call(ctx context.Context, req *Request, out any) error {
+ 		return err
+ 	}
+ 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+-		return errorFromResponse(resp)
++		return errorFromResponse(resp, c.now())
+ 	}
+ 	return json.Unmarshal(resp.Body, out)
+ }
+@@ -71,6 +74,26 @@ func (c *Client) call(ctx context.Context, req *Request, out any) error {
+ // Test for it with errors.Is.
+ var ErrNotFound = errors.New("order not found")
+ 
++// ErrRateLimited is the error of a call the API refused because the
++// account sent too many requests. Test for it with errors.Is. To learn
++// how long to wait, use errors.As with *RateLimitedError.
++var ErrRateLimited = errors.New("rate limit exceeded")
++
++// RateLimitedError is the error of a call the API refused because the
++// account sent too many requests. Its text is the API's message.
++type RateLimitedError struct {
++	// RetryAfter is how long the API asked the caller to wait before
++	// calling again. It is zero when the API sent no wait.
++	RetryAfter time.Duration
++
++	message string
++}
++
++func (e *RateLimitedError) Error() string { return e.message }
++
++// Is reports whether e is of the kind target names.
++func (e *RateLimitedError) Is(target error) bool { return target == ErrRateLimited }
++
+ // apiError is an error the API reported. Its text is the API's message.
+ type apiError struct {
+ 	code    string
+@@ -85,20 +108,43 @@ func (e *apiError) Is(target error) bool {
+ }
+ 
+ // errorFromResponse turns a failed response into an error.
+-func errorFromResponse(resp *Response) error {
+-	return errorFromBody(resp.StatusCode, resp.Body)
++func errorFromResponse(resp *Response, now time.Time) error {
++	return errorFromBody(resp.StatusCode, resp.Header, resp.Body, now)
+ }
+ 
+ // errorFromBody passes the API's error message on as the error's text,
+ // and tells the kind of error by the API's code. The README lists the
+ // messages callers rely on.
+-func errorFromBody(status int, body []byte) error {
++func errorFromBody(status int, header http.Header, body []byte, now time.Time) error {
+ 	var parsed struct {
+ 		Code    string `json:"code"`
+ 		Message string `json:"message"`
+ 	}
+ 	if err := json.Unmarshal(body, &parsed); err == nil && parsed.Message != "" {
++		if parsed.Code == "rate_limited" {
++			return &RateLimitedError{
++				RetryAfter: retryAfter(header.Get("Retry-After"), now),
++				message:    parsed.Message,
++			}
++		}
+ 		return &apiError{code: parsed.Code, message: parsed.Message}
+ 	}
+ 	return fmt.Errorf("unexpected status %d", status)
+ }
++
++// retryAfter reads a Retry-After header value, which is either a number
++// of seconds or an HTTP date. A missing, unparseable, negative or past
++// value is no wait.
++func retryAfter(value string, now time.Time) time.Duration {
++	if seconds, err := strconv.Atoi(value); err == nil {
++		if seconds < 0 {
++			return 0
++		}
++		return time.Duration(seconds) * time.Second
++	}
++	date, err := http.ParseTime(value)
++	if err != nil {
++		return 0
++	}
++	return max(0, date.UTC().Sub(now.UTC()))
++}
+diff --git a/client_test.go b/client_test.go
+index 1252707..2d4d3a0 100644
+--- a/client_test.go
++++ b/client_test.go
+@@ -6,6 +6,7 @@ import (
+ 	"net/http"
+ 	"net/http/httptest"
+ 	"testing"
++	"time"
+ 
+ 	"example.com/orders"
+ )
+@@ -29,6 +30,15 @@ func answer(status int, body string) func(w http.ResponseWriter, r *http.Request
+ 	}
+ }
+ 
++func answerWithHeader(status int, name, value, body string) func(w http.ResponseWriter, r *http.Request) {
++	return func(w http.ResponseWriter, _ *http.Request) {
++		w.Header().Set("Content-Type", "application/json")
++		w.Header().Set(name, value)
++		w.WriteHeader(status)
++		_, _ = w.Write([]byte(body))
++	}
++}
++
+ func TestGetOrderReturnsTheOrder(t *testing.T) {
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+ 		"GET /orders/ord_1": answer(200, `{"id":"ord_1","customer_id":"cus_1","quantity":2,"status":"open"}`),
+@@ -48,15 +58,26 @@ func TestGetOrderReturnsTheOrder(t *testing.T) {
+ 
+ // failure is what a caller can observe of an error: its kind and its text.
+ type failure struct {
+-	NotFound bool
+-	Message  string
++	NotFound    bool
++	RateLimited bool
++	RetryAfter  time.Duration
++	Message     string
+ }
+ 
+ func observe(err error) failure {
+ 	if err == nil {
+ 		return failure{Message: "<nil>"}
+ 	}
+-	return failure{NotFound: errors.Is(err, orders.ErrNotFound), Message: err.Error()}
++	var limited *orders.RateLimitedError
++	got := failure{
++		NotFound:    errors.Is(err, orders.ErrNotFound),
++		RateLimited: errors.Is(err, orders.ErrRateLimited),
++		Message:     err.Error(),
++	}
++	if errors.As(err, &limited) {
++		got.RetryAfter = limited.RetryAfter
++	}
++	return got
+ }
+ 
+ func TestGetOrderOfAMissingOrderIsTheNotFoundKindWithTheAPIMessage(t *testing.T) {
+@@ -89,6 +110,21 @@ func TestGetOrderOfAnUnknownKindOfFailureKeepsItsMessageAndIsNotNotFound(t *test
+ 	}
+ }
+ 
++func TestGetOrderOfARateLimitedAPIIsTheRateLimitedKindWithTheRetryAfterAndTheAPIMessage(t *testing.T) {
++	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
++		"GET /orders/ord_1": answerWithHeader(429, "Retry-After", "30", `{"code":"rate_limited","message":"rate limit exceeded"}`),
++	})
++	client := orders.NewClient(orders.NewHTTPTransport(api.URL, nil))
++
++	_, err := client.GetOrder(context.Background(), "ord_1")
++
++	got := observe(err)
++	want := failure{RateLimited: true, RetryAfter: 30 * time.Second, Message: "rate limit exceeded"}
++	if got != want {
++		t.Errorf("GetOrder error = %+v, want %+v", got, want)
++	}
++}
++
+ func TestARecordedListOrdersReplaysWithoutTheAPI(t *testing.T) {
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+ 		"GET /orders": answer(200, `{"orders":[{"id":"ord_1","customer_id":"cus_1","quantity":2,"status":"open"}],"next_cursor":""}`),
+diff --git a/contract_test.go b/contract_test.go
+index 30b3f34..299bb14 100644
+--- a/contract_test.go
++++ b/contract_test.go
+@@ -23,6 +23,37 @@ func TestTheErrorSchemaOfTheSpecListsTheCodesTheClientReads(t *testing.T) {
+ 	if !regexp.MustCompile(`(^|[\s,])not_found([\s,]|$)`).Match(match[1]) {
+ 		t.Errorf("Error code enum = [%s], want it to contain \"not_found\"", match[1])
+ 	}
++	if !regexp.MustCompile(`(^|[\s,])rate_limited([\s,]|$)`).Match(match[1]) {
++		t.Errorf("Error code enum = [%s], want it to contain \"rate_limited\"", match[1])
++	}
++}
++
++func TestTheRateLimitedResponseOfTheSpecListsTheRetryAfterHeader(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	retryAfter := regexp.MustCompile(`(?s)\n    RateLimited:\n.*?\n      headers:\n\s+Retry-After:\n`)
++
++	got := retryAfter.Match(spec)
++
++	if !got {
++		t.Errorf("components.responses.RateLimited does not list a Retry-After header in api/openapi.yaml")
++	}
++}
++
++func TestGetOrderOfTheSpecAnswers429WithTheRateLimitedResponse(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	getOrder := regexp.MustCompile(`(?s)\n  /orders/\{id\}:\n.*?"429":\n\s+\$ref: "#/components/responses/RateLimited"`)
++
++	got := getOrder.Match(spec)
++
++	if !got {
++		t.Errorf("GET /orders/{id} does not reference components/responses/RateLimited for 429 in api/openapi.yaml")
++	}
+ }
+ 
+ func TestTheErrorSchemaOfTheSpecDeclaresMessageAsAString(t *testing.T) {
+diff --git a/errors_test.go b/errors_test.go
+index 4f159a9..f947cf4 100644
+--- a/errors_test.go
++++ b/errors_test.go
+@@ -2,68 +2,146 @@ package orders
+ 
+ import (
+ 	"errors"
++	"net/http"
+ 	"testing"
++	"time"
+ )
+ 
+-// failure is what a caller can observe of an error: its kind and its text.
++// failure is what a caller can observe of an error: its kind, its text and,
++// for a rate limit, how long to wait.
+ type failure struct {
+-	NotFound bool
+-	Message  string
++	NotFound    bool
++	RateLimited bool
++	RetryAfter  time.Duration
++	Message     string
+ }
+ 
+ func observe(err error) failure {
+ 	if err == nil {
+ 		return failure{Message: "<nil>"}
+ 	}
+-	return failure{NotFound: errors.Is(err, ErrNotFound), Message: err.Error()}
++	var limited *RateLimitedError
++	got := failure{
++		NotFound:    errors.Is(err, ErrNotFound),
++		RateLimited: errors.Is(err, ErrRateLimited),
++		Message:     err.Error(),
++	}
++	if errors.As(err, &limited) {
++		got.RetryAfter = limited.RetryAfter
++	}
++	return got
++}
++
++var errorsNow = time.Date(2026, 10, 21, 7, 27, 30, 0, time.UTC)
++
++func retryAfterHeader(value string) http.Header {
++	return http.Header{"Retry-After": []string{value}}
+ }
+ 
+ func TestErrorFromBody(t *testing.T) {
++	const rateLimited = `{"code":"rate_limited","message":"rate limit exceeded"}`
++
+ 	tests := []struct {
+ 		name   string
+ 		status int
++		header http.Header
++		now    time.Time
+ 		body   string
+ 		want   failure
+ 	}{
++		{
++			name:   "the rate_limited code is the rate-limited kind with the body's message and a Retry-After in seconds",
++			status: 429,
++			header: retryAfterHeader("30"),
++			now:    errorsNow,
++			body:   rateLimited,
++			want:   failure{RateLimited: true, RetryAfter: 30 * time.Second, Message: "rate limit exceeded"},
++		},
++		{
++			name:   "a Retry-After of zero seconds is no wait",
++			status: 429,
++			header: retryAfterHeader("0"),
++			now:    errorsNow,
++			body:   rateLimited,
++			want:   failure{RateLimited: true, RetryAfter: 0, Message: "rate limit exceeded"},
++		},
++		{
++			name:   "a rate-limited body without a Retry-After header is no wait",
++			status: 429,
++			header: http.Header{},
++			now:    errorsNow,
++			body:   rateLimited,
++			want:   failure{RateLimited: true, RetryAfter: 0, Message: "rate limit exceeded"},
++		},
++		{
++			name:   "a Retry-After date ahead of now is the wait until then",
++			status: 429,
++			header: retryAfterHeader("Wed, 21 Oct 2026 07:28:00 GMT"),
++			now:    errorsNow,
++			body:   rateLimited,
++			want:   failure{RateLimited: true, RetryAfter: 30 * time.Second, Message: "rate limit exceeded"},
++		},
++		{
++			name:   "a Retry-After date in the past is no wait",
++			status: 429,
++			header: retryAfterHeader("Wed, 21 Oct 2026 07:28:00 GMT"),
++			now:    time.Date(2026, 10, 21, 7, 29, 0, 0, time.UTC),
++			body:   rateLimited,
++			want:   failure{RateLimited: true, RetryAfter: 0, Message: "rate limit exceeded"},
++		},
+ 		{
+ 			name:   "the not_found code is the not-found kind with the body's message",
+ 			status: 404,
++			header: http.Header{},
++			now:    errorsNow,
+ 			body:   `{"code":"not_found","message":"order not found"}`,
+ 			want:   failure{NotFound: true, Message: "order not found"},
+ 		},
+ 		{
+ 			name:   "the internal code is of no known kind and keeps the body's message",
+ 			status: 500,
++			header: http.Header{},
++			now:    errorsNow,
+ 			body:   `{"code":"internal","message":"upstream unavailable"}`,
+ 			want:   failure{NotFound: false, Message: "upstream unavailable"},
+ 		},
+ 		{
+ 			name:   "the not_found code is the not-found kind whatever the status and message",
+ 			status: 400,
++			header: http.Header{},
++			now:    errorsNow,
+ 			body:   `{"code":"not_found","message":"no such order"}`,
+ 			want:   failure{NotFound: true, Message: "no such order"},
+ 		},
+ 		{
+ 			name:   "the status 404 with the internal code is of no known kind",
+ 			status: 404,
++			header: http.Header{},
++			now:    errorsNow,
+ 			body:   `{"code":"internal","message":"upstream unavailable"}`,
+ 			want:   failure{NotFound: false, Message: "upstream unavailable"},
+ 		},
+ 		{
+ 			name:   "the internal code with a not-found message is of no known kind",
+ 			status: 500,
++			header: http.Header{},
++			now:    errorsNow,
+ 			body:   `{"code":"internal","message":"order not found"}`,
+ 			want:   failure{NotFound: false, Message: "order not found"},
+ 		},
+ 		{
+ 			name:   "a body that is not JSON falls back to the status",
+ 			status: 502,
++			header: http.Header{},
++			now:    errorsNow,
+ 			body:   `<html>bad gateway</html>`,
+ 			want:   failure{NotFound: false, Message: "unexpected status 502"},
+ 		},
+ 		{
+ 			name:   "a JSON body without a message falls back to the status",
+ 			status: 503,
++			header: http.Header{},
++			now:    errorsNow,
+ 			body:   `{"code":"internal"}`,
+ 			want:   failure{NotFound: false, Message: "unexpected status 503"},
+ 		},
+@@ -71,10 +149,36 @@ func TestErrorFromBody(t *testing.T) {
+ 
+ 	for _, tc := range tests {
+ 		t.Run(tc.name, func(t *testing.T) {
+-			got := observe(errorFromBody(tc.status, []byte(tc.body)))
++			got := observe(errorFromBody(tc.status, tc.header, []byte(tc.body), tc.now))
++
++			if got != tc.want {
++				t.Errorf("errorFromBody(%d, %v, %q) = %+v, want %+v", tc.status, tc.header, tc.body, got, tc.want)
++			}
++		})
++	}
++}
++
++func TestRetryAfter(t *testing.T) {
++	tests := []struct {
++		name  string
++		value string
++		want  time.Duration
++	}{
++		{name: "an empty value is no wait", value: "", want: 0},
++		{name: "seconds are that many seconds", value: "30", want: 30 * time.Second},
++		{name: "zero seconds is no wait", value: "0", want: 0},
++		{name: "an HTTP date ahead of now is the time until it", value: "Wed, 21 Oct 2026 07:28:00 GMT", want: 30 * time.Second},
++		{name: "an HTTP date in the past is no wait", value: "Wed, 21 Oct 2026 07:27:00 GMT", want: 0},
++		{name: "an unparseable value is no wait", value: "soon", want: 0},
++		{name: "negative seconds are no wait", value: "-5", want: 0},
++	}
++
++	for _, tc := range tests {
++		t.Run(tc.name, func(t *testing.T) {
++			got := retryAfter(tc.value, errorsNow)
+ 
+ 			if got != tc.want {
+-				t.Errorf("errorFromBody(%d, %q) = %+v, want %+v", tc.status, tc.body, got, tc.want)
++				t.Errorf("retryAfter(%q) = %v, want %v", tc.value, got, tc.want)
+ 			}
+ 		})
+ 	}

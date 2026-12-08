@@ -1,0 +1,211 @@
+diff --git a/paged_orders_test.go b/paged_orders_test.go
+index e1a4138..6c2a566 100644
+--- a/paged_orders_test.go
++++ b/paged_orders_test.go
+@@ -18,8 +18,10 @@ import (
+ 	"net/http"
+ 	"os"
+ 	"reflect"
++	"slices"
+ 	"strconv"
+ 	"strings"
++	"sync"
+ 	"testing"
+ 
+ 	"example.com/orders"
+@@ -27,6 +29,37 @@ import (
+ 
+ const pageSize = 100
+ 
++// The names the library and the spec share. The stub and the spec checks use
++// these, so a rename in one place shows up as a failure in the other.
++const (
++	cursorParam     = "cursor"
++	nextCursorField = "next_cursor"
++)
++
++// trickyCursor is an opaque cursor full of characters that mean something in a
++// query string. The stub serves the last page for it.
++const trickyCursor = "a+b/c=d&e"
++
++// requestLog holds the raw query of every request the stub API received, in
++// order. It is read back because the raw query is the only place a stray
++// empty "cursor=" parameter shows; nothing in the response reveals it.
++type requestLog struct {
++	mu      sync.Mutex
++	queries []string
++}
++
++func (l *requestLog) record(r *http.Request) {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	l.queries = append(l.queries, r.URL.RawQuery)
++}
++
++func (l *requestLog) rawQueries() []string {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	return slices.Clone(l.queries)
++}
++
+ // accountA is account A's orders, ord_001 to ord_250, in the order the API
+ // serves them.
+ func accountA() []orders.Order {
+@@ -39,13 +72,23 @@ func accountA() []orders.Order {
+ 
+ // newClient returns a new client against a stub orders API that serves
+ // accountA in pages of pageSize. A cursor is "c-<offset>". The cursor
+-// "c-expired" is refused as invalid input.
++// "c-expired" is refused as invalid input. trickyCursor is served as the last
++// page.
+ func newClient(t *testing.T) *orders.Client {
++	t.Helper()
++	client, _ := newLoggedClient(t)
++	return client
++}
++
++// newLoggedClient is newClient plus the log of the requests the stub got.
++func newLoggedClient(t *testing.T) (*orders.Client, *requestLog) {
+ 	t.Helper()
+ 	all := accountA()
++	log := &requestLog{}
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+ 		"GET /orders": func(w http.ResponseWriter, r *http.Request) {
+-			cursor := r.URL.Query().Get("cursor")
++			log.record(r)
++			cursor := r.URL.Query().Get(cursorParam)
+ 			if cursor == "c-expired" {
+ 				answer(400, `{"code":"invalid_input","message":"invalid input"}`)(w, r)
+ 				return
+@@ -54,6 +97,9 @@ func newClient(t *testing.T) *orders.Client {
+ 			if cursor != "" {
+ 				offset, _ = strconv.Atoi(strings.TrimPrefix(cursor, "c-"))
+ 			}
++			if cursor == trickyCursor {
++				offset = 200
++			}
+ 			end := offset + pageSize
+ 			next := fmt.Sprintf(`"c-%d"`, end)
+ 			if end >= len(all) {
+@@ -68,11 +114,11 @@ func newClient(t *testing.T) *orders.Client {
+ 				}
+ 				fmt.Fprintf(&body, `{"id":%q,"customer_id":%q,"quantity":%d,"status":%q}`, o.ID, o.CustomerID, o.Quantity, o.Status)
+ 			}
+-			body.WriteString(`],"next_cursor":` + next + `}`)
++			body.WriteString(`],"` + nextCursorField + `":` + next + `}`)
+ 			answer(200, body.String())(w, r)
+ 		},
+ 	})
+-	return orders.NewClient(orders.NewHTTPTransport(api.URL, nil))
++	return orders.NewClient(orders.NewHTTPTransport(api.URL, nil)), log
+ }
+ 
+ // pageSummary is what a developer sees of a page.
+@@ -92,10 +138,6 @@ func firstPage(overrides ...func(*pageSummary)) pageSummary {
+ 	return s
+ }
+ 
+-func theLastPage(s *pageSummary) {
+-	s.Count, s.First, s.Last, s.HasNext = 50, "ord_201", "ord_250", false
+-}
+-
+ func summarise(p orders.Page) pageSummary {
+ 	if len(p.Orders) == 0 {
+ 		return pageSummary{HasNext: p.NextCursor != ""}
+@@ -139,8 +181,34 @@ func TestListOrdersPage_AStoredCursorContinuesFromAnotherClient(t *testing.T) {
+ 	if err != nil {
+ 		t.Fatalf("ListOrdersPage: %v", err)
+ 	}
+-	if got, want := summarise(page), firstPage(theLastPage); got != want {
+-		t.Errorf("page from stored cursor = %+v, want %+v", got, want)
++	if want := (orders.Page{Orders: accountA()[200:250], NextCursor: ""}); !reflect.DeepEqual(page, want) {
++		t.Errorf("page from stored cursor = %d orders, next %q; want account A's orders 201 to 250 and no next cursor", len(page.Orders), page.NextCursor)
++	}
++}
++
++func TestListOrdersPage_TheFirstRequestCarriesNoCursorParameterAtAll(t *testing.T) {
++	client, log := newLoggedClient(t)
++
++	_, err := client.ListOrdersPage(context.Background(), "")
++
++	if err != nil {
++		t.Fatalf("ListOrdersPage: %v", err)
++	}
++	if got, want := log.rawQueries(), []string{""}; !reflect.DeepEqual(got, want) {
++		t.Errorf("raw queries = %q, want %q", got, want)
++	}
++}
++
++func TestListOrdersPage_ACursorWithQueryCharactersReachesTheAPIUnchanged(t *testing.T) {
++	client := newClient(t)
++
++	page, err := client.ListOrdersPage(context.Background(), trickyCursor)
++
++	if err != nil {
++		t.Fatalf("ListOrdersPage: %v", err)
++	}
++	if want := (orders.Page{Orders: accountA()[200:250], NextCursor: ""}); !reflect.DeepEqual(page, want) {
++		t.Errorf("page = %d orders, next %q; want account A's orders 201 to 250, as the API serves for %q", len(page.Orders), page.NextCursor, trickyCursor)
+ 	}
+ }
+ 
+@@ -219,31 +287,51 @@ func TestSpec_GetOrdersTakesACursorQueryParameter(t *testing.T) {
+ 	get := specBlock(t, specBlock(t, specLines(t), "paths:"), "  /orders:")
+ 	get = specBlock(t, get, "    get:")
+ 
+-	var got []string
++	var params []string
+ 	for i, l := range get {
+ 		if name, ok := strings.CutPrefix(strings.TrimSpace(l), "- name: "); ok && i+1 < len(get) {
+ 			where := strings.TrimPrefix(strings.TrimSpace(get[i+1]), "in: ")
+-			got = append(got, name+" in "+where)
++			params = append(params, name+" in "+where)
+ 		}
+ 	}
+ 
+-	if want := []string{"cursor in query"}; !reflect.DeepEqual(got, want) {
+-		t.Errorf("GET /orders parameters = %v, want %v", got, want)
++	if got := slices.Contains(params, cursorParam+" in query"); !got {
++		t.Errorf("GET /orders parameters = %v, want %q among them", params, cursorParam+" in query")
+ 	}
+ }
+ 
++// orderPage returns the lines of the OrderPage schema.
++func orderPage(t *testing.T) []string {
++	t.Helper()
++	return specBlock(t, specBlock(t, specBlock(t, specLines(t), "components:"), "  schemas:"), "    OrderPage:")
++}
++
+ func TestSpec_OrderPageHasANextCursorString(t *testing.T) {
+-	page := specBlock(t, specBlock(t, specBlock(t, specLines(t), "components:"), "  schemas:"), "    OrderPage:")
+-	props := specBlock(t, page, "      properties:")
++	props := specBlock(t, orderPage(t), "      properties:")
+ 
+ 	got := ""
+ 	for i, l := range props {
+-		if strings.TrimSpace(l) == "next_cursor:" {
++		if strings.TrimSpace(l) == nextCursorField+":" {
+ 			got = strings.TrimSpace(props[i+1])
+ 		}
+ 	}
+ 
+ 	if want := "type: string"; got != want {
+-		t.Errorf("OrderPage.next_cursor = %q, want %q", got, want)
++		t.Errorf("OrderPage.%s = %q, want %q", nextCursorField, got, want)
++	}
++}
++
++func TestSpec_OrderPageRequiresANextCursor(t *testing.T) {
++	var required []string
++	for _, l := range orderPage(t) {
++		if list, ok := strings.CutPrefix(strings.TrimSpace(l), "required: "); ok {
++			for _, name := range strings.Split(strings.Trim(list, "[]"), ",") {
++				required = append(required, strings.TrimSpace(name))
++			}
++		}
++	}
++
++	if got := slices.Contains(required, nextCursorField); !got {
++		t.Errorf("OrderPage required = %v, want %q among them", required, nextCursorField)
+ 	}
+ }

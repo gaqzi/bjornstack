@@ -1,0 +1,83 @@
+diff --git a/client_test.go b/client_test.go
+index 1847cc0..c6366cf 100644
+--- a/client_test.go
++++ b/client_test.go
+@@ -96,7 +96,7 @@ func TestGetOrderOfAnUnknownKindOfFailureKeepsItsMessageAndIsNotNotFound(t *test
+ 
+ func TestCreateOrderRejectedAsInvalidInputIsTheInvalidInputKindWithTheAPIMessage(t *testing.T) {
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+-		"POST /orders": answer(422, `{"code":"invalid_input","message":"invalid input","fields":[{"field":"quantity","message":"must be at least 1"},{"field":"customer","message":"is required"}]}`),
++		"POST /orders": answer(400, `{"code":"invalid_input","message":"invalid input","fields":[{"field":"quantity","message":"must be at least 1"},{"field":"customer","message":"is required"}]}`),
+ 	})
+ 	client := orders.NewClient(orders.NewHTTPTransport(api.URL, nil))
+ 
+diff --git a/contract_test.go b/contract_test.go
+index d15ccd1..fcfc818 100644
+--- a/contract_test.go
++++ b/contract_test.go
+@@ -56,6 +56,20 @@ func TestGetOrderOfTheSpecAnswers429WithTheRateLimitedResponse(t *testing.T) {
+ 	}
+ }
+ 
++func TestPostOrdersOfTheSpecAnswers400WithTheInvalidInputResponse(t *testing.T) {
++	spec, err := os.ReadFile("api/openapi.yaml")
++	if err != nil {
++		t.Fatalf("read spec: %v", err)
++	}
++	postOrders := regexp.MustCompile(`\n  /orders:\n(?:    [^\n]*\n)*?    post:\n(?:      [^\n]*\n)*?        "400":\n\s+\$ref: "#/components/responses/InvalidInput"`)
++
++	got := postOrders.Match(spec)
++
++	if !got {
++		t.Errorf("POST /orders does not reference components/responses/InvalidInput for 400 in api/openapi.yaml")
++	}
++}
++
+ func TestTheErrorSchemaOfTheSpecDeclaresMessageAsAString(t *testing.T) {
+ 	spec, err := os.ReadFile("api/openapi.yaml")
+ 	if err != nil {
+diff --git a/errors_test.go b/errors_test.go
+index 4aa424d..a6f8f9c 100644
+--- a/errors_test.go
++++ b/errors_test.go
+@@ -155,7 +155,7 @@ func TestErrorFromBody(t *testing.T) {
+ 		},
+ 		{
+ 			name:   "the invalid_input code is the invalid-input kind with the body's message and its fields in the API's order",
+-			status: 422,
++			status: 400,
+ 			header: http.Header{},
+ 			now:    errorsNow,
+ 			body:   `{"code":"invalid_input","message":"invalid input","fields":[{"field":"quantity","message":"must be at least 1"},{"field":"customer","message":"is required"}]}`,
+@@ -166,7 +166,7 @@ func TestErrorFromBody(t *testing.T) {
+ 		},
+ 		{
+ 			name:   "an invalid_input field keeps the API's dotted spelling of a nested field",
+-			status: 422,
++			status: 400,
+ 			header: http.Header{},
+ 			now:    errorsNow,
+ 			body:   `{"code":"invalid_input","message":"invalid input","fields":[{"field":"shipping_address.postcode","message":"is not a valid postcode"}]}`,
+@@ -176,7 +176,7 @@ func TestErrorFromBody(t *testing.T) {
+ 		},
+ 		{
+ 			name:   "the invalid_input code without fields is still the invalid-input kind with no fields",
+-			status: 422,
++			status: 400,
+ 			header: http.Header{},
+ 			now:    errorsNow,
+ 			body:   `{"code":"invalid_input","message":"invalid input"}`,
+@@ -184,11 +184,11 @@ func TestErrorFromBody(t *testing.T) {
+ 		},
+ 		{
+ 			name:   "the invalid_input code without a message falls back to the status with no kind and no fields",
+-			status: 422,
++			status: 400,
+ 			header: http.Header{},
+ 			now:    errorsNow,
+ 			body:   `{"code":"invalid_input","fields":[{"field":"quantity","message":"must be at least 1"}]}`,
+-			want:   failure{Message: "unexpected status 422"},
++			want:   failure{Message: "unexpected status 400"},
+ 		},
+ 	}
+ 

@@ -1,0 +1,80 @@
+diff --git a/all_orders_test.go b/all_orders_test.go
+index 1590966..3912cbf 100644
+--- a/all_orders_test.go
++++ b/all_orders_test.go
+@@ -65,6 +65,7 @@ func TestAllOrders_ASecondPageFailingEndsTheListingWithTheFirstPageAndAnError(t
+ 
+ 	want := everyOrderOfA(func(it *iteration) {
+ 		it.Received = accountA()[:100]
++		// The text is the stub's own message for the failing page.
+ 		it.Err = "server error"
+ 	})
+ 	if !reflect.DeepEqual(got, want) {
+@@ -82,25 +83,37 @@ func TestAllOrders_AnAccountWithNoOrdersGivesNoOrdersAndNoError(t *testing.T) {
+ 	}
+ }
+ 
++// stoppedListing is what a developer and the API have after the developer
++// stops reading an AllOrders listing early.
++type stoppedListing struct {
++	Received   []orders.Order
++	RawQueries []string
++}
++
+ func TestAllOrders_StoppingAfterTenOrdersLeavesTheAPIWithOneRequest(t *testing.T) {
+ 	client, log := newLoggedClient(t)
+ 	it := client.AllOrders(context.Background())
+ 
++	var got stoppedListing
+ 	for i := 0; i < 10; i++ {
+ 		it.Next()
++		got.Received = append(got.Received, it.Order())
+ 	}
+-
+ 	// The log is read because a page fetched ahead of need shows nowhere else:
+ 	// the developer receives the same ten orders either way.
+-	if got, want := log.rawQueries(), []string{""}; !reflect.DeepEqual(got, want) {
+-		t.Errorf("raw queries = %q, want %q", got, want)
++	got.RawQueries = log.rawQueries()
++
++	want := stoppedListing{Received: accountA()[:10], RawQueries: []string{""}}
++	if !reflect.DeepEqual(got, want) {
++		t.Errorf("stopped listing = %d orders, raw queries %q; want the first %d orders, raw queries %q", len(got.Received), got.RawQueries, len(want.Received), want.RawQueries)
+ 	}
+ }
+ 
+-// A recording made by the current release holds ListOrders's response in the
+-// shape from before paging: no next_cursor. It replays only if ListOrders
+-// still sends "GET /orders", which is what this guards. It passes before
+-// AllOrders exists.
++// A recording made by the current release of an account over 100 orders
++// carries a non-empty next_cursor (the spec's OrderPage requires it), and
++// ListOrders still returns just that page. A ListOrders that followed cursors
++// would send a second request, find no recording for it and fail. It passes
++// before AllOrders exists.
+ func TestListOrders_ARecordingFromTheCurrentReleaseReplaysUnchanged(t *testing.T) {
+ 	dir := t.TempDir()
+ 	recording := `{
+@@ -108,7 +121,7 @@ func TestListOrders_ARecordingFromTheCurrentReleaseReplaysUnchanged(t *testing.T
+   "path": "/orders",
+   "status_code": 200,
+   "header": {"Content-Type": ["application/json"]},
+-  "body": "{\"orders\":[{\"id\":\"ord_rec1\",\"customer_id\":\"cus_rec\",\"quantity\":3,\"status\":\"shipped\"},{\"id\":\"ord_rec2\",\"customer_id\":\"cus_rec\",\"quantity\":1,\"status\":\"open\"}]}"
++  "body": "{\"orders\":[{\"id\":\"ord_rec1\",\"customer_id\":\"cus_rec\",\"quantity\":3,\"status\":\"shipped\"},{\"id\":\"ord_rec2\",\"customer_id\":\"cus_rec\",\"quantity\":1,\"status\":\"open\"}],\"next_cursor\":\"c-100\"}"
+ }`
+ 	if err := os.WriteFile(filepath.Join(dir, url.PathEscape("GET /orders")+".json"), []byte(recording), 0o644); err != nil {
+ 		t.Fatalf("write recording: %v", err)
+diff --git a/paged_orders_test.go b/paged_orders_test.go
+index ab380bb..de3dda2 100644
+--- a/paged_orders_test.go
++++ b/paged_orders_test.go
+@@ -96,7 +96,8 @@ func newStubClient(t *testing.T, all []orders.Order, failOn string) (*orders.Cli
+ 			log.record(r)
+ 			cursor := r.URL.Query().Get(cursorParam)
+ 			if failOn != "" && cursor == failOn {
+-				answer(500, `{"code":"server_error","message":"server error"}`)(w, r)
++				// The code is the spec's; the message text is this stub's own.
++				answer(500, `{"code":"internal","message":"server error"}`)(w, r)
+ 				return
+ 			}
+ 			if cursor == "c-expired" {

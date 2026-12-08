@@ -1,0 +1,120 @@
+diff --git a/client_internal_test.go b/client_internal_test.go
+new file mode 100644
+index 0000000..a10dad7
+--- /dev/null
++++ b/client_internal_test.go
+@@ -0,0 +1,34 @@
++package orders
++
++import (
++	"context"
++	"net/http"
++	"testing"
++	"time"
++)
++
++// answeringTransport answers every call with the response it was given.
++type answeringTransport struct {
++	resp *Response
++}
++
++func (a answeringTransport) Send(context.Context, *Request) (*Response, error) {
++	return a.resp, nil
++}
++
++func TestGetOrderOfARateLimitedAPIIsTheRateLimitedKindWithTheWaitUntilTheRetryAfterDateAndTheAPIMessage(t *testing.T) {
++	client := NewClient(answeringTransport{resp: &Response{
++		StatusCode: 429,
++		Header:     http.Header{"Retry-After": []string{"Wed, 21 Oct 2026 07:28:00 GMT"}},
++		Body:       []byte(`{"code":"rate_limited","message":"rate limit exceeded"}`),
++	}})
++	client.now = func() time.Time { return time.Date(2026, 10, 21, 7, 27, 30, 0, time.UTC) }
++
++	_, err := client.GetOrder(context.Background(), "ord_1")
++
++	got := observe(err)
++	want := failure{RateLimited: true, RetryAfter: 30 * time.Second, Message: "rate limit exceeded"}
++	if got != want {
++		t.Errorf("GetOrder error = %+v, want %+v", got, want)
++	}
++}
+diff --git a/client_test.go b/client_test.go
+index 2d4d3a0..1252707 100644
+--- a/client_test.go
++++ b/client_test.go
+@@ -6,7 +6,6 @@ import (
+ 	"net/http"
+ 	"net/http/httptest"
+ 	"testing"
+-	"time"
+ 
+ 	"example.com/orders"
+ )
+@@ -30,15 +29,6 @@ func answer(status int, body string) func(w http.ResponseWriter, r *http.Request
+ 	}
+ }
+ 
+-func answerWithHeader(status int, name, value, body string) func(w http.ResponseWriter, r *http.Request) {
+-	return func(w http.ResponseWriter, _ *http.Request) {
+-		w.Header().Set("Content-Type", "application/json")
+-		w.Header().Set(name, value)
+-		w.WriteHeader(status)
+-		_, _ = w.Write([]byte(body))
+-	}
+-}
+-
+ func TestGetOrderReturnsTheOrder(t *testing.T) {
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+ 		"GET /orders/ord_1": answer(200, `{"id":"ord_1","customer_id":"cus_1","quantity":2,"status":"open"}`),
+@@ -58,26 +48,15 @@ func TestGetOrderReturnsTheOrder(t *testing.T) {
+ 
+ // failure is what a caller can observe of an error: its kind and its text.
+ type failure struct {
+-	NotFound    bool
+-	RateLimited bool
+-	RetryAfter  time.Duration
+-	Message     string
++	NotFound bool
++	Message  string
+ }
+ 
+ func observe(err error) failure {
+ 	if err == nil {
+ 		return failure{Message: "<nil>"}
+ 	}
+-	var limited *orders.RateLimitedError
+-	got := failure{
+-		NotFound:    errors.Is(err, orders.ErrNotFound),
+-		RateLimited: errors.Is(err, orders.ErrRateLimited),
+-		Message:     err.Error(),
+-	}
+-	if errors.As(err, &limited) {
+-		got.RetryAfter = limited.RetryAfter
+-	}
+-	return got
++	return failure{NotFound: errors.Is(err, orders.ErrNotFound), Message: err.Error()}
+ }
+ 
+ func TestGetOrderOfAMissingOrderIsTheNotFoundKindWithTheAPIMessage(t *testing.T) {
+@@ -110,21 +89,6 @@ func TestGetOrderOfAnUnknownKindOfFailureKeepsItsMessageAndIsNotNotFound(t *test
+ 	}
+ }
+ 
+-func TestGetOrderOfARateLimitedAPIIsTheRateLimitedKindWithTheRetryAfterAndTheAPIMessage(t *testing.T) {
+-	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+-		"GET /orders/ord_1": answerWithHeader(429, "Retry-After", "30", `{"code":"rate_limited","message":"rate limit exceeded"}`),
+-	})
+-	client := orders.NewClient(orders.NewHTTPTransport(api.URL, nil))
+-
+-	_, err := client.GetOrder(context.Background(), "ord_1")
+-
+-	got := observe(err)
+-	want := failure{RateLimited: true, RetryAfter: 30 * time.Second, Message: "rate limit exceeded"}
+-	if got != want {
+-		t.Errorf("GetOrder error = %+v, want %+v", got, want)
+-	}
+-}
+-
+ func TestARecordedListOrdersReplaysWithoutTheAPI(t *testing.T) {
+ 	api := stubAPI(t, map[string]func(http.ResponseWriter, *http.Request){
+ 		"GET /orders": answer(200, `{"orders":[{"id":"ord_1","customer_id":"cus_1","quantity":2,"status":"open"}],"next_cursor":""}`),
