@@ -47,7 +47,8 @@ story, its epic, and the codebase. Check each story:
   branch, or are earlier in this chain.
 
 If one fails a check, say which and send it back through
-story-definition rather than dispatching a guess. Then find out from
+story-definition rather than dispatching a guess; a dispatcher says it
+as Readiness refusal in Running as a dispatcher sets out. Then find out from
 the project's instructions where decisions are recorded (a tracker, a
 decision log, a file). If nothing says, the final report is the record
 and says so.
@@ -183,6 +184,28 @@ Set up step 1 then creates the ledger directory in the worktree, and
 Build step 1 only records the worktree in the chain ledger, with M and
 the branch `worktree-<feature-name>`.
 
+Readiness refusal. Run the readiness check (Before dispatching) once
+step 2 has chosen one worktree or none; a close-out start checks no
+story. When a story fails it, the dispatch is refused, and the refusal
+is written in the feature worktree, never in the main checkout:
+
+1. Enter or create the worktree as steps 3 and 4 say.
+2. Do Set up step 1, and Build step 1's record for a new worktree,
+   then add one chain-ledger line per failing story, `<time> <story
+   id>: refused at the readiness check`.
+3. Add one `questions.md` entry per failing story. Its first line is
+   `## <story id>: <story id> fails the readiness check "<the first
+   check it fails, verbatim from the list>"; send it back through
+   story-definition?`, its next line `Category: other`, then the
+   recommendation, yes, with what an implementer would have to guess
+   as the why, then the alternative: fix the story where the tracker
+   holds it and send a Continue.
+4. Write `status` with state `failed`, no `story` line and the new
+   count, send the notice, and stop. Write no brief and spawn nothing.
+
+The worktree and its ledger stay while an entry is open; a Continue
+adopts them, as step 2 says.
+
 A restore does not start a new worktree. `claude respawn` takes no
 settings and a respawned session looks continuous, so you cannot see
 that a stop happened, and any message may find the session outside the
@@ -247,11 +270,14 @@ This section specifies these states: `running`; `ready to land`, as
 the landing paragraph says; `paused until <time>`, which a `PAUSE`
 writes and schedules its wake-up as Pacing says; `paused until <date
 time>`, which a `PAUSE_WEEK` writes and schedules nothing, as Pacing
-says; and `failed`, which a `BLOCKED` or a broken environment writes
-with the reason as a `questions.md` entry, then stops. Every other stop,
+says; and `failed`, which a `BLOCKED`, a broken environment or a
+readiness refusal writes with the reason as a `questions.md` entry,
+then stops. Every other stop,
 when no story can run, writes state `waiting on the human`, asks
-nothing in this session, and stops. With no status file to write (a stop before Set up), it writes
-nothing: say so in one clause.
+nothing in this session, and stops. A stop before Set up writes
+nothing and says so in one clause: two ledgers for the epic (step 2),
+or a close-out start that finds no ledger. A readiness refusal is no
+such stop; it writes as Readiness refusal says.
 
 Schedule a pause's wake-up yourself, since a wake-up fires only in the
 session that scheduled it. If it cannot be scheduled with
@@ -354,7 +380,9 @@ cannot be sent, build no workaround: write state `failed` with a
 `questions.md` entry saying the notice could not be sent, then stop;
 that write sends no notice.
 If the opening message has not arrived, there is no address yet, so
-send nothing and go on. Send nothing
+send nothing and go on. When it arrives after such a write, a
+readiness refusal's included, and `questions` is above 0, send the
+notice with the current count once `status` holds `session:`. Send nothing
 else to that session unasked: no landing, pause line, spawn, agent
 status or command output; a change to `state` or `story` that leaves
 `questions` as it was sends nothing. A reply to a request of
@@ -460,26 +488,34 @@ becomes the recorded address of the human's session (Notice). Its
 line `Grant: unattended`, if any, is the grant (Set up status above). It
 means a reboot, a crash or the idle stop of a waiting session stopped
 the chain. Continue it from the ledger at that path, which decides where the chain stands,
-whatever `status` says. Rewrite `status` whole as above with your
-session id and the first of these states that holds, not `running` by
-default:
+whatever `status` says. First run the readiness check again on each
+story with a Readiness refusal entry: for one that now passes, remove
+its entry (deleting the file when none remains) and write the
+chain-ledger line `<time> <story id>: passes the readiness check;
+entry removed`; one that still fails keeps its entry. Then rewrite
+`status` whole as above with your session id and the first of these
+states that holds, not `running` by default, and send the notice when
+`questions` changed:
 
-1. `landed`, when main already contains the head last reported ready to
+1. `failed`, when a Readiness refusal entry is still open: write no
+   brief, spawn nothing, and stop.
+2. `landed`, when main already contains the head last reported ready to
    land (the dispatcher died before "main landed"): add no entry, run
    Main landed's steps 7-9 and close-out as Main landed says, with
    main's head as `<head>`.
-2. `ready to land`, when the feature branch's head is the head last
+3. `ready to land`, when the feature branch's head is the head last
    reported ready to land. Land stories says whether `Land wf-X on
    main?` is added again: a land request from before this continue
    counts as lost, so the entry is added when none is open, and the
    human answers it again.
-3. `waiting on the human`, when no story can run and entries are open.
-4. For any pause state, run Pacing again, which pauses and schedules
+4. `waiting on the human`, when no story can run and entries are open.
+5. For any pause state, run Pacing again, which pauses and schedules
    its own wake-up or lets the chain run.
-5. `running`, otherwise.
+6. `running`, otherwise.
 
-Keep the entries in `questions.md`, and take up the stories the ledger
-does not record as landed. With every story landed and no state above,
+Keep the other entries in `questions.md`, and take up the stories the
+ledger does not record as landed; a story whose readiness entry was
+removed starts at Set up step 2. With every story landed and no state above,
 go on to Feature review and Land the feature as the ledger records
 them; the landing entry follows Land stories' rule. Resume each
 in-flight story's implementer once, as Build and Fix rounds say; its session
