@@ -10,6 +10,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-b3m | Compare guidance-loading choices on whole sessions, with the same guidance text and labels fixed before any run | plugin |
 | bs-dum | story-definition loads strategies through an index of name, tenet and when each applies, and reads each strategy it picks whole | plugin, strategies |
 | bs-bic | Keep every spike forever on the spikes branch, as pushed main commits plus the files each variation writes | plugin |
+| bs-jsqm | A double without state fails any call the test did not set up, including one with other arguments | strategies |
 
 ## Accepted
 
@@ -193,6 +194,31 @@ stay in its spike folder.
 Two reviewers (fable, opus) reviewed the first draft and converged on the merged rule. The drafting agent
 picked the run-set folder name `runs/` and the pointer's place, the harness README.
 Approval: owner, 2026-12-02: "all sounds good, go"
+
+### bs-jsqm: A double without state fails any call the test did not set up, including one with other arguments
+
+Areas: strategies
+
+\## Context
+strategies/testing__unit.md:51-60, step 3.3 double-every-collaborator, is stricter than its source, workflow's
+test-design. The source did not spell out calls with other arguments. The bs-hy2p.3 spec review deferred
+this as an implementer's call.
+
+\## Decision
+A double without state fails any call the test did not set up, including one with other arguments than the
+test set up. The strict rule stays.
+
+\## Rationale
+A call with the wrong arguments is a real bug. The strict rule is testify's default behaviour, and it matches
+the owner's rule that an extra call fails as one the test did not set up.
+
+\## Alternatives Considered
+\- Loosen the rule so that only calls to methods never set up fail and arguments go unchecked. Rejected: a
+  wrong-argument call would pass silently.
+
+#### How it was decided
+
+Owner, 2026-12-08, T46: "keep"
 
 ## To decide
 
