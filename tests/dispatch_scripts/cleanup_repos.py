@@ -119,6 +119,31 @@ def land_probe_a_only_by_rebase(git, root):
     git.must(root, "cherry-pick", AGENT + "~1")
 
 
+def branch_fix_x_off_main(git, root):
+    git.must(root, "checkout", "-q", "-b", "fix-x")
+    commit_file(git, root, "fix.txt", "fix\n", "fix x")
+    git.must(root, "checkout", "-q", "main")
+
+
+def merge_fix_x_into_agent(git, root):
+    """AGENT merges fix-x; the merge commit "Merge fix-x" carries its own edit (merge.txt)."""
+    agent = worktree_of(root)
+    git.must(agent, "merge", "-q", "--no-commit", "fix-x")
+    commit_file(git, agent, "merge.txt", "edited in the merge\n", "Merge fix-x")
+
+
+def land_by_rebase_leaving_a_merge_only_edit(git, root):
+    branch_fix_x_off_main(git, root)
+    land_by_rebase(git, root)
+    git.must(root, "cherry-pick", "fix-x")
+    merge_fix_x_into_agent(git, root)
+
+
+def land_by_rebase_then_merge_the_branch_with_its_merge_commit(git, root):
+    land_by_rebase_leaving_a_merge_only_edit(git, root)
+    land_by_merge(git, root)
+
+
 def land_by_squash(git, root):
     commit_file(git, root, "moved.txt", "moved\n", "main moves on")
     git.must(root, "merge", "-q", "--squash", AGENT)

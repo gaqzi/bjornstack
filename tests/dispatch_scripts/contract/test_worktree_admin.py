@@ -20,6 +20,7 @@ from dispatch_scripts.cleanup_repos import (
     agent_3fa9_with_gitdir_through_a_symlink,
     agent_7c21_with_gitdir_of_agent_3fa9_pointing_at_it,
     agent_7c21_with_head_naming_the_branch_of_agent_3fa9,
+    branch_fix_x_off_main,
     delete_worktree_directory,
     edit_probe_a_in_its_worktree,
     feature_worktree,
@@ -478,6 +479,19 @@ def test_a_squash_merge_stages_the_work_and_a_commit_then_records_it(git, base):
         git.run(root, "merge", "-q", "--squash", AGENT),
         git.run(root, "commit", "-q", "-m", "squash of probe a and probe b"),
     ) == (observation(stdout="Squash commit -- not updating HEAD\n"), observation())
+
+
+def test_a_merge_without_committing_stops_pending_and_a_commit_then_concludes_it(
+    git, base
+):
+    root = repo(git, base)
+    branch_fix_x_off_main(git, root)
+    agent = worktree_of(root)
+
+    assert (
+        git.run(agent, "merge", "-q", "--no-commit", "fix-x"),
+        git.run(agent, "commit", "-q", "-m", "Merge fix-x"),
+    ) == (observation(), observation())
 
 
 def test_cherry_picking_two_commits_by_the_branch_head_exits_0(git, base):

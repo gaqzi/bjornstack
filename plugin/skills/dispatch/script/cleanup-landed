@@ -10,7 +10,9 @@ any write. With --into <T>, the proof is against T and is only that the
 branch's head is an ancestor of T; otherwise it is against main and any
 one of these holds:
   - the branch's head is an ancestor of main;
-  - `git cherry main <branch>` prints no "+" line (a rebased branch);
+  - `git cherry main <branch>` exits 0, prints no "+" line, and
+    `git rev-list --merges main..<branch>` prints nothing (a rebased
+    branch);
   - `git merge-tree --write-tree main <branch>` exits 0 and prints main's
     own tree (a squashed branch).
 
@@ -28,7 +30,8 @@ Ignored files in a worktree go with it: check them first.
 Stdout, one line per branch, "<status> <branch>":
   removed   the worktree (if any) and the branch are gone
   gone      the branch did not exist
-  unproven  the work is not provably landed; stderr names the commits
+  unproven  the work is not provably landed; stderr names the commits, or
+            git's complaint when `git cherry` failed
   in-use    the worktree's lock holder may be alive, or git's own listing
             does not vouch for the worktree (unreadable, or its path and
             branch not listed exactly once); stderr says which
@@ -213,21 +216,41 @@ def is_ancestor(sha, target_sha):
     return git("merge-base", "--is-ancestor", sha, target_sha).returncode == 0
 
 
+def cherry_proof(sha, main_sha):
+    """(proven, complaint): whether `git cherry` proves every commit is on main.
+
+    Cherry proves it only when it exits 0 and the branch holds no merge commit,
+    which cherry leaves out. complaint is git's stderr when cherry failed.
+    """
+    cherry = git("cherry", main_sha, sha)
+    if cherry.returncode != 0:
+        return False, cherry.stderr.strip()
+    merges = git("rev-list", "--merges", "%s..%s" % (main_sha, sha))
+    if merges.returncode != 0 or merges.stdout.strip():
+        return False, None
+    return not any(line.startswith("+") for line in cherry.stdout.splitlines()), None
+
+
 def proven_on_main(sha, main_sha):
+    """(proven, cherry complaint); the complaint only when nothing else proves it."""
     if is_ancestor(sha, main_sha):
-        return True
-    cherry = git("cherry", main_sha, sha).stdout.splitlines()
-    if not any(line.startswith("+") for line in cherry):
-        return True
+        return True, None
+    proven, complaint = cherry_proof(sha, main_sha)
+    if proven:
+        return True, None
     merged = git("merge-tree", "--write-tree", main_sha, sha)
     main_tree = git("rev-parse", main_sha + "^{tree}").stdout.strip()
-    return merged.returncode == 0 and merged.stdout.strip() == main_tree
+    on_main = merged.returncode == 0 and merged.stdout.strip() == main_tree
+    return on_main, None if on_main else complaint
 
 
 def unlanded_subjects(sha, into, target_sha):
     if into is None:
         lines = git("cherry", "-v", target_sha, sha).stdout.splitlines()
-        return [line[2:].split(" ", 1)[-1] for line in lines if line.startswith("+")]
+        merges = git("log", "--merges", "--format=%s", "%s..%s" % (target_sha, sha))
+        return [
+            line[2:].split(" ", 1)[-1] for line in lines if line.startswith("+")
+        ] + merges.stdout.splitlines()
     return git("log", "--format=%s", "%s..%s" % (target_sha, sha)).stdout.splitlines()
 
 
@@ -333,7 +356,12 @@ def clean(branch, into, target_sha, worktrees, common_dir, heads, listing):
     sha = heads.get(branch)
     if sha is None:
         return "gone"
-    landed = is_ancestor(sha, target_sha) if into else proven_on_main(sha, target_sha)
+    landed, cherry_error = (
+        (is_ancestor(sha, target_sha), None) if into else proven_on_main(sha, target_sha)
+    )
+    if not landed and cherry_error is not None:
+        print("%s: git cherry failed: %s" % (branch, cherry_error), file=sys.stderr)
+        return "unproven"
     if not landed:
         subjects = unlanded_subjects(sha, into, target_sha)
         print(

@@ -18,6 +18,7 @@ from dispatch_scripts.cleanup_repos import (
     feature_worktree_subdirectory,
     head_of,
     land_by_merge,
+    land_by_rebase_leaving_a_merge_only_edit,
     land_by_rebase,
     land_by_rebase_then_edit,
     land_by_squash,
@@ -347,3 +348,56 @@ def test_log_of_the_subjects_a_branch_has_beyond_the_feature_branch(
         git.run(root, "log", "--format=%s", "feat.." + head_of(git, root, AGENT))
         == expected
     )
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        pytest.param(
+            "nosuch",
+            observation(exit_code=128, stderr="fatal: unknown commit nosuch\n"),
+            id="an unknown upstream exits 128",
+        ),
+    ],
+)
+def test_cherry_of_an_unknown_commit_exits_non_zero(git, base, name, expected):
+    root = repo(git, base)
+    sha = head_of(git, root, AGENT)
+
+    assert git.run(root, "cherry", name, sha) == expected
+
+
+@pytest.mark.parametrize(
+    "state,expected",
+    [
+        pytest.param(
+            land_by_rebase,
+            observation(),
+            id="a rebased branch has no merge commits beyond main",
+        ),
+        pytest.param(
+            land_by_rebase_leaving_a_merge_only_edit,
+            observation(stdout="<sha>\n"),
+            id="a merge commit beyond main is listed",
+        ),
+    ],
+)
+def test_rev_list_merges_beyond_main_lists_only_merge_commits(
+    git, base, state, expected
+):
+    root = repo(git, base)
+    state(git, root)
+
+    assert (
+        git.run(root, "rev-list", "--merges", "main.." + head_of(git, root, AGENT))
+        == expected
+    )
+
+
+def test_log_of_the_merge_commits_beyond_main_lists_their_subjects(git, base):
+    root = repo(git, base)
+    land_by_rebase_leaving_a_merge_only_edit(git, root)
+
+    assert git.run(
+        root, "log", "--merges", "--format=%s", "main.." + head_of(git, root, AGENT)
+    ) == observation(stdout="Merge fix-x\n")

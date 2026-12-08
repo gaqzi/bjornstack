@@ -21,6 +21,7 @@ does: a stopped one is a child that has exited, a live one is this process.
 """
 
 import os
+import subprocess
 
 import pytest
 
@@ -41,9 +42,12 @@ from dispatch_scripts.cleanup_repos import (
     feature_worktree,
     feature_worktree_subdirectory,
     forged_by_agent_7c21,
+    head_of,
     head_of_agent_3fa9_written_with_two_spaces,
     kept,
     land_by_merge,
+    land_by_rebase_then_merge_the_branch_with_its_merge_commit,
+    land_by_rebase_leaving_a_merge_only_edit,
     land_by_rebase,
     land_by_rebase_then_edit,
     land_by_squash,
@@ -113,6 +117,26 @@ def worktree_calls(git_shim, monkeypatch):
 
     monkeypatch.setattr(git_shim, "run", recording)
     return calls
+
+
+@pytest.fixture
+def failing(git_shim, monkeypatch):
+    """failing(call, stderr): a git call whose argv (after `git`) equals `call` exits 128 with stderr.
+
+    The fake cannot lose an object, so the failure is injected at the shim;
+    every other call goes on to the fake.
+    """
+    run = git_shim.run
+    injected = []
+
+    def answering(argv, **kwargs):
+        for call, stderr in injected:
+            if argv[1:] == call:
+                return subprocess.CompletedProcess(argv, 128, "", stderr)
+        return run(argv, **kwargs)
+
+    monkeypatch.setattr(git_shim, "run", answering)
+    return lambda call, stderr: injected.append((call, stderr))
 
 
 @pytest.fixture
@@ -522,3 +546,63 @@ def test_worktree_whose_admin_gitdir_runs_through_a_symlink_is_handed_to_git_as_
     run_script(root, [AGENT])
 
     assert worktree_calls == [("unlock", listed), ("remove", listed), ("lock", listed)]
+
+
+def test_branch_whose_cherry_fails_is_kept_and_the_failure_named(
+    git, base, run_script, failing
+):
+    root = repo(git, base)
+    main, agent = head_of(git, root, "main"), head_of(git, root, AGENT)
+    failing(["cherry", main, agent], "fatal: bad object\n")
+
+    assert run_script(
+        root, [AGENT], (AGENT + ": git cherry failed: fatal: bad object",)
+    ) == kept(
+        stdout=("unproven " + AGENT,),
+        stderr_found=(AGENT + ": git cherry failed: fatal: bad object",),
+    )
+
+
+def test_branch_whose_only_unlanded_edit_is_in_a_merge_commit_is_kept_and_names_it(
+    git, base, run_script
+):
+    root = repo(git, base)
+    land_by_rebase_leaving_a_merge_only_edit(git, root)
+    needle = AGENT + " is not on main: Merge fix-x"
+
+    assert run_script(root, [AGENT], (needle,)) == kept(
+        stdout=("unproven " + AGENT,),
+        stderr_found=(needle,),
+        branches=("fix-x", "main", AGENT),
+    )
+
+
+def test_branch_with_a_merge_commit_merged_into_main_is_removed(git, base, run_script):
+    root = repo(git, base)
+    land_by_rebase_then_merge_the_branch_with_its_merge_commit(git, root)
+
+    assert run_script(root, [AGENT]) == outcome(branches=("fix-x", "main"))
+
+
+def test_squashed_branch_whose_cherry_fails_is_removed_by_the_merge_tree_check(
+    git, base, run_script, failing
+):
+    root = repo(git, base)
+    land_by_squash(git, root)
+    main, agent = head_of(git, root, "main"), head_of(git, root, AGENT)
+    failing(["cherry", main, agent], "fatal: bad object\n")
+
+    assert run_script(root, [AGENT]) == outcome()
+
+
+def test_branch_whose_merge_commit_list_cannot_be_read_is_kept(
+    git, base, run_script, failing
+):
+    root = repo(git, base)
+    land_by_rebase_leaving_a_merge_only_edit(git, root)
+    main, agent = head_of(git, root, "main"), head_of(git, root, AGENT)
+    failing(["rev-list", "--merges", main + ".." + agent], "fatal: bad object\n")
+
+    assert run_script(root, [AGENT]) == kept(
+        stdout=("unproven " + AGENT,), branches=("fix-x", "main", AGENT)
+    )

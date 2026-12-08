@@ -7,7 +7,8 @@ subject and tree), so tests normalise them and never compare them.
 
 In memory: the commit graph (each commit holding a whole-tree snapshot and
 its parents, merge commits included; "newest first" is the order commits were
-made in), branches, HEAD, the index and the rebase state of each worktree.
+made in), branches, HEAD, the index, the pending merge (`merge --no-commit`,
+concluded by `commit`) and the rebase state of each worktree.
 Tree ids are a hash of the tree. A merge is a whole-file three-way merge; a
 file changed differently on both sides is a conflict, which the fake does not
 model for merge, merge-tree or cherry-pick (they raise NotImplementedError).
@@ -198,10 +199,12 @@ def parse_rebase_args(args):
 
 
 def parse_log_args(args):
-    """(limit, format, reverse, rev) of the log forms the contract covers."""
-    limit, fmt, reverse, rev = None, None, False, None
+    """(limit, format, reverse, rev, merges) of the log forms the contract covers."""
+    limit, fmt, reverse, rev, merges = None, None, False, None, False
     for arg in args:
-        if arg == "-1":
+        if arg == "--merges":
+            merges = True
+        elif arg == "-1":
             limit = 1
         elif arg.startswith("--format="):
             fmt = arg[len("--format=") :]
@@ -213,7 +216,7 @@ def parse_log_args(args):
             raise NotImplementedError("git log " + " ".join(args))
     if fmt is None:
         raise NotImplementedError("git log " + " ".join(args))
-    return limit, fmt, reverse, rev
+    return limit, fmt, reverse, rev, merges
 
 
 def format_subject(fmt, subject):
@@ -254,6 +257,7 @@ class Worktree:
     index: dict = field(default_factory=dict)
     conflicts: set = field(default_factory=set)
     rebase: RebaseState = None
+    merging: str = None
 
 
 def result(code=0, out="", err=""):
@@ -551,6 +555,10 @@ class FakeGit:
         if len(args) != 3 or args[:2] != ["-q", "-m"]:
             raise NotImplementedError("git commit " + " ".join(args))
         head = self._head_sha(wt)
+        if wt.merging:
+            merged, wt.merging = wt.merging, None
+            self._move_head(wt, self._store_commit(wt, (head, merged), args[2], wt.index))
+            return result()
         if wt.head[0] == "branch" and head and wt.index == self._tree_of(wt, head):
             return result(
                 1,
@@ -837,20 +845,32 @@ class FakeGit:
         return result(out=base + "\n") if base else result(1)
 
     def _rev_list(self, wt, args):
-        if len(args) != 2 or args[0] != "--count" or ".." not in args[1]:
+        if len(args) != 2 or args[0] not in ("--count", "--merges") or ".." not in args[1]:
             raise NotImplementedError("git rev-list " + " ".join(args))
         left, right = args[1].split("..")
         excluded, included = self._resolve(wt, left), self._resolve(wt, right)
         if excluded is None or included is None:
             raise NotImplementedError("git rev-list " + " ".join(args))
+        if args[0] == "--merges":
+            merges = [
+                sha
+                for sha in reversed(commits_between(wt.repo.commits, excluded, included))
+                if len(wt.repo.commits[sha].parents) > 1
+            ]
+            return result(out="".join(sha + "\n" for sha in merges))
         return result(
             out=f"{len(commits_between(wt.repo.commits, excluded, included))}\n"
         )
 
     def _log(self, wt, args):
-        limit, fmt, reverse, rev = parse_log_args(args)
+        limit, fmt, reverse, rev, merges = parse_log_args(args)
+        if merges and not (rev and ".." in rev):
+            raise NotImplementedError("git log " + " ".join(args))
         if rev and ".." in rev:
-            shas = list(reversed(self._range(wt, rev)))[:limit]
+            shas = list(reversed(self._range(wt, rev)))
+            if merges:
+                shas = [s for s in shas if len(wt.repo.commits[s].parents) > 1]
+            shas = shas[:limit]
             shas = list(reversed(shas)) if reverse else shas
             return result(
                 out="".join(
@@ -919,8 +939,11 @@ class FakeGit:
         if len(names) != 2 or any(name.startswith("-") for name in names):
             raise NotImplementedError("git cherry " + " ".join(args))
         upstream, head = (self._resolve(wt, name) for name in names)
-        if upstream is None or head is None:
-            raise NotImplementedError("git cherry " + " ".join(args))
+        for name, sha in zip(names, (upstream, head)):
+            if sha is None and not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+                raise NotImplementedError("git cherry " + " ".join(args))
+            if sha is None:
+                return result(128, err=f"fatal: unknown commit {name}\n")
         return result(out=cherry_lines(wt.repo.commits, upstream, head, verbose))
 
     def _merge_tree(self, wt, args):
@@ -946,7 +969,7 @@ class FakeGit:
         if (
             len(args) != 3
             or args[0] != "-q"
-            or args[1] not in ("--no-edit", "--ff-only", "--squash")
+            or args[1] not in ("--no-edit", "--ff-only", "--squash", "--no-commit")
         ):
             raise NotImplementedError("git merge " + " ".join(args))
         call = "git merge " + " ".join(args)
@@ -959,6 +982,12 @@ class FakeGit:
         if mode == "--squash":
             self._checkout_tree(wt, self._merged_tree(wt, head, target, call))
             return result(out="Squash commit -- not updating HEAD\n")
+        if mode == "--no-commit":
+            if head in chain(wt.repo.commits, target):
+                raise NotImplementedError(call + " (a fast-forward)")
+            self._checkout_tree(wt, self._merged_tree(wt, head, target, call))
+            wt.merging = target
+            return result()
         if head in chain(wt.repo.commits, target):
             self._checkout_tree(wt, self._tree_of(wt, target))
             self._move_head(wt, target)
