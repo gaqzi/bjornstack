@@ -30,8 +30,8 @@ TENET: Fail Early and Loud
    reports its own identities and never passes the outside one on.
    Every unit above it adds what it was doing to the message and
    passes the failure on unchanged, unless handling that failure is
-   the unit's whole job, like a retry wrapper or a handler choosing a
-   status.
+   the unit's whole job, like a retry wrapper or the unit a handler
+   calls to choose a status.
    - Good: the unit that calls outside keeps the outside message but
      not its identity, and reports its own identity if it has one,
      such as the order store turning "file does not exist" into
@@ -40,7 +40,8 @@ TENET: Fail Early and Loud
    - Good: a unit above adds what it was doing and passes the failure
      on unchanged, or handles it as its whole job, such as the
      coordinator returning `fulfil order "order-42": ` followed by the
-     store's failure, or the handler answering 404 for `NotFound`.
+     store's failure, or the unit a handler calls to choose a status
+     answering 404 for `NotFound`.
    - Bad: the store wraps "file does not exist" so its callers can
      match it, and moving the store to a database breaks them.
    - Bad: a coordinator switches on its collaborators' failures to

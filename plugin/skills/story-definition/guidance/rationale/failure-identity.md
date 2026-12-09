@@ -41,9 +41,9 @@ the orders domain. It never learns which of a coordinator's
 collaborators reported it, which is what Unit Testing step 3.4 asks.
 
 Some units branch on failures as their whole job: the edge unit
-translating, a wrapper that retries a timeout, a user-facing handler
-choosing a status for each identity (directly or through a formatting
-collaborator, Unit Testing step 3.4). What step 3 rules out is a
+translating, a wrapper that retries a timeout, a unit that chooses a
+status for each identity, which a user-facing handler calls (Unit
+Testing steps 3.4, 3.7). What step 3 rules out is a
 coordinator sorting its collaborators' failures alongside its other
 work. That is computation, which Compute or Coordinate keeps out of
 coordinators, and its tests multiply past Unit Testing's N+1. Checking
@@ -89,7 +89,7 @@ edge keeps the outside message without its identity.
   is one failure or one per record, by what the caller acts on, and
   lists the reported violations for the human.
 - **Unit Testing**: a coordinator's N+1 error tests (Unit Testing step
-  3.4) each check that one collaborator's failure comes out through
+  3.4) each check that one call's failure comes out through
   the coordinator's consistent error interface; FI step 3 says that
   interface keeps the collaborator's identity and adds what the
   coordinator was doing.

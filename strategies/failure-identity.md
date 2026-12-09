@@ -30,8 +30,8 @@ TENET: Fail Early and Loud
    reports its own identities and never passes the outside one on.
    Every unit above it adds what it was doing to the message and
    passes the failure on unchanged, unless handling that failure is
-   the unit's whole job, like a retry wrapper or a handler choosing a
-   status.
+   the unit's whole job, like a retry wrapper or the unit a handler
+   calls to choose a status.
    - Good: the unit that calls outside keeps the outside message but
      not its identity, and reports its own identity if it has one,
      such as the order store turning "file does not exist" into
@@ -40,7 +40,8 @@ TENET: Fail Early and Loud
    - Good: a unit above adds what it was doing and passes the failure
      on unchanged, or handles it as its whole job, such as the
      coordinator returning `fulfil order "order-42": ` followed by the
-     store's failure, or the handler answering 404 for `NotFound`.
+     store's failure, or the unit a handler calls to choose a status
+     answering 404 for `NotFound`.
    - Bad: the store wraps "file does not exist" so its callers can
      match it, and moving the store to a database breaks them.
    - Bad: a coordinator switches on its collaborators' failures to
@@ -140,9 +141,9 @@ the orders domain. It never learns which of a coordinator's
 collaborators reported it, which is what Unit Testing step 3.4 asks.
 
 Some units branch on failures as their whole job: the edge unit
-translating, a wrapper that retries a timeout, a user-facing handler
-choosing a status for each identity (directly or through a formatting
-collaborator, Unit Testing step 3.4). What step 3 rules out is a
+translating, a wrapper that retries a timeout, a unit that chooses a
+status for each identity, which a user-facing handler calls (Unit
+Testing steps 3.4, 3.7). What step 3 rules out is a
 coordinator sorting its collaborators' failures alongside its other
 work. That is computation, which Compute or Coordinate keeps out of
 coordinators, and its tests multiply past Unit Testing's N+1. Checking
@@ -188,7 +189,7 @@ edge keeps the outside message without its identity.
   is one failure or one per record, by what the caller acts on, and
   lists the reported violations for the human.
 - **Unit Testing**: a coordinator's N+1 error tests (Unit Testing step
-  3.4) each check that one collaborator's failure comes out through
+  3.4) each check that one call's failure comes out through
   the coordinator's consistent error interface; FI step 3 says that
   interface keeps the collaborator's identity and adds what the
   coordinator was doing.

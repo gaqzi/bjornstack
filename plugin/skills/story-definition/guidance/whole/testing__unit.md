@@ -20,10 +20,14 @@ TENET: Compute or Coordinate
 3. Coordination (calls collaborators):
    1. **list-direct-collaborators.** List the direct collaborators — the objects the coordinator calls
       directly, including what starts its work, such as a timer or a
-      queue it waits on. Ignore their transitive dependencies. If a
-      coordinator has more than four, look for domain concepts hiding
-      in the collaboration — two or more objects often form a cohesive
-      whole that could become a single dependency.
+      queue it waits on. A context passed along for cancellation,
+      deadlines or request values is not a collaborator until the
+      coordinator reads it itself, such as its deadline, a value it
+      carries, or whether it was cancelled. Ignore their transitive
+      dependencies. If a coordinator has more than four, look for
+      domain concepts hiding in the collaboration — two or more
+      objects often form a cohesive whole that could become a single
+      dependency.
    2. **collaborators-received-set-up.** Verify every collaborator is received fully set up, not created.
       If the coordinator constructs its own dependencies, reads
       global state, or calls package functions that do real work —
@@ -58,22 +62,43 @@ TENET: Compute or Coordinate
       Compliance Test Suites step 1 puts under its interface's
       compliance suite, answers from the state the test gives it
       instead.
-   4. **n-plus-one-tests.** Write N+1 tests: one error-path test per collaborator that can
-      fail, plus one happy-path test where all collaborators succeed.
-      Each error-path test verifies that this coordinator's own error
-      interface is consistent — callers should not need to know which
-      internal collaborator failed. User-facing coordinators deliver
-      errors appropriately for their context (HTTP status codes,
-      user-safe messages), either directly or via a formatting
-      collaborator. Where the compared value is built from builders,
+   4. **n-plus-one-tests.** Write one error-path test for each of the N calls in the
+      coordinator that can fail, plus one happy-path test where every
+      call succeeds. A call counts when the coordinator checks
+      whether it failed; most of N comes from calls to collaborators.
+      N+1 is guidance: most coordinators come to it, but it is not a
+      count to hit. To decide what a call adds to N, take the first
+      of these that fits:
+      1. It can fail only by a panic, which the coordinator does not
+         check: a panic is not a path, and the call adds nothing.
+      2. It waits on a timer, ticker or queue: it adds one only when
+         what it returns changes the coordinator's path, such as a
+         queue reporting it is closed and the coordinator stopping.
+      3. It calls nothing outside the coordinator, such as parsing a
+         number out of text: it adds one, and its error-path test
+         makes it fail with an input, not a double.
+      4. Any other call whose failure the coordinator checks adds
+         one.
+      A call that can fail in several ways, such as not found or
+      timed out, still gets one error-path test. Two calls to the
+      same collaborator are two calls: fetching a record and then
+      saving it adds two.
+      Each error-path test checks that the returned error identifies
+      the failure, so callers need not know which collaborator
+      failed (failure-identity#test-identity-and-facts). Mapping
+      different failures to a caller's form, such as not found to 404
+      and any other to 500, is computation, extracted and tested
+      there.
+      Where the compared value is built from builders,
       the happy-path test is Whole-Object Assertion step 4's default
       test.
    5. **excess-tests-signal-mixing.** If the test count significantly exceeds N+1, or the coordinator
-      contains conditionals beyond error checks or a transform that
-      needs test cases of its own, it's likely mixing computation into
-      coordination — extract the logic. The same holds when a test
-      can't be written from the coordinator's signature and its
-      collaborators' interfaces alone, without reading its body. When
+      contains conditionals beyond error or closed checks or a
+      transform that needs test cases of its own, it's likely mixing
+      computation into coordination — extract the logic (step 3.7).
+      The same holds when a test can't be written from the
+      coordinator's signature and its collaborators' interfaces
+      alone, without reading its body. When
       the tests alone don't show a reader the coordinator's
       collaborators, the order data flows through them and the errors
       it handles, rewrite the tests until they do.
@@ -100,14 +125,19 @@ TENET: Compute or Coordinate
          recorded about its calls part of the compared value, and
          write beside it in the test why the design change was not
          reasonable.
+   7. **wrap-retry-and-fallback.** Put a retry policy in a unit that wraps the collaborator it
+      retries, and a fallback in a unit that wraps the primary and its
+      fallback, so the coordinator makes one call for each and its
+      tests count one. The wrapper and the fallback are tested on
+      their own.
 
 OUTCOMES:
 - Computation tests use real values only — no test doubles.
 - Every coordinator's direct collaborators are received as dependencies
   and replaced with test doubles — no real implementations, no hidden
   construction.
-- Coordinator test count approximates N+1: one error path per failable
-  collaborator plus one success path.
+- Coordinator test count approximates N+1: one error path per call
+  that can fail plus one success path.
 - Coordinator test failures indicate wiring problems, not logic problems.
 - A coordinator's tests alone show its collaborators, the order data
   flows through them and the errors it handles.

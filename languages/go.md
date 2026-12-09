@@ -669,9 +669,17 @@ Differs: the Google guide puts doubles in a package such as
 `footest` or `spannertest`.
 Rows: C1 90; C2 11, 146, 147.
 
-**coord-count.** A coordinator with N collaborators that can fail has
-about N+1 tests. Past four collaborators, look for a domain concept
-that combines some of them.
+**coord-count.** A coordinator with N calls that can fail, usually to
+collaborators, has about N+1 tests; N+1 is guidance, not a fixed
+count. A call adds one when the coordinator checks its error or `ok`,
+including one that calls nothing outside it, such as `strconv.Atoi`,
+whose error-path test passes an input that fails rather than a double.
+A ctx becomes a collaborator once the coordinator reads it; reading it
+adds to N only when the coordinator checks the result, such as
+`<-ctx.Done()`, whose error-path test cancels a ctx derived from
+`t.Context()` with `context.WithCancel` (test-ctx). Unit Testing step
+3.4 says what each call adds. Past four collaborators, look for a
+domain concept that combines some of them.
 Source: TD `mocks.md` rules 2-3.
 Differs: TD says about 2N tests and at most three or four
 collaborators; Unit Testing steps 3.1 and 3.4 say N+1 and set no
@@ -679,13 +687,14 @@ ceiling.
 Rows: A 103, 104.
 
 **coord-logic.** A conditional in a coordinator beyond
-`if err != nil`, or a transform that needs test cases of its own,
-signals computation: extract it, typically as a function-type
-collaborator. A method called on an argument counts only if it needs
-test cases of its own. A unit whose job is handling a failure, such as
+`if err != nil` or a check that a queue is closed (`ok`), or a
+transform that needs test cases of its own, signals computation:
+extract it, typically as a function-type collaborator. A method
+called on an argument counts only if it needs test cases of its own.
+A unit whose job is handling a failure, such as
 mapping it to a status, retrying it or recovering from one failure the
 callee's contract names, may branch on the failure's identity (Unit
-Testing steps 3.4-3.5, Failure Identity step 3). An error from work
+Testing steps 3.4, 3.7, Failure Identity step 3). An error from work
 the task does not strictly need, such as emitting a metric, may be
 logged while the work carries on.
 Source: TD `mocks.md` smells 1-2; owner ruling 2026-11-16; U "Handle

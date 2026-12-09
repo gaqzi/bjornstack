@@ -141,7 +141,7 @@ row. Drop rows have "-".
 | <a id="row-84"></a>84 | EH `SKILL.md:50`; `references/error-handling.md:99-134`; `references/error-creation.md:73-81`, `:109-113`; evals 1.3, 2.2, 3.2, 5.3, 11.2 | `samber/oops` for stack traces and structured attributes | drop | The author's own library; Failure Identity step 2 puts values in our own error types | [dropped](#drop-84) | — | - |
 | <a id="row-85"></a>85 | EH `SKILL.md:51` | Log HTTP requests with middleware: method, path, status, duration | keep | Go spelling of Don't Fly Blind for a server | [log-requests](#rule-log-requests) | Pattern mappings | judgment |
 | <a id="row-86"></a>86 | EH `SKILL.md:52` | Use log levels to indicate severity | drop | Names no levels and no mapping, so it decides nothing | [dropped](#drop-86) | — | - |
-| <a id="row-87"></a>87 | EH `SKILL.md:53` | Never expose technical errors to users; translate, log details separately | drop | Unit Testing step 3.4 says it for every language | [dropped](#drop-87) | — | - |
+| <a id="row-87"></a>87 | EH `SKILL.md:53` | Never expose technical errors to users; translate, log details separately | drop | Outside-In Development Loop's opening says it for every language | [dropped](#drop-87) | — | - |
 | <a id="row-88"></a>88 | EH `SKILL.md:54`; `references/error-creation.md:94-115`; eval 2.1, 7.4-7.5, 10.4 | Stable log messages; IDs, paths and counts as structured attributes | adapt | Applies to log messages only; error messages still name their values (Failure Identity step 5) | [log-static-msg](#rule-log-static-msg) | Pattern mappings | guard candidate |
 | <a id="row-89"></a>89 | EH evals 1.2, 3.1, 5.2, 9.1, 11.1 | Error strings stay static: no IDs or row numbers in them | drop | The evals remove the text's exit ("sometimes", "may"); Failure Identity step 5 asks the message to name the values | [dropped](#drop-89) | — | - |
 | <a id="row-90"></a>90 | EH `references/error-creation.md:140-157` | A custom type that wraps an error implements `Unwrap()` | adapt | Above the edge only; at the edge it leaks the outside identity (err-unwrap, Failure Identity step 3) | [err-unwrap-where](#rule-err-unwrap-where) | Go pitfalls | judgment |
@@ -1503,7 +1503,8 @@ messages, log technical details separately".
 
 In practice: Handlers answer with safe messages.
 
-Dropped because: Unit Testing step 3.4 says it for every language.
+Dropped because: Outside-In Development Loop's opening says it for
+every language.
 
 ↩ row [87](#row-87)
 

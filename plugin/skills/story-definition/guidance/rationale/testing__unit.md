@@ -113,17 +113,25 @@ data, such as whether to drop a byte-order mark (step 3.5).
 
 Each collaborator error path is independent — the coordinator's job is
 to present a consistent error interface to its callers, not to recover
-from failures. One test per failure mode proves the coordinator handles
-it and that callers don't need to know which collaborator failed. The
-happy path proves the wiring works when nothing fails. If you find
-yourself needing significantly more tests, the coordinator likely
-contains decision logic that should be computation.
+from failures. One test per call that can fail proves the coordinator
+handles it and that callers don't need to know which collaborator
+failed. The happy path proves the wiring works when nothing fails. If
+you find yourself needing significantly more tests, the coordinator
+likely contains decision logic that should be computation.
+
+N+1 is guidance because it counts calls, and a call that cannot fail
+or whose result does not change the path adds no test. Mapping
+failures to a status, retrying a call and falling back to another
+source each branch on which failure came back, which needs a test per
+branch; in a unit of their own those tests stay with that unit, and
+the coordinator keeps one call.
 
 This consistent error interface is what makes one unhappy path
 integration test enough at the layer above (see Outside-In Development
 Loop). Because each coordinator's N+1 error tests verify consistent
-handling per collaborator, the integration test only needs to prove the
-error path is wired end-to-end — it doesn't re-test each failure mode.
+handling per call that can fail, the integration test only needs to
+prove the error path is wired end-to-end — it doesn't re-test each
+call's failure.
 
 ### Relationship to the meta-strategy
 

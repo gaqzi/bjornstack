@@ -8,8 +8,10 @@ The entry point for any feature — HTTP handler, CLI command, message
 consumer — is a coordinator. It validates input, delegates work to
 collaborators, and presents a consistent error interface to its callers
 — they should not need to know which collaborator failed. User-facing
-coordinators deliver errors appropriately for their context: HTTP status
-codes, user-safe messages, sanitized errors that don't leak internals.
+entry points deliver errors fit for their context: HTTP status codes,
+user-safe messages, sanitized errors that don't leak internals. When
+one maps different failures differently (step 5), it does so through
+an extracted mapper.
 
 1. **happy-path-integration-test.** Write the happy path integration test. Before any implementation
    exists, write a black box integration test that exercises the
