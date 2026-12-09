@@ -166,10 +166,11 @@ claude plugin install bjornstack@bjornstack
 The plugin carries `tenets/`, `strategies/`, `languages/` (Go, plus
 the Node and Python conventions, marked unreviewed), `agents/` and two
 skills, `/bjornstack:story-definition` and `/bjornstack:dispatch`. The
-story-definition skill loads only when you name it. It is a fork of
-workflow's story-definition at commit 963e3e9 of skills--private; the
-text is unchanged apart from the plugin name and the line that stops it
-loading unless named.
+story-definition skill began as a fork of workflow's story-definition
+at commit 963e3e9 of skills--private and has since grown its own design
+phase. workflow no longer ships one, so with both plugins installed
+there is one story-definition, bjornstack's, and it loads without
+being named.
 
 `/bjornstack:dispatch` hands defined stories to build and review agents
 and runs them to landed. It is a copy of workflow's dispatch at commit
