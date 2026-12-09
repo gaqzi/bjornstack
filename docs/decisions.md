@@ -11,6 +11,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-dum | story-definition loads strategies through an index of name, tenet and when each applies, and reads each strategy it picks whole | plugin, strategies |
 | bs-bic | Keep every spike forever on the spikes branch, as pushed main commits plus the files each variation writes | plugin |
 | bs-jsqm | A double without state fails any call the test did not set up, including one with other arguments | strategies |
+| bs-o1tj | An agent answers an eval replay's owner questions from the eval's setup, and the owner reviews the answers afterwards | plugin |
 
 ## Accepted
 
@@ -219,6 +220,26 @@ the owner's rule that an extra call fails as one the test did not set up.
 #### How it was decided
 
 Owner, 2026-12-08, T46: "keep"
+
+### bs-o1tj: An agent answers an eval replay's owner questions from the eval's setup, and the owner reviews the answers afterwards
+
+Areas: plugin
+
+\## Context
+A replay waits for the owner on every question the recorded answers don't cover. A worker checking bs-v103 took that as owner-only and stopped.
+
+\## Decision
+The agent driving a replay answers every question the recorded answers don't cover, from the eval's spec and the recorded transcript. It logs each question and answer, in order, to tmp/reviews/&lt;date>-&lt;run>-answers.md. The owner reviews the log after the run. A wrong answer is a finding about the run, not a reason to stop it.
+
+\## Rationale
+The owner works asynchronously, so blocking runs on live answers stalls every acceptance that needs a run. A reviewed log keeps the owner's judgement at a cost of minutes.
+
+\## Alternatives Considered
+\- Asking the owner each time. Rejected: it stalls.
+
+#### How it was decided
+
+Decided by the owner 2026-12-09 (review T21); this is how replays were already run in practice.
 
 ## To decide
 

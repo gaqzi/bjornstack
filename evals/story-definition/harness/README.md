@@ -109,6 +109,13 @@ When the owner types in the session tab after a turn ends and before the driver 
 It is not a live run: the owner's final check before the epic is done is
 a live run.
 
+The agent driving a replay answers every question the recorded answers
+don't cover, from the eval's spec and the recorded transcript, instead
+of waiting for the owner (bs-o1tj). It logs each question and answer, in
+order, to `tmp/reviews/<date>-<run>-answers.md`, and the owner reviews
+the log after the run. A wrong answer is a finding about the run, not a
+reason to stop it.
+
 It opens the same `bjornstack-evals` tab as a run, running `replay.sh`
 with the run name and the transcript's absolute path, and prints
 `<eval home>/runs/<run-name>`. When replay.sh left `unsettled.txt` in the
