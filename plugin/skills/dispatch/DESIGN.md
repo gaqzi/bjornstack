@@ -112,7 +112,7 @@ the agent passing it are never the same mind.
 
 **Green never edits a test; the test-writer owns tests.** Enforced
 twice: the plugin's PreToolUse hook refuses Edit, Write, MultiEdit, and
-NotebookEdit on test paths when `agent_type` is `workflow:green`, and
+NotebookEdit on test paths when `agent_type` is `bjornstack:green`, and
 the implementer diffs test files after each green run and reverts any
 change. Legitimate test changes do not originate from green: a rename
 is part of the structural commit the implementer does before red, with
