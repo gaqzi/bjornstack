@@ -23,3 +23,6 @@ __pycache__/
 
 # Dispatch ledger
 .dispatch/
+
+# Agent worktrees
+.claude/worktrees/
