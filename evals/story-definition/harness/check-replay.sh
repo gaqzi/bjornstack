@@ -562,7 +562,10 @@ LIB
   ln -s ../strategies "$COPY/plugin/strategies"
   ln -s ../tenets "$COPY/plugin/tenets"
   printf 'abc123def4567890\n' > "$EV/config/sources/bjornstack.commit"
+  trust "$EV/live"
 }
+# trust <dir>: the claude config has accepted the trust dialog for <dir> only.
+trust() { jq -n --arg d "$1" '{projects: {($d): {hasTrustDialogAccepted: true}}}' > "$T/home/.claude.json"; }
 
 # Table of the session's scripted replies, and the matcher's answers.
 reply() { printf '%s' "$2" > "$SIDE/replies/$(printf %02d "$1")"; }   # reply <turn number> <text>
@@ -1606,12 +1609,14 @@ break_plugin() { rm -rf "$COPY/plugin"; }
 break_transcript() { mv "$R" "$R.away"; }
 existing_run() { mkdir -p "$EV/runs/rf"; }
 existing_live() { mkdir -p "$EV/live/rf"; }
+untrusted_live() { trust "$EV/elsewhere"; }
 for refusal in \
   "break_commit|bjornstack.commit is missing" \
   "break_plugin|the frozen plugin directory is missing" \
   "break_transcript|the recorded transcript is missing" \
   "existing_run|runs/<name> exists" \
-  "existing_live|live/<name> exists"; do
+  "existing_live|live/<name> exists" \
+  "untrusted_live|claude does not trust <eval home>/live"; do
   fn="${refusal%%|*}"; what="${refusal#*|}"
   fresh
   "$fn"
@@ -1621,6 +1626,21 @@ for refusal in \
     "$STATUS $([ -s "$T/err" ] && echo yes || echo no) $(grep -c . "$SIDE/rex.log")"
   check "when $what, nothing is added to the eval home" "$files_before" "$(cd "$EV" && find . | sort | paste -sd' ' -)"
 done
+
+# Scenario: claude trusts a new directory under one it trusted, so trust on
+# a parent of <eval home>/live is enough to start.
+fresh
+trust "$T/home/workspace"
+reply 1 "$T_DONE"
+answer "Nothing more" false
+start rt; finish
+check "when claude trusts a parent of <eval home>/live, the replay runs and exits 0" "0 1" \
+  "$STATUS $(grep -c '^\[window\]\[new\]' "$SIDE/rex.log")"
+fresh
+untrusted_live
+start ru; finish
+check "when claude does not trust <eval home>/live, the message names the one-time step" "1" \
+  "$(grep -c "run claude there and choose 'Yes, I trust this folder'" "$T/err")"
 
 # The session ends without /exit: the failure carries the tab's last lines.
 fresh

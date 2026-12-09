@@ -45,6 +45,8 @@
 # copy is copied to live/<run-name>/.bjornstack and the session loads
 # --plugin-dir live/<run-name>/.bjornstack/plugin. Read is allowed and
 # Write/Edit denied on that copy.
+# Before it makes any directory, it exits 1 unless the claude config trusts
+# $EVALS_DIR/live or a parent of it (see live_trusted).
 # A text the TUI could take for a command is never typed: R's first text, or an
 # answer segment, whose first line does not start with a letter, a digit or a
 # safe punctuation character (see starts_command; R's own
@@ -82,6 +84,25 @@ RUN="$E/runs/$NAME"
 [ -r "$R" ] || { echo "replay.sh: recorded transcript $R is not readable" >&2; exit 1; }
 [ ! -e "$RUN" ] || { echo "replay.sh: $RUN exists" >&2; exit 1; }
 [ ! -e "$LIVE" ] || { echo "replay.sh: $LIVE exists" >&2; exit 1; }
+
+# Claude Code asks whether to trust a new working directory unless the
+# directory or one of its parents was trusted before, and a dialog nobody
+# answers stops the replay. The owner trusts $E/live once; every run's
+# directory under it is then trusted. The trust is read from the config
+# the session uses: $CLAUDE_CONFIG_DIR/.claude.json, else ~/.claude.json.
+TRUST_CONFIG="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
+live_trusted() {
+  local dir
+  for dir in "$E/live" "$(cd "$E" && pwd -P)/live"; do
+    while :; do
+      jq -e --arg d "$dir" '.projects[$d].hasTrustDialogAccepted == true' "$TRUST_CONFIG" > /dev/null 2>&1 && return 0
+      [ "$dir" != / ] && [ -n "$dir" ] || break
+      dir="$(dirname "$dir")"
+    done
+  done
+  return 1
+}
+live_trusted || { echo "replay.sh: Claude Code does not trust $E/live, so the session would stop at the trust dialog. Once: mkdir -p '$E/live', run claude there and choose 'Yes, I trust this folder', then /exit and run the replay again." >&2; exit 1; }
 
 # jq finds a replay.jq in the working directory before one on -L, and this
 # script runs in the eval home: name the harness directory in the include.

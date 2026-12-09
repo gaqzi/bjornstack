@@ -109,6 +109,14 @@ When the owner types in the session tab after a turn ends and before the driver 
 It is not a live run: the owner's final check before the epic is done is
 a live run.
 
+Once per machine, before the first replay, trust the eval home's `live/`
+in Claude Code: `mkdir -p ~/workspace/bjornstack-evals/live`, run `claude`
+there, choose "Yes, I trust this folder" and `/exit`. Each replay's
+session starts in a new `live/<run-name>/`, and Claude Code trusts a
+directory whose parent it trusts, so no replay stops at the trust
+dialog and nothing in `~/.claude.json` changes per run. Without that
+trust, `replay.sh` exits 1 before it makes any directory and says so.
+
 The agent driving a replay answers every question the recorded answers
 don't cover, from the eval's spec and the recorded transcript, instead
 of waiting for the owner (bs-o1tj). It logs each question and answer, in
