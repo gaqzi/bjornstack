@@ -29,7 +29,8 @@
       ],
       "rules": [],
       "dirs": [
-        "languages/go/"
+        "languages/go/",
+        "languages/go.md"
       ]
     },
     "plugin": {
