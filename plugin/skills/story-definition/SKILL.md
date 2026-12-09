@@ -723,6 +723,23 @@ Per story:
   check prove what it would have.
 - Does it depend on a story that is not yet written?
 - Does it mix structural and behavioural change?
+- Does a mechanism it names (a command, flag, file, field, label or
+  agent) clash with a decision or with a tenet in the project's
+  CLAUDE.md? Run `script/context --area <area>` for each area the
+  story touches: each `area:` label on the bead, plus each area whose
+  dirs in `.beads/workflow-project-areas.json` hold a file the story
+  names (no areas file: the labels alone). Without `script/context`,
+  read the decisions
+  `bd list --type decision --label area:<area> --status closed` lists.
+  With no decisions for those areas, or no bead, check the tenets
+  alone; with neither decisions nor tenets, skip the check and say so
+  in one line. Remove a
+  clashing mechanism, or name the decision by id (a tenet by its
+  number) and say which wins. A story that would win goes under "Open
+  decisions for the user"; never settle it yourself.
+- Does it hand an agent a judgment (settling a question, taking a
+  call, choosing an option)? It names every input the agent may settle
+  it from, and who may write each.
 
 Across the set:
 
