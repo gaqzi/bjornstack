@@ -444,6 +444,36 @@ fresh; default_runs
 run_corpus clashes "$EV/runs/no-such-run"
 check "clashes of a target that is not readable exits 2" "exit=2" "exit=$STATUS"
 
+# A corpus larger than the command line can carry: three runs whose answers
+# are each half of ARG_MAX, so one run alone is over Linux's 128 KiB limit on
+# one argument and the three together are over ARG_MAX.
+UB1="91111111-1111-4111-8111-111111111111"
+UB2="92222222-2222-4222-8222-222222222222"
+UB3="93333333-3333-4333-8333-333333333333"
+BIG="$T/big-answer.txt"
+head -c "$(( $(getconf ARG_MAX) / 2 ))" /dev/zero | tr '\0' a > "$BIG"
+big_runs() { # big_runs: the background runs plus three runs answering Q1 with the text of $BIG
+  local name uuid
+  default_runs
+  for name in big-1:$UB1 big-2:$UB2 big-3:$UB3; do
+    uuid="${name#*:}"; name="${name%%:*}"
+    mkdir -p "$EV/runs/$name"
+    t_start "$EV/runs/$name/transcript.jsonl" "$SPEC"; t_turn "$Q1"
+    rec --arg u "$uuid" --rawfile m "$BIG" '{type:"user",uuid:$u,message:{role:"user",content:$m}}'
+    t_exit
+  done
+}
+
+fresh; big_runs
+run_corpus segments "$LIVE"
+check "segments of a corpus larger than ARG_MAX exits 0 and holds every run's answer" \
+  "exit=0 [\"$UL#0\",\"$UP#0\",\"$UB1#0\",\"$UB2#0\",\"$UB3#0\"]" "exit=$STATUS $(corpus_ids)"
+
+fresh; big_runs; record_clash replay-1 "$Q1" "$UB1#0" "$UB2#0"
+run_corpus clashes "$EV/runs/replay-1"
+check "clashes over a corpus larger than ARG_MAX exits 0 and lists one settle line per answer" \
+  "exit=0 settles=2" "exit=$STATUS settles=$(grep -c 'settle with:' "$OUT")"
+
 # Spec identity: the spec text, not the run's name, says which spec a run answered.
 fresh; default_runs; make_run other-1 "a spec about something else entirely" "$Q1" "$UZ" "$AX"
 run_corpus segments "$LIVE"

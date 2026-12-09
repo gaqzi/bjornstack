@@ -86,11 +86,15 @@ fi
 # replayed-from.txt; each counts once, by real path.
 SEGMENTS='[]'
 COUNTED=
+# A corpus outgrows the size of one command-line argument (128 KiB on Linux),
+# so JSON reaches jq on stdin, never through --arg or --argjson.
 # add_run <name> <transcript> <run dir or empty>: adds the run's segments unless its transcript was counted.
 add_run() {
+  local more
   case "$COUNTED" in *"|$2|"*) return 0 ;; esac
   COUNTED="$COUNTED|$2|"
-  SEGMENTS="$(jq -c --argjson more "$(run_segments "$1" "$2" "$3")" '. + $more' <<< "$SEGMENTS")"
+  more="$(run_segments "$1" "$2" "$3")"
+  SEGMENTS="$(printf '%s\n%s\n' "$SEGMENTS" "$more" | jq -sc '.[0] + .[1]')"
 }
 for dir in "$E"/runs/*/; do
   [ -r "${dir}transcript.jsonl" ] || continue
@@ -117,7 +121,7 @@ SETTLED_DIR="$E/corpus/$(printf '%s' "$SPEC" | shasum -a 256 | cut -d' ' -f1)"
 load_settled() {
   SETTLED='[]'
   if [ -r "$SETTLED_DIR/settled.jsonl" ]; then SETTLED="$(jq -sc . "$SETTLED_DIR/settled.jsonl")"; fi
-  EFFECTIVE="$(jq -nc --argjson s "$SEGMENTS" --argjson settled "$SETTLED" "$INC effective(\$s; \$settled)")"
+  EFFECTIVE="$(printf '%s\n%s\n' "$SEGMENTS" "$SETTLED" | jq -sc "$INC effective(.[0]; .[1])")"
 }
 load_settled
 
@@ -129,8 +133,8 @@ segments)
 clashes)
   if [ -n "$TARGET_DIR" ] && [ -r "$TARGET_DIR/clashes.jsonl" ]; then
     MET="$(jq -sc . "$TARGET_DIR/clashes.jsonl")"
-    LISTING="$(jq -nr --argjson met "$MET" --argjson segs "$EFFECTIVE" \
-      "$INC clash_listing(merge_clashes(\$met; \$segs); \$segs)")"
+    LISTING="$(printf '%s\n%s\n' "$MET" "$EFFECTIVE" | jq -sr \
+      "$INC .[0] as \$met | .[1] as \$segs | clash_listing(merge_clashes(\$met; \$segs); \$segs)")"
     [ -z "$LISTING" ] || printf '%s\n' "$LISTING" | LC_ALL=C tr -d '\000-\011\013-\037'
   fi
   ;;
