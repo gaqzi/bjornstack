@@ -1091,7 +1091,7 @@ lenses run before main.
 The review diffs from the commit the feature branch was made from,
 the main head the chain ledger recorded; main may have moved since,
 and the branch is rebased onto it only when the feature lands. Spawn
-`workflow:reviewer-quality` and `bjornstack:reviewer-security` in
+`bjornstack:reviewer-quality` and `bjornstack:reviewer-security` in
 parallel, one run each, with every story's brief and its `report.md`
 in `.dispatch/<feature-name>/<story-slug>/`, and
 the feature diff, `<recorded head>..<feature branch>`. Triage their

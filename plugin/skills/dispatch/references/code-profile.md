@@ -9,11 +9,11 @@ producer, what counts as green, the lenses, and what landing means.
 | Role | Agent | Default model | Spawned by |
 |---|---|---|---|
 | Producer | `bjornstack:implementer` | sonnet, medium, in its own isolated worktree | coordinator |
-| Red | `workflow:test-writer` | sonnet, medium | implementer |
-| Green | `workflow:green` | sonnet, medium | implementer |
+| Red | `bjornstack:test-writer` | sonnet, medium | implementer |
+| Green | `bjornstack:green` | sonnet, medium | implementer |
 | Arbiter | `bjornstack:arbiter` | opus, high | implementer |
 | Lens: spec | `bjornstack:reviewer-spec` | opus, high | coordinator |
-| Lens: quality (per feature) | `workflow:reviewer-quality` | opus, high | coordinator |
+| Lens: quality (per feature) | `bjornstack:reviewer-quality` | opus, high | coordinator |
 | Lens: security (per feature) | `bjornstack:reviewer-security` | opus, high | coordinator |
 
 Green means: the story's tests pass and the full test command passes.

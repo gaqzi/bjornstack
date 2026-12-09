@@ -95,11 +95,11 @@ to any other language or a new test dependency. Per layer:
    test passing unchanged, and commit it as step 5 says. You may spawn
    the test-writer to move or rename tests for this step. No behaviour
    change in a structural commit.
-2. **Red.** Spawn `workflow:test-writer` with the brief path, the layer,
+2. **Red.** Spawn `bjornstack:test-writer` with the brief path, the layer,
    and the scenarios or rules this layer covers. It returns the test
    files it wrote and the failing output. Confirm the tests fail for the
    right reason before continuing.
-3. **Green.** Spawn `workflow:green` with the brief path and the failing
+3. **Green.** Spawn `bjornstack:green` with the brief path and the failing
    test output. It returns `GREEN` with the passing output, or
    `BLOCKED_ON_TEST` with a claim.
 4. **Guard.** After green returns, diff the test files. Any change is a
