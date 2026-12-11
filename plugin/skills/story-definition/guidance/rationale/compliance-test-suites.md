@@ -89,11 +89,13 @@ difference, it's contract behavior — test it in the compliance suite.
 If only someone reading the implementation can observe it, it's an
 implementation concern — test it in the implementation's own file.
 
-### Hand-rolled doubles vs. auto-generated mocks
+### Stateful doubles vs. doubles without state
 
-Most coordinator tests use auto-generated mocks — specify return
-values per test and compare the output they lead to (Unit Testing
-step 3.6). This works when the
+Most coordinator tests use doubles without state, usually plain
+functions, sometimes a fake that checks a sequence of calls or a mock
+framework (Unit Testing step 3.3) —
+specify return values per test and compare the output they lead to
+(Unit Testing step 3.6). This works when the
 coordinator's relationship to the collaborator is simple: call a
 method, get a result, pass it along. The Unit Testing strategy's
 all-or-none mocking rule applies regardless of which approach you
@@ -102,10 +104,11 @@ choose.
 Compliance suites with hand-rolled doubles earn their place when the
 interface contract involves stateful behavior across operations —
 what Create stores affects what Get returns, what Publish sends
-affects what Subscribe yields. With auto-mocks, each coordinator
-test re-encodes these behavioral relationships: "when Get is called,
-return X." That encoding becomes the test's responsibility, varies
-per test, and can silently diverge from real behavior.
+affects what Subscribe yields. With doubles without state, each
+coordinator test re-encodes these behavioral relationships: "when
+Get is called, return X." That encoding becomes the test's
+responsibility, varies per test, and can silently diverge from real
+behavior.
 
 A hand-rolled in-memory implementation encodes the behavioral logic
 once. The compliance suite proves it matches the real implementation.
@@ -114,10 +117,11 @@ re-encoding it — the double just works like the real thing, because
 the suite proved it does. The investment is higher upfront but
 amortizes across every test that uses the double.
 
-This doesn't mean auto-mocks are wrong. For stateless interfaces or
-simple request-response patterns, auto-mocks are simpler and
-sufficient. Compliance suites are for contracts where the behavioral
-relationships between operations are the thing you need to get right.
+This doesn't mean doubles without state are wrong. For stateless
+interfaces or simple request-response patterns, plain functions are
+simpler and sufficient. Compliance suites are for contracts where
+the behavioral relationships between operations are the thing you
+need to get right.
 
 ### Interface design feedback
 

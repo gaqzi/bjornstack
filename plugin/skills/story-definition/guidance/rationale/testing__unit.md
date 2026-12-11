@@ -29,6 +29,15 @@ The consistency makes failures interpretable without investigation.
 This is also why it's listed as a MISAPPLICATION above — it's the
 most common way the strategy goes wrong in practice.
 
+### Why a plain function first
+
+Step 3.3 keeps each interface small so a plain function can stand in
+for it. A test whose doubles are a few lines shows the coordinator
+under test; one whose mock setup fills the screen hides it. Where a
+plain function falls short, a fake written once keeps each test short;
+a mock earns its place only where that fake costs more setup than
+the tests it serves.
+
 ### The trivial-transform edge case
 
 A coordinator that does `result := svc.Get(id); name := toUpper(result.Name);

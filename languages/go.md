@@ -193,18 +193,19 @@ Rows: A 13, 41, 63, 88; C1 165; G 8, 18, 146.
 ### Interfaces
 
 **iface-consumer.** An interface belongs to the package that uses it
-and lists only the methods that package calls. It is declared when a
-consumer first needs it: outside-in, that is the coordinator test that
-first needs the collaborator (Outside-In Development Loop step 2). A
-coordinator's direct collaborator always gets one, as an interface or
-a function type, because its tests replace it with a double (Unit
-Testing steps 3.2-3.3). Past three methods, look for smaller
-interfaces that compose. The implementing package returns a concrete
-type, so it can add methods without breaking anyone (iface-grow). It
-exports an interface instead only when the interface is the product,
-a protocol many implementations follow such as `io.Writer`; when the
-function picks one of several concrete types at run time; or to break
-an import cycle, which more often means the packages are split wrongly
+and lists only the methods that package calls, so its test double
+stays small (coord-doubles). It is declared when a consumer first
+needs it: outside-in, that is the coordinator test that first needs
+the collaborator (Outside-In Development Loop step 2). A coordinator's
+direct collaborator always gets one, as an interface or a function
+type, because its tests replace it with a double (Unit Testing steps
+3.2-3.3). Past three methods, look for smaller interfaces that
+compose. The implementing package returns a concrete type, so it can
+add methods without breaking anyone (iface-grow). It exports an
+interface instead only when the interface is the product, a protocol
+many implementations follow such as `io.Writer`; when the function
+picks one of several concrete types at run time; or to break an import
+cycle, which more often means the packages are split wrongly
 (Domain-First Packaging step 5). No interface is declared because
 something is called a service or a repository, and none on the
 implementing side only for mocking. A generated RPC client is used
@@ -619,7 +620,25 @@ Source: P0 slice 2 brief; TD `mocks.md` rule 1.
 Rows: A 69, 102; C2 139; D 42; G 171.
 
 **coord-doubles.** A single-method dependency is a function type, and
-its double is an inline function. A `testify/mock` double calls
+its double is an inline function unless Unit Testing step 3.3 calls
+for a fake or a mock. A dependency with more methods gets a small
+struct in the test file that holds `t` and one function field per
+method; a method whose field is nil reports
+`t.Errorf("unexpected <Method> call")` instead of panicking. Every
+double function, inline or a struct field, checks its arguments
+against the values the test set up (Unit Testing step 3.3). On any
+other it reports with `assert.Equal` or `t.Errorf`, never `require` or
+`t.Fatal`, since the code may call it on another goroutine
+(testify-traps), and returns zero values and an error declared in
+the test file, such as `errUnexpectedCall`. The test passes the
+coordinator `t.Context()` (test-ctx) and sets up no ctx for a double,
+since the code may pass on a ctx derived from it, so a double leaves
+its ctx argument unchecked, as `mock.Anything` does below.
+A fake (Unit Testing step 3.3 case 3) is a struct in the test file
+that holds `t` and the calls the test set up, and checks each call
+against the next one as above; a function-type dependency gets one
+of its method values, such as `f.send`.
+A `testify/mock` double, only for Unit Testing step 3.3 case 2, calls
 `.Test(t)` before use, so an unexpected call fails instead of
 panicking. A call expected a fixed number of times says so with
 `.Once()` or `.Times(n)`, so one call more fails as a call the test
@@ -636,10 +655,16 @@ few chosen fields. A ctx argument may be matched with `mock.Anything`.
 When setting up many doubles hides what a test checks, build them with
 a builder in the test file whose `Build(t)` calls `.Test(t)` on each.
 Source: TD `mocks.md` "Mock style", `conventions.md`; TF
-`references/mock.md:3-82`, evals 4-6.
-Differs: TF eval 5 matches only a log entry's level and message. TD
-asks only for `.Test(t)`. The counts are added. `AssertExpectations`
-is allowed beside its output check, where TF and T require it.
+`references/mock.md:3-82`, evals 4-6; bs-5rnf.9; bs-1d88.
+Differs: TD and TF default to testify mocks; we use them only under
+Unit Testing step 3.3 case 2, where a plain function falls short and
+a fake would take more setup than the mock. TF eval 5 matches only a
+log entry's level and message. TD asks only for `.Test(t)`. The counts
+are added. `AssertExpectations` is allowed beside its output check,
+where TF and T require it. An unchecked ctx falls outside bs-jsqm:
+the test sets up no ctx for a double, since a ctx derived from the
+test's never equals it. bs-1d88's example fails with
+`t.Fatalf`; a double here reports with `t.Errorf` (testify-traps).
 Rows: A 84, 108, 109, 110; G 44, 45, 54, 55, 56, 57, 58.
 
 **coord-doubles-story.** A builder for a coordinator's doubles

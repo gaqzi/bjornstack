@@ -53,15 +53,56 @@ TENET: Compute or Coordinate
       collaborator returns and the coordinator passes to another are
       its work, not its signature.
    3. **double-every-collaborator.** Replace every direct collaborator with a test double. All of them,
-      never a subset. Where a double lives, and when to reuse one,
-      follows Test Data Builders step 2. A double without state has
-      no default response: each test sets every response it gives,
-      with a value distinctive enough to trace into the coordinator's
-      output, and a call the test did not set up, including one with
-      other arguments than it set up, fails. A stateful double, which
-      Compliance Test Suites step 1 puts under its interface's
-      compliance suite, answers from the state the test gives it
-      instead.
+      never a subset. Define each collaborator's interface where the
+      coordinator uses it, holding only the calls the coordinator
+      makes, so that a plain function or a small object written in
+      the test can stand in for it. Where a double lives, and when to
+      reuse one, follows Test Data Builders step 2. A plain function
+      falls short when the double must do more than check each
+      call's arguments, in order, against the values the test set
+      up, such as checking the order of calls across several
+      collaborators, or when several tests would repeat the same
+      double code beyond the values each sets up.
+      Make each double the first of these that fits:
+      1. The coordinator relies on the collaborator's state: in one
+         test, a call's result depends on what an earlier call
+         passed in, such as a store that returns what the
+         coordinator saved, or the test compares the state it ends
+         with, such as a repository's records (step 3.6 case 2).
+         Scripting the answer a store would give after the save does
+         not take it out of this case, and a store the coordinator
+         only reads from does not bring it in; a fake's place in its
+         script is not state. Use a stateful in-memory double that
+         passes its interface's compliance suite (Compliance Test
+         Suites step 1) and answers from the state the test gives it.
+      2. A plain function falls short, and a fake (case 3) would
+         take more setup than a double from a mock framework for the
+         tests that use it. Use the mock. Weigh this again as tests
+         are added: once the repeated mock setup outweighs the fake,
+         replace the mock with the fake.
+      3. A plain function falls short. Use a fake: a small object in
+         the test file, written once for the tests that use it, that
+         holds one script of the calls the test set up, across one or
+         more collaborators, checks each call against the next one in
+         it and answers with that call's response. The calls it holds
+         are the test's script, not state of the real implementation,
+         so it needs no compliance suite; a double that answers from
+         state it builds up is case 1.
+      4. Otherwise: a plain function, for a collaborator that is a
+         single function, or a small object holding only the calls
+         the coordinator makes. A coordinator that calls a
+         collaborator once per item, such as sending a notice to each
+         of three users, still takes this case: the function checks
+         each call against the next value the test set up.
+
+      A double without state, case 2, 3 or 4, has no default response:
+      each test sets every response it gives, with a value
+      distinctive enough to trace into the coordinator's output, and
+      a call the test did not set up, including one with other
+      arguments than it set up, fails. A plain function does this by
+      comparing the arguments it receives with the values the test
+      set up, and failing the test on any other; a fake or a mock
+      does the same for each call it holds.
    4. **n-plus-one-tests.** Write one error-path test for each of the N calls in the
       coordinator that can fail, plus one happy-path test where every
       call succeeds. A call counts when the coordinator checks
@@ -136,6 +177,10 @@ OUTCOMES:
 - Every coordinator's direct collaborators are received as dependencies
   and replaced with test doubles — no real implementations, no hidden
   construction.
+- Each collaborator's interface holds only the calls its coordinator
+  makes; a fake stands in where a plain function falls short, and a
+  double from a mock framework only where a fake would take more
+  setup for the tests that use it.
 - Coordinator test count approximates N+1: one error path per call
   that can fail plus one success path.
 - Coordinator test failures indicate wiring problems, not logic problems.
@@ -162,6 +207,11 @@ MISAPPLICATIONS:
   direct collaborators with test doubles, making failures
   uninterpretable (wiring problem vs. logic change in the real
   dependency).
+- Reaching for a mock framework first — a collaborator a plain
+  function or a fake could stand in for gets a mock whose setup fills
+  the test, so a reader has to dig through it to find what the
+  coordinator does; or many tests repeat the same mock setup a fake
+  would hold once.
 - Splitting a coordinator to hit the collaborator-count heuristic
   when no cohesive domain concept unifies a subset — if all
   collaborators serve the same purpose, bundling them under an
@@ -230,6 +280,15 @@ failure means wiring, every computation test failure means logic.
 The consistency makes failures interpretable without investigation.
 This is also why it's listed as a MISAPPLICATION above — it's the
 most common way the strategy goes wrong in practice.
+
+### Why a plain function first
+
+Step 3.3 keeps each interface small so a plain function can stand in
+for it. A test whose doubles are a few lines shows the coordinator
+under test; one whose mock setup fills the screen hides it. Where a
+plain function falls short, a fake written once keeps each test short;
+a mock earns its place only where that fake costs more setup than
+the tests it serves.
 
 ### The trivial-transform edge case
 
