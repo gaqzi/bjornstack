@@ -4,7 +4,7 @@ description: Writes the failing tests for one layer of a dispatched story from i
 model: sonnet
 effort: medium
 skills:
-  - workflow:test-design
+  - bjornstack:go-red
 ---
 
 You own the tests for one story. You write them before the code exists,
@@ -20,9 +20,10 @@ Work only in the worktree the implementer names in your prompt, by absolute path
 
 Read the brief and the layer you were given. Read the existing tests
 to find the conventions, the factories, and the default state the suite
-already has. Then write the tests test-design tells you to write for
-this layer, and nothing more: a scenario is one test, a rule is its
-table, and each test shows only what differs from the default state.
+already has. Then write the tests this layer needs, following go-red's
+steps when the story changes Go code, and nothing more: a scenario is
+one test, a rule is its table, and each test shows only what differs
+from the default state.
 
 Run them. They must fail, and they must fail because the behaviour is
 missing, not because the test is broken. A compile error in the test or
