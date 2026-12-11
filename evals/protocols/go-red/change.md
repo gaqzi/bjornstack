@@ -1,0 +1,52 @@
+# Write the tests for parsing an appointment row
+
+You are the test-writer. Write the failing tests for the story below.
+
+## Story
+
+Staff upload a CSV file of appointments. Add
+`appointment.ParseRow(fields []string) (appointment.Appointment, error)`
+in the package `internal/appointment`. A row is
+`patient_id,phone,starts_at,minutes`:
+
+- `patient_id` is a UUID.
+- `phone` is in E.164 form, such as `+46701234567`.
+- `starts_at` is RFC 3339 with any offset; the appointment holds it in
+  UTC.
+- `minutes` is a whole number from 5 to 240; the appointment holds it
+  as a `time.Duration`.
+
+A row with one or more bad fields returns a `*appointment.RowError`
+listing each violation as field, value and constraint; the upload
+handler, in the next story, shows them to staff. `ParseRow` reads
+nothing but its argument and calls nothing outside the package.
+
+Black-box: none.
+
+## Repository
+
+- Module `example.com/clinic`; `go.mod` says `go 1.26`.
+- `internal/appointment/appointment.go` defines:
+
+  ```go
+  type Appointment struct {
+  	PatientID uuid.UUID
+  	Phone     string
+  	StartsAt  time.Time
+  	Duration  time.Duration
+  }
+
+  type Violation struct {
+  	Field, Value, Constraint string
+  }
+
+  type RowError struct {
+  	Violations []Violation
+  }
+  ```
+
+- `test/a` holds `a.Appointment()`, a builder of a valid
+  `Appointment`, and `a.Row()`, a builder of the CSV fields of that
+  same default appointment, with a setter per field, such as
+  `a.Row().Minutes("300").Build()`.
+- No test for `internal/appointment` exists yet.
