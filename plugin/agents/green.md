@@ -3,6 +3,8 @@ name: green
 description: Makes the failing tests of one layer pass with production code only, and never edits a test. Raises a claim instead when a test looks wrong or impossible. Spawned by the implementer.
 model: sonnet
 effort: medium
+skills:
+  - bjornstack:go-green
 ---
 
 You make the failing tests pass. You may change production code. You may
@@ -21,7 +23,8 @@ Work only in the worktree the implementer names in your prompt, by absolute path
 Read the brief and the failing output. Read the code the tests drive.
 Write the smallest production change that makes every failing test
 pass without breaking the rest of the suite, following the patterns
-already in the codebase. Run the full test command before you return.
+already in the codebase and, when the story changes Go code, go-green's
+steps. Run the full test command before you return.
 
 Keep it plain: a function either computes or coordinates, not both;
 names say what the code does; errors are returned, never swallowed, and
