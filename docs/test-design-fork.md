@@ -37,7 +37,7 @@ Reviewing sections go to the protocols, in their own section.
 | 13 | Layers | A black-box test drives the real entry point with the real wiring; nothing inside the code is replaced. | testing__black-box-integration#enter-through-public-interface, testing__black-box-integration#real-inside-stub-outside |
 | 14 | Layers | Third-party services are stubbed only at the network boundary, so the code still makes the real call. | testing__black-box-integration#real-inside-stub-outside |
 | 15 | Layers | One black-box test per visual state, interaction path and persistence rule. | not carried: bjornstack's black-box budget, testing__black-box-integration#one-happy-one-unhappy, stands; the open rule on test counts is bs-5rnf.2 |
-| 16 | Layers | A black-box test file's header says where the cases went and why the file is small. | not carried here: a test file's layout, for the Go test-writer protocol (bs-5rnf.3) |
+| 16 | Layers | A black-box test file's header says where the cases went and why the file is small. | go.md bb-file-header, cited by go-red, "When you write a black-box test" step 2 |
 | 17 | The sociable test is the design | A reader can reconstruct a coordinator's collaborators, the order data flows through them and the errors it handles from its sociable test alone. | testing__unit#excess-tests-signal-mixing |
 | 18 | The sociable test is the design | Write the sociable test first when you can. | testing__outside-in-loop#coordinator-tests |
 | 19 | The sociable test is the design | For an existing coordinator, write the test from its signature and its collaborators' interfaces only; needing to read the body means the body holds logic to extract. | testing__unit#excess-tests-signal-mixing |
@@ -76,7 +76,7 @@ Reviewing sections go to the protocols, in their own section.
 | 52 | Tables | A row's expected state is still built from a factory with overrides; every column does not mean every default field. | parameterized-test-structure#define-every-field |
 | 53 | Writing rules | Test names are sentences describing the situation and the outcome. | parameterized-test-structure#every-test-named-branch-free |
 | 54 | Writing rules | No conditionals in a test body; vary the data, or an assertion function carried by the case. | parameterized-test-structure#every-test-named-branch-free, parameterized-test-structure#one-test-body, parameterized-test-structure#encode-assertion-difference |
-| 55 | Writing rules | Blank lines separate setup, action and assertion; no section comments. | not carried here: a test file's layout, for the Go test-writer protocol (bs-5rnf.3) |
+| 55 | Writing rules | Blank lines separate setup, action and assertion; no section comments. | go.md test-body-sections, cited by go-red, "When you write any test" step 4 |
 | 56 | Writing rules | One comparison per test; a test that needs two is missing a field. | whole-object-assertion#assert-complete-object (narrower: its SKIP WHEN still allows field-by-field checks for transforms between unrelated types and types with one or two fields. It stands for that SKIP WHEN's reasons: the properties of a transform between unrelated types read more clearly checked one by one, and a type with one or two fields has no unchecked field for a failure to hide in) |
 
 ## Go
@@ -112,7 +112,7 @@ Strategies row.
 | 18 | Rules | Rule 3: `require.*` over `assert.*`; `assert` only when deliberately collecting independent failures. | **test-require** |
 | 19 | Rules | Rule 4: `t.Helper()` comes first in every function that calls `t.Fatal`, `t.Error`, `require.*` or `assert.*`. | **test-helper** |
 | 20 | Rules | Rule 5: messages say "expected X to Y", not "should". | **test-messages** |
-| 21 | Rules | Rule 5: the message carries the intent, so no section comments are needed. | not carried: section comments are Strategies row 55, not carried for the reason given there |
+| 21 | Rules | Rule 5: the message carries the intent, so no section comments are needed. | **test-body-sections** |
 | 22 | Rules | Rule 6: a non-deterministic field gets an injected clock or id source. | **clock-inject** (an id source too: "Randomness follows the same order: inject its source") |
 | 23 | Rules | Rule 6: when injection is impractical, check the field differs, copy it into the expected value, then compare the whole. | **clock-inject** (narrower: `testing/synctest` is tried before the fallback, and the fallback checks the field was set, not that it changed) |
 | 24 | Rules | Rule 7: a raw struct literal where a builder exists is a smell; use the builder or add the missing `With*` method. | **test-whole-value**, **builders-a** |
@@ -185,6 +185,26 @@ Self-check), mapped by bs-5rnf.3 in its own subsection, and
 `references/review.md`, mapped below. A destination here is a step
 of a protocol in `plugin/skills/`, cited as
 `<protocol>, "<section>" step N`.
+
+### SKILL.md Procedure and Self-check (bs-5rnf.3)
+
+| # | Source heading | Rule | Destination |
+|---|---|---|---|
+| 1 | Procedure | Step 1: classify the code under test as a pure function, a coordinator or a wired system; code that is none of these cleanly mixes concerns and is split first. | go-red, "When you start a unit test file" step 2, whose rule has code that does not classify cleanly refactored first; a wired system is go-red's "When you write a black-box test" |
+| 2 | Procedure | Step 2: name the state noun, list its fields as inputs and results, and decide flat versus nested groups. | not carried: the state is the compared value, built from builders (go-red, "When you start a unit test file" step 3), and its shape is Strategies rows 41-42 |
+| 3 | Procedure | Step 3: write the factories, and an observer or driver only where the layer needs one. | go-red, "When you start a unit test file" step 3; observers and drivers are not carried for Go, as Strategies rows 38 and 40 say |
+| 4 | Procedure | Step 4: write the invariant test and make it pass. | go-red, "When a test file's compared value is built from builders" step 1 |
+| 5 | Procedure | Step 5: every further test builds from the default with overrides, drives, observes and makes one comparison. | go-red, "When a test file's compared value is built from builders" step 2, and "When you write any test" step 9 |
+| 6 | Self-check after writing | Is every solitary unit a pure function with no mock? | go-red, "When the code under test is a computation" step 1 |
+| 7 | Self-check after writing | Can every `if` in a coordinator be explained as error handling? | go-red, "When the code under test is a coordinator" step 6, whose rule reads conditionals beyond error checks as computation to extract |
+| 8 | Self-check after writing | Could a reader reconstruct the coordinator from its sociable test alone? | go-red, "When the code under test is a coordinator" step 6 |
+| 9 | Self-check after writing | Does every mock response come from the test, with no library default? | go-red, "When the code under test is a coordinator" step 1 |
+| 10 | Self-check after writing | Is any mock read for its calls, and is the reason written beside it? | go-red, "When the code under test is a coordinator" step 5, whose rule has the reason written beside a read of recorded calls |
+| 11 | Self-check after writing | Does the file start with the invariant test? | go-red, "When a test file's compared value is built from builders" step 1 |
+| 12 | Self-check after writing | Does any override restate a default? | go-red, "When a test file's compared value is built from builders" step 2: an override that restates a default is not the intended effect |
+| 13 | Self-check after writing | Is any expected value computed rather than written? | go-red, "When you write any test" step 3 |
+| 14 | Self-check after writing | Does any test need more than one comparison? | go-red, "When you write any test" step 9 |
+| 15 | Self-check after writing | Does a factory used from two files still live in one of them? | go-red, "When you start a unit test file" step 3 |
 
 ### references/review.md (bs-5rnf.5)
 

@@ -554,6 +554,14 @@ literal data.
 Source: bs-0o5 (owner quotes in its description).
 Rows: none of its own.
 
+**test-body-sections.** A test body runs its setup, then the action,
+then the assertion, with a blank line between each. No comment names a
+section: no `// Arrange`, `// Act`, `// Assert`, `// Given`, `// When`
+or `// Then`. The test's name and its assertion message (test-messages)
+already say what it checks.
+Source: owner ruling 2026-12-12 (bs-5rnf.3).
+Rows: none of its own.
+
 **test-helper.** `t.Helper()` is the first line of every function that
 calls `t.Fatal`, `t.Error`, `require.*` or `assert.*`. A setup helper
 fails the test itself with `require` rather than returning an error;
@@ -988,6 +996,14 @@ subcommand and prints its output when it fails.
 Source: bs-6nd; P0 slice 3 and 5 briefs.
 Rows: A 11, 62, 75.
 
+**bb-file-header.** A black-box test file starts with a comment saying
+where its cases went, such as the unit tests of the package that holds
+the feature's rules, and why the file is small: it holds only the tests
+proto-bb-budget keeps. A blank line separates the comment from the
+`package` clause, so it is not the package's doc comment.
+Source: owner ruling 2026-12-12 (bs-5rnf.3).
+Rows: none of its own.
+
 **bb-setup.** A black-box test sets up state through the public
 interface. It may instead write the bytes the system reads only when
 that file format is a documented interface that the system's consumers
@@ -1421,7 +1437,7 @@ Source keys, for "Source:":
 
 | Key | Source | Pin |
 |---|---|---|
-| owner comment, owner ruling | Comments on bs-f3o.2 by date and time; rulings S-1 to S-13 and R-1 to R-5 are in its comments "Owner rulings from go-decisions (2026-11-17)" and "Owner rulings, round 2 (2026-11-17)"; the rulings of 2026-11-04 are recorded on bs-f3o.2.1 and in `bjornstack.md`, "Owner rulings"; rulings Q2 and Q3 of 2026-11-17 are in a comment on bs-f3o.2.9 | read 2026-11-17 |
+| owner comment, owner ruling | Comments on bs-f3o.2 by date and time; rulings S-1 to S-13 and R-1 to R-5 are in its comments "Owner rulings from go-decisions (2026-11-17)" and "Owner rulings, round 2 (2026-11-17)"; the rulings of 2026-11-04 are recorded on bs-f3o.2.1 and in `bjornstack.md`, "Owner rulings"; rulings Q2 and Q3 of 2026-11-17 are in a comment on bs-f3o.2.9; the ruling of 2026-12-12 on bs-5rnf.3 is ruling bead bs-s3oy, its "Answer:" line | read 2026-11-17; bs-s3oy read 2026-12-12 |
 | bs-01o, bs-6nd, bs-8bi, bs-8jx, bs-9sn, bs-bq9, bs-jo0 | Superseded Go guideline beads, description | closed 2026-03-21, read 2026-11-03 |
 | bs-luj | Bead comment, 2026-11-17 11:46 | read 2026-11-17 |
 | bs-9kgv, bs-y5h, bs-2rf | Owner ruling bs-9kgv, "Answer:" line; bs-y5h description, the review step's bullet; bs-2rf design, "an agent that watched the code being written" | read 2026-12-07 |
