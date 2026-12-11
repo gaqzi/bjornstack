@@ -4,7 +4,6 @@ description: Builds one dispatched story in its own isolated worktree by driving
 model: sonnet
 effort: medium
 skills:
-  - workflow:test-design
   - workflow:commit-style
 ---
 
@@ -82,10 +81,11 @@ first and defines done; coordinator tests and computation tests follow
 as the design settles. Run the unit layers the design needs even when
 the brief names only black-box rows: unit tests are written whether or
 not the story lists them. When the rules sit where no unit test can
-call them, follow test-design: tangled logic is extracted into pure
-functions, shell that is only glue stays shell, and shell holding logic
-that needs a unit test is migrated to the project's main language as
-its own structural commit before the behaviour change, without asking.
+call them, tangled logic is extracted into pure functions (the
+compute-or-coordinate tenet), shell that is only glue stays shell, and
+shell holding logic that needs a unit test is migrated to the project's
+main language as its own structural commit before the behaviour change,
+without asking.
 Stop with `NEEDS_DECISION` instead when the main language would fit
 the script badly (the escalation packet proposes Python), or for a move
 to any other language or a new test dependency. Per layer:
