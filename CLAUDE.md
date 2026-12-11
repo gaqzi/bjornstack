@@ -6,9 +6,7 @@
 
 ## Git Conventions
 
-- Tag commits with the bead ID at the end of the subject line when the commit delivers work for that bead: `Short description (bs-xxx)`
-- When a commit addresses multiple beads, list them: `Short description (bs-xxx, bs-yyy)`
-- Omit the tag when a commit is not tied to any bead (e.g., repo-wide conventions, config changes)
+- When a commit addresses several beads, list them: `Short description (bs-xxx, bs-yyy)`; omit the tag when the commit is tied to no bead
 
 ## Sandbox Workarounds
 
@@ -16,7 +14,7 @@
 
 ## BEADS WORKFLOW
 
-Load the /beads-workflow skill before any `bd` command, when a bead ID appears in conversation, or when implementation work produces findings worth logging. The skill has checklists for creating, claiming, updating, and closing beads — follow them. The goal: every bead should establish provenance — what was tried, what failed, why we ended up here — so future readers can evaluate the reasoning, not just see the conclusion.
+Load the /beads-workflow skill before any `bd` command, when a bead ID appears in conversation, or when implementation work produces findings worth logging. The skill has checklists for creating, claiming, updating, and closing beads — follow them. Every entry must change what the bead already tells a reader: what was tried, what failed, what is now known false. Reasoning that never left the session is noise.
 
 ## LAYER REVIEWS
 
@@ -80,7 +78,7 @@ best on a small model. Models change; the roles don't.
 
 ## COMMIT STYLE
 
-Load the /commit-style skill before writing any commit message. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
+Load the /commit-style skill before writing any commit message. One change per commit, tests land with it; structural changes (refactors that leave behaviour unchanged) in their own commits, except a refactor of code that is not pushed and has not landed on the main branch, which is squashed into the commit that wrote it. Fix unpushed commits with --fixup; autosquash before they leave the branch; never rewrite pushed commits unless the project's instructions allow rewriting pushed branches. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
 
 <!-- workflow:project-setup -->
 ## BEADS WITH DECISIONS
