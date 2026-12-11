@@ -165,6 +165,30 @@ def test_several_failures_print_in_go_md_order_then_unknown_ids_alphabetically()
     ]
 
 
+def test_unknown_ids_print_alphabetically_whatever_order_they_are_cited_in():
+    # Six ids, because a set's order is random per run: an unsorted result
+    # matches the sorted one by chance once in 720 runs, not once in two.
+    placed = skills(
+        go_green=protocol(
+            steps=["clock-inject", "ff-unknown", "ee-unknown", "dd-unknown"]
+        ),
+        go_red=protocol(
+            steps=["proto-tidy", "cc-unknown", "bb-unknown", "aa-unknown"]
+        ),
+    )
+
+    got = coverage.failures(go_md(), placed)
+
+    assert got == [
+        "aa-unknown: not a go.md rule id",
+        "bb-unknown: not a go.md rule id",
+        "cc-unknown: not a go.md rule id",
+        "dd-unknown: not a go.md rule id",
+        "ee-unknown: not a go.md rule id",
+        "ff-unknown: not a go.md rule id",
+    ]
+
+
 def test_a_citation_wrapped_onto_the_next_line_is_read():
     placed = skills(
         go_green=protocol()
