@@ -100,6 +100,16 @@ When drafting or changing a tenet, strategy, protocol or guard:
   already accepts, such as an email sent twice after a rare crash,
   is not reopened. Where a project or feature cannot accept such a
   failure, its tenets or bead say so, and the stricter rule applies.
+- When a finding would add a case or exception, first look for an
+  existing step that already holds it and cite that step by id. If
+  none does, add the case only when a blind reader guessed on it or a
+  reviewer shows a case the text decides wrongly; otherwise leave it
+  to the reader's judgment.
+- When two review rounds in a row each add a case or exception, stop
+  patching: redraft the text this change adds from the two-sentence
+  statement, citing by id what another step already says and keeping
+  every case no other step holds, and show the owner the length
+  before and after.
 - Re-review after the last edit that changes what the text means
   before calling a draft clean.
 - Keep the diff small, show it to the owner in place, and commit only
