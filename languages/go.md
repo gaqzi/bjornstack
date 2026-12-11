@@ -497,23 +497,62 @@ Rows: none of its own.
 
 **test-table.** A table test is a slice of cases run with `t.Run`.
 Each case names its fields and sets every one, zero values included,
-and carries the assertion functions that differ between cases. For a
-`(value, error)` result those are `assertError` and `assertResult`, and
-the body calls both for every case. The body has no conditionals. A
-table carries no setup or mock-expectation functions: cases that need
-different setup are separate tests (Parameterized Test Structure step
-1).
+and carries one assertion function that takes both halves of the
+result, such as `assert func(t *testing.T, got Model, err error)`,
+which the body calls for every case. Success cases may share one, such
+as `equals(want)`, returning a function that calls `require.NoError`
+and compares the whole value; each error case writes its own, checking
+its error with `errors.Is` and leaving the value unchecked. The body
+has no conditionals. A table carries no setup or mock-expectation
+functions: cases that need different setup are separate tests
+(Parameterized Test Structure step 1). A case may carry a stub's
+canned response and the arguments the stub should receive, such as
+`order: a.Order().Build()` and `wantCalls: []string{"o-1"}`. The body
+builds the stub, an inline function (coord-doubles) that records each
+argument and returns the canned values, passes it to the code under
+test, and compares the recorded arguments with `wantCalls`, the same
+way for every case. A case whose code must not reach the call expects
+no recorded calls, so any call the case did not set up fails
+(bs-jsqm). Tests where each fails a different collaborator stay
+separate tests (Unit Testing step 3.4).
 Source: P0 slice 2 brief; TD `conventions.md` "Error plus state";
-owner ruling 2026-11-16; BP "Use field names in struct literals";
-U "Avoid Unnecessary Complexity in Table Tests"; D:1536-1583.
+owner ruling 2026-11-16; owner, bs-0o5 (one assertion, recording
+stub); BP "Use field names in struct literals"; U "Avoid Unnecessary
+Complexity in Table Tests"; D:1536-1583.
 Differs: Parameterized Test Structure step 3 prefers expected-value
 fields where the assertion can be written as values; we keep an
 assertion function per case because it allows custom logic, keeps
 changes cheap and shared assertion functions read better (bs-6q6
-proposes this for the strategy). The Google guide lets a case leave
-zero fields out; Uber counts any function in a table as confusing.
+proposes this for the strategy). TD carries two assertion functions,
+`assertError` and `assertResult`; we carry one that takes both. The
+Google guide lets a case leave zero fields out; Uber counts any
+function in a table as confusing.
 Rows: A 64, 65, 83, 86; B 6, 20; C1 68, 132, 135, 160; C2 119, 126; D
 96, 97, 98, 107, 108, 110.
+
+**no-test-logic.** Test Layer Selection step 7 in Go. A test body's
+only loop is the `for` over a table's cases that calls `t.Run`; its
+`if` and `switch` move into an assertion function (test-table), and a
+`select` that waits for a value moves into a helper such as
+`receiveOne(t, events)`, which is infrastructure. An assertion
+function that needs a loop calls a shared helper instead, such as
+`require.ElementsMatch` or a project's `assertAllEmpty(t, items)`. A
+constructor or library call on literals counts as a literal, such as
+`time.Date(2026, 1, 15, 10, 0, 0, 0, time.UTC)` or
+`strings.Repeat("a", 256)`, and so does a duration written as a
+literal times a unit, `30 * time.Second`. A fuzz test's body
+(test-fuzz) loops only to add its seeds with `f.Add`; its property
+check, such as `assertRoundTrip(t, in)`, may loop over the result and
+holds the `if err != nil { return }` that skips a rejected input.
+Gather an `iter.Seq` with `slices.Collect`, and compare an unordered
+result with `require.ElementsMatch`, rather than loop. A helper whose
+only loop drains a channel into a slice, with the `select` that stops
+it at a timeout, is infrastructure, as are `skipIfShort(t)` and a
+benchmark's `for b.Loop()`. A golden helper is an assertion function,
+so its `-update` `if` sits there, and a golden file is reviewed as
+literal data.
+Source: bs-0o5 (owner quotes in its description).
+Rows: none of its own.
 
 **test-helper.** `t.Helper()` is the first line of every function that
 calls `t.Fatal`, `t.Error`, `require.*` or `assert.*`. A setup helper
@@ -626,14 +665,16 @@ struct in the test file that holds `t` and one function field per
 method; a method whose field is nil reports
 `t.Errorf("unexpected <Method> call")` instead of panicking. Every
 double function, inline or a struct field, checks its arguments
-against the values the test set up (Unit Testing step 3.3). On any
-other it reports with `assert.Equal` or `t.Errorf`, never `require` or
-`t.Fatal`, since the code may call it on another goroutine
-(testify-traps), and returns zero values and an error declared in
-the test file, such as `errUnexpectedCall`. The test passes the
-coordinator `t.Context()` (test-ctx) and sets up no ctx for a double,
-since the code may pass on a ctx derived from it, so a double leaves
-its ctx argument unchecked, as `mock.Anything` does below.
+against the values the test set up (Unit Testing step 3.3), except a
+table case's stub, which records its arguments for the body to compare
+(test-table). On any other it reports with `assert.Equal` or
+`t.Errorf`, never `require` or `t.Fatal`, since the code may call it
+on another goroutine (testify-traps), and returns zero values and an
+error declared in the test file, such as `errUnexpectedCall`. The test
+passes the coordinator `t.Context()` (test-ctx) and sets up no ctx for
+a double, since the code may pass on a ctx derived from it, so a
+double leaves its ctx argument unchecked, as `mock.Anything` does
+below.
 A fake (Unit Testing step 3.3 case 3) is a struct in the test file
 that holds `t` and the calls the test set up, and checks each call
 against the next one as above; a function-type dependency gets one

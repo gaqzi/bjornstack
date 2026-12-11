@@ -87,6 +87,46 @@ TENET: Don't Fly Blind
    - Bad: six tests drafted for a story where two cover the outcomes
      that matter, and the other four repeat the same cases with other
      values, beyond the two that show a limit.
+7. **no-test-logic.** Keep logic out of tests, because a simple,
+   static test is less likely to hold a programming bug of its own.
+   Take the first case that fits:
+   1. A test double, a benchmark's timing loop, or test
+      infrastructure kept in a helper, such as a wait for a service to
+      be ready or a helper that collects a stream's results into a
+      list: outside this step.
+   2. A property-based or fuzz test: as case 3, except that a
+      framework makes its inputs, it may loop to hand the framework
+      its seed inputs, and it checks a property of the result instead
+      of an expected value, in an assertion function that may loop
+      over the result and skip an input the code rejects.
+   3. Any other test: its body holds no loops or conditionals, except
+      the loop that runs a table's cases
+      (parameterized-test-structure#one-test-body,
+      parameterized-test-structure#every-test-named-branch-free), such
+      as a loop over a type's declared edge cases whose decision for
+      each case is its assertion function
+      (compliance-test-suites#declared-edge-cases). Any other
+      conditional sits only in an assertion function
+      (parameterized-test-structure#encode-assertion-difference),
+      which holds no loop: a check that needs one calls a named helper
+      reused across tests. A helper that builds inputs keeps to the
+      same rule, beyond applying a builder's overrides. Inputs are
+      realistic, fixed data
+      (test-data-builders#builder-per-domain-type,
+      isolated-test-execution#realistic-deterministic-defaults).
+      Expected values are never computed, in the body or in any helper
+      or builder: they are literals, values the test set up or
+      captured (whole-object-assertion#deterministic-fields), or
+      builder defaults with such overrides
+      (whole-object-assertion#expected-from-same-builder). A
+      constructor or library call on literal arguments, such as a
+      date, counts as a literal.
+   - Good: each expected value is written out, never worked out; such
+     as an expected total written as 42.50, or an expected order from
+     the order builder with its status overridden to "paid".
+   - Bad: a test of an order total that computes its expected total
+     as the sum of each line's price times quantity, the same formula
+     as the code under test, so a bug in the formula passes.
 
 OUTCOMES:
 - Every new feature has at least one black box integration test proving
@@ -96,7 +136,10 @@ OUTCOMES:
 - Bug fixes include a test at the lowest layer that would have caught
   the bug, beside the black box test that proved it.
 - Each test covers a case or piece of logic no other test covers, and
-  writes out only what that case needs.
+  writes out only what that case needs. Its body has no loop but a
+  table's, a fuzz test's loop over its seeds or a benchmark's timing
+  loop, no conditional outside an assertion function, and none of its
+  expected values is computed.
 
 MISAPPLICATIONS:
 - Unit tests only, no black box integration test proving the wiring —
@@ -111,4 +154,4 @@ MISAPPLICATIONS:
   the wiring.
 SKIP WHEN: The code is a pure library with no integration boundaries —
 unit tests are the only layer that applies, and the Unit Testing strategy
-covers it directly. adds-something-new still applies.
+covers it directly. adds-something-new and no-test-logic still apply.
