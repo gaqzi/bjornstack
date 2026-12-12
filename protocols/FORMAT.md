@@ -39,9 +39,9 @@ disable-model-invocation: true
 
 ### Limits
 
-- The file is at most 80 lines, frontmatter included.
+- The file is at most 100 lines, frontmatter included.
 - A step is at most 3 lines of at most 80 characters.
-- Both limits of 80 (lines per file, characters per line) are starting
+- Both limits (100 lines per file, 80 characters per line) are starting
   guesses to keep protocols focused, to be reviewed after the first
   real project (bs-rfcd).
 - The description names the one role that loads the protocol.
