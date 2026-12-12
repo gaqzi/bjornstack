@@ -9,16 +9,25 @@ disable-model-invocation: true
    (testing__unit#classify-code-under-test).
 3. Use `test/a`'s builder if one exists; else write one in the file, moving it
    there once a second file needs it (test-data-builders#single-entry-point).
+4. Build the code under test with an options function in the file where a
+   builder is more than it needs (go.md test-sut-options).
+## When you write or change a builder in `test/a`
+1. Write one file per type whose constructor applies the common states, with
+   `With*`, `Modify()` and a `Build()` that returns a value (go.md builders-a).
+2. Add `With*` for a field `Modify()` sets in two tests (go.md builders-modify).
+3. Name a recurring multi-field state for the domain, as `Expired()`, and each
+   edge case; one method returns every edge case (go.md builders-states).
 ## When a test file's compared value is built from builders
 1. Write or extend the invariant test, default input against default expected
    value, before any other (whole-object-assertion#prove-default-first).
 2. Build `want` with the input's builder, overriding only the intended effect
    (whole-object-assertion#expected-from-same-builder).
+3. Default a builder's id to a fixed UUID, never random (go.md builders-ids).
 ## When you write any test
 1. Cover a case no other test covers, writing out only what it needs; test a
    limit at its first and next value, as 2 and 3 (testing#adds-something-new).
-2. No loop or conditional in a test body but the `for` over a table's cases;
-   an `if` only inside an assertion function (testing#no-test-logic).
+2. Only a table's `for` or `f.Add` seeding loops in a test body; move `if`,
+   `switch`, `select` to an assertion function or helper (go.md no-test-logic).
 3. Write each expected value out, as literals or values the test set up; never
    compute it (testing#no-test-logic).
 4. Separate setup, action and assertion with blank lines; no comment names a
@@ -46,6 +55,10 @@ disable-model-invocation: true
 18. Put a file for a person to read in `t.ArtifactDir()` (go.md test-artifacts).
 19. Give two implementations of an interface one suite (go.md compliance-suite).
 20. Run a flagged change's test body with the flag off and on (go.md flag-test).
+21. Leave the test's type and method out of a case name (go.md test-case-names).
+22. Begin with `t.Helper()` each helper, assertion func or double that can fail
+    the test; a setup helper uses `require` and `t.Cleanup` (go.md test-helper).
+23. Say in a message what was expected of which call (go.md test-messages).
 ## When the code under test is a computation
 1. Test it with real inputs, no doubles (testing__unit#real-inputs-no-doubles).
 2. Add a fuzz test for a function that parses untrusted input (go.md test-fuzz).
@@ -65,6 +78,10 @@ disable-model-invocation: true
 6. Rewrite the tests until they alone show the collaborators, the data flow
    and the errors handled (testing__unit#excess-tests-signal-mixing).
 7. Test a handler via `ServeHTTP` with an `httptest` recorder (go.md test-http).
+8. Where many doubles hide what a test checks, build them with a builder of
+   one method per call, chained in call order (go.md coord-doubles-story).
+9. Keep a double in its test file; a stateful one moves to `test/a` once another
+   file needs it and it passes its compliance suite (go.md doubles-home).
 ## When you write a black-box test
 1. Use its own package, one file per feature, no production import, even via
    `test/a`; parse replies into local structs (go.md bb-package).
@@ -73,7 +90,10 @@ disable-model-invocation: true
 3. Write one happy, one worst-blast-radius unhappy test (go.md proto-bb-budget).
 4. Set up state only through the public interface (go.md bb-setup).
 5. Run the service's own infrastructure for real (go.md tool-bb-infra).
-6. Wait for an async outcome with `require.Eventually` (go.md test-eventually).
+6. Start it once per package in `TestMain` or `SetupSuite`, seeding nothing a
+   test changes; never clear it between tests; assert via `s.Require()`
+   (go.md bb-infra).
+7. Wait for an async outcome with `require.Eventually` (go.md test-eventually).
 ## Guard list
 - none
 ## Not a step
