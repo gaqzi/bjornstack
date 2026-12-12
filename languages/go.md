@@ -489,10 +489,12 @@ Human-Readable Subtest Names"; D:3523-3550.
 Differs: the Google guide asks for short case names without spaces.
 Rows: A 67, 89; B 2, 15, 16; C1 153, 154, 161; D 70; G 3, 21.
 
-**test-case-names.** A case name says only what sets the case apart.
-The outer `Test<Type>_<Method>` already names the context, so the case
-does not repeat the type or method.
-Source: TD `conventions.md` "Rules", rule 2.
+**test-case-names.** A case name leaves out what the outer
+`Test<Type>_<Method>` already says, its type and method. It still
+states the situation and the outcome (test-names), and the situation
+names only what sets the case apart.
+Source: TD `conventions.md` "Rules", rule 2; owner ruling 2026-12-12
+(bs-5rnf.6).
 Rows: none of its own.
 
 **test-table.** A table test is a slice of cases run with `t.Run`.
@@ -1437,7 +1439,7 @@ Source keys, for "Source:":
 
 | Key | Source | Pin |
 |---|---|---|
-| owner comment, owner ruling | Comments on bs-f3o.2 by date and time; rulings S-1 to S-13 and R-1 to R-5 are in its comments "Owner rulings from go-decisions (2026-11-17)" and "Owner rulings, round 2 (2026-11-17)"; the rulings of 2026-11-04 are recorded on bs-f3o.2.1 and in `bjornstack.md`, "Owner rulings"; rulings Q2 and Q3 of 2026-11-17 are in a comment on bs-f3o.2.9; the ruling of 2026-12-12 on bs-5rnf.3 is ruling bead bs-s3oy, its "Answer:" line | read 2026-11-17; bs-s3oy read 2026-12-12 |
+| owner comment, owner ruling | Comments on bs-f3o.2 by date and time; rulings S-1 to S-13 and R-1 to R-5 are in its comments "Owner rulings from go-decisions (2026-11-17)" and "Owner rulings, round 2 (2026-11-17)"; the rulings of 2026-11-04 are recorded on bs-f3o.2.1 and in `bjornstack.md`, "Owner rulings"; rulings Q2 and Q3 of 2026-11-17 are in a comment on bs-f3o.2.9; the ruling of 2026-12-12 on bs-5rnf.3 is ruling bead bs-s3oy, its "Answer:" line; the ruling of 2026-12-12 on bs-5rnf.6 is its comment "Owner ruling T21 (2026-12-12)" | read 2026-11-17; bs-s3oy and bs-5rnf.6 read 2026-12-12 |
 | bs-01o, bs-6nd, bs-8bi, bs-8jx, bs-9sn, bs-bq9, bs-jo0 | Superseded Go guideline beads, description | closed 2026-03-21, read 2026-11-03 |
 | bs-luj | Bead comment, 2026-11-17 11:46 | read 2026-11-17 |
 | bs-9kgv, bs-y5h, bs-2rf | Owner ruling bs-9kgv, "Answer:" line; bs-y5h description, the review step's bullet; bs-2rf design, "an agent that watched the code being written" | read 2026-12-07 |
