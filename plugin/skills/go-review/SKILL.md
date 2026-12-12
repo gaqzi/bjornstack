@@ -1,7 +1,6 @@
 ---
 name: go-review
 description: Reviews a Go diff. Loaded only by the reviewer-quality agent.
-disable-model-invocation: true
 ---
 ## When a story's diff is handed to you
 1. Plant three mutants, each a one-line change to a production line the diff

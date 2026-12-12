@@ -16,7 +16,6 @@ The agent of that role loads it through its `skills:` frontmatter.
 ---
 name: go-<role>
 description: [What the role does with it.] Loaded only by the [role] agent.
-disable-model-invocation: true
 ---
 
 ## When [the situation the steps below apply to]
@@ -44,9 +43,10 @@ disable-model-invocation: true
 - Both limits (100 lines per file, 80 characters per line) are starting
   guesses to keep protocols focused, to be reviewed after the first
   real project (bs-rfcd).
-- The description names the one role that loads the protocol.
-  `disable-model-invocation: true` is meant to keep other sessions
-  from loading it.
+- The description names the one role that loads the protocol, to ask
+  other sessions not to load it; nothing enforces this. Leave out
+  `disable-model-invocation: true`: an agent's `skills:` frontmatter
+  does not load a skill that sets it.
 
 ### Task sections
 
@@ -88,7 +88,6 @@ use the citation forms without the parentheses.
 ---
 name: go-red
 description: Writes failing Go tests. Loaded only by the test-writer agent.
-disable-model-invocation: true
 ---
 ## When the story has no test yet
 1. Write one black-box test that enters through the public interface

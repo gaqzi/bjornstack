@@ -1,7 +1,6 @@
 ---
 name: go-red
 description: Writes failing Go tests. Loaded only by the test-writer agent.
-disable-model-invocation: true
 ---
 ## When you start a unit test file
 1. Use `package foo_test`; reach the code only through exports (go.md test-pkg).

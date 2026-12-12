@@ -1,7 +1,6 @@
 ---
 name: go-green
 description: Makes failing Go tests pass. Loaded only by the green agent.
-disable-model-invocation: true
 ---
 ## When you start a change
 1. Use only what the `go` directive in `go.mod` offers (go.md go-version).
