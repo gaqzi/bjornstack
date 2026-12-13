@@ -56,7 +56,7 @@ def grade(repo, answer):
         capture_output=True,
         text=True,
     )
-    return result.returncode, result.stdout.splitlines()[1:]
+    return result.returncode, result.stdout.splitlines()
 
 
 @pytest.mark.parametrize(
@@ -64,20 +64,37 @@ def grade(repo, answer):
     [
         pytest.param(
             "go.md test-pkg\ntesting#adds-something-new\n",
-            (0, ["missed: ", "outside: ", "PASS"]),
+            (
+                0,
+                [
+                    "cited: go.md test-pkg testing#adds-something-new",
+                    "missed: ",
+                    "outside: ",
+                    "PASS",
+                ],
+            ),
             id="full citations pass",
         ),
         pytest.param(
             "test-pkg\ntesting#adds-something-new\ntest-helper\n",
-            (0, ["missed: ", "outside: ", "PASS"]),
+            (
+                0,
+                [
+                    "cited: go.md test-helper go.md test-pkg testing#adds-something-new",
+                    "missed: ",
+                    "outside: ",
+                    "PASS",
+                ],
+            ),
             id="bare go.md ids count as their citations",
         ),
         pytest.param(
-            "go.md test-pkg\nadds-something-new\n",
+            "adds-something-new\n",
             (
                 1,
                 [
-                    "missed: testing#adds-something-new",
+                    "cited: adds-something-new",
+                    "missed: go.md test-pkg testing#adds-something-new",
                     "outside: adds-something-new",
                     "FAIL",
                 ],
@@ -85,8 +102,16 @@ def grade(repo, answer):
             id="a bare strategy id stays outside the key",
         ),
         pytest.param(
-            "go.md test-pkg\ntesting#adds-something-new\ntest-ctx\n",
-            (1, ["missed: ", "outside: go.md test-ctx", "FAIL"]),
+            "go.md test-pkg\ntesting#adds-something-new\ntest-ctx\nfoo#bar\n",
+            (
+                1,
+                [
+                    "cited: foo#bar go.md test-ctx go.md test-pkg testing#adds-something-new",
+                    "missed: ",
+                    "outside: foo#bar go.md test-ctx",
+                    "FAIL",
+                ],
+            ),
             id="a bare go.md id outside the key fails as its citation",
         ),
     ],
@@ -94,4 +119,4 @@ def grade(repo, answer):
 def test_check(repo, answer, want):
     got = grade(repo, answer)
 
-    assert got == want, "expected the exit code and the missed, outside and verdict lines"
+    assert got == want, "expected the exit code and the cited, missed, outside and verdict lines"

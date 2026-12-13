@@ -24,8 +24,8 @@ required=$(section Required)
 allowed=$(section Allowed)
 go_ids=$(sed -n 's/^\*\*\([a-z0-9-]*\)\.\*\*.*/\1/p' "$go_md")
 cited=$(sed -e 's/^[-*[:space:]]*//' -e 's/`//g' -e 's/[[:space:]]*$//' \
-  "$answer" | grep -v '^$' | awk -v ids="$go_ids" '
-    BEGIN { n = split(ids, a, "\n"); for (i = 1; i <= n; i++) go[a[i]] = 1 }
+  "$answer" | grep -v '^$' | ids="$go_ids" awk '
+    BEGIN { n = split(ENVIRON["ids"], a, "\n"); for (i = 1; i <= n; i++) go[a[i]] = 1 }
     $0 !~ /[ #]/ && ($0 in go) { $0 = "go.md " $0 }
     { print }
   ' | sort -u)
@@ -33,7 +33,7 @@ cited=$(sed -e 's/^[-*[:space:]]*//' -e 's/`//g' -e 's/[[:space:]]*$//' \
 missed=$(comm -23 <(echo "$required") <(echo "$cited"))
 outside=$(comm -23 <(echo "$cited") <(printf '%s\n%s\n' "$required" "$allowed" | sort -u))
 
-echo "cited: $(echo "$cited" | paste -sd' ')"
-echo "missed: $(echo "$missed" | paste -sd' ')"
-echo "outside: $(echo "$outside" | paste -sd' ')"
+echo "cited: $(echo "$cited" | paste -sd' ' -)"
+echo "missed: $(echo "$missed" | paste -sd' ' -)"
+echo "outside: $(echo "$outside" | paste -sd' ' -)"
 if [ -z "$missed" ] && [ -z "$outside" ]; then echo PASS; else echo FAIL; exit 1; fi
