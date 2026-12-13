@@ -163,6 +163,14 @@ claude plugin marketplace add gaqzi/bjornstack
 claude plugin install bjornstack@bjornstack
 ```
 
+workflow is installed beside bjornstack, from the skills--private
+marketplace, with two more commands:
+
+```bash
+claude plugin marketplace add github:gaqzi/skills--private
+claude plugin install workflow@gaqzi--private
+```
+
 The plugin carries `tenets/`, `strategies/`, `languages/` (Go, plus
 the Node and Python conventions, marked unreviewed), `agents/` and two
 skills, `/bjornstack:story-definition` and `/bjornstack:dispatch`. The
