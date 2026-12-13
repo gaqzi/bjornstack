@@ -729,19 +729,29 @@ tokens at a fix round, past 200,000 tokens at a land, and a dispatcher's
 lost implementer. A worktree gone before the first commit has nothing
 to fork and reruns Build instead. The coordinator copies the old
 worktree's ledger into the story's directory, keeps the old
-implementer's last report there as `report-<agentId>.md`, removes the
-worktree with a plain
-`git worktree remove` and no `--force`, and spawns the fresh implementer
-with isolation and `Base: <old head>`; the existing Base rule is the
-fork step, so there is no separate reset. Git's refusal to remove a
-worktree with uncommitted files is how "the worktree has no uncommitted
-changes" (wf-yiz) and "its work committed" (wf-dkf) are established,
+implementer's last report there as `report-<agentId>.md`, and spawns
+the fresh implementer with isolation and `Base: <old head>`; the
+existing Base rule is the fork step, so there is no separate reset.
+Past 200,000 tokens the old implementer is first resumed once to commit
+whatever it left uncommitted as one `wip` commit; that commit, not a
+refused remove, is how "its work committed" (wf-dkf) is established,
 since the harness refuses `git -C` at another worktree and the
-coordinator runs no `git status` there. The copy comes first because the
-remove deletes ignored files, so a refused remove followed by a resume
-repeats the copy with only the new lines. A lock is cleared only in the
-200,000-token case (the agent is finished, so the lock is stale); in the
-restart case a locked worktree waits for the user. The fresh implementer
+coordinator runs no `git status` there. The fresh implementer undoes
+the `wip` commit with `git reset HEAD~` at its first start and finishes
+the changes as its own, and the round's recorded head is the `wip`
+commit's parent so the review shows them. A `wip` head at a land is
+therefore a fix round, tested and reviewed before it lands (the
+owner's ruling: "it would have to validate that it's working using
+tests and review"). The old worktree is not removed at the fork: a
+sandbox denial of that remove stopped a chain at the 200,000-token
+limit with all work committed, which the owner called "this holdup is
+unacceptable" (bs-p37r). Its remove is a cleanup line, run at landing
+before B1 is deleted, since git would delete a branch a worktree still
+holds; the story ledger alone records which branch is current. The
+restart case keeps the remove with no `--force` as its proof of
+"the worktree has no uncommitted changes" (wf-yiz): the old agent is
+gone and cannot commit, so a lock or any refusal there waits for the
+user. The copy comes first because the remove deletes ignored files. The fresh implementer
 squashes onto the story's base (<onto>, as implementer.md defines it:
 the Worktree line's `onto`, or the head a resume message gives after a
 landing failure), not onto its Base, which is the old head. The story branch is then the fresh one,
@@ -955,10 +965,12 @@ feature branches in one call with none, one call per feature for its
 story branches. At "land the plane" every cleanup line runs without `--into` (the user's
 ruling, wf-pydy), so it is proven against main, the check applies to the
 line as run, and a story not on main comes back `unproven` and is asked
-once. A fork's remove and unlock
-(Fork a fresh implementer) stay out of this: a failed resume, with no
-retry, since the fresh implementer needs W1 gone; so do B1's
-`git update-ref -d` and the bare `git worktree prune` line.
+once. A fork's remove in its restart case
+(Fork a fresh implementer) stays out of this: a failed resume, with no
+retry, since the fresh implementer needs W1 gone. B1's
+`git update-ref -d`, a past-200,000-token fork's bare `git worktree
+remove <W1>` and the bare `git worktree prune` line stay out of the
+script too, as cleanup lines of their own.
 
 A dispatcher runs the script itself; a coordinator in the user's session
 never retries it outside the sandbox through a prompt. A blocked or

@@ -950,20 +950,21 @@ implementer lost on a restart (Running as a dispatcher). The old
 implementer's worktree is W1, its branch B1, and its agent id
 `<agentId>`, the one the story ledger records at its spawn (else the
 id in W1's `agent-<agentId>` path). S1 is B1's head, `git rev-parse
-<B1>`, read after the remove in step 3 has succeeded and before step 4,
-so any repeat of steps 2 and 3 reads it again. The fresh one works in a worktree of its own, made by
+<B1>`, with its subject, `git log -1 --format=%s <S1>`, both read
+after step 3 and before step 4. The fresh one works in a worktree of its own, made by
 Claude Code, and goes on from S1 by the brief's Base line; its branch B2
 becomes the story's branch. Run each `git` command below as a plain
 command from your own checkout, never inside W1 or with `-C`. The
 restart case is the one in Running as a dispatcher's Lost implementer;
 the other two are the 200,000-token case.
 
-1. Read the ledgers with the Read tool. In the 200,000-token case, W1's
-   `.dispatch/ledger.md` must have a line for the round's findings (for
-   a land, for the work last done); with none, resume the old
-   implementer to commit its work and record it, and a resume that
-   fails is a failed resume. The old implementer is resumed once in
-   all, across this step and step 3. In the restart case the story ledger must
+1. Read the ledgers with the Read tool. In the 200,000-token case,
+   resume the old implementer once, to commit every change it has not
+   committed as one commit with subject `wip` (no commit when there is
+   none), and to record the round's findings (for a land, the work last
+   done) when W1's `.dispatch/ledger.md` has no line for them. You run
+   no `git status` in W1, so this resume is how its uncommitted work
+   reaches B1. A resume that fails is a failed resume. In the restart case the story ledger must
    have a line for the step in flight; with none, it is a failed
    resume. Either happens before any copy or remove.
 2. Append W1's `.dispatch/ledger.md` to the story ledger after your
@@ -974,8 +975,12 @@ the other two are the 200,000-token case.
    Write tools: the remove deletes ignored files. A repeat of this step
    appends only the lines after the last one already copied, writes no
    second marker line, and replaces the report copy.
-3. Run `git worktree remove <W1>`, without `--force`. Git decides
-   whether W1 holds uncommitted changes; run no `git status` there.
+3. In the 200,000-token case, remove nothing: write the cleanup line
+   `git worktree remove <W1>`, bare, with W1's absolute path (Cleanup
+   of landed work), and go on. W1 stays until the story lands. In the
+   restart case, run `git worktree remove <W1>`, without `--force`. Git
+   decides whether W1 holds uncommitted changes; run no `git status`
+   there.
    - Exit 0: go on.
    - Exit 128 with "is not a working tree": passed.
    - The directory deleted but `.git/worktrees/<name>` denied: passed;
@@ -983,26 +988,18 @@ the other two are the 200,000-token case.
      work) and go on. B1's delete at landing does not wait for it:
      `git update-ref -d` deletes B1 whether or not a worktree still
      holds it, and the prune line stays open for "land the plane".
-   - "cannot remove a locked working tree": in the 200,000-token case
-     run `git worktree unlock <W1>` and the remove again; an unlock
-     printing "is not locked" counts as passed, and an unlock that
-     fails any other way is a failed resume. In the restart case run no
-     unlock: it is a failed resume.
-   - "contains modified or untracked files": in the 200,000-token case
-     resume the old implementer, to commit its work and record the
-     round, unless step 1 already resumed it, then repeat steps 2 and 3;
-     a refusal after that resume, or with no resume left, is a failed
-     resume. In the restart case it is a failed resume, and W1
+   - "cannot remove a locked working tree": a failed resume; run no
+     unlock.
+   - "contains modified or untracked files": a failed resume, and W1
      and its files stay.
-   - Any other refusal, a sandbox denial included: a failed resume,
-     with no retry outside the sandbox, in the user's own session too
-     (a fork has no cleanup line to wait on, since the fresh
-     implementer needs W1 gone).
+   - Any other refusal: a failed resume, with no retry outside the
+     sandbox, in the user's own session too.
 4. Write `fix-brief.md` beside the story ledger as a copy of the
    `brief.md` there, with these changes:
    - the round's selected findings verbatim in place of its story or
      findings; for a land, in the restart case too, only the line `land
-     onto <feature branch>`; otherwise in the restart case the findings
+     onto <feature branch>`, or, when S1's subject is `wip`, only the
+     line `finish the wip changes as a fix round`; otherwise in the restart case the findings
      of the round in flight, or with no round in flight the story as
      `brief.md` has it;
    - the Base line `Base: <S1>`, as the commit hash;
@@ -1018,9 +1015,11 @@ the other two are the 200,000-token case.
    Spawn `bjornstack:implementer` with worktree isolation and that path.
    Record its worktree path, branch (B2) and agent id from the Agent
    result in the story ledger, with S1 as where it starts, and every prompt to it
-   names that path. B2 is the story's branch from now on, the round's
-   recorded head is S1, and the reviewer gets `git diff <S1> <B2's
-   head>`. B1 is deleted when the story lands (Land a story).
+   names that path. B2 is the story's branch from now on. The round's
+   recorded head is S1, or S1's parent, `git rev-parse <S1>^`, when
+   S1's subject is `wip`, so the review shows the wip changes; the
+   reviewer gets `git diff <recorded head> <B2's head>`. W1 is removed,
+   then B1 deleted, when the story lands (Land a story).
 
 A failed resume here is as Fix rounds says (decision wf-yiz): spawn no
 fresh implementer, tell the user or write the `questions.md` entry
@@ -1034,7 +1033,11 @@ When a story's review is clean:
    One whose last completion notice counted more than 200,000 tokens is
    not resumed: fork a fresh one (Fork a fresh implementer) whose fix
    brief's task is only that line, and what follows is the same, with the
-   fresh implementer as the story's. The implementer rebases the story
+   fresh implementer as the story's. When the fork's S1 has subject
+   `wip`, the brief's task is the wip line instead: its hand-back is a
+   fix round (Fix rounds): resume the spec reviewer (a fresh one past
+   200,000 tokens) on `git diff <S1^> <B2's head>`, and the story lands
+   by this step only once that review is clean. The implementer rebases the story
    onto the feature branch with the test command run on every commit,
    and returns `DONE` with a `Landed head: <sha>` line in its report,
    the story branch's head after the rebase. You
@@ -1073,12 +1076,18 @@ When a story's review is clean:
    dir>/script/cleanup-landed --into <feature branch> <story branch>`,
    handled as Cleanup of landed work says. It removes the story's
    worktree and branch, so nothing else is run for them. A forked story's
-   old branch B1 goes next, as its own call: run `git update-ref -d
-   refs/heads/<B1> <S1>` in the feature branch's worktree, with S1 the
-   head the story ledger records for the fork. Git deletes B1 only while
-   it still points at S1, so a B1 that holds other work stays. When git
-   refuses because B1 is not at S1, leave B1 and name it in the final
-   report. A sandbox denial of that call is a cleanup line instead.
+   old worktree W1 and branch B1 go next, in that order, each as its own
+   call. When the chain ledger holds W1's cleanup line, `git worktree
+   remove <W1>`, run it first, bare (git's "is not a working tree"
+   counts as passed); when git refuses or the sandbox denies it, run nothing for B1 and
+   write B1's call below as a cleanup line after W1's. Else run `git
+   update-ref -d refs/heads/<B1> <S1>` in the feature branch's worktree,
+   with S1 the head the story ledger records for the fork. Git deletes
+   B1 only while it still points at S1, so a B1 that holds other work
+   stays. When git refuses because B1 is not at S1, leave B1 and name it
+   in the final report. A sandbox denial of that call is a cleanup line
+   instead, after W1's, which stays. W1's line is cleared once B1's call
+   has run.
    Record in the story ledger the commits it landed on the feature
    branch.
 4. If a runnable story of the chain remains, start it. Else, if every
@@ -1230,11 +1239,13 @@ with exit 2. All feature branches landed at once go in one call, with no
 `--into`; the story branches of one feature go in one call with that
 feature's `--into`, one call per feature.
 
-The remove and the unlock of a fork (Fork a fresh implementer) do not go
-through the script: a refusal or denial there, in a dispatcher or in the user's own
+The remove of a fork in its restart case (Fork a fresh implementer) does
+not go through the script: a refusal or denial there, in a dispatcher or in the user's own
 session, is a failed resume, with no retry outside the sandbox, since the
 fresh implementer needs W1 gone. That is deliberate (the fork's step 3
-names the one denial that is passed, with a prune line).
+names the one denial that is passed, with a prune line). A fork past
+200,000 tokens removes nothing: W1's remove is a cleanup line, run at
+landing (Land a story step 3) or at "land the plane".
 
 The script prints one line per branch, `<status> <branch>`, with details
 on stderr. It exits 0 when every branch is removed or gone, 1 when any is
@@ -1258,7 +1269,8 @@ A dispatcher runs the script itself. A coordinator in the user's own
 session runs it too and never retries it outside the sandbox through a
 permission prompt. A call the harness blocks or prompts for is written as
 a cleanup line, and Settings, once is shown. So is a `blocked` line: the
-call is written as a cleanup line, not put to the user as a refusal. Try no other way: no
+call is written as a cleanup line, not put to the user as a refusal. For the
+script's branches, try no other way: no
 `git worktree remove`, `git branch -d`, unlock, `cd`, `-C` or force.
 
 A cleanup line is written to the chain ledger: the exact call, bare. The
@@ -1284,6 +1296,10 @@ line passes only when it is one bare command, in one of these forms:
   `worktree-agent-[0-9a-f]+` (the branch Claude Code gives an isolated
   agent's worktree), no `branch refs/heads/<B1>` line in `git worktree
   list --porcelain`, and `<S1>` a 40-hex sha;
+- `git worktree remove <W1>`, with no flag, `<W1>` an absolute path
+  under the main checkout's `.claude/worktrees/` whose last part
+  matches `agent-[0-9a-f]+` (an old fork worktree); git's "is not a
+  working tree" counts as run;
 - `git worktree prune`, with no operand.
 
 Every operand matches `[A-Za-z0-9._/-]+`, does not start with `-` and

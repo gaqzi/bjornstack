@@ -44,7 +44,14 @@ remote's main, not the feature branch's head, and a fresh fix
 implementer's Base is the old implementer's head, which is how you go
 on from its work. Never reset on a resume, or when the brief has no
 `Base:` line. If git refuses the
-reset, stop with `BLOCKED` and git's message in the report. At that
+reset, stop with `BLOCKED` and git's message in the report. Then, in
+a fresh fix implementer's brief and at that first start only, when `git log -1 --format=%s HEAD` prints
+`wip`, run `git reset HEAD~`: it undoes the old implementer's
+hand-over commit and keeps its changes in your worktree, not staged,
+to finish and commit as your own. A brief whose task is `finish the
+wip changes as a fix round` is a fix round: finish them, run the
+story's tests and the per-commit test as any fix round does, and hand
+back; landing comes later, by its own "land onto <branch>". At that
 first git step also record the worktree path and its branch (`git
 rev-parse --abbrev-ref HEAD`) in the ledger first, and in the report
 when you hand it back. Record the `Base:` line there too, as
