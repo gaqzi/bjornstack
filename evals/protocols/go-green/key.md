@@ -1,4 +1,5 @@
-Approved by the owner, 2026-12-13 (T27), against main 44b8218.
+Approved by the owner, 2026-12-13 (T27), against main 44b8218;
+no-dot-import and proto-packages moved to allowed (T29, 2026-12-13).
 
 # Key: go-green, reminder service
 
@@ -10,8 +11,6 @@ four steps bs-5rnf.6 adds; re-checked against 44b8218.
 From generic to specific:
 
 - `go.md go-version`: the code may use only what `go 1.26` offers.
-- `go.md no-dot-import`: the change writes Go files.
-- `go.md proto-packages`: the change adds a package.
 - `go.md pkg-naming`: `reminder` is a short noun for its domain.
 - `go.md pkg-internal`: the package goes under `internal/`.
 - `go.md zero-value`: `Service` has collaborators, so a constructor;
@@ -42,6 +41,10 @@ From generic to specific:
 
 - `go.md old-forms`: the step is checked, though no conventions file
   exists.
+- `go.md no-dot-import`: a prohibition the change has no reason to
+  break.
+- `go.md proto-packages`: a prohibition; `reminder` is already chosen
+  under pkg-naming.
 - `go.md generics`: its section fits, though nothing calls for a type
   parameter.
 - `go.md func-options`: its section fits; `NewService` takes only
