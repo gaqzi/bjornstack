@@ -20,6 +20,13 @@ VIOLATIONS:
     writes to a database.
   - A package named `common` or `helpers` that accumulates unrelated
     functions grouped only by not fitting elsewhere.
+- **names-that-say-nothing.** Names that say nothing about what the thing holds or does — a name
+  that could stand for anything, given to one specific thing, so a
+  reader who meets it away from its definition must read the code to
+  learn what it is, even where the thing does one job.
+  Examples:
+  - A parameter or field `data` or `info` holding a parsed order.
+  - A function `handle` that only converts a date to UTC.
 - **vague-test-names.** Vague test names that don't specify behavior — a test name that
   describes implementation structure rather than the scenario and
   expected outcome.
