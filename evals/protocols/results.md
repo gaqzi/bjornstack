@@ -42,6 +42,10 @@ bjornstack commit and the key's commit. Answers stay untracked under
 
 ## Reruns of go-red and go-review, 2026-12-13
 
+go-red's runs here do not count: they passed only when regraded under
+a grader changed after they ran (T30), and go-red is judged on the
+fresh runs below (T32). go-review's runs count.
+
 - Model: claude-haiku-5-5 (from each run's `modelUsage`).
 - bjornstack commit: 13e2c43 (change files fixed after the first
   runs; protocols as on main 44b8218; keys as approved at 9e4d4a7).
@@ -83,3 +87,22 @@ bjornstack commit and the key's commit. Answers stay untracked under
 | 1 | every required id; allowed coord-globals, ctx-scope, proto-packages, share-backing | none | none |
 | 2 | every required id; allowed coord-globals, no-dot-import, proto-packages | none | none |
 | 3 | every required id; allowed coord-globals, ctx-scope, modern-forms, modern-traps, share-backing | none | none |
+
+## Fresh runs of go-red, 2026-12-13
+
+The runs go-red is judged on (T32), graded once by the grader at
+19dcef7.
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: 561d164 (grader at 19dcef7; change file as fixed
+  at 13e2c43; key as approved at T26; protocols as on main 44b8218).
+- Cost: $0.007 for the 3 runs; 14 to 20 seconds each.
+- Verdict: go-red passes 3 of 3, with no bare id in any answer.
+
+### go-red: 3 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |
+| 2 | every required id | none | none |
+| 3 | every required id | none | none |
