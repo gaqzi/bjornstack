@@ -45,7 +45,7 @@ stable; a row marked "open" waits for an owner pick.
 | <a id="row-5"></a>5 | G:199-203 | Tests override a flag-bound variable directly rather than with `flag.Set` | drop | Flags live only in `package main` (row 109); tests reach a binary through its command line (bjornstack.md bb-package) and a package only through its exports (test-pkg) | [dropped](#drop-5) | — | - |
 | <a id="row-6"></a>6 | G:205-208 | A set is a `map[T]bool` unless it needs operations a map makes hard | keep | Go form of least mechanism | [least-mechanism](#rule-least-mechanism) | For the protocols | judgment |
 | <a id="row-7"></a>7 | G:250-260 | Point out an unusual error check, such as `err == nil`, with a comment | keep | Go-specific: the reader expects `if err != nil` | [err-boost-signal](#rule-err-boost-signal) | For the protocols | judgment |
-| <a id="row-8"></a>8 | G:295-340 | Where one character decides a line's meaning (`=` vs `:=`, a `!`), write it out or comment it | keep | Go-specific trap with `=` and `:=` | [explicit-critical](#rule-explicit-critical) | For the protocols | judgment |
+| <a id="row-8"></a>8 | G:295-340 | Where one character decides a line's meaning (`=` vs `:=`, an exclamation mark), write it out or comment it | keep | Go-specific trap with `=` and `:=` | [explicit-critical](#rule-explicit-critical) | For the protocols | judgment |
 | <a id="row-9"></a>9 | G:346-351 | Parameters and receivers for the same concept typically share a name | keep | Consistent Beats Correct, spelled for Go names | [name-predictable](#rule-name-predictable) | For the protocols | judgment |
 | <a id="row-10"></a>10 | G:396-399 | All Go files are formatted by `gofmt` | already ours | bjornstack.md row 78 (tool-finish) | [tool-finish](bjornstack.md#rule-tool-finish) | Tooling | tool: gofmt (tool-finish) |
 | <a id="row-11"></a>11 | G:400-401 | Generated code is formatted too, e.g. with `format.Source` | already ours | bjornstack.md row 78 (tool-finish): `gofmt -l .` already catches generated files on disk | [tool-finish](bjornstack.md#rule-tool-finish) | Tooling | tool: gofmt (tool-finish) |
@@ -476,7 +476,7 @@ Source: G:250-260 "Concision", `a9c5f82`, read 2026-11-16.
 ↩ row [7](#row-7)
 
 <a id="rule-explicit-critical"></a>**explicit-critical.** Where one character decides a line's meaning,
-such as `=` instead of `:=` in an `if` initializer or a `!` inside a
+such as `=` instead of `:=` in an `if` initializer or an exclamation mark inside a
 compound condition, write it out more explicitly or add a comment
 that calls it out.
 Source: G:295-340 "Maintainability", `a9c5f82`, read 2026-11-16.
