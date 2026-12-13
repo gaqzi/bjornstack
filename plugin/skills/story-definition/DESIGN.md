@@ -33,7 +33,8 @@ Goals, in priority order:
 
 Non-goals:
 
-- Implementing stories. That is the implementer's job with test-design.
+- Implementing stories. That is the implementer's job with its
+  test-writer.
 - Project management: estimates, priorities beyond ordering, sprints.
 - Replacing beads-workflow. This skill produces content; that one files
   it.
@@ -163,8 +164,8 @@ bjornstack does not cover.
 
 **Scenarios are the integration-test list, nothing more.** This is what
 keeps Gherkin short. Validation, calculation, and edge-case tables are
-unit tests the implementer writes; test-design owns that layer. The
-cross-link to test-design is explicit: Given is the state with
+unit tests the implementer writes; go-red owns that layer for Go. The
+cross-link to it is explicit: Given is the state with
 overrides, When the driver, Then the one comparison; the skeleton is the
 invariant test at system scale.
 
@@ -260,8 +261,8 @@ feature's logic is more than glue and the planned language would make
 its unit tests slow or awkward, the session proposes writing that
 logic in the project's main language, suggesting Python only when
 the main language is a bad fit (a project mostly in shell), and asks
-the user before slicing; test-design and the implementer apply the
-same rule.
+the user before slicing; go-red and the implementer apply the same
+rule.
 Logic that needs a unit test is not glue; shell is for glue a
 black-box check covers. The epic names the language and harness the
 unit tests run in, or that the feature is all glue. Forced by

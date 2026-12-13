@@ -824,8 +824,8 @@ A story there names another by its title.
 
 A scenario is an integration test at lower resolution: Given is the
 state with its overrides, When is the driver, and the Then steps are
-the comparisons on what that one action produced. The implementer
-loads the test-design skill, transcribes
+the comparisons on what that one action produced. The test-writer
+follows the language's protocol (go-red for Go), transcribes
 the black-box scenarios and rows into that layer, and turns each
 Examples table into a table test of the pure function that holds the
 rule. Unit tests are written for every rule whether or not the story
