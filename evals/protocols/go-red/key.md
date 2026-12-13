@@ -1,9 +1,8 @@
 Draft: agent-drafted, not owner-approved
-Provisional until bs-5rnf.3 lands go-red's SKILL.md: drafted against
-its uncommitted draft of 2026-12-12. Re-check every citation against
-the landed text before approval.
 
 # Key: go-red, appointment row parser
+
+Drafted against `plugin/skills/go-red/SKILL.md` at 44b8218.
 
 ## Required
 
@@ -11,7 +10,8 @@ From generic to specific:
 
 - `testing#adds-something-new`: each case covers one violation or
   limit, as `minutes` at 4 and 5, and 240 and 241.
-- `testing#no-test-logic`: every test, so every body holds no logic.
+- `testing#no-test-logic`: each expected value is written out, never
+  computed.
 - `testing__unit#classify-code-under-test`: a unit test file starts.
 - `testing__unit#real-inputs-no-doubles`: `ParseRow` is a computation.
 - `test-data-builders#single-entry-point`: `test/a` has the builders.
@@ -21,12 +21,16 @@ From generic to specific:
 - `whole-object-assertion#expected-from-same-builder`: each `want` is
   `a.Appointment()` with only the case's effect changed.
 - `go.md test-pkg`: the file is `package appointment_test`.
+- `go.md no-test-logic`: no `if` or loop in a test body but the
+  table's `for` and the fuzz test's `f.Add` seeding.
 - `go.md test-body-sections`: every test body.
-- `go.md test-names`: `TestParseRow` and its case names.
+- `go.md test-names`: `TestParseRow` and its case sentences.
+- `go.md test-case-names`: no case name repeats `ParseRow`.
 - `go.md test-table`: the bad-field cases share one setup.
 - `go.md test-isolation`: the tests can run in parallel.
 - `go.md test-whole-value`: the appointment is compared whole.
 - `go.md test-require`: every assertion.
+- `go.md test-messages`: each comparison says what was expected.
 - `go.md testify-traps`: `(expected, actual)` and the subtest's `t`.
 - `go.md err-test-identity`: a bad row is checked with
   `require.ErrorAs` into `*appointment.RowError`.
@@ -37,20 +41,26 @@ From generic to specific:
 
 ## Allowed
 
-- none
+- `go.md test-helper`: applies if the tests use a helper or an
+  assertion function.
+- `go.md builders-ids`: its section fits, though no builder is written
+  and `a.Appointment()` already defaults the patient id.
 
 ## Not in the key
 
-Citing any of these fails the run: `go.md test-ctx` (`ParseRow` takes
-no ctx), `go.md test-protobuf`, `go.md clock-inject` (`ParseRow` reads
-no clock), `go.md nil-slice-want` (no empty result),
+Citing any of these fails the run: `go.md test-sut-options`
+(`ParseRow` is a plain function, nothing to build); the `test/a`
+builder section (no builder changes): `go.md builders-a`,
+`go.md builders-modify`, `go.md builders-states`; `go.md test-ctx`
+(`ParseRow` takes no ctx), `go.md test-protobuf`, `go.md clock-inject`
+(`ParseRow` reads no clock), `go.md nil-slice-want` (no empty result),
 `go.md t-context-cleanup`, `go.md test-artifacts`,
 `go.md compliance-suite`, `go.md flag-test`; the coordinator section,
-excluded by the computation one: `go.md coord-doubles`,
-`testing__unit#double-every-collaborator`,
-`testing__unit#n-plus-one-tests`, `go.md coord-count`,
-`testing__unit#compare-output`,
-`testing__unit#excess-tests-signal-mixing`, `go.md test-http`; the
-black-box section (Black-box: none): `go.md bb-package`,
-`go.md bb-file-header`, `go.md proto-bb-budget`, `go.md bb-setup`,
-`go.md tool-bb-infra`, `go.md test-eventually`.
+excluded by the computation one: `testing__unit#double-every-collaborator`,
+`go.md coord-doubles`, `testing__unit#n-plus-one-tests`,
+`go.md coord-count`, `testing__unit#compare-output`,
+`testing__unit#excess-tests-signal-mixing`, `go.md test-http`,
+`go.md coord-doubles-story`, `go.md doubles-home`; the black-box
+section (Black-box: none): `go.md bb-package`, `go.md bb-file-header`,
+`go.md proto-bb-budget`, `go.md bb-setup`, `go.md tool-bb-infra`,
+`go.md bb-infra`, `go.md test-eventually`.

@@ -48,5 +48,6 @@ Black-box: none.
 - `test/a` holds `a.Appointment()`, a builder of a valid
   `Appointment`, and `a.Row()`, a builder of the CSV fields of that
   same default appointment, with a setter per field, such as
-  `a.Row().Minutes("300").Build()`.
+  `a.Row().Minutes("300").Build()`. `a.Appointment()` has a `With*`
+  setter per field. Neither builder needs a change for this story.
 - No test for `internal/appointment` exists yet.
