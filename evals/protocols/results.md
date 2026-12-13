@@ -131,3 +131,26 @@ runs (bs-smkf).
 | 1 | every required id | none | none |
 | 2 | every required id | none | none |
 | 3 | every required id | none | none |
+
+## Isolation capture run of go-red, 2026-12-13
+
+One run made as README "A run" says, with its request captured by a
+logging proxy set through `ANTHROPIC_BASE_URL` (bs-2pob).
+
+- Model: claude-haiku-5-5 (from the run's `modelUsage`).
+- claude version: 2.1.346.
+- bjornstack commit: 826361a (grader at 19dcef7; change file as fixed
+  at c145a95; key as approved at T26; protocols as on main 44b8218).
+- Files: `tmp/evals/protocols/2026-12-13/isolation-capture/` in the
+  main checkout: `go-red-capture.json` (the answer) and `req-2.json`
+  (the request, auth header redacted).
+- Cost: $0.003; 17 seconds.
+- Verdict: the run passes. go-red's verdict is unchanged: it rests on
+  the 3 runs after the RowError fix, and this run is made after the
+  fix too but adds no fourth to them.
+
+### go-red: 1 of 1 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |

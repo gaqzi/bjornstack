@@ -53,6 +53,12 @@ script as it stood when the run was made.
    or hook; `--bare` skips them too but reads no login. The JSON holds
    the answer in `result` and the exact model id in `modelUsage`.
 
+   Isolation was verified by a captured request on 2026-12-13, with
+   claude 2.1.346: a logging proxy set through `ANTHROPIC_BASE_URL`
+   saw the request of one go-red run made as above. Its system prompt
+   and messages held no CLAUDE.md, memory, skill, plugin, MCP or go.md
+   text beyond the prompt `assemble.sh` prints (bs-2pob).
+
 2. Grade it: `jq -r .result` into a file, then
    `evals/protocols/check.sh go-red <that file>`.
 3. Record it in `results.md`: the ids cited, the required ids missed,
