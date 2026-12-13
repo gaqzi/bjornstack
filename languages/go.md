@@ -618,7 +618,8 @@ from `b.Context()`. A test whose code could hang adds
 run. To show code honours cancellation, cancel its ctx and check
 `errors.Is(err, context.Canceled)`. A test that needs its own logger
 adds it to a ctx derived from `t.Context()` (ctx-scope). A handler
-test builds its request with `httptest.NewRequestWithContext`.
+test builds its request with
+`httptest.NewRequestWithContext(t.Context(), ...)`.
 Source: RN23; RN24; ES `go-context/SKILL.md:206-209`; owner ruling
 2026-11-16.
 Rows: F 54, 55; G 249, 250.
@@ -1033,8 +1034,10 @@ Rows: G 41, 59, 60, 61.
 **test-http.** Black-box tests call the server with an `http.Client` at
 its real address, and services across the boundary are stubbed with
 `httptest.Server`. A handler's own test is a coordinator test: it calls
-`ServeHTTP` with `httptest.NewRequest` and `httptest.NewRecorder`, with
-doubles for the handler's collaborators. The unit that calls another
+`ServeHTTP` with a request from
+`httptest.NewRequestWithContext(t.Context(), ...)` and an
+`httptest.NewRecorder`, with doubles for the handler's collaborators.
+The unit that calls another
 service is tested through the production client and the real
 transport against a test server, preferably one the service's authors
 provide, never a hand-written imitation of the client (Contract
