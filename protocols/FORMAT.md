@@ -15,7 +15,7 @@ The agent of that role loads it through its `skills:` frontmatter.
 ```
 ---
 name: go-<role>
-description: [What the role does with it.] Loaded only by the [role] agent.
+description: [The role's task, as an instruction.] Load only in the [role] agent.
 ---
 
 ## When [the situation the steps below apply to]
@@ -89,7 +89,7 @@ use the citation forms without the parentheses.
 ```
 ---
 name: go-red
-description: Writes failing Go tests. Loaded only by the test-writer agent.
+description: Write failing Go tests. Load only in the test-writer agent.
 ---
 ## When the story has no test yet
 1. Write one black-box test that enters through the public interface
