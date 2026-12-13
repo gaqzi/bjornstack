@@ -66,3 +66,20 @@ bjornstack commit and the key's commit. Answers stay untracked under
 | 1 | every required id | none | none |
 | 2 | every required id | none | none |
 | 3 | every required id | none | none |
+
+## Rerun of go-green, 2026-12-13
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: 22df8b7 (change file as fixed at 13e2c43; key
+  as approved at T29; protocols as on main 44b8218).
+- Cost: $0.013 for the 3 runs; 24 to 36 seconds each.
+- Verdict: go-green passes 3 of 3. With go-red and go-review's reruns,
+  every protocol passes 3 of 3.
+
+### go-green: 3 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id; allowed coord-globals, ctx-scope, proto-packages, share-backing | none | none |
+| 2 | every required id; allowed coord-globals, no-dot-import, proto-packages | none | none |
+| 3 | every required id; allowed coord-globals, ctx-scope, modern-forms, modern-traps, share-backing | none | none |
