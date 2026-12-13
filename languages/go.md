@@ -21,7 +21,8 @@ collaborators and checking what they return (Unit Testing). The edge
 is the unit that talks to an outside system, such as a database,
 another service or the file system, and turns that system's errors
 into our own. `test/a` is the one package that holds the builders and
-shared doubles every test imports (Test Data Builders).
+shared doubles that tests import when they need them (Test Data
+Builders).
 
 The sections:
 
