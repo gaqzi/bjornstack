@@ -13,8 +13,7 @@ TENET: Be Your Name
      a field stays because old clients still read it. This includes rules
      written in a caller's documentation: continue at step 4.
    - History that no longer explains the code, or a plan — what it
-     replaced, what's left to do: move history to the commit message and
-     plans to the issue tracker.
+     replaced, what's left to do: continue at step 5.
    - Reasoning that would survive a rewrite with the same behaviour — what
      the feature must do and why: continue at step 2.
    - Anything else is about this implementation — why this structure, this
@@ -66,6 +65,9 @@ TENET: Be Your Name
         such as "takes no locks; two callers at once corrupt the text"
         in a type's documentation for callers, or "kept for v1 clients,
         which still read it" beside a field the code itself keeps.
+5. **history-to-commit-or-tracker.** History and plans: move history that no longer explains the code to
+   the commit message and a plan to the issue tracker, and delete both
+   from the code and the design document.
 
 OUTCOMES:
 - Design documents hold only reasoning that would survive a rewrite with
