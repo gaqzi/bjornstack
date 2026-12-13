@@ -57,7 +57,10 @@ script as it stood when the run was made.
    claude 2.1.346: a logging proxy set through `ANTHROPIC_BASE_URL`
    saw the request of one go-red run made as above. Its system prompt
    and messages held no CLAUDE.md, memory, skill, plugin, MCP or go.md
-   text beyond the prompt `assemble.sh` prints (bs-2pob).
+   text beyond the prompt `assemble.sh` prints (bs-2pob). A captured
+   request holds the account's email address and any other account
+   identifier; replace each with `<redacted>` before saving the
+   capture under `tmp/`.
 
 2. Grade it: `jq -r .result` into a file, then
    `evals/protocols/check.sh go-red <that file>`.
