@@ -1,4 +1,4 @@
-Draft: agent-drafted, not owner-approved
+Approved by the owner, 2026-12-12 (T15); checked against main 44b8218.
 
 # Key: go-review, invoice finalising diff
 
