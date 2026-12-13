@@ -135,8 +135,8 @@ returned. This is new behaviour, not a bug fix. Black-box: none.
 +		notifier.AssertExpectations(t)
 +	})
 +
-+	t.Run("saves a two-line invoice as final with its totals", func(t *testing.T) {
-+		draft := a.Invoice().WithLine(a.Line().Amount(60)).WithLine(a.Line().Amount(40)).Build()
++	t.Run("saves a smaller invoice as final with its totals", func(t *testing.T) {
++		draft := a.Invoice().WithLine(a.Line().Amount(50)).Build()
 +		store := &mockStore{}
 +		store.On("Load", mock.Anything, draft.ID).Return(draft, nil)
 +		store.On("Save", mock.Anything, mock.Anything).Return(nil)
@@ -148,7 +148,7 @@ returned. This is new behaviour, not a bug fix. Black-box: none.
 +
 +		require.NoError(t, err)
 +		require.Equal(t, invoice.StatusFinal, got.Status)
-+		require.Equal(t, 100.0, got.Totals.Net)
++		require.Equal(t, 50.0, got.Totals.Net)
 +	})
 +
 +	t.Run("returns the load failure", func(t *testing.T) {

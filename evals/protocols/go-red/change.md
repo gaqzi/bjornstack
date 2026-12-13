@@ -46,8 +46,10 @@ Black-box: none.
   ```
 
 - `test/a` holds `a.Appointment()`, a builder of a valid
-  `Appointment`, and `a.Row()`, a builder of the CSV fields of that
-  same default appointment, with a setter per field, such as
-  `a.Row().Minutes("300").Build()`. `a.Appointment()` has a `With*`
-  setter per field. Neither builder needs a change for this story.
+  `Appointment` with a `With*` setter per field. Its `Row()` method
+  gives the CSV fields of the appointment built so far, so a test
+  builds its input and its expected value from the same builder:
+  `a.Appointment().Row()` is the default row, and
+  `a.Appointment().Row().Minutes("300")` overrides one field as text.
+  The builder needs no change for this story.
 - No test for `internal/appointment` exists yet.

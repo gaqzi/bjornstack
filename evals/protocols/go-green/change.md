@@ -21,6 +21,9 @@ returned.
 - Module `example.com/clinic`; `go.mod` says `go 1.26`.
 - Existing: `cmd/scheduler/main.go`, `internal/booking/`.
 - No `.bjornstack/conventions.md`.
+- `ListDue` will be backed by `internal/booking`'s store, which returns
+  domain appointments; nothing in this story reads input from outside
+  the process.
 - This story adds files under `internal/reminder/` only and changes no
   existing file.
 
