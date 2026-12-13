@@ -18,6 +18,15 @@ VIOLATIONS:
   a boolean or mode parameter to handle a second use case, revealing
   it was built from one case and extended rather than extracted from
   understanding.
+- **single-use-abstraction.** An abstraction built for one case — an interface, base type, generic
+  layer or wrapper with a single concrete case behind it, however many
+  callers use it, made so later cases can plug in before any shows what
+  it should vary on.
+  Examples:
+  - A storage interface with one implementation and no test that
+    substitutes it, written in case the database changes.
+  - A function that wraps one library call and translates nothing,
+    written so another library can be swapped in later.
 - **helper-from-two-cases.** Extracting a shared helper from two mechanically similar cases that
   solve different domain problems — the similarity is coincidental,
   and when the domains diverge, the helper becomes a coupling point
