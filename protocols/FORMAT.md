@@ -76,8 +76,10 @@ it; a rule that asks for a separate action gets its own step.
   No step repeats them, since the guard already rejects the violation.
   A rule whose guard does not run yet is not on this list: it is a
   step, or it goes under Not a step.
-- **Not a step**: the rule ids the role takes no step for, one per
-  line, each with its reason.
+- **Not a step**: the language file's rule ids that no protocol takes
+  a step for, one per line, each with its reason. List each id in one
+  protocol only: `script/protocol-coverage` fails a rule that no
+  protocol cites or lists, and one that two protocols cite or list.
 
 Both lists are required; an empty one holds the line `- none`. Both
 use the citation forms without the parentheses.
