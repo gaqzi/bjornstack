@@ -44,7 +44,8 @@ bjornstack commit and the key's commit. Answers stay untracked under
 
 go-red's runs here do not count: they passed only when regraded under
 a grader changed after they ran (T30), and go-red is judged on the
-fresh runs below (T32). go-review's runs count.
+section "Fresh runs of go-red after the RowError fix" below
+(bs-smkf). go-review's runs count.
 
 - Model: claude-haiku-5-5 (from each run's `modelUsage`).
 - bjornstack commit: 13e2c43 (change files fixed after the first
@@ -90,13 +91,37 @@ fresh runs below (T32). go-review's runs count.
 
 ## Fresh runs of go-red, 2026-12-13
 
-The runs go-red is judged on (T32), graded once by the grader at
-19dcef7.
+These runs no longer count: the change was fixed at c145a95 after
+they ran, and go-red is judged on the section "Fresh runs of go-red
+after the RowError fix" below (bs-smkf). They were graded once by
+the grader at 19dcef7 and are not regraded.
 
 - Model: claude-haiku-5-5 (from each run's `modelUsage`).
 - bjornstack commit: 561d164 (grader at 19dcef7; change file as fixed
   at 13e2c43; key as approved at T26; protocols as on main 44b8218).
 - Cost: $0.007 for the 3 runs; 14 to 20 seconds each.
+- Verdict: go-red passes 3 of 3, with no bare id in any answer.
+
+### go-red: 3 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |
+| 2 | every required id | none | none |
+| 3 | every required id | none | none |
+
+## Fresh runs of go-red after the RowError fix, 2026-12-13
+
+The change now says `*RowError` implements `error` (bs-sauq: vet fails
+on the change without it); a change to a run's input needs 3 fresh
+runs (bs-smkf).
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: c145a95 (grader at 19dcef7; change file as fixed
+  at c145a95; key as approved at T26; protocols as on main 44b8218).
+- Answers: `tmp/evals/protocols/2026-12-13/runs/go-red-<n>.json` in
+  the main checkout.
+- Cost: $0.008 for the 3 runs; 14 to 17 seconds each.
 - Verdict: go-red passes 3 of 3, with no bare id in any answer.
 
 ### go-red: 3 of 3 pass
