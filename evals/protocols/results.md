@@ -12,7 +12,9 @@ bjornstack commit and the key's commit. Answers stay untracked under
   approved at 9e4d4a7).
 - Command: README "A run", 3 runs per protocol, run in parallel.
 - Cost: $0.04 for the 9 runs; 19 to 44 seconds each.
-- Verdict: all three protocols fail; no fix applied yet.
+- Verdict: all three protocols fail; no fix applied yet. Regraded at
+  19dcef7 (bare go.md ids, T30): no answer had a bare id, so the
+  verdicts stand.
 
 ### go-red: 2 of 3 pass
 
@@ -44,18 +46,18 @@ bjornstack commit and the key's commit. Answers stay untracked under
 - bjornstack commit: 13e2c43 (change files fixed after the first
   runs; protocols as on main 44b8218; keys as approved at 9e4d4a7).
 - Cost: $0.016 for the 6 runs; 12 to 20 seconds each.
-- Verdict: go-review passes 3 of 3. go-red fails by `check.sh`: runs
-  2 and 3 cite every required id but write `err-test-identity`
-  without its `go.md ` prefix, which `check.sh` counts as a miss and
-  an id outside the key. Read as ids, go-red would pass 3 of 3.
+- Verdict: go-red and go-review pass 3 of 3. Graded first at 4f8818b,
+  go-red passed 1 of 3: runs 2 and 3 wrote `err-test-identity`
+  without its `go.md ` prefix. Regraded at 19dcef7, whose `check.sh`
+  counts a bare go.md rule id as its citation (owner, T30).
 
-### go-red: 1 of 3 pass
+### go-red: 3 of 3 pass
 
 | Run | Cited | Required missed | Outside the key |
 |-----|-------|-----------------|-----------------|
 | 1 | every required id | none | none |
-| 2 | every required id, one as `err-test-identity` | go.md err-test-identity | err-test-identity |
-| 3 | every required id, one as `err-test-identity` | go.md err-test-identity | err-test-identity |
+| 2 | every required id, one as `err-test-identity` | none | none |
+| 3 | every required id, one as `err-test-identity` | none | none |
 
 ### go-review: 3 of 3 pass
 
