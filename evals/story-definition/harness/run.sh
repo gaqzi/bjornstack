@@ -7,7 +7,8 @@
 #                  a plain name of letters, digits, '.', '_' and '-', not
 #                  starting with '-'; ignored with --prompt
 #   --prompt       run any first prompt as claude -p --restricted --plugin-dir
-#                  <frozen copy> on the normal config (needs CLAUDE_CODE_OAUTH_TOKEN)
+#                  <frozen copy> on the normal config, in <eval home>/live/<run
+#                  name>
 #   --stand-in     with --prompt: a second claude -p answers each question
 #                  as the owner, from this file's instruction, until DONE or 20
 #                  The --prompt and --stand-in files must resolve (pwd -P)
@@ -22,8 +23,14 @@
 #         standin.jsonl with --stand-in and plugin-commit.txt (a copy of
 #         config/sources/bjornstack.commit) with --prompt.
 # Needs setup.sh first, and `claude auth login` for the arm without --prompt.
-# With --prompt, the Keychain item bjornstack-evals (from claude setup-token)
-# supplies CLAUDE_CODE_OAUTH_TOKEN to run.sh's claude calls only.
+# With --prompt, claude runs on the machine's own login (ANTHROPIC_API_KEY and
+# CLAUDE_CODE_OAUTH_TOKEN are removed from run.sh's claude calls), and
+# <eval home>/live (the eval home is $BJORNSTACK_EVALS_HOME, default
+# ~/workspace/bjornstack-evals) must exist and be trusted by claude, or run.sh
+# exits 1 naming it.
+# Working directory: with --prompt, the new directory <eval home>/live/<run
+# name> (exit 1 if it exists; removed when run.sh ends); an arm run uses an
+# empty temp directory outside any repo.
 set -euo pipefail
 
 USAGE="usage: run.sh <run-name> [--owner-away] [--arm <arm>] [--prompt <file> [--stand-in <file>]]"
@@ -72,26 +79,38 @@ E="${EVALS_DIR:-$REPO/tmp/evals}"
 OUT="$E/runs/$NAME"
 [ ! -e "$OUT" ] || { echo "$OUT exists; pick a new run name" >&2; exit 1; }
 
-# Empty working directory outside any repo, so no CLAUDE.md or beads load.
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/story-eval.XXXXXX")"
+# WORK is set only once the run has made its directory, so the trap never
+# removes one the run did not make.
+WORK=
 STAND_WORK=
-trap 'rm -rf "$WORK" ${STAND_WORK:+"$STAND_WORK"}' EXIT
+trap 'rm -rf ${WORK:+"$WORK"} ${STAND_WORK:+"$STAND_WORK"}' EXIT
 
 if [ -n "$PROMPT_FILE" ]; then
   # Any first prompt: claude -p --restricted on the owner's normal config,
   # loading only the frozen bjornstack plugin. Unattended runs use the
-  # token from `claude setup-token`, read from the Keychain, never an API key.
+  # machine's own claude login, never an API key or a token from the caller.
   COPY="$E/config/sources/bjornstack"
   FROZEN="$COPY/plugin"
-  ACCOUNT="${USER:-$(id -un)}"
-  TOKEN="$(security find-generic-password -a "$ACCOUNT" -s bjornstack-evals -w 2>/dev/null)" || TOKEN=""
-  [ -n "$TOKEN" ] || {
-    echo "no token in the Keychain for service bjornstack-evals, account $ACCOUNT; run claude setup-token, then security add-generic-password -a \"$ACCOUNT\" -s bjornstack-evals -w (it prompts for the token)" >&2
+  # Claude Code asks whether to trust a new working directory, and a dialog
+  # nobody answers stops the run: the owner trusts live once.
+  LIVE_HOME="${BJORNSTACK_EVALS_HOME:-$HOME/workspace/bjornstack-evals}/live"
+  live_trusted "$LIVE_HOME" || {
+    echo "run.sh: Claude Code does not trust $LIVE_HOME, so the session would stop at the trust dialog. Once: mkdir -p '$LIVE_HOME', run claude there and choose 'Yes, I trust this folder', then /exit and run again." >&2
     exit 1
   }
   COMMIT_FILE="$E/config/sources/bjornstack.commit"
   [ -r "$COMMIT_FILE" ] || { echo "no $COMMIT_FILE; run freeze.sh or setup.sh first" >&2; exit 1; }
   [ -d "$FROZEN" ] || { echo "no frozen plugin at $FROZEN; run setup.sh first" >&2; exit 1; }
+  mkdir "$LIVE_HOME/$NAME" || { echo "cannot make $LIVE_HOME/$NAME; pick a new run name" >&2; exit 1; }
+  MADE="$LIVE_HOME/$NAME"
+  # The run folder must sit directly under live/, or the session would load
+  # another folder's rules and write there.
+  if [ "$(dirname "$(cd -P "$MADE" && pwd -P)")" != "$(cd -P "$LIVE_HOME" && pwd -P)" ]; then
+    rmdir "$MADE"
+    echo "run.sh: $MADE is not directly under $LIVE_HOME; pick a plain run name" >&2
+    exit 1
+  fi
+  WORK="$MADE"
   mkdir -p "$OUT"
   cp "$COMMIT_FILE" "$OUT/plugin-commit.txt"
   cd "$WORK"
@@ -109,9 +128,9 @@ The owner is away for this session"
   # path). The copy is added as a working directory because --restricted
   # confines file tools to them; Write and Edit are denied there, so
   # they stay in the working directory. Only plugin/ is loaded as the plugin.
-  # The token is set on each claude call only, never exported, and no
-  # API key reaches the call.
-  claude_tok() { env -u ANTHROPIC_API_KEY "CLAUDE_CODE_OAUTH_TOKEN=$TOKEN" claude "$@"; }
+  # No API key or token from the caller reaches a call: the machine's own
+  # login is used.
+  claude_login() { env -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN claude "$@"; }
   # session first <prompt> | session resume <session id> <answer>. An answer
   # comes last, after "--", so it is never read as an option.
   session() {
@@ -120,11 +139,11 @@ The owner is away for this session"
       first) BEFORE=("$2") ;;
       resume) BEFORE=(--resume "$2"); AFTER=(-- "$3") ;;
     esac
-    claude_tok -p "${BEFORE[@]}" --restricted --plugin-dir "$FROZEN" --strict-mcp-config \
+    claude_login -p "${BEFORE[@]}" --restricted --plugin-dir "$FROZEN" --strict-mcp-config \
       --tools "Read,Write,Edit" --permission-mode acceptEdits \
       --allowedTools "Read(/$COPY/**)" \
       --add-dir "$COPY" \
-      --disallowedTools "Write(/$COPY/**),Edit(/$COPY/**)" \
+      --disallowedTools "Write(/$COPY/**),Edit(/$COPY/**),Write(./.claude/**),Edit(./.claude/**)" \
       --output-format stream-json --verbose ${AFTER[@]+"${AFTER[@]}"}
   }
   # The session's last turn: the text of the final result event.
@@ -167,7 +186,7 @@ The session's last turn:
 $(last_text "$TURN")"
       # The stand-in sees only the above: no tools, its own empty directory,
       # not the session's (which holds what the session wrote).
-      (cd "$STAND_WORK" && claude_tok -p "$ASK" --restricted --strict-mcp-config --no-session-persistence --tools "" \
+      (cd "$STAND_WORK" && claude_login -p "$ASK" --restricted --strict-mcp-config --no-session-persistence --tools "" \
         --output-format stream-json --verbose) \
         > "$OUT/standin.turn" 2>> "$OUT/stderr.log"
       cat "$OUT/standin.turn" >> "$OUT/standin.jsonl"
@@ -181,6 +200,8 @@ $(last_text "$TURN")"
   fi
   rm -f "$TURN"
 else
+  # Empty working directory outside any repo, so no CLAUDE.md or beads load.
+  WORK="$(mktemp -d "${TMPDIR:-/tmp}/story-eval.XXXXXX")"
   mkdir -p "$OUT"
   export CLAUDE_CONFIG_DIR="$E/config/$ARM"
   cd "$WORK"

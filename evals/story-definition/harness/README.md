@@ -24,13 +24,13 @@ Spikes, each with its variations, inputs and run sets: `spikes:INDEX.md`.
 `claude -p --restricted --plugin-dir <frozen copy>` on your normal
 config, from an empty directory. The prompt is sent as
 `/bjornstack:story-definition <file text>`. No arm and no extra login are
-needed, but unattended runs need a token:
+needed, but the run needs a claude login and a trusted `<eval home>/live`:
 
-- once per machine: `claude setup-token`, then store its output with
-  `security add-generic-password -a "$USER" -s bjornstack-evals -w`
-  (run.sh reads it from the Keychain for its own claude calls only and
-  removes `ANTHROPIC_API_KEY` from them; the first read may raise a macOS
-  access prompt, click Allow)
+- run.sh uses the machine's own claude login and removes
+  `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` from its claude calls
+- claude must trust `<eval home>/live` (the session runs in
+  `<eval home>/live/<run name>`, which run.sh makes and removes); run.sh
+  exits 1 naming the folder when it does not
 - run setup.sh first, so the frozen copy exists in `tmp/evals/config/sources/`
 
 Options:
@@ -79,10 +79,8 @@ missing. Make it once:
 1. `mkdir -p ~/workspace/bjornstack-evals`
 2. `EVALS_DIR=~/workspace/bjornstack-evals evals/story-definition/harness/setup.sh bjornstack-arm`
    (freezes the plugin copies a `--prompt` run loads)
-3. `claude setup-token`, then store its output with
-   `security add-generic-password -a "$USER" -s bjornstack-evals -w`.
-   run.sh reads it for its own claude calls only; the first read may raise
-   a macOS access prompt (click Allow). Nothing goes in a shell config.
+3. `--prompt` runs need a claude login and a trusted `<eval home>/live`;
+   nothing goes in a shell config.
 
 The story-definition eval's definitions live in `evals/story-definition/`.
 The dispatch eval's live in `evals/dispatch/`: its two starting projects

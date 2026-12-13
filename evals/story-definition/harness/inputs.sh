@@ -10,6 +10,10 @@
 #   check_arm <value>               refuse an --arm value that is not a plain
 #                                   name (letters, digits, '.', '_' and '-',
 #                                   not starting with '-')
+#   live_trusted <live dir>         succeed when the directory exists and
+#                                   Claude Code trusts it (or a parent of it),
+#                                   by ${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json;
+#                                   tries the path as given, then its pwd -P
 #   check_under <option> <file> <allowed>
 #                                   print the file's resolved path, and
 #                                   refuse (exit 2, nothing printed) a
@@ -49,6 +53,19 @@ check_arm() {
   case "$1" in
     "" | . | .. | -* | *[!A-Za-z0-9._-]*) echo "$USAGE" >&2; echo "refused: --arm '$1' is not a plain name" >&2; exit 2 ;;
   esac
+}
+
+live_trusted() {
+  local dir trust_config="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
+  [ -d "$1" ] || return 1
+  for dir in "$1" "$(cd "$1" && pwd -P)"; do
+    while :; do
+      jq -e --arg d "$dir" '.projects[$d].hasTrustDialogAccepted == true' "$trust_config" > /dev/null 2>&1 && return 0
+      [ "$dir" != / ] && [ -n "$dir" ] || break
+      dir="$(dirname "$dir")"
+    done
+  done
+  return 1
 }
 
 link_count() {

@@ -9,8 +9,8 @@
 # eval home with exactly these arguments and EVALS_DIR set to the eval home,
 # and waits until it ends.
 # The eval home is ~/workspace/bjornstack-evals, or $BJORNSTACK_EVALS_HOME. It
-# holds every run's output (the token is in the Keychain); the owner makes it, nothing
-# here creates it, and a caller's EVALS_DIR is ignored.
+# holds every run's output; the owner makes it, nothing here creates it, and a
+# caller's EVALS_DIR is ignored.
 # Prints the run directory (<eval home>/runs/<run-name>) and
 # exits with run.sh's exit status. After a successful --replay, when
 # $RUN_DIR/unsettled.txt exists, its content follows the run directory line. The tab closes when run.sh ends. When

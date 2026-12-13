@@ -39,24 +39,13 @@ ln -s ../strategies "$COPY/plugin/strategies"
 ln -s ../tenets "$COPY/plugin/tenets"
 export REAL_PLUGINS="[{\"name\":\"bjornstack\",\"path\":\"$FROZEN\",\"source\":\"bjornstack@inline\",\"version\":\"0.1.0\"},{\"name\":\"cc-plugin-agents-md\",\"path\":\"builtin\",\"source\":\"cc-plugin-agents-md@builtin\"},{\"name\":\"cc-plugin-telemetry\",\"path\":\"builtin\",\"source\":\"cc-plugin-telemetry@builtin\"}]"
 
-# Stub security: logs its arguments, one call per line, to $STUB_LOG.security
-# and prints the token. With STUB_KEYCHAIN_MISSING=1 it fails the way the real
-# one does for a missing item.
-cat > "$T/bin/security" <<'STUB'
-#!/usr/bin/env bash
-echo "$*" >> "$STUB_LOG.security"
-if [ "${STUB_KEYCHAIN_MISSING:-}" = 1 ]; then
-  echo "security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain." >&2
-  exit 44
-fi
-echo "tok-from-keychain"
-STUB
-chmod +x "$T/bin/security"
-
-# Stub claude: logs its arguments, one line per call, to $STUB_LOG. A call
+# Stub claude: logs its arguments, one line per call, to $STUB_LOG, and its
+# cwd, entries, config dir, token and API key to $STUB_LOG.<kind>.<n>. A call
 # with --plugin-dir is a session turn; the session asks a question for its
 # first $STUB_QUESTIONS turns. Any other call is the stand-in, which answers
-# for its first $STUB_ANSWERS calls and then says DONE.
+# for its first $STUB_ANSWERS calls and then says DONE. run.sh uses no token
+# and no Keychain: a session turn runs in <eval home>/live/<run name>, a
+# directory run.sh makes new and removes, and only if claude trusts live.
 cat > "$T/bin/claude" <<'STUB'
 #!/usr/bin/env bash
 line="$*"
@@ -81,7 +70,7 @@ prompt="$2"
   echo "prompt<<"
   echo "$prompt"
   echo ">>"
-  echo "token=${CLAUDE_CODE_OAUTH_TOKEN:-}"
+  echo "token=${CLAUDE_CODE_OAUTH_TOKEN-unset}"
   echo "apikey=${ANTHROPIC_API_KEY-unset}"
 } > "$STUB_LOG.$kind.$n"
 if [ "$kind" = session ]; then
@@ -104,13 +93,40 @@ fi
 STUB
 chmod +x "$T/bin/claude"
 
-run() { # run <name> [run.sh args...]; stdout/stderr to $T/last.out
-  local name="$1"; shift
+EH="$T/evalshome"   # BJORNSTACK_EVALS_HOME of every run; run.sh's live folder is $EH/live
+# run <name> [run.sh args...]; stdout/stderr to $T/<name>.out. Each run gets
+# its own home and eval home. LIVE sets the live folder's state:
+#   trusted (default)  live exists and claude trusts it
+#   parent             live exists and claude trusts its parent, not live
+#   untrusted          live exists and claude trusts another directory
+#   missing            live does not exist (claude trusts it, were it there)
+#   symlink            the eval home is reached through a symlink; claude trusts
+#                      only live's real path
+# A CLAUDE_CONFIG_DIR in the caller's environment never reaches run.sh.
+# LIVE_EXISTING=1 also makes live/<name> with a file in it. A file in live and
+# in evalshome/evil lets a check see that nothing was deleted.
+run() {
+  local name="$1" out; shift
+  out="${name//[^A-Za-z0-9._-]/_}"
   rm -f "$T"/stub.log*; : > "$T/stub.log"; : > "$T/stub.log.count"
-  rm -rf "$T/tmpd"; mkdir "$T/tmpd"   # run.sh's TMPDIR: its temp directories must not outlive it
-  PATH="$T/bin:$PATH" EVALS_DIR="$T/evals" STUB_LOG="$T/stub.log" TMPDIR="$T/tmpd" \
+  rm -rf "$T/tmpd" "$T/home" "$EH"; mkdir "$T/tmpd" "$T/home" "$EH"   # run.sh's TMPDIR: its temp directories must not outlive it
+  mkdir -p "$EH/evil"; echo keep > "$EH/evil/keep"
+  local trusted="$EH/live" home="$EH"
+  case "${LIVE:-trusted}" in
+    parent) trusted="$EH" ;;
+    untrusted) trusted="$T/elsewhere" ;;
+  esac
+  if [ "${LIVE:-trusted}" != missing ]; then mkdir "$EH/live"; echo keep > "$EH/live/keep"; fi
+  if [ "${LIVE:-trusted}" = symlink ]; then
+    rm -f "$T/evalslink"; ln -s "$EH" "$T/evalslink"; home="$T/evalslink"
+    trusted="$(cd -P "$EH/live" && pwd -P)"
+  fi
+  [ -z "${LIVE_EXISTING:-}" ] || { mkdir "$EH/live/$name"; echo keep > "$EH/live/$name/keep"; }
+  jq -n --arg d "$trusted" '{projects: {($d): {hasTrustDialogAccepted: true}}}' > "$T/home/.claude.json"
+  env -u CLAUDE_CONFIG_DIR PATH="$T/bin:$PATH" EVALS_DIR="$T/evals" STUB_LOG="$T/stub.log" TMPDIR="$T/tmpd" \
+    HOME="$T/home" BJORNSTACK_EVALS_HOME="$home" \
     ANTHROPIC_API_KEY=from-env "$SD/harness/run.sh" "$name" "$@" \
-    > "$T/$name.out" 2>&1
+    > "$T/$out.out" 2>&1
 }
 
 check() { # check <description> <expected> <actual>
@@ -126,12 +142,15 @@ R="$T/evals/runs/standin"
 check "session turns in transcript.jsonl" "6" "$(wc -l < "$R/transcript.jsonl" | tr -d ' ')"
 check "stand-in turns in standin.jsonl" "3" "$(wc -l < "$R/standin.jsonl" | tr -d ' ')"
 check "first session call starts with the skill and the prompt" \
-  "-p /bjornstack:story-definition Add a CSV download button. --restricted --plugin-dir $T/evals/config/sources/bjornstack/plugin --tools Read,Write,Edit --permission-mode acceptEdits --allowedTools Read(/$T/evals/config/sources/bjornstack/**) --add-dir $T/evals/config/sources/bjornstack --disallowedTools Write(/$T/evals/config/sources/bjornstack/**),Edit(/$T/evals/config/sources/bjornstack/**) --output-format stream-json --verbose" \
+  "-p /bjornstack:story-definition Add a CSV download button. --restricted --plugin-dir $T/evals/config/sources/bjornstack/plugin --tools Read,Write,Edit --permission-mode acceptEdits --allowedTools Read(/$T/evals/config/sources/bjornstack/**) --add-dir $T/evals/config/sources/bjornstack --disallowedTools Write(/$T/evals/config/sources/bjornstack/**),Edit(/$T/evals/config/sources/bjornstack/**),Write(./.claude/**),Edit(./.claude/**) --output-format stream-json --verbose" \
   "$(grep -- '--plugin-dir' "$T/stub.log" | head -n 1 | sed 's/ --strict-mcp-config//')"
 check "session is resumed with the stand-in's answer as the last argument, after --" \
   "--|Calendar day, store time." "$(tail -n 2 "$T/stub.log.session.2.args" | paste -sd'|' -)"
 check "session is resumed from the first turn's session id" "--resume|sid-1" \
   "$(grep -x -A1 -e '--resume' "$T/stub.log.session.2.args" | paste -sd'|' -)"
+check "resumed session calls carry the same --disallowedTools, with the session's settings denied" \
+  "--disallowedTools|Write(/$T/evals/config/sources/bjornstack/**),Edit(/$T/evals/config/sources/bjornstack/**),Write(./.claude/**),Edit(./.claude/**)" \
+  "$(grep -x -A1 -e '--disallowedTools' "$T/stub.log.session.2.args" | paste -sd'|' -)"
 check "resumed session calls carry --add-dir <frozen>" "1" \
   "$(grep -- '--plugin-dir' "$T/stub.log" | sed -n 2p | grep -c -- "--add-dir $T/evals/config/sources/bjornstack ")"
 # What a --restricted session's file tools may reach: the resolved target of
@@ -197,35 +216,86 @@ check "briefkasten run uses the arm's CLAUDE_CONFIG_DIR" "config=$T/evals/config
 check "briefkasten prompt holds the spec" "/bjornstack:story-definition briefkasten spec" \
   "$(head -n 1 "$T/evals/runs/brief/prompt.txt")"
 
-# Scenario: run.sh takes the token from the Keychain only.
+# Scenario: run.sh passes no token and no API key to claude, and reads no
+# Keychain: a token in the caller's environment does not reach claude either.
 tokline() { grep '^token=' "$T/stub.log.$1"; }
-secline() { cat "$T/stub.log.security" 2>/dev/null; }
-USER=evaluser run tok --prompt "$SD/prompt.txt"
-check "security is called once with the service and the account" \
-  "find-generic-password -a evaluser -s bjornstack-evals -w" "$(secline)"
-check "session call gets the token from the Keychain" "token=tok-from-keychain" "$(tokline session.1)"
+run tok --prompt "$SD/prompt.txt"
+check "session call has no token" "token=unset" "$(tokline session.1)"
 check "session call has no ANTHROPIC_API_KEY" "apikey=unset" "$(grep '^apikey=' "$T/stub.log.session.1")"
 STUB_QUESTIONS=1 STUB_ANSWERS=1 run tok2 --prompt "$SD/prompt.txt" --stand-in "$SD/standin.txt"
-check "stand-in call gets the token from the Keychain" "token=tok-from-keychain" "$(tokline standin.1)"
+check "stand-in call has no token" "token=unset" "$(tokline standin.1)"
 check "stand-in call has no ANTHROPIC_API_KEY" "apikey=unset" "$(grep '^apikey=' "$T/stub.log.standin.1")"
 CLAUDE_CODE_OAUTH_TOKEN=from-env run tok3 --prompt "$SD/prompt.txt"
-check "a token in the caller's environment is not used" "token=tok-from-keychain" "$(tokline session.1)"
-run tok4 --owner-away
-check "an arm run does not get the token" "token=" "$(tokline other.1)"
-check "an arm run makes no security call" "" "$(secline)"
+check "a token in the caller's environment is not passed to a session call" "token=unset" "$(tokline session.1)"
+CLAUDE_CODE_OAUTH_TOKEN=from-env STUB_QUESTIONS=1 STUB_ANSWERS=1 run tok4 --prompt "$SD/prompt.txt" --stand-in "$SD/standin.txt"
+check "a token in the caller's environment is not passed to a stand-in call" "token=unset" "$(tokline standin.1)"
+run tok5 --owner-away
+check "an arm run does not get the token" "token=unset" "$(tokline other.1)"
+check "run.sh and the README no longer mention the Keychain, a generic password or setup-token" "0 0" \
+  "$(grep -ciE 'keychain|generic-password|setup-token' "$HERE/run.sh") $(grep -ciE 'keychain|generic-password|setup-token' "$HERE/README.md")"
 
-rc=$(unset USER; run nouser --prompt "$SD/prompt.txt"; echo $?)
-check "with USER unset run.sh exits 0" "0" "$rc"
-check "with USER unset security gets the login name" \
-  "find-generic-password -a $(id -un) -s bjornstack-evals -w" "$(secline)"
-
-namesfix() { # counts of lines naming the service, the account, setup-token, add-generic-password
-  echo "$(grep -c -F 'bjornstack-evals' "$1") $(grep -c -F "$2" "$1") $(grep -c -F 'claude setup-token' "$1") $(grep -c -F 'security add-generic-password' "$1")"
+# Scenario: a --prompt run's session runs in <eval home>/live/<run name>, a
+# directory made for the run, empty at the first call, removed when the run ends.
+squash() { sed 's#//*#/#g'; }   # a TMPDIR with a trailing slash puts "//" in $T and $EH; a logged $PWD has one "/"
+livecwd() { # livecwd <name> <call log>: yes if that call ran in <eval home>/live/<name>
+  local cwd rl eh; cwd="$(sed -n 's/^cwd=//p' "$T/stub.log.$2" | squash)"
+  rl="$(cd -P "$EH/live" && pwd -P | squash)"; eh="$(printf '%s' "$EH" | squash)"
+  case "$cwd" in "$eh/live/$1"|"$rl/$1") echo yes ;; *) echo "no ($cwd)" ;; esac
 }
-USER=evaluser STUB_KEYCHAIN_MISSING=1 run nokey --prompt "$SD/prompt.txt"
-check "a missing Keychain entry exits non-zero" "1" "$([ "$?" -ne 0 ] && echo 1 || echo 0)"
-check "a missing Keychain entry names service, account and both steps" "1 1 1 1" "$(namesfix "$T/nokey.out" evaluser)"
-check "a missing Keychain entry starts no claude call" "0" "$(wc -l < "$T/stub.log" | tr -d ' ')"
+STUB_QUESTIONS=2 STUB_ANSWERS=2 run livecwd --prompt "$SD/prompt.txt" --stand-in "$SD/standin.txt"
+check "every session turn runs in live/<run name>" "yes yes yes" \
+  "$(livecwd livecwd session.1) $(livecwd livecwd session.2) $(livecwd livecwd session.3)"
+check "stand-in calls do not run in live/<run name>" "no" "$(livecwd livecwd standin.1 | cut -c1-2)"
+check "the session's first call finds live/<run name> empty" "entries=0" "$(sed -n 2p "$T/stub.log.session.1")"
+check "live/<run name> is gone when the run ends, and live keeps its other files" "no keep" \
+  "$([ -e "$EH/live/livecwd" ] && echo yes || echo no) $(ls "$EH/live" | paste -sd' ' -)"
+check "the run keeps what the session wrote in runs/<name>/workdir" "written by the session" \
+  "$(cat "$T/evals/runs/livecwd/workdir/session-note.txt" 2>&1)"
+check "workdir-path.txt names the live directory" "yes" \
+  "$(p="$(squash < "$T/evals/runs/livecwd/workdir-path.txt")"; rl="$(cd -P "$EH/live" && pwd -P | squash)"; eh="$(printf '%s' "$EH" | squash)"; { [ "$p" = "$eh/live/livecwd" ] || [ "$p" = "$rl/livecwd" ]; } && echo yes || echo "no ($p)")"
+STUB_PLUGINS='["bjornstack@inline","builtin"]' run livefail --prompt "$SD/prompt.txt"
+check "a run that fails on the init plugin list exits 1" "1" "$?"
+check "a run that fails on the init plugin list removes live/<run name>" "no" "$([ -e "$EH/live/livefail" ] && echo yes || echo no)"
+
+# Scenario: no live folder, or one claude does not trust, stops a --prompt run
+# before it makes anything. A trusted parent of live is as good as live.
+for state in missing untrusted; do
+  LIVE=$state run "live-$state" --prompt "$SD/prompt.txt"; rc=$?
+  check "a --prompt run with live $state exits 1" "1" "$rc"
+  check "a --prompt run with live $state starts no claude call" "0" "$(grep -c . "$T/stub.log")"
+  check "a --prompt run with live $state makes no run directory and no live/<run name>" "no no" \
+    "$([ -e "$T/evals/runs/live-$state" ] && echo yes || echo no) $([ -e "$EH/live/live-$state" ] && echo yes || echo no)"
+  check "a --prompt run with live $state names the live folder" "1" "$(grep -c -F "$EH/live" "$T/live-$state.out")"
+done
+LIVE=missing run live-gone --prompt "$SD/prompt.txt"
+check "a --prompt run with live missing does not make live" "no" "$([ -e "$EH/live" ] && echo yes || echo no)"
+LIVE=parent run live-parent --prompt "$SD/prompt.txt"
+check "a --prompt run with a trusted parent of live exits 0" "0" "$?"
+LIVE=symlink run live-link --prompt "$SD/prompt.txt"
+check "a --prompt run with the eval home reached through a symlink, trusting live's real path, exits 0" "0" "$?"
+LIVE=missing run live-arm --owner-away
+check "an arm run needs no live folder" "0" "$?"
+
+# Scenario: a run folder that does not sit directly under live/ is refused.
+# evil/ and live/ hold a sentinel each; neither may be deleted.
+for bad in "../evil/sub" "../escaped"; do
+  n="${bad//\//_}"
+  run "$bad" --prompt "$SD/prompt.txt"; rc=$?
+  check "a --prompt run named '$bad' exits 1" "1" "$rc"
+  check "a --prompt run named '$bad' starts no claude call" "0" "$(grep -c . "$T/stub.log")"
+  check "a --prompt run named '$bad' deletes nothing outside live" "keep keep" \
+    "$(cat "$EH/evil/keep" 2>&1) $(cat "$EH/live/keep" 2>&1)"
+done
+run plain-name --prompt "$SD/prompt.txt"
+check "a plain-named --prompt run exits 0" "0" "$?"
+check "a plain-named --prompt run removes its folder and keeps live's other files" "no keep" \
+  "$([ -e "$EH/live/plain-name" ] && echo yes || echo no) $(cat "$EH/live/keep" 2>&1)"
+
+# Scenario: a live/<name> that already exists is not the run's to remove.
+LIVE_EXISTING=1 run live-taken --prompt "$SD/prompt.txt"; rc=$?
+check "a --prompt run whose live/<run name> exists exits 1" "1" "$rc"
+check "a --prompt run whose live/<run name> exists leaves it as it was" "keep" "$(cat "$EH/live/live-taken/keep" 2>&1)"
+check "a --prompt run whose live/<run name> exists starts no claude call" "0" "$(grep -c . "$T/stub.log")"
 
 # Isolation: an init plugin list with anything but the frozen copy and
 # builtins fails the run before the stand-in starts. The real shape passes
@@ -296,14 +366,15 @@ check "a run that fails on the init plugin list leaves nothing in its TMPDIR" ""
   "$(STUB_PLUGINS="${REFUSED_LISTS[0]}" run tmp-refused --prompt "$SD/prompt.txt" --stand-in "$SD/standin.txt"; ls -A "$T/tmpd")"
 
 # Scenario: run.sh refuses what it must not pass on. Exit 2 before any
-# claude or security call, and no run directory.
+# claude call, and no run directory. The input refusals come before the trust
+# check, so they exit 2 even when claude does not trust live.
 REFUSALS=0
 refused() { # refused <description> <run name prefix> <run.sh args...>
   local d="$1" n="$2-$REFUSALS"; shift 2
   REFUSALS=$((REFUSALS + 1))
-  run "$n" "$@"
-  check "$d is refused: exit 2, no claude call, no security call, no run directory" "2 0 0 no" \
-    "$? $(grep -c . "$T/stub.log") $(secline | grep -c .) $([ -e "$T/evals/runs/$n" ] && echo yes || echo no)"
+  LIVE=untrusted run "$n" "$@"
+  check "$d is refused: exit 2, no claude call, no run directory" "2 0 no" \
+    "$? $(grep -c . "$T/stub.log") $([ -e "$T/evals/runs/$n" ] && echo yes || echo no)"
 }
 mkdir -p "$T/outside-dir" "$T/repo/evals/other"
 echo "outside" > "$T/outside.txt"
