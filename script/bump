@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Raise the plugin version in both manifests by one major, minor or patch step.
+
+usage: script/bump major|minor|patch
+
+The current version is read from plugin/.claude-plugin/plugin.json. The
+new version replaces the version text in that file and in each plugins[]
+entry of .claude-plugin/marketplace.json; nothing else in either file moves,
+including a metadata.version. Each file is rewritten as text so its
+formatting is kept. If the number of replacements differs from the number
+expected (one for plugin.json, one per plugins[] entry for marketplace.json),
+nothing is written and the exit status is 1.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+USAGE = "usage: script/bump major|minor|patch"
+ROOT = Path(__file__).resolve().parent.parent
+PLUGIN = ROOT / "plugin" / ".claude-plugin" / "plugin.json"
+MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
+VERSION_FIELD = re.compile(r'("version"\s*:\s*")[^"]*(")')
+
+
+def next_version(current, part):
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", current)
+    if not match:
+        raise ValueError(f"version {current!r} in {PLUGIN} is not major.minor.patch")
+    major, minor, patch = (int(n) for n in match.groups())
+    if part == "major":
+        return f"{major + 1}.0.0"
+    if part == "minor":
+        return f"{major}.{minor + 1}.0"
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def plugins_span(text, path):
+    """Return (start, end, count): where the plugins array sits in text and its length."""
+    opening = re.search(r'"plugins"\s*:\s*(?=\[)', text)
+    if not opening:
+        raise ValueError(f"no plugins array in {path}")
+    plugins, end = json.JSONDecoder().raw_decode(text, opening.end())
+    return opening.end(), end, len(plugins)
+
+
+def with_version(text, version, path, expected, span=None):
+    start, end = span or (0, len(text))
+    inside, count = VERSION_FIELD.subn(lambda m: m[1] + version + m[2], text[start:end])
+    if count != expected:
+        raise ValueError(
+            f"expected to rewrite {expected} version field(s) in {path}, found {count}"
+        )
+    return text[:start] + inside + text[end:]
+
+
+def main(args):
+    if len(args) != 1 or args[0] not in ("major", "minor", "patch"):
+        print(USAGE, file=sys.stderr)
+        return 2
+    try:
+        current = json.loads(PLUGIN.read_text())["version"]
+        version = next_version(current, args[0])
+        plugin_text = with_version(PLUGIN.read_text(), version, PLUGIN, expected=1)
+        marketplace_source = MARKETPLACE.read_text()
+        start, end, count = plugins_span(marketplace_source, MARKETPLACE)
+        marketplace_text = with_version(
+            marketplace_source,
+            version,
+            MARKETPLACE,
+            expected=count,
+            span=(start, end),
+        )
+    except (OSError, KeyError, ValueError) as err:
+        print(f"script/bump: {err}", file=sys.stderr)
+        return 1
+    PLUGIN.write_text(plugin_text)
+    MARKETPLACE.write_text(marketplace_text)
+    print(f"{current} -> {version}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
