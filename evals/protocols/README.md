@@ -24,13 +24,16 @@ A key has two lists of citations, written as the protocol writes them
 - Required: every rule that applies to the change, from generic to
   specific. Where rules exclude each other, such as go-red's
   computation and coordinator sections, only the one that fits.
-- Allowed: rules that arguably apply. Citing one neither passes nor
-  fails the run.
+- Allowed: rules that arguably apply, including a prohibition the
+  change has no reason to break, such as "Never `import .`". Citing
+  one neither passes nor fails the run.
 
 "Not in the key" lists the protocol's other citations, for the
 reader of the key; citing one fails the run. A key starts as a draft.
-The owner approves each key before its first run, and an approved key
-is not changed after.
+The owner approves each key before its first run. A key the owner
+changes after a run is graded only on fresh runs: no earlier run is
+scored under it. The same holds for `check.sh`: a run is graded by the
+script as it stood when the run was made.
 
 ## A run
 
