@@ -964,7 +964,8 @@ A dispatcher runs the script itself; a coordinator in the user's session
 never retries it outside the sandbox through a prompt. A blocked or
 prompted call is a cleanup line, and the Settings, once section tells the
 user the entries, as rex-review's does: `{"sandbox":{"excludedCommands":
-["P","P *"]},"permissions":{"allow":["Bash(P)","Bash(P *)"]}}`. An
+["<script>","<script> *"]},"permissions":{"allow":["Bash(<script>)",
+"Bash(<script> *)"]}}`, with the real path filled in when shown. An
 excluded command matches only when nothing is chained to it, so every
 call is bare. Once the settings are in, the call runs outside the sandbox
 from its first try; until then the script's probe writes nothing and

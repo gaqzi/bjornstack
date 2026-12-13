@@ -1300,18 +1300,25 @@ a force. Remove each line that ran from any ledger that still holds it.
 When the cleanup script's call is blocked or asks for permission, tell the
 user, once per session, to add this to their user settings, and write the
 call as a cleanup line. Do not edit settings yourself. A dispatcher,
-which has no one to tell, puts the text in its final report. `P` is the
-script's absolute path with the plugin version folder replaced by a
-literal `*`:
+which has no one to tell, puts the text in its final report. Show the
+complete JSON of the template below, with every `<script>` replaced by
+the real absolute path of `script/cleanup-landed` in this skill's folder,
+the plugin version folder in it replaced by a literal `*`. The JSON you
+show holds no `<` and no placeholder word.
+
+Template:
 
 ```json
-{"sandbox":{"excludedCommands":["P","P *"]},"permissions":{"allow":["Bash(P)","Bash(P *)"]}}
+{"sandbox":{"excludedCommands":["<script>","<script> *"]},"permissions":{"allow":["Bash(<script>)","Bash(<script> *)"]}}
 ```
 
-For example `P` is
-`/Users/<you>/.claude/plugins/cache/<marketplace>/bjornstack/*/skills/dispatch/script/cleanup-landed`.
-Write it absolute, never with `~`: an exclusion with `~` does not match a
-call by absolute path.
+Take the path from this skill's folder as it is installed, so the home
+folder and marketplace name are the real ones. Where it has the shape
+`/Users/ann/.claude/plugins/cache/acme/bjornstack/1.2.3/skills/dispatch/script/cleanup-landed`,
+`<script>` becomes
+`/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/cleanup-landed`.
+A path with no version folder is used as it is. Write it absolute, never
+with `~`: an exclusion with `~` does not match a call by absolute path.
 
 ## Closing out
 
