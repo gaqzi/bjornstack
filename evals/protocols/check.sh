@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Grade one reader answer against a protocol's key. Prints the ids
 # cited, the required ids missed and the ids outside the key, then
-# PASS or FAIL; exits 1 on FAIL.
+# PASS or FAIL; exits 1 on FAIL. A bare id with no "#" that is a
+# rule id in languages/go.md counts as its `go.md <id>` citation.
 # Usage: evals/protocols/check.sh <protocol> <answer-file>
 set -euo pipefail
 export LC_ALL=C
@@ -9,6 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 name=${1:?usage: check.sh <protocol> <answer-file>}
 answer=${2:?usage: check.sh <protocol> <answer-file>}
 key="$here/$name/key.md"
+go_md="$here/../../languages/go.md"
 
 section() {
   awk -v s="## $1" '
@@ -20,8 +22,13 @@ section() {
 
 required=$(section Required)
 allowed=$(section Allowed)
+go_ids=$(sed -n 's/^\*\*\([a-z0-9-]*\)\.\*\*.*/\1/p' "$go_md")
 cited=$(sed -e 's/^[-*[:space:]]*//' -e 's/`//g' -e 's/[[:space:]]*$//' \
-  "$answer" | grep -v '^$' | sort -u)
+  "$answer" | grep -v '^$' | awk -v ids="$go_ids" '
+    BEGIN { n = split(ids, a, "\n"); for (i = 1; i <= n; i++) go[a[i]] = 1 }
+    $0 !~ /[ #]/ && ($0 in go) { $0 = "go.md " $0 }
+    { print }
+  ' | sort -u)
 
 missed=$(comm -23 <(echo "$required") <(echo "$cited"))
 outside=$(comm -23 <(echo "$cited") <(printf '%s\n%s\n' "$required" "$allowed" | sort -u))
