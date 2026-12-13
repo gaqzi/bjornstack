@@ -120,20 +120,20 @@ for i in "${!LEAKS[@]}"; do
   check "a file symlink with the ${LEAKS[$i]} target leaves bjornstack.commit as it was" "$COMMIT_BEFORE" "$(cat "$EV/config/sources/bjornstack.commit")"
 done
 
-# A plugin that carries hooks, MCP or LSP servers would run code in a session
-# that only means to read rules: the freeze refuses it. A manifest with other
-# keys freezes as before.
+# A plugin/hooks directory is left out of the copy, not refused. What is
+# refused is a plugin that carries manifest hooks, mcpServers or lspServers
+# keys, or a .mcp.json or .lsp.json: it would run code in a session that only
+# means to read rules. A manifest with other keys freezes as before.
 rm -f "$R/plugin/leak.md"
 mkdir -p "$R/plugin/.claude-plugin"
 echo '{"name":"bjornstack","version":"1"}' > "$R/plugin/.claude-plugin/plugin.json"
 g add -A; g commit -q -m clean
 CLEAN="$(g rev-parse HEAD)"
 EVALS_DIR="$EV" "$H/freeze.sh" "$CLEAN" > "$T/out" 2> "$T/err"
-check "a plugin with no hooks, servers or such manifest keys exits 0" "0" "$?"
-check "a plugin with no hooks, servers or such manifest keys is frozen" "$CLEAN" "$(cat "$EV/config/sources/bjornstack.commit")"
+check "a plugin with no manifest hooks, mcpServers or lspServers keys and no .mcp.json or .lsp.json exits 0" "0" "$?"
+check "a plugin with no manifest hooks, mcpServers or lspServers keys and no .mcp.json or .lsp.json is frozen" "$CLEAN" "$(cat "$EV/config/sources/bjornstack.commit")"
 
-CODE_NAMES=(hooks-dir mcp-file lsp-file manifest-hooks manifest-mcpServers manifest-lspServers md-frontmatter-hooks md-nested-frontmatter-hooks md-bang-backtick md-nested-bang-backtick md-crlf-frontmatter-hooks md-quoted-hooks-key md-spaced-hooks-key md-symlinked-dir md-symlinked-file md-upper-extension md-hex-escape-key md-unicode-escape-key md-flow-style md-unknown-key)
-code_hooks_dir() { mkdir -p "$R/plugin/hooks"; echo '{}' > "$R/plugin/hooks/hooks.json"; }
+CODE_NAMES=(mcp-file lsp-file manifest-hooks manifest-mcpServers manifest-lspServers md-frontmatter-hooks md-nested-frontmatter-hooks md-bang-backtick md-nested-bang-backtick md-crlf-frontmatter-hooks md-quoted-hooks-key md-spaced-hooks-key md-symlinked-dir md-symlinked-file md-upper-extension md-hex-escape-key md-unicode-escape-key md-flow-style md-unknown-key)
 code_mcp_file() { echo '{"mcpServers":{}}' > "$R/plugin/.mcp.json"; }
 code_lsp_file() { echo '{}' > "$R/plugin/.lsp.json"; }
 code_manifest_hooks() { echo '{"name":"bjornstack","hooks":{}}' > "$R/plugin/.claude-plugin/plugin.json"; }
@@ -152,7 +152,7 @@ code_md_upper_extension() { mkdir -p "$R/plugin/skills/u"; printf -- '---\nname:
 code_md_hex_escape_key() { printf -- '---\nname: x\n"ho\\x6fks": []\n---\nbody\n' > "$R/plugin/skills/hx.md"; }
 code_md_unicode_escape_key() { printf -- '---\nname: x\n"ho\\u006fks": []\n---\nbody\n' > "$R/plugin/skills/un.md"; }
 code_md_flow_style() { printf -- '---\n{name: s, "hooks": []}\n---\nbody\n' > "$R/plugin/skills/fl.md"; }
-code_md_unknown_key() { printf -- '---\nname: x\nmodel: y\n---\nbody\n' > "$R/plugin/skills/uk.md"; }
+code_md_unknown_key() { printf -- '---\nname: x\ntools: y\n---\nbody\n' > "$R/plugin/skills/uk.md"; }
 for N in "${CODE_NAMES[@]}"; do
   "code_${N//-/_}"
   g add -A; g commit -q -m "code $N"
@@ -172,6 +172,41 @@ CONTROL="$(g rev-parse HEAD)"
 EVALS_DIR="$EV" "$H/freeze.sh" "$CONTROL" > "$T/out" 2> "$T/err"
 check 'an .md with hooks: in the body and no bang-backtick freezes: exit 0' "0" "$?"
 check 'an .md with hooks: in the body and no bang-backtick is frozen' "$CONTROL" "$(cat "$EV/config/sources/bjornstack.commit")"
+
+# plugin/hooks/ is left out of the copy, not refused; the agents' model,
+# effort and skills frontmatter is kept.
+mkdir -p "$R/plugin/hooks" "$R/plugin/agents"
+echo '{}' > "$R/plugin/hooks/hooks.json"
+printf -- '---\nname: a\ndescription: d\nmodel: opus\neffort: high\nskills:\n  - p:s\n---\nbody\n' > "$R/plugin/agents/a.md"
+g add -A; g commit -q -m "hooks and agent"
+HOOKED="$(g rev-parse HEAD)"
+EVALS_DIR="$EV" "$H/freeze.sh" "$HOOKED" > "$T/out" 2> "$T/err"
+check "a commit with plugin/hooks/ and agent frontmatter exits 0" "0" "$?"
+check "the frozen copy has no plugin/hooks/" "no" "$([ -e "$EV/config/sources/bjornstack/plugin/hooks" ] && echo yes || echo no)"
+check "the frozen agent is the committed text, with its model, effort and skills frontmatter" \
+  "$(g show "$HOOKED:plugin/agents/a.md")" "$(cat "$EV/config/sources/bjornstack/plugin/agents/a.md" 2>&1)"
+check "a commit without languages/ freezes without one" "no" "$([ -e "$EV/config/sources/bjornstack/languages" ] && echo yes || echo no)"
+
+# A commit with languages/ keeps it, and plugin/languages links to it.
+mkdir -p "$R/languages/go"
+echo "go rules" > "$R/languages/go.md"
+echo "go detail" > "$R/languages/go/x.md"
+ln -s ../languages "$R/plugin/languages"
+g add -A; g commit -q -m "languages"
+LANGS="$(g rev-parse HEAD)"
+EVALS_DIR="$EV" "$H/freeze.sh" "$LANGS" > "$T/out" 2> "$T/err"
+check "a commit with languages/ exits 0" "0" "$?"
+check "the frozen copy holds languages/, also through plugin/languages" "go rules|go detail|go rules" \
+  "$(cat "$EV/config/sources/bjornstack/languages/go.md" "$EV/config/sources/bjornstack/languages/go/x.md" "$EV/config/sources/bjornstack/plugin/languages/go.md" 2>&1 | tr '\n' '|' | sed 's/|$//')"
+check "the frozen copy of a commit with languages/ still has no plugin/hooks/" "no" "$([ -e "$EV/config/sources/bjornstack/plugin/hooks" ] && echo yes || echo no)"
+
+# The real repo's HEAD freezes, with languages/ and without plugin/hooks/.
+REAL="$T/real-evals"
+REAL_HEAD="$(git -C "$HERE" rev-parse HEAD)"
+EVALS_DIR="$REAL" "$HERE/freeze.sh" "$REAL_HEAD" > "$T/out" 2> "$T/err"
+check "the real repo's HEAD freezes: exit 0" "0" "$?"
+check "the frozen copy of the real repo holds languages/" "yes" "$([ -d "$REAL/config/sources/bjornstack/languages" ] && echo yes || echo no)"
+check "the frozen copy of the real repo has no plugin/hooks/" "no" "$([ -e "$REAL/config/sources/bjornstack/plugin/hooks" ] && echo yes || echo no)"
 
 # setup.sh freezes through freeze.sh, so the refusals above apply to it too.
 SETUP="$HERE/setup.sh"

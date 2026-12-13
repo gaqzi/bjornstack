@@ -26,8 +26,8 @@ SRC="$E/config/sources"
 [ ! -e "$CFG" ] || { echo "$CFG exists; remove it for a fresh config dir" >&2; exit 1; }
 
 # Frozen plugin copies (shared by arms; refreshed on each setup).
-# The bjornstack copy and its .commit file come from freeze.sh, which refuses
-# a plugin that carries hooks or servers.
+# The bjornstack copy and its .commit file come from freeze.sh, which leaves
+# plugin/hooks/ out and refuses a plugin that carries MCP or LSP servers.
 EVALS_DIR="$E" "$HERE/freeze.sh" "$COMMIT"
 rm -rf "$SRC/gaqzi--private"
 mkdir -p "$SRC/gaqzi--private" "$CFG" "$E/specs" "$E/runs"

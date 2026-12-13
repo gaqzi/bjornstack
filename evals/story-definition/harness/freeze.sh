@@ -5,21 +5,23 @@
 # Usage: freeze.sh <commit>
 # Env:
 #   EVALS_DIR   the eval home (default <repo>/tmp/evals)
-# Replaces config/sources/bjornstack (.claude-plugin, plugin/, strategies/
-# and tenets/ of the commit: plugin/ links to the last two) and writes
-# config/sources/bjornstack.commit with the full commit id. Nothing else in
-# the eval home is touched. A commit that does not resolve changes nothing.
+# Replaces config/sources/bjornstack (.claude-plugin, plugin/, strategies/,
+# tenets/ and, when the commit has it, languages/: plugin/ links to the last
+# three) and writes config/sources/bjornstack.commit with the full commit id.
+# plugin/hooks/ is left out of the copy: its hooks guard a build, not an eval
+# session. Nothing else in the eval home is touched. A commit that does not
+# resolve changes nothing.
 # A symlink, to a file or a directory, that is dangling or whose target lies
-# outside the copy refuses the freeze. So does a plugin/ that holds hooks/,
+# outside the copy refuses the freeze. So does a plugin/ that holds
 # .mcp.json or .lsp.json, or whose plugin/.claude-plugin/plugin.json has a
 # hooks, mcpServers or lspServers key: the copy would run code in a session
 # that only means to read rules. So does any *.md in the copy (any case of
 # the extension, found through symlinks) whose frontmatter is not plain
-# "key: value" lines with the keys name, description, argument-hint and
-# disable-model-invocation (a quoted key, a backslash, a brace or the word
-# hooks refuses it), or whose text holds an exclamation mark followed by a
-# backtick (a command the session would run). The refusal exits 1 and names
-# the file.
+# "key: value" lines with the keys name, description, argument-hint,
+# disable-model-invocation, model, effort and skills (a quoted key, a
+# backslash, a brace or the word hooks refuses it), or whose text holds an
+# exclamation mark followed by a backtick (a command the session would run).
+# The refusal exits 1 and names the file.
 set -euo pipefail
 
 USAGE="usage: freeze.sh <commit>"
@@ -37,7 +39,9 @@ FULL="$(git -C "$REPO" rev-parse --verify --quiet "$1^{commit}")" \
 mkdir -p "$SRC"
 STAGE="$(mktemp -d "$SRC/.bjornstack.new.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
-git -C "$REPO" archive "$FULL" .claude-plugin plugin strategies tenets | tar -x -C "$STAGE"
+PATHS=(.claude-plugin plugin strategies tenets)
+git -C "$REPO" cat-file -e "$FULL:languages" 2> /dev/null && PATHS+=(languages)
+git -C "$REPO" archive "$FULL" -- "${PATHS[@]}" ':(exclude)plugin/hooks' | tar -x -C "$STAGE"
 
 # Every symlink in the copy must resolve inside it, or a session reading
 # through it finds nothing or leaves the copy. A file link is resolved by its
@@ -49,8 +53,8 @@ while IFS= read -r L; do
   case "$T/" in "$ROOT"/*) ;; *) echo "symlink leaves the frozen copy: ${L#$STAGE/} -> $T" >&2; exit 1 ;; esac
 done < <(find "$STAGE" -type l)
 
-# A plugin that runs code (hooks, MCP or LSP servers) is not frozen.
-for F in hooks .mcp.json .lsp.json; do
+# A plugin that runs code (MCP or LSP servers, manifest hooks) is not frozen.
+for F in .mcp.json .lsp.json; do
   [ ! -e "$STAGE/plugin/$F" ] || { echo "plugin/$F in the frozen copy would run code in an eval session; refusing $FULL" >&2; exit 1; }
 done
 MANIFEST="$STAGE/plugin/.claude-plugin/plugin.json"
@@ -65,12 +69,13 @@ fi
 # first, so CRLF text reads as LF text. A frontmatter runs from a first line
 # of --- to the next --- line, or to the end. It is an allow-list: every line
 # is a plain "key: value" whose key is one of the keys the plugin's markdown
-# files use today (name, description, argument-hint, disable-model-invocation),
+# files use today (name, description, argument-hint, disable-model-invocation,
+# model, effort, skills),
 # or a continuation (a blank line, or one that starts with a space or tab).
 # Any other key, a quoted key, a backslash, a "{" or the word hooks anywhere
 # in the frontmatter refuses the freeze: YAML has more ways to spell a key
 # than a deny-list can name.
-FM_OK='^(name|description|argument-hint|disable-model-invocation):|^[ \t]|^$'
+FM_OK='^(name|description|argument-hint|disable-model-invocation|model|effort|skills):|^[ \t]|^$'
 while IFS= read -r -d '' F; do
   if tr -d '\r' < "$F" | LC_ALL=C awk -v ok="$FM_OK" 'NR == 1 { if (substr($0, 1, 3) == "\357\273\277") $0 = substr($0, 4); if ($0 !~ /^---[ \t]*$/) exit; next } /^---[ \t]*$/ { exit } $0 !~ ok || $0 ~ /[{\\]/ || tolower($0) ~ /hooks/ { found = 1 } END { exit !found }'; then
     echo "${F#$STAGE/} has a frontmatter line that is not a plain key from the allowed list, or holds a backslash, a brace or the word hooks; it would run code in an eval session; refusing $FULL" >&2; exit 1

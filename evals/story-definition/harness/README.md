@@ -94,7 +94,8 @@ To run new plugin text, freeze it first: `rex-run.sh --freeze <commit>`
 opens the same tab and runs `freeze.sh` on a commit of this repo. It
 replaces the frozen bjornstack copy and `config/sources/bjornstack.commit`
 and touches nothing else in the eval home; it prints the full commit id.
-freeze.sh refuses a commit whose plugin holds `hooks/`, `.mcp.json` or
+freeze.sh leaves `plugin/hooks/` out of the copy, keeps `languages/` when
+the commit has it, and refuses a commit whose plugin holds `.mcp.json` or
 `.lsp.json`, or a `plugin.json` with a `hooks` or `mcpServers` key.
 A `--prompt` run then copies that file to `plugin-commit.txt` in its run
 directory, and fails when the file is missing.
