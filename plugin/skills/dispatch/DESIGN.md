@@ -54,9 +54,10 @@ Non-goals:
 **Own skill in the workflow plugin, not an adopted framework.** The two
 mature candidates, obra/superpowers' subagent-driven-development and
 EveryInc's compound-engineering, both own brainstorm-to-ship and would
-fight story-definition, test-design, commit-style, and beads-workflow.
-Pieces are borrowed instead (see Sources). Same plugin rather than a
-separate one because the agents preload `test-design` and
+fight story-definition, commit-style, and beads-workflow. Pieces are
+borrowed instead (see Sources). Same plugin rather than a separate one
+because the agents preload skills: test-writer `go-red`, green
+`go-green`, reviewer-quality `go-review`, and implementer
 `commit-style`; plugin-qualified names also resolve, so this is now a
 preference, not a constraint.
 
@@ -1121,8 +1122,8 @@ needs to be high. it needs to provably be that it will run that long."
 - bjornstack bead bs-2rf: review dimensions and priority; one builder
   owns TDD decomposition (reconciled above).
 - bjornstack bead bs-b9n: strategies loaded as process, not as an
-  after-the-fact checklist; informs preloading test-design into the
-  producers rather than handing it to reviewers only.
+  after-the-fact checklist; informs loading the test rules into the
+  producers rather than handing them to reviewers only.
 - bjornstack tenets compute-or-coordinate, be-your-name, earned-
   abstraction, fail-early-and-loud, practicality-beats-purity, and
   strategies testing__outside-in-loop, testing__unit, tidy-or-change,
