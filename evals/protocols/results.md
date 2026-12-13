@@ -37,3 +37,30 @@ bjornstack commit and the key's commit. Answers stay untracked under
 | 1 | every required id but one | testing#adds-something-new | none |
 | 2 | every required id but one | testing#adds-something-new | none |
 | 3 | every required id but one | testing#adds-something-new | none |
+
+## Reruns of go-red and go-review, 2026-12-13
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: 13e2c43 (change files fixed after the first
+  runs; protocols as on main 44b8218; keys as approved at 9e4d4a7).
+- Cost: $0.016 for the 6 runs; 12 to 20 seconds each.
+- Verdict: go-review passes 3 of 3. go-red fails by `check.sh`: runs
+  2 and 3 cite every required id but write `err-test-identity`
+  without its `go.md ` prefix, which `check.sh` counts as a miss and
+  an id outside the key. Read as ids, go-red would pass 3 of 3.
+
+### go-red: 1 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |
+| 2 | every required id, one as `err-test-identity` | go.md err-test-identity | err-test-identity |
+| 3 | every required id, one as `err-test-identity` | go.md err-test-identity | err-test-identity |
+
+### go-review: 3 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |
+| 2 | every required id | none | none |
+| 3 | every required id | none | none |
