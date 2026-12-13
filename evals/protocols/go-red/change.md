@@ -45,6 +45,8 @@ Black-box: none.
   }
   ```
 
+  `*RowError` implements `error`.
+
 - `test/a` holds `a.Appointment()`, a builder of a valid
   `Appointment` with a `With*` setter per field. Its `Row()` method
   gives the CSV fields of the appointment built so far, so a test
