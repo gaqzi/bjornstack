@@ -35,8 +35,9 @@ description: Writes failing Go tests. Loaded only by the test-writer agent.
 6. Run similar cases as a table, every field set; cases that need other setup
    are separate tests (go.md test-table).
 7. Derive ctx from `t.Context()`; time out code that can hang (go.md test-ctx).
-8. Call `t.Parallel()` where you can; a black-box test works as its own fresh
-   user or tenant (go.md test-isolation).
+8. Make every test safe to run in parallel. Black-box tests, each its own fresh
+   user or tenant, call `t.Parallel()`; unit and coordinator tests do not by
+   default; break only an instance or fake of its own (go.md test-isolation).
 9. Compare the whole value once, `require.Equal(t, want, got, "expected ...")`;
    decode what another package encodes first (go.md test-whole-value).
 10. Assert with `require`, not `assert` (go.md test-require).

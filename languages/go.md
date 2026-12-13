@@ -624,13 +624,24 @@ Source: RN23; RN24; ES `go-context/SKILL.md:206-209`; owner ruling
 2026-11-16.
 Rows: F 54, 55; G 249, 250.
 
-**test-isolation.** Tests and subtests call `t.Parallel()` wherever
-they can (Isolated Test Execution). Each black-box test works under
-its own identity: a fresh user, tenant or key prefix. Data on shared
-infrastructure is scoped by that identity, never reset or reseeded
-between tests. Only a test that changes process-wide state stays
-serial: one that calls `t.Setenv` or `t.Chdir`, or changes a package
-variable, which it restores with `t.Cleanup`. Code under test takes the
+**test-isolation.** Every test must be safe to run in parallel
+(Isolated Test Execution). Whether a test calls `t.Parallel()`, take
+the first that fits:
+- A test that changes process-wide state stays serial, and so does
+  every test it runs under: one that calls `t.Setenv` or `t.Chdir`,
+  or changes a package variable, which it restores with `t.Cleanup`.
+- A testify suite method does not: testify runs them serially.
+- A black-box integration test and its subtests do.
+- A unit or coordinator test does not by default, since it usually
+  runs too fast for it to save time.
+
+Each black-box test works under its own identity: a fresh user,
+tenant or key prefix. Data on shared infrastructure is scoped by that
+identity, never reset or reseeded between tests. A test that stops,
+breaks or reconfigures a dependency starts its own instance (its own
+`httptest.Server` or container) or injects the fault through its own
+fake, and never changes an instance other tests share, such as one
+`TestMain` or `SetupSuite` started. Code under test takes the
 directory it works in as a parameter, and a black-box test sets
 `exec.Cmd.Dir`, so `t.Chdir` is left for code whose contract is to
 read the working directory; no test calls `os.Chdir`. A test calls the
@@ -641,7 +652,7 @@ may share setup that is expensive, used by only some tests, needs no
 teardown, takes no ctx, and is only read.
 Source: bs-6nd; RN24; BP "Keep setup code scoped to specific tests",
 "When to use a custom TestMain entrypoint"; T `SKILL.md:302-326`; ES
-`go-test-quality/SKILL.md:158-160`.
+`go-test-quality/SKILL.md:158-160`; owner ruling 2026-12-13 (bs-4e0e).
 Differs: T and ES let a test with shared mutable state opt out of
 `t.Parallel`; BP has each test reset what it wrote to a database;
 RN24 puts no limit on `t.Chdir`.
