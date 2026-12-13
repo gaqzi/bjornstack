@@ -108,7 +108,7 @@ Strategies row.
 | 14 | Error plus state | The example checks a typed error with `require.ErrorIs(t, err, &cart.UnknownTaxRate{})`. | not carried: wrong in Go; **err-is-fresh-pointer** says why and checks with `require.ErrorAs` |
 | 15 | Rules | Rule 1: tests are in `package foo_test`; unexported code is tested from an `internal/` package, or as a noted deliberate choice. | **test-pkg** (narrower: no deliberate-choice exit, since Public API Surface Testing has none, as its Differs says) |
 | 16 | Rules | Rule 2: the outer test is `Test<Type>_<Method>`, and subtest names are sentences. | **test-names** |
-| 17 | Rules | Rule 2: a subtest name says only what is unique about the case, since the outer name gives the context. | **test-case-names** (added) |
+| 17 | Rules | Rule 2: a subtest name says only what is unique about the case, since the outer name gives the context. | **test-case-names** (narrower: a case name leaves out the type and method the outer name gives, and still states the situation and the outcome, test-names) |
 | 18 | Rules | Rule 3: `require.*` over `assert.*`; `assert` only when deliberately collecting independent failures. | **test-require** |
 | 19 | Rules | Rule 4: `t.Helper()` comes first in every function that calls `t.Fatal`, `t.Error`, `require.*` or `assert.*`. | **test-helper** |
 | 20 | Rules | Rule 5: messages say "expected X to Y", not "should". | **test-messages** |
