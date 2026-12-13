@@ -72,10 +72,16 @@ with no epic uses its own id the same way. The branch,
 session, and `worktree-<feature-name>` in a dispatcher (Running as a
 dispatcher), where Claude Code adds the prefix. Main takes the feature only
 after its feature review, which waits until the epic has no open story
-left (see Feature review). A story is open while the project's tracker
-lists it under the epic as open or claimed (in progress) and the
-ledger does not record it as landed; a story with no epic is its own
-epic.
+left (see Feature review). Whether a story of the epic is open is
+decided by the first of these that fits, tried in order:
+
+1. The ledger records it landed: not open, whatever its tracker
+   status, in progress included.
+2. Its tracker status is open, in progress, blocked or hooked: open.
+3. Any other status, deferred and closed included: not open.
+
+The status decides, not whether a tracker listing shows the story. A
+story with no epic is its own epic.
 
 An epic may be dispatched over several chains. A dispatch of an epic
 that already has an open feature branch and ledger, found by the epic id
@@ -515,9 +521,10 @@ states that holds, not `running` by default, and send the notice when
 
 Keep the other entries in `questions.md`, and take up the stories the
 ledger does not record as landed; a story whose readiness entry was
-removed starts at Set up step 2. With every story landed and no state above,
-go on to Feature review and Land the feature as the ledger records
-them; the landing entry follows Land stories' rule. Resume each
+removed starts at Set up step 2. With every story of the chain landed,
+the epic with no open story (see Chains), and no state above, go on
+to Feature review and Land the feature as the ledger records them; the
+landing entry follows Land stories' rule. Resume each
 in-flight story's implementer once, as Build and Fix rounds say; its session
 may not have survived the stop, and a resume that fails by an error is a
 failed resume. When one fails, spawn no replacement, add an entry headed
@@ -1081,10 +1088,10 @@ When a story's review is clean:
 
 ## Feature review
 
-The feature review runs once every story of the epic has landed on the
-feature branch, over every dispatch that continued it, a story added
-during a dispatch included: the epic has no open story (see Chains).
-While one is unbuilt, unreviewed, or parked, there is no feature review.
+The feature review runs once the epic has no open story (see Chains),
+over every dispatch that continued it, a story added during a dispatch
+included. An open story holds it, whether unbuilt, unreviewed or
+parked; a deferred story does not.
 A story with no epic is reviewed right after it lands, so all three
 lenses run before main.
 
@@ -1178,13 +1185,18 @@ in the human's session after the human's yes.
    report it with the output and wait. Never revert on your own. A
    dispatcher does not run this step: the suite ran on the rebased
    branch before the fast-forward.
-7. Once that suite passes, close every story of the epic in the
-   project's tracker, then the epic, the way the project's
-   instructions say to close work, each with a reason naming main's
-   new head. A story with no epic is closed alone. Write a close the
-   tracker refuses to the chain ledger as open, leave the epic open
-   if a story's close was refused, and carry on landing. A project
-   whose instructions name no tracker gets no close.
+7. Once that suite passes, leave each deferred story the ledgers do
+   not record landed as it is, and the epic unclosed while one is
+   left; when such stories are all the epic has unclosed after the
+   closes below, the final report says so, names them, and asks
+   whether to review them now. Close every other story of the epic
+   the ledgers record landed in the project's tracker, then the epic,
+   the way the project's instructions say to close work, each with a
+   reason naming main's new head. A story with no epic is closed
+   alone. Write a close the tracker refuses to the chain ledger as
+   open, leave the epic open if a story's close was refused, and carry
+   on landing. A project whose instructions name no tracker gets no
+   close.
 8. If a fix round ran, append its implementer's ledger,
    `.dispatch/ledger.md` in the feature's worktree, to the feature
    ledger after your own lines and write one line saying so to the

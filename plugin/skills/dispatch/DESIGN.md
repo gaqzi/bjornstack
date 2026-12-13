@@ -310,9 +310,14 @@ ledger.** The branch is `<epic-id>-<short-summary-slug>` (a story with
 no epic uses its own id), with no `feature/` prefix, and the ledger
 directory takes the same name, so a later dispatch of the epic finds
 both by the epic id and continues them instead of starting new ones. A
-story is open while the tracker lists it open or claimed and the ledger
-does not record it landed, since landed stories stay claimed in the
-tracker until the feature reaches main and the coordinator closes them.
+story the ledger records landed is not open, whatever its tracker
+status, since landed stories stay claimed in the tracker until the
+feature reaches main and the coordinator closes them. Otherwise its
+tracker status decides: open, in progress, blocked or hooked is open;
+any other, deferred included, is not. A deferred story holds no
+feature review; landing closes only the stories that landed, leaves
+the deferred ones and the epic unclosed, and asks whether to review
+them now (bs-wmli).
 A chain that ends with the feature unmerged (the week's pause, a
 declined ruling) keeps the chain ledger's branch,
 worktree and main head at close-out, so the next dispatch can continue
