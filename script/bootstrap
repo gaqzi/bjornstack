@@ -1,13 +1,22 @@
 #!/bin/sh
 # Install the toolchain pinned in .tool-versions through asdf (adding
 # each missing plugin first), then the python dev dependencies with uv,
-# failing rather than rewriting uv.lock. Safe to rerun. Run it from
-# anywhere; it works from the repo root.
+# failing rather than rewriting uv.lock. Last, it makes the eval home's
+# live/ folder ($BJORNSTACK_EVALS_HOME, default
+# ~/workspace/bjornstack-evals), logs claude in and has Claude Code trust
+# live/, asking the owner only for what is missing. It builds no eval arm.
+# It needs asdf and jq installed first.
+# Safe to rerun. Run it from anywhere; it works from the repo root.
 set -e
 cd "$(dirname "$0")/.."
 
 command -v asdf >/dev/null || {
 	echo "bootstrap: asdf not found; install it (https://asdf-vm.com)" >&2
+	exit 1
+}
+
+command -v jq >/dev/null || {
+	echo "bootstrap: jq not found; install it (https://jqlang.github.io/jq/)" >&2
 	exit 1
 }
 
@@ -17,3 +26,31 @@ for plugin in $(cut -d' ' -f1 .tool-versions); do
 done
 asdf install
 uv sync --locked
+
+# The eval harness needs a claude login and a trusted live/ folder.
+live="${BJORNSTACK_EVALS_HOME:-$HOME/workspace/bjornstack-evals}/live"
+mkdir -p "$live"
+. evals/story-definition/harness/inputs.sh
+
+claude_login() { env -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN claude "$@"; }
+
+logged_in() {
+	claude_login auth status >/dev/null 2>&1
+}
+
+logged_in || {
+	echo "bootstrap: claude is not logged in; running 'claude auth login'"
+	claude_login auth login && logged_in || {
+		echo "bootstrap: claude is still not logged in; run 'claude auth login'" >&2
+		exit 1
+	}
+}
+
+live_trusted "$live" || {
+	echo "bootstrap: Claude Code does not trust $live; choose 'Yes, I trust this folder', then /exit"
+	(cd "$live" && claude_login) || true
+	live_trusted "$live" || {
+		echo "bootstrap: Claude Code still does not trust $live; run claude there and trust the folder" >&2
+		exit 1
+	}
+}

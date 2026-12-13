@@ -267,6 +267,10 @@ for state in missing untrusted; do
     "$([ -e "$T/evals/runs/live-$state" ] && echo yes || echo no) $([ -e "$EH/live/live-$state" ] && echo yes || echo no)"
   check "a --prompt run with live $state names the live folder" "1" "$(grep -c -F "$EH/live" "$T/live-$state.out")"
 done
+check "a --prompt run with live untrusted points at script/bootstrap" "1" "$(LIVE=untrusted run live-msg --prompt "$SD/prompt.txt"; grep -c -F "script/bootstrap" "$T/live-msg.out")"
+check "a --prompt run with live untrusted still names the live folder" "1" "$(grep -c -F "$EH/live" "$T/live-msg.out")"
+check "a --prompt run with live untrusted gives no manual recipe" "0 0" \
+  "$(grep -c -F "mkdir -p" "$T/live-msg.out") $(grep -c -F "choose 'Yes, I trust" "$T/live-msg.out")"
 LIVE=missing run live-gone --prompt "$SD/prompt.txt"
 check "a --prompt run with live missing does not make live" "no" "$([ -e "$EH/live" ] && echo yes || echo no)"
 LIVE=parent run live-parent --prompt "$SD/prompt.txt"

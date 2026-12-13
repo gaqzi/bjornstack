@@ -95,7 +95,7 @@ if [ -n "$PROMPT_FILE" ]; then
   # nobody answers stops the run: the owner trusts live once.
   LIVE_HOME="${BJORNSTACK_EVALS_HOME:-$HOME/workspace/bjornstack-evals}/live"
   live_trusted "$LIVE_HOME" || {
-    echo "run.sh: Claude Code does not trust $LIVE_HOME, so the session would stop at the trust dialog. Once: mkdir -p '$LIVE_HOME', run claude there and choose 'Yes, I trust this folder', then /exit and run again." >&2
+    echo "run.sh: Claude Code does not trust $LIVE_HOME, so the session would stop at the trust dialog. Run script/bootstrap, which creates and trusts it, then run again." >&2
     exit 1
   }
   COMMIT_FILE="$E/config/sources/bjornstack.commit"

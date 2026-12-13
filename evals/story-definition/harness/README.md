@@ -24,7 +24,8 @@ Spikes, each with its variations, inputs and run sets: `spikes:INDEX.md`.
 `claude -p --restricted --plugin-dir <frozen copy>` on your normal
 config, from an empty directory. The prompt is sent as
 `/bjornstack:story-definition <file text>`. No arm and no extra login are
-needed, but the run needs a claude login and a trusted `<eval home>/live`:
+needed, but the run needs a claude login and a trusted `<eval home>/live`
+(`script/bootstrap` sets both up):
 
 - run.sh uses the machine's own claude login and removes
   `ANTHROPIC_API_KEY` and `CLAUDE_CODE_OAUTH_TOKEN` from its claude calls
@@ -73,14 +74,13 @@ Apart from `builds/`, the dispatch builds (clone a bundle, below, and
 dispatch its stories to rebuild one), the eval home holds only output
 that setup.sh, freeze.sh and replay.sh rebuild: the frozen copies, the
 arm's config dir, `specs/`, the runs and their working dirs.
-Nothing creates it but you; rex-run.sh stops, naming it, when it is
+`script/bootstrap` creates it; rex-run.sh stops, naming it, when it is
 missing. Make it once:
 
-1. `mkdir -p ~/workspace/bjornstack-evals`
+1. `script/bootstrap` creates `<eval home>/live`, logs claude in and has
+   Claude Code trust it, once per machine; nothing goes in a shell config.
 2. `EVALS_DIR=~/workspace/bjornstack-evals evals/story-definition/harness/setup.sh bjornstack-arm`
    (freezes the plugin copies a `--prompt` run loads)
-3. `--prompt` runs need a claude login and a trusted `<eval home>/live`;
-   nothing goes in a shell config.
 
 The story-definition eval's definitions live in `evals/story-definition/`.
 The dispatch eval's live in `evals/dispatch/`: its two starting projects
@@ -108,9 +108,9 @@ When the owner types in the session tab after a turn ends and before the driver 
 It is not a live run: the owner's final check before the epic is done is
 a live run.
 
-Once per machine, before the first replay, trust the eval home's `live/`
-in Claude Code: `mkdir -p ~/workspace/bjornstack-evals/live`, run `claude`
-there, choose "Yes, I trust this folder" and `/exit`. Each replay's
+Once per machine, before the first replay, `script/bootstrap` creates the
+eval home's `live/`, logs claude in and has Claude Code trust it (you
+choose "Yes, I trust this folder" and `/exit`). Each replay's
 session starts in a new `live/<run-name>/`, and Claude Code trusts a
 directory whose parent it trusts, so no replay stops at the trust
 dialog and nothing in `~/.claude.json` changes per run. Without that
