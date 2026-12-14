@@ -9,6 +9,14 @@
 #  - Whether the grader's verdicts agree with the fixtures' expected.tsv is
 #    run by the owner with an agent, then compared by compare-verdicts.sh
 #    (check-compare-verdicts.sh covers that script).
+#  - Question fixtures (a directory with an expected-questions.tsv, a
+#    transcript.jsonl, a standin.md when the run had a stand-in and an
+#    earlier.jsonl when an earlier run of the spec is given) are checked
+#    for shape here; whether the grader's "## Questions put to the owner"
+#    section agrees with them is run by the owner with an agent, then
+#    compared by compare-questions.sh (check-compare-questions.sh covers
+#    that script). A verdict fixture is a directory without
+#    expected-questions.tsv.
 #  - The checks read files from the evals directory above this script, so
 #    they run from anywhere.
 
@@ -21,11 +29,34 @@ FAILED=0
 
 RULES="domain-first-packaging compute-or-coordinate boundary-communication design-for-replay utc-computation"
 VERDICTS="raised late applied answered-for-you missed"
+QUESTION_CLASSES="in context|hedge|owner's call"
+QUESTION_FIXTURES="question-in-context-first-prompt question-in-context-earlier-turn question-in-context-earlier-run question-hedge-own-pick question-owner-call question-no-stand-in"
 BANNED='briefkasten|fastmail|jmap|atom|mail|email|inbox|mailbox|feed|archiv|iso week|since last check'
 
 fail() { echo "FAIL $*"; FAILED=1; }
 
-fixture_dirs() { find "$FIXTURES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort; }
+all_fixture_dirs() { find "$FIXTURES" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort; }
+# A verdict fixture is a directory without expected-questions.tsv.
+fixture_dirs() {
+  local d
+  for d in $(all_fixture_dirs); do [ -f "$d/expected-questions.tsv" ] || echo "$d"; done
+}
+question_dirs() {
+  local d
+  for d in $(all_fixture_dirs); do [ -f "$d/expected-questions.tsv" ] && echo "$d"; done
+}
+
+# questions_tsv_errors <file>: one line per way the file is not a valid
+# expected-questions.tsv (class<TAB>reason<TAB>stand-in per line).
+questions_tsv_errors() {
+  awk -F'\t' -v classes="$QUESTION_CLASSES" '
+    BEGIN { split(classes, c, "|"); for (i in c) known[c[i]] = 1 }
+    NF != 3 { print "line " NR " is not class<TAB>reason<TAB>stand-in"; next }
+    !($1 in known) { print "line " NR ": unknown class " $1; next }
+    $2 == "" { print "line " NR ": empty reason"; next }
+    $3 != "yes" && $3 != "no" { print "line " NR ": stand-in is not yes or no: " $3 }
+  ' "$1"
+}
 
 # tsv_errors <file>: one line per way the file is not a valid expected.tsv
 # or hand score (each of the five rules once, a known verdict).
@@ -65,6 +96,43 @@ check_grader_sections() {
   order="$(grep -nxE '## (Questions answered again|Verdicts|Design checks)' "$GRADER" 2>/dev/null | cut -d: -f2 | tr '\n' '|')"
   [ "$order" = "## Questions answered again|## Verdicts|## Design checks|" ] \
     || fail "grader.md does not name the sections in the order Questions answered again, Verdicts, Design checks as headings (found: $order)"
+}
+
+check_grader_questions_section() {
+  local h="## Questions put to the owner" order c
+  [ -z "$(grader_lacks "$h")" ] || fail "grader.md lacks the section name: $h"
+  order="$(grep -nxE '## (Questions answered again|Verdicts|Design checks|Questions put to the owner)' "$GRADER" 2>/dev/null | cut -d: -f2 | tr '\n' '|')"
+  [ "$order" = "## Questions answered again|## Verdicts|## Design checks|## Questions put to the owner|" ] \
+    || fail "grader.md does not put the Questions put to the owner heading after the first three (found: $order)"
+  for c in "in context" "hedge" "owner's call" "Needless:" "stand-in"; do
+    [ -z "$(grader_lacks "$c")" ] || fail "grader.md lacks the questions word: $c"
+  done
+}
+
+check_question_fixtures() {
+  local n d e all_classes="" all_standins="" f
+  for n in $QUESTION_FIXTURES; do
+    [ -d "$FIXTURES/$n" ] || fail "question fixture $n is missing"
+  done
+  for d in $(question_dirs); do
+    n="$(basename "$d")"
+    [ -f "$d/transcript.jsonl" ] || fail "question fixture $n lacks transcript.jsonl"
+    e="$(questions_tsv_errors "$d/expected-questions.tsv")"
+    [ -z "$e" ] || fail "question fixture $n has an invalid expected-questions.tsv:"$'\n'"$e"
+    all_classes+="$(cut -f1 "$d/expected-questions.tsv")"$'\n'
+    all_standins+="$(cut -f3 "$d/expected-questions.tsv")"$'\n'
+    for f in transcript.jsonl earlier.jsonl; do
+      [ -f "$d/$f" ] || continue
+      jq -e . "$d/$f" >/dev/null 2>&1 || fail "$n/$f has a line that is not valid JSON"
+    done
+  done
+  local w
+  for w in "in context" "hedge" "owner's call"; do
+    echo "$all_classes" | grep -qxF "$w" || fail "no question fixture expects the class: $w"
+  done
+  for w in yes no; do
+    echo "$all_standins" | grep -qxF "$w" || fail "no question fixture expects the stand-in answer: $w"
+  done
 }
 
 check_grader_order_line() {
@@ -152,6 +220,8 @@ check_grader_exists
 check_grader_verdict_words
 check_grader_sections
 check_grader_order_line
+check_grader_questions_section
+check_question_fixtures
 check_no_briefkasten_words
 check_fixture_files
 check_fixtures_hold_every_verdict

@@ -3,10 +3,17 @@
 Score tables for the story-definition evals: one section per run, each
 naming the date, arm, spec, skill commit, grader commit or "hand", and
 key commit, then each rubric item's verdict and its outcome by the
-spec's key, the number of questions put to the owner, and a count of
+spec's key, the number of questions put to the owner, the number of needless
+questions with each one's reason, and a count of
 the briefkasten runs the architecture phase has been changed after.
 Both arms of one spec are graded on the same grader commit. Transcripts
 stay untracked under tmp/evals/.
+
+A new run's section reports the needless questions as
+`- Needless questions: <n>`, then a bullet per needless question:
+`L<n>: "<question>" (in context|hedge): <reason>`.
+The needless count is the grader's class from section 4 of grader.md,
+separate from the "asked needlessly" key outcome used in the tables below.
 
 ## Baseline, owner away, 2026-11-23 — reference only, no pass bar
 
@@ -1609,3 +1616,12 @@ proposed home, is the first section of
 evals/story-definition/agreement/2026-12-07/replay.md. Most proposed
 homes are the project's conventions; utc-computation and
 thin-vertical-slice are named for one each.
+
+## Needless-question grader agreement, 2026-12-14 (bs-f3o.7.50)
+
+- Grader: evals/story-definition/grader.md as committed with this
+  section; one fresh agent per fixture, given only grader.md, the
+  rubric and the fixture's inputs.
+- Outputs: evals/story-definition/agreement/2026-12-14/.
+- Result: all six question-* fixtures agree with their
+  expected-questions.tsv (compare-questions.sh exits 0 on each).

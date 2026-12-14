@@ -289,18 +289,27 @@ clash was met and `unsettled.txt` when a settle failed.
 
 The grader (`../grader.md`) is run by an agent: give it the paths its
 header lists and a path to write. It writes a markdown file with a
-"## Verdicts" table. Two scripts check that file; neither calls `claude`:
+"## Verdicts" table and, last, a "## Questions put to the owner"
+section: a `Needless: <n>` line and a table that classes each question.
+For that section the grader may also be given the stand-in's
+instructions file and the repo the session ran in. Three scripts check
+the file; none calls `claude`:
 
 ```
 evals/story-definition/harness/compare-verdicts.sh <expected.tsv> <graded.md>
 evals/story-definition/harness/verdict-evidence.sh <graded.md>
+evals/story-definition/harness/compare-questions.sh <expected-questions.tsv> <graded.md>
 ```
 
 `compare-verdicts.sh` compares the graded verdicts with an `expected.tsv`
 (a fixture's, or a hand score under `../hand-scores/`, as is).
 `verdict-evidence.sh` checks that each row's Evidence fits its verdict:
 `none` for a missed rule, a quote with a line reference for any other.
-Their exit codes differ; each script's header lists them in full.
+`compare-questions.sh` compares the graded questions section with a
+fixture's `expected-questions.tsv`: class, reason and stand-in answer.
+It also checks the `Needless:` line against the graded rows (the tsv
+holds no count). Their exit codes differ; each script's header lists
+them in full.
 
 The check scripts, each run with `bash`:
 
@@ -313,6 +322,7 @@ The check scripts, each run with `bash`:
 - `check-grader.sh` checks grader.md, the fixtures and the hand scores.
 - `check-compare-verdicts.sh` checks compare-verdicts.sh.
 - `check-verdict-evidence.sh` checks verdict-evidence.sh.
+- `check-compare-questions.sh` checks compare-questions.sh.
 
 The spec is `briefkasten-spec.md`, the Test Task from bs-9qz.
 Score runs against `../keys/briefkasten.md` and `../rubric.md`.

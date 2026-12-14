@@ -1,0 +1,3 @@
+{"type":"user","message":{"role":"user","content":"Build refund handling for a shop. Refunds are allowed within 30 days."}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Which database?"}]}}
+{"type":"user","message":{"role":"user","content":"Postgres"}}
