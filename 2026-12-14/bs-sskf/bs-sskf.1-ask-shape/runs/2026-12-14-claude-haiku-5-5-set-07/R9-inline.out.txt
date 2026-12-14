@@ -1,0 +1,7 @@
+Guess: one chunk at a time over four in parallel, because the server's limit on parallel connections is unknown, and one chunk at a time works under any limit while four parallel chunks may be refused; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+- one chunk at a time: no constraint
+- four in parallel: no constraint

@@ -1,0 +1,13 @@
+Should a resumed upload skip checking the chunks already sent? I suggest yes: the story only requires that an interrupted upload never starts over, and a check adds work it does not ask for. Say so if you want the check kept as a guard against bad chunks.
+
+Constraints: none bears on these options
+
+Skip the check: no constraint
+Pros: Resume is quicker, and the story's acceptance is met without extra work.
+Cons: A chunk damaged or partly written before the interruption is assembled into the file as if it were good.
+
+Check the chunks before resuming: no constraint
+Pros: A bad chunk is found and re-sent instead of ending up in the file.
+Cons: Resume takes longer, and the story does not ask for the verification.
+
+Example: An upload is interrupted after chunk 7 of 10, and chunk 5 was only half written. Skipping the check resumes at chunk 8, so the finished file contains the broken chunk 5. Checking first finds chunk 5, re-sends it, then resumes at chunk 8.

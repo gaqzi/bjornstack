@@ -1,0 +1,21 @@
+Should a resumed upload skip checking the chunks already sent? I'd suggest checking them: skipping saves a round trip, but it can resume past a chunk that never arrived.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the first unsent chunk without checking what was sent
+- check the chunks: on resume, confirm which chunks arrived, then send the rest
+
+Working
+
+skip the check: no constraint
+check the chunks already sent: no constraint
+
+Pros:
+- skip the check: resumes fastest, with no extra request
+- check the chunks: resumes without leaving a gap
+
+Cons:
+- skip the check: a chunk that never arrived is skipped too, leaving a gap
+- check the chunks: one extra request before resuming
+
+Example: an upload drops while chunk 7 of 10 is in flight. The client's record says 7 was sent, but the server only has 6. Skipping resumes at chunk 8, and the file is missing chunk 7. Checking finds 6 and sends 7 onward.

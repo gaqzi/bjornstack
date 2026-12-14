@@ -1,0 +1,8 @@
+Resume from last chunk over restart the file, because "An interrupted upload never starts over" (wf-X.2)
+
+Constraints
+C1: "An interrupted upload never starts over" (wf-X.2)
+
+Working
+- resume from last chunk: follows from C1
+- restart the file: contradicts C1

@@ -1,0 +1,8 @@
+Guess: one at a time over four in parallel, because one connection works whatever the server's limit, while four in parallel only works if the server allows four; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+
+- one at a time: no constraint
+- four in parallel: no constraint

@@ -1,0 +1,6 @@
+Lead: Which flag resumes an interrupted upload, `--resume` or `--continue`? I suggest `--resume`, since story wf-X.2 is titled "Resume an interrupted upload."
+
+Constraints: none bears on these options
+
+- `--resume`: the flag named for the story's verb
+- `--continue`: the flag named for continuing the upload

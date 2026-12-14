@@ -1,0 +1,15 @@
+**Check the chunks already sent before the resumed upload continues, rather than skipping that check?** I suggest checking, because skipping is only safe if the server already holds those chunks, and I don't know whether it keeps a record of what it has received. A chunk that never arrived would go unnoticed, and the finished file would be wrong.
+
+Constraints: none bears on these options
+
+- check the chunks: verify the chunks already sent (by checksum, or by asking the server which it holds) before resuming
+- skip the check: resume from the last chunk sent without verifying earlier ones
+
+**Working**
+
+- check the chunks: no constraint
+- skip the check: no constraint
+- check the chunks, pros: catches a missing or damaged chunk before the upload finishes. Cons: an extra round trip or re-reading of sent data on each resume.
+- skip the check, pros: resumes faster with no re-reading. Cons: a missing or damaged chunk goes unnoticed, and the problem shows only when the file is used.
+
+Example: an upload of ten chunks loses its connection after chunk 6 is sent, but the server never stored chunk 4. Skipping the check resumes at 7 and finishes with a gap. Checking finds chunk 4 missing and sends it again, without restarting the upload.

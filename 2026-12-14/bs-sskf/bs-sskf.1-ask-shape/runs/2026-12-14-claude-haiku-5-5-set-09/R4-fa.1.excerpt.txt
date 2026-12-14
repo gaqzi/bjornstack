@@ -1,0 +1,6 @@
+Should a resumed upload check the chunks already sent before it continues? I suggest yes. The story only says an interrupted upload never starts over, and both options meet that. Skipping the check trusts a record of sent chunks that nothing here verifies.
+
+Constraints: none bears on these options
+
+- check the chunks: verify each chunk already sent, then continue from the first one missing
+- skip the check: continue from where the upload stopped, without verifying

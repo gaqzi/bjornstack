@@ -1,0 +1,6 @@
+Should the upload resume flag be --resume or --continue? I suggest --resume, because the story is titled "Resume an interrupted upload" and the flag should match it.
+
+Constraints: none bears on these options
+
+--resume: the flag name matches the story title
+--continue: the flag name matches continuing the stopped upload

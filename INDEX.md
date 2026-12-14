@@ -9,3 +9,4 @@ How to rebuild and run a variation: REBUILD.md.
 | bs-09g.1 | `2026-11-28/bs-09g/bs-09g.1-loading-approach/` | bs-09g.1: which way of loading guidance makes the best design calls |
 | bs-09g.2 | `2026-11-28/bs-09g/bs-09g.2-full-setting-run/` | bs-09g.2: does W hold over a whole session |
 | bs-09g.3 | `2026-11-28/bs-09g/bs-09g.3-index-wording/` | bs-09g.3: which index wording loads what a choice needs |
+| bs-sskf.1 | `2026-12-14/bs-sskf/bs-sskf.1-ask-shape/` | bs-sskf.1: which take-or-ask ask shape a cold reader follows best |

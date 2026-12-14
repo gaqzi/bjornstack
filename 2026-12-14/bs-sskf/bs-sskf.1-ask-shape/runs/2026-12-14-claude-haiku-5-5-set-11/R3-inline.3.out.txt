@@ -1,0 +1,14 @@
+**Lead:** Should a resumed upload skip checking the chunks already sent, or check them before it continues? I suggest checking them first. Skipping can finish an upload with a damaged or missing chunk, and checking does not start the upload over, which is the only thing wf-X.2 forbids.
+
+**Constraints**
+Constraints: none bears on these options
+
+**Skip the check:** no constraint
+Pros: the resume is faster and makes fewer requests.
+Cons: a chunk damaged or lost before the interruption goes unnoticed, and the upload can complete with bad data.
+
+**Check the sent chunks first:** no constraint
+Pros: the server confirms what it holds before the upload continues, so a bad chunk is resent instead of ending up in the file.
+Cons: the resume takes extra requests before any new data is sent.
+
+**Example:** An upload of 10 chunks drops the connection after chunk 6. If the resume skips the check, it sends chunks 7 to 10, and a chunk 4 corrupted in transit is never resent. If the resume checks first, it finds chunk 4 bad, resends it, and then sends 7 to 10. Neither option starts from chunk 1.

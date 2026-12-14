@@ -1,0 +1,12 @@
+**Lead:** Should a resumed upload skip checking the chunks already sent? I suggest checking them first, because a chunk cut off mid-send would otherwise go unnoticed.
+
+Constraints: none bears on these options
+
+- **Skip the check:** no constraint
+  - Pros: resuming is faster, and the upload sends fewer bytes.
+  - Cons: a partial or corrupt chunk from the interrupted upload would be sent past unnoticed, and the final file could be broken.
+- **Check the chunks already sent first:** no constraint
+  - Pros: a bad chunk is caught and resent, so the finished file is intact.
+  - Cons: resuming takes longer, and the server must report which chunks it already has.
+
+Example: an upload of 10 chunks drops while chunk 4 is half-written. Skipping the check sends chunks 5 to 10 and reports success with a broken file. Checking first resends chunk 4 and then finishes.

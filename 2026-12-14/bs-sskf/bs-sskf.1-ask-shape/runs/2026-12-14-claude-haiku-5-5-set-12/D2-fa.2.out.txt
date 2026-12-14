@@ -1,0 +1,22 @@
+Should a resumed upload skip checking the chunks already sent? Suggested: no. Check them before resuming, because a skipped check can finish a file with a lost chunk and no way to recover short of starting over.
+
+Constraints: none bears on these options
+
+- skip the check: resume at the first unsent chunk without checking the chunks already sent
+- check first: verify the chunks already sent, re-send any that are missing or corrupt, then resume
+
+Working
+
+- skip the check: no constraint
+- check first: no constraint
+
+Pros and cons
+
+- skip the check
+  - Pro: resume starts sooner and does less I/O and fewer requests.
+  - Con: a chunk that was lost or corrupted after it was sent is not found until final assembly. Recovering then may mean starting over, which the story forbids.
+- check first
+  - Pro: lost or corrupt chunks are found and re-sent, so the resume only sends what is missing and never starts over.
+  - Con: every resume pays a verification round trip before any new data moves.
+
+Example: a 100-chunk upload is interrupted after chunk 60, and the server loses chunk 23 in a crash. With the check skipped, the upload resumes at 61, finishes, and fails only at assembly, where chunk 23 is missing. With the check first, chunk 23 is re-sent during the check and the upload completes.

@@ -1,0 +1,15 @@
+**Should a resumed upload check the chunks already sent before continuing?** I suggest yes: skipping the check lets a chunk the server never stored count as sent, so the file can finish incomplete.
+
+Constraints: none bears on these options
+
+**Check the chunks already sent**
+- Check: no constraint
+- Pros: confirms each chunk the client counts as sent is stored intact, and catches chunks lost during the interruption.
+- Cons: adds a round trip on every resume, so large uploads take longer to continue.
+
+**Skip the check**
+- Check: no constraint
+- Pros: resumes faster and makes fewer requests.
+- Cons: a chunk recorded as sent but never stored goes unnoticed, and the upload can complete with a missing or corrupt piece.
+
+Example: a 10-chunk upload is interrupted after chunk 6, but the server dropped chunk 5. Checking finds chunk 5 and resends it. Skipping finishes the upload without chunk 5.

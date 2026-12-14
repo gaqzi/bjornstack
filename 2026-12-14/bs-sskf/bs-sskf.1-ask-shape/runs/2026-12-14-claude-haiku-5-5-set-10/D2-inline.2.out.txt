@@ -1,0 +1,15 @@
+**Should a resumed upload check the chunks already sent, or skip that check?**
+
+I suggest checking them. Skipping the check can finish an upload with a bad chunk and only reveal it at the end. Story wf-X.2 does not decide this, since both options resume rather than restart.
+
+Constraints: none bears on these options
+
+**Skip the check:** no constraint
+- Pros: resuming is faster, with no verification round-trip on large uploads.
+- Cons: if a sent chunk was lost or corrupted, the upload can complete with bad data, and the failure appears only at the end.
+
+**Check the chunks:** no constraint
+- Pros: missing or corrupted chunks are found and resent before the upload continues, so the finished file is intact.
+- Cons: each resume costs extra time and bandwidth, and the server must provide a checksum or chunk listing.
+
+Example: an upload stops at chunk 40 of 100, and chunk 17 was written only partly. Skipping the check resumes at chunk 41 and finishes with chunk 17 corrupted. Checking finds chunk 17 and resends it before continuing.

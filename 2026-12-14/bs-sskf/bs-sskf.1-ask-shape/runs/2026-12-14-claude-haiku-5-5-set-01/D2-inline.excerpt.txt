@@ -1,0 +1,13 @@
+Does a resumed upload skip checking the chunks already sent? I suggest skipping the check, because a resume that sends only the missing chunks is the faster path, and the story does not ask for verification.
+
+Constraints: none bears on these options
+
+Option 1, skip the check: no constraint
+Pros: a resume sends only the chunks not yet sent, with no extra round trip.
+Cons: a chunk that was sent but lost or damaged is not noticed on resume.
+
+Option 2, check the chunks already sent: no constraint
+Pros: a lost or damaged chunk is caught and re-sent before the upload finishes.
+Cons: every resume costs an extra request per chunk already sent.
+
+Example: an upload of 10 chunks is interrupted after chunk 6. Skipping the check, the resume sends chunks 7 to 10, and if chunk 4 was corrupted in transit the file completes with that defect. Checking, the resume first verifies chunks 1 to 6, re-sends chunk 4, then sends chunks 7 to 10.

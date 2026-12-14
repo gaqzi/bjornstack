@@ -1,0 +1,6 @@
+Which name should the new resume flag take, `--resume` or `--continue`? I suggest `--resume`, because the story is titled "Resume an interrupted upload" and the flag name should match it.
+
+Constraints: none bears on these options
+
+- `--resume`: the name matches the story title's word "Resume"
+- `--continue`: the name is the other candidate; it has no link to the story title

@@ -1,0 +1,8 @@
+Guess: check the chunks already sent over skipping the check, because C1 forbids starting over and a resume that skips the check has no record of what was sent; unknown: whether the upload protocol lets a resumed upload know which chunks arrived without checking them.
+
+Constraints
+C1: "An interrupted upload never starts over" (wf-X.2)
+
+Working
+- check the chunks already sent: follows from C1
+- skip the check: cannot be written, because whether skipping forces a restart depends on the protocol, which is not in hand

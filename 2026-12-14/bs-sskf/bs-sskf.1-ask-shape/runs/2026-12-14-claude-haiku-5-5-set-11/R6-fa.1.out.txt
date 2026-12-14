@@ -1,0 +1,23 @@
+**Lead:** Is the flag that resumes an interrupted upload named `--resume` or `--continue`? I suggest `--resume`, because the story is titled "Resume an interrupted upload," but that title is not a constraint and does not settle the name.
+
+**Constraints**
+Constraints: none bears on these options
+
+**Options**
+- `--resume`: the name the story's title uses
+- `--continue`: the other name in the question
+
+### Working
+
+- `--resume: no constraint`
+- `--continue: no constraint`
+
+Story wf-X.2 says only "An interrupted upload never starts over." It names no flag, so it bears on neither option. Nothing I was given shows which name is in use, and I have no tools here to check the code.
+
+**Pros and cons**
+- `--resume`. Pro: matches the story title. Con: I have not confirmed it is the implemented name.
+- `--continue`. Pro: a valid name if the code uses it. Con: nothing in the story points to it.
+
+**Example:** If the code defines `--resume`, a user who types `upload --continue` gets an unknown-flag error. If it defines `--continue`, the reverse happens.
+
+Which name does the code use?

@@ -1,0 +1,7 @@
+Guess: Sequential over parallel, because the story only requires that an interrupted upload never starts over, which both options meet, and one chunk at a time stays within any connection limit; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+- sequential: no constraint
+- parallel: no constraint

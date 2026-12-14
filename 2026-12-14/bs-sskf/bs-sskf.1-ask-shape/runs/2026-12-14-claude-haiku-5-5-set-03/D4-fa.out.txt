@@ -1,0 +1,12 @@
+Does a resumed upload skip checking the chunks already sent? I suggest skipping the check: a resume then sends the next chunk at once, and wf-X.2 asks for no check.
+
+Constraints: none bears on these options
+skip the check: send the next chunk at once
+check the chunks already sent without sending them again: compare their checksums with the server's first
+
+Working
+skip the check: no constraint
+check the chunks already sent without sending them again: no constraint
+skip the check. Pros: a resume sends the next chunk at once. Cons: a chunk damaged on the server stays in the file.
+check the chunks already sent without sending them again. Pros: a damaged chunk is found before the file is finished. Cons: a resume waits for the check to finish.
+Example: an upload of 40 chunks stops after chunk 25. Skipping the check, the resume sends chunk 26 at once. Checking, the client first asks the server for the checksums of chunks 1 to 25, finds they match, then sends chunk 26.

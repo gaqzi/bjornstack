@@ -1,0 +1,17 @@
+Should a resumed upload skip checking the chunks already sent? I suggest skipping the check, because wf-X.2 asks only that an interrupted upload never starts over, and resuming without a check does that most directly.
+
+Constraints: none bears on these options
+
+- skip the check: resume at the first unsent chunk, without checking the chunks already sent
+- check the chunks: verify the chunks already sent, then resume at the first unsent chunk
+
+Working
+
+- skip the check: no constraint
+- check the chunks: no constraint
+
+Pros and cons:
+- skip the check. Pros: resume starts at once, with no extra reads. Cons: a chunk that was half-written or corrupted before the interruption stays in the upload.
+- check the chunks. Pros: a bad chunk is found and re-sent before the upload completes. Cons: each resume reads back the sent chunks first, so it takes longer.
+
+Example: an upload of 100 chunks stops at chunk 60, while chunk 60 is half-written. Skipping the check resumes at chunk 61 and finishes with a corrupt file. Checking re-sends chunk 60 only, and the upload still never starts over.

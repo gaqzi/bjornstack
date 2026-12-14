@@ -1,0 +1,1 @@
+Need: the flag name the upload command actually accepts for resuming an interrupted upload (its definition or help text), to check --resume and --continue

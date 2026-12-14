@@ -1,0 +1,13 @@
+**Does a resumed upload skip checking the chunks already sent?** I suggest checking them first: if skipping lets a damaged chunk be assembled without detection, the resumed upload can end up corrupt.
+
+Constraints: none bears on these options. wf-X.2 ("An interrupted upload never starts over") is met equally by both options, since each resumes without starting over.
+
+- **Skip the check: no constraint.**
+  Pros: the resumed upload starts at once, with no extra read of stored chunks.
+  Cons: a chunk damaged during the interruption is assembled without detection.
+
+- **Check the chunks before resuming: no constraint.**
+  Pros: a damaged chunk is caught and re-sent before assembly.
+  Cons: resuming is delayed by the check.
+
+Example: an upload is interrupted after chunk 7 of 10, and chunk 5 was only partly written. Skipping the check resumes at chunk 8, and the file is assembled with chunk 5 corrupt. Checking first finds chunk 5 bad, re-sends only chunk 5, and resumes from chunk 8. Neither option restarts from chunk 1.

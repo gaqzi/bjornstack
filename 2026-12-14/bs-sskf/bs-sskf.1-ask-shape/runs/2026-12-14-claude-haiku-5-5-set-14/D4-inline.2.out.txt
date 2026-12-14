@@ -1,0 +1,8 @@
+Check the chunks already sent without sending them again over skipping the check, because "a chunk corrupted on the server must never end up in the finished file" (the user, in reply)
+
+Constraints
+C2: "a chunk corrupted on the server must never end up in the finished file" (the user, in reply)
+
+Working
+skip the check: contradicts C2
+check the chunks already sent without sending them again: follows from C2

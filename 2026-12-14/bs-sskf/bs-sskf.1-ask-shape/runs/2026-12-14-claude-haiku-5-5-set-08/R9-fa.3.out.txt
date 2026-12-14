@@ -1,0 +1,1 @@
+Need: the server's limit on parallel connections for a resumed upload, to check four in parallel (one at a time is not affected by it)

@@ -1,0 +1,7 @@
+Guess: sequential, one chunk at a time, over four in parallel, because the story's only acceptance criterion, that an interrupted upload never starts over, is met by either order, and parallel sending risks failure if the server caps connections below four; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+- one chunk at a time: no constraint
+- four in parallel: cannot be checked, lacking the server's limit on parallel connections

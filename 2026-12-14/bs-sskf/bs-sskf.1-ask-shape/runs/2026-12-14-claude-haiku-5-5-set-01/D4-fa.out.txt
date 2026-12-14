@@ -1,0 +1,1 @@
+Need: the user's reply to this question, the constraint the hand-off says exists but does not give, to check skip the check and check the chunks already sent without sending them again

@@ -1,0 +1,22 @@
+Should a resumed upload check the chunks already sent before it continues? I suggest yes. The story only says an interrupted upload never starts over, and both options meet that. Skipping the check trusts a record of sent chunks that nothing here verifies.
+
+Constraints: none bears on these options
+
+- check the chunks: verify each chunk already sent, then continue from the first one missing
+- skip the check: continue from where the upload stopped, without verifying
+
+### Working
+
+- check the chunks: no constraint
+- skip the check: no constraint
+
+Pros and cons:
+
+- check the chunks
+  - Pros: a missing or bad chunk is caught before the upload is finished. It still never starts over.
+  - Cons: adds one check pass before the resume, which is slower on large uploads.
+- skip the check
+  - Pros: resumes immediately with no extra pass.
+  - Cons: if the record of sent chunks is wrong, the final file can be corrupt, and nothing catches it.
+
+Example: an upload of 100 chunks fails after the server logs chunk 60 but actually received only 58. Skipping resumes at chunk 61 and leaves a gap. Checking finds the gap and resends from chunk 59.

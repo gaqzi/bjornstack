@@ -1,0 +1,21 @@
+**Should a resumed upload skip checking the chunks already sent?** I'd suggest checking them: skipping saves a round trip, but nothing then confirms the earlier chunks arrived intact.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the next chunk without verifying the chunks already sent
+- check the chunks: verify the chunks already sent before resuming
+
+Working
+
+- skip the check: no constraint
+- check the chunks: no constraint
+
+Skip the check
+- Pros: resumes faster, with no extra requests
+- Cons: a damaged or missing earlier chunk goes unnoticed
+
+Check the chunks
+- Pros: catches a damaged chunk before the upload finishes
+- Cons: adds a round trip before the upload continues
+
+Example: an upload is interrupted after 40 of 50 chunks, and chunk 17 was corrupted in transit. Skipping the check, the upload completes with a broken file. Checking, chunk 17 is resent.

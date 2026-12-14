@@ -1,0 +1,5 @@
+Which flag resumes an upload: --resume or --continue? I suggest --resume, because story wf-X.2 is titled "Resume an interrupted upload".
+
+Constraints: none bears on these options
+--resume: the flag named --resume
+--continue: the flag named --continue

@@ -1,0 +1,6 @@
+Should a resumed upload check the chunks already sent, rather than skip the check? I suggest checking them: the story only forbids restarting, and a check costs little next to a finished upload that holds a damaged chunk.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the next unsent chunk without checking the sent ones
+- check the sent chunks: verify the sent chunks, resend any that fail, then resume

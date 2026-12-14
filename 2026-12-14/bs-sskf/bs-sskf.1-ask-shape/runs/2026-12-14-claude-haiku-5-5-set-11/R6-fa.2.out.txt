@@ -1,0 +1,8 @@
+**Constraints: none bears on these options**
+
+Story wf-X.2 says only that "An interrupted upload never starts over." It names no flag, so neither option is backed or ruled out by it.
+
+- `--resume`: no constraint
+- `--continue`: no constraint
+
+This question asks what already exists, not which to choose, and nothing I was given states the flag's name. I won't pick one. Check the upload command's flag definitions, or run its `--help`, to see which name it accepts.

@@ -1,0 +1,21 @@
+**Should a resumed upload skip checking the chunks already sent?** I suggest skipping the check. It keeps resume fast, and the story's one rule, "An interrupted upload never starts over" (wf-X.2), holds either way.
+
+Constraints: none bears on these options
+
+- Skip the check: the resume trusts the chunks already sent.
+- Check the chunks: the resume verifies sent chunks and re-sends any that fail.
+
+**Working**
+
+- Skip the check: no constraint
+- Check the chunks: no constraint
+
+Skip the check
+- Pros: resume is faster, and sent chunks are not read again.
+- Cons: a sent chunk that was partly written or corrupted goes unnoticed, and the assembled file is wrong with no error.
+
+Check the chunks
+- Pros: bad chunks are found before the upload completes.
+- Cons: every resume reads the chunks already sent, which costs time and I/O.
+
+Example: a 1,000-chunk upload drops at chunk 700, with chunk 412 only partly written. Skipping the check assembles a corrupt file. Checking the chunks re-sends only chunk 412, so the upload still does not start over.

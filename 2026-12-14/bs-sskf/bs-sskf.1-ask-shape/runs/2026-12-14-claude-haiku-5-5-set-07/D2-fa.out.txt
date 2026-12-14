@@ -1,0 +1,1 @@
+Need: whether the server records which chunks it has received, or whether a chunk already sent can be lost or corrupted before resume (and whether any upload rule beyond wf-X.2 requires verifying them), to check "skip the check" and "check the chunks already sent".

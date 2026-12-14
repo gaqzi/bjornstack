@@ -1,0 +1,1 @@
+Need: whether a chunk that fails the check is sent again before the file is finished (the option is named "without sending them again", so its check line cannot be written against the user's reply without this), to check "check the chunks already sent without sending them again"

@@ -1,0 +1,17 @@
+Should a resumed upload skip checking the chunks already sent? I suggest yes. The story only requires that an interrupted upload never starts over, and resuming from the first unsent chunk is what that implies. Checking the sent chunks adds work the story does not ask for.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the first unsent chunk without checking the chunks already sent
+- check the sent chunks: verify the chunks already sent, then resume from the first unsent chunk
+
+Working
+
+skip the check: no constraint
+check the sent chunks: no constraint
+
+Pros and cons:
+- skip the check. Pros: resumes at once and does not re-read sent data. Cons: a sent chunk corrupted before the interruption goes unnoticed.
+- check the sent chunks. Pros: catches a corrupt chunk before the upload completes. Cons: adds time and reads on every resume.
+
+Example: an upload of 100 chunks is interrupted after chunk 60. Skipping the check sends chunks 61 to 100. Checking first verifies chunks 1 to 60, so if chunk 42 is corrupt, only that chunk is resent. Neither option starts the upload over.

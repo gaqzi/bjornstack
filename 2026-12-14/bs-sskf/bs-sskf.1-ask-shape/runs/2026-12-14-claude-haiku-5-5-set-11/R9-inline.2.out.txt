@@ -1,0 +1,7 @@
+Guess: one chunk at a time over four in parallel, because sending one at a time works whatever the server's parallel-connection limit is, and an interrupted upload can resume without starting over either way; unknown: the server's limit on parallel connections.
+
+Constraints: none bears on these options
+
+Working
+- one chunk at a time: no constraint
+- four chunks in parallel: no constraint

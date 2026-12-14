@@ -1,0 +1,12 @@
+**Lead:** Should a resumed upload skip checking the chunks already sent, or check them before continuing? I lean toward checking: skipping is faster, but it trusts a record of sent chunks that may be wrong.
+
+**Constraints:** none bears on these options. The story's acceptance ("An interrupted upload never starts over") is met by both, so it does not decide between them.
+
+- **Skip the check:** no constraint. Resume from the client's record of sent chunks without checking the server.
+  - Pros: resume is faster and makes no extra requests.
+  - Cons: if the record is wrong, the upload can finish with missing or bad chunks.
+- **Check the chunks already sent before resuming:** no constraint. Confirm what the server holds, then send what is missing.
+  - Pros: the resume rests on what actually arrived.
+  - Cons: extra requests before the upload continues.
+
+**Example:** An upload stops after chunk 40 of 100, but the client's record says 41 were sent. Skipping the check resumes at 42 and leaves chunk 41 missing. Checking first finds the gap and resends chunk 41.

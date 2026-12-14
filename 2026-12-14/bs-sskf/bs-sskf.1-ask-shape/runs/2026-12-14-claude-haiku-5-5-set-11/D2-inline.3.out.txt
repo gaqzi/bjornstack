@@ -1,0 +1,16 @@
+Lead: Should a resumed upload check the chunks already sent before it continues, or skip that check? I suggest checking them, because skipping trusts chunks that may have been damaged in transit, and wf-X.2 does not say either way.
+
+Constraints:
+Constraints: none bears on these options
+
+Options:
+
+- **Skip the check.** no constraint
+  Pros: The upload resumes at once, with no extra work on each resume.
+  Cons: A truncated or corrupted chunk stays in the upload unnoticed.
+
+- **Check the chunks first.** no constraint
+  Pros: Bad chunks are caught before the upload finishes.
+  Cons: Every resume takes longer. If a chunk fails the check and must be resent, that may look like starting over, which wf-X.2 forbids, so the story would need to say whether resending one chunk counts.
+
+Example: An upload of 100 chunks drops after chunk 60, and chunk 42 was written damaged. Skipping the check finishes the upload with chunk 42 still bad. Checking finds chunk 42 and resends only that chunk before continuing from 61.

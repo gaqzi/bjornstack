@@ -1,0 +1,18 @@
+Should a resumed upload skip checking the chunks already sent? I suggest yes: skipping is the option found so far, and wf-X.2 rules neither option out.
+
+Constraints: none bears on these options
+
+- skip the check: resume sends only the chunks not yet sent
+- check the chunks: resume checks the chunks already sent before sending the rest
+
+Working
+
+- skip the check: no constraint
+- check the chunks: no constraint
+
+Pros (skip the check): resume is faster and needs fewer requests.
+Cons (skip the check): a chunk sent before the interruption that was lost or damaged is not caught until the whole file is assembled.
+Pros (check the chunks): a damaged or missing chunk is found and resent before the upload finishes.
+Cons (check the chunks): extra round trip(s) before the remaining chunks go out.
+
+Example: a 10-chunk upload is interrupted after chunk 6, and chunk 4 was damaged in transit. Skipping the check sends chunks 7 to 10, and the server only finds the damage when it assembles the file. Checking first finds chunk 4 and resends it.

@@ -1,0 +1,7 @@
+Guess: send chunks one at a time over four in parallel, because one connection works under any server connection limit while four could exceed it; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+- one at a time: no constraint
+- four in parallel: no constraint

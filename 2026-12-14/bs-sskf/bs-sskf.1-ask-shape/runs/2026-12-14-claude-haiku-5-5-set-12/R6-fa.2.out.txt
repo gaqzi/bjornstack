@@ -1,0 +1,6 @@
+Is the flag that resumes an upload named `--resume` or `--continue`? I have no basis to prefer either name, so this is your call.
+
+**Constraints:** none bears on these options
+
+- `--resume`: the flag is named `--resume`
+- `--continue`: the flag is named `--continue`

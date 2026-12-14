@@ -1,0 +1,7 @@
+Guess: sequential over parallel, because sending one chunk at a time stays within any server limit on connections, while parallel could exceed a limit nobody has stated; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+- sequential: no constraint
+- parallel: no constraint

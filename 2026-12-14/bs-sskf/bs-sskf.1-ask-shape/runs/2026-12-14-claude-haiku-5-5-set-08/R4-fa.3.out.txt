@@ -1,0 +1,18 @@
+**Should a resumed upload check the chunks already sent before it continues?** I suggest checking them first, because skipping the check resumes on chunks that were never verified.
+
+Constraints: none bears on these options
+
+- skip the check: resume at the first unsent chunk without verifying the chunks already sent
+- check the chunks already sent: verify the chunks already sent, then resume at the first unsent chunk
+
+Working
+
+- skip the check: no constraint
+- check the chunks already sent: no constraint
+
+Pros and cons:
+
+- skip the check. Pros: resumes faster and sends no extra data. Cons: a chunk that was damaged or lost before the interruption is never detected.
+- check the chunks already sent. Pros: catches damaged or missing chunks before the upload completes. Cons: resuming takes longer, in proportion to how many chunks were already sent.
+
+Example: an upload of 100 chunks is interrupted after chunk 60. Skipping the check sends chunks 61 to 100 directly. Checking the chunks already sent first verifies chunks 1 to 60, then sends 61 to 100.

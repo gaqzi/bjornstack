@@ -1,0 +1,7 @@
+Guess: send chunks one at a time over four in parallel, because resuming only has to skip the chunks already received, which either approach does, and one connection at a time cannot exceed a server limit on parallel connections; unknown: the server's limit on parallel connections.
+
+Constraints: none bears on these options
+
+Working
+- one chunk at a time: no constraint
+- four in parallel: no constraint

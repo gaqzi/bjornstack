@@ -1,0 +1,18 @@
+**Ask: Should a resumed upload skip checking the chunks already sent?** I suggest no: check first, because skipping leaves the client unable to tell which chunks the server received.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the last sent offset without asking the server which chunks arrived
+- check first: ask the server which chunks it has, then send only the missing ones
+
+Working
+
+Check lines:
+- skip the check: no constraint
+- check first: no constraint
+
+Pros and cons:
+- skip the check. Pros: faster resume, fewer round trips. Cons: if the sent offset is wrong, the upload may fail and have to start over, which wf-X.2 forbids. That is a risk to the outcome, not a constraint.
+- check first. Pros: resumes correctly without starting over. Cons: one extra round trip.
+
+Example: an upload of 10 chunks is interrupted after the client sent 6, but the server received only 4. Skipping the check, the client resumes at chunk 7, the server lacks 5 and 6, and the upload fails or restarts. Checking first, the server reports 4, and the client sends chunks 5 to 10.

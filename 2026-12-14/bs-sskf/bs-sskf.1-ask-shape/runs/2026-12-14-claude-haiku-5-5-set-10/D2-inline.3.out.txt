@@ -1,0 +1,13 @@
+**Lead:** Should a resumed upload check the chunks already sent before it continues, or skip that check and continue from the last recorded position? I'd suggest checking them, because skipping trusts chunks that may have been cut off mid-write.
+
+**Constraints:** none bears on these options. Story wf-X.2 ("An interrupted upload never starts over") is met equally by both, so it backs neither.
+
+**Skip the check**: no constraint
+Pros: resume is faster and needs no extra round trip.
+Cons: a chunk that was cut off mid-write goes unnoticed and is carried into the finished file.
+
+**Check the sent chunks first**: no constraint
+Pros: a damaged chunk is found and only that chunk is resent.
+Cons: adds a round trip before the upload continues.
+
+**Example:** the upload is interrupted while chunk 4 is being written. Skipping the check continues from chunk 5, so the damaged chunk 4 is never found. Checking finds chunk 4 is bad and resends only chunk 4. Neither option starts the upload over.

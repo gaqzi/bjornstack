@@ -1,0 +1,8 @@
+--resume over --continue, because "Resume an interrupted upload" (wf-X.2)
+
+Constraints
+C1: "Resume an interrupted upload" (wf-X.2)
+
+Working
+--resume: follows from C1
+--continue: contradicts C1

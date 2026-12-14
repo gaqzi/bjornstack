@@ -1,0 +1,22 @@
+**Should a resumed upload check the chunks already sent before sending the rest?** I suggest yes: a chunk cut off mid-write would otherwise go unnoticed until the file fails to assemble, and the check doesn't restart the upload.
+
+Constraints: none bears on these options
+
+- Check the chunks already sent: verify them, resend any that fail, then send the rest
+- Skip the check: send only the chunks not yet sent
+
+**Working**
+
+- Check the chunks already sent: no constraint
+- Skip the check: no constraint
+
+Pros and cons:
+
+- Check the chunks already sent
+  - Pros: confirms what arrived before continuing, and catches damaged chunks early.
+  - Cons: adds a verification pass on each resume, so large uploads are slower to resume.
+- Skip the check
+  - Pros: resumes at once with less work.
+  - Cons: a damaged chunk is found only when the server assembles the file, and the whole upload may need resending.
+
+Example: an upload of 10 chunks is cut off after chunk 6, and chunk 4 was only partly written. Checking first finds chunk 4 is bad and resends just that chunk, so the upload does not start from chunk 1. Skipping the check sends chunks 7 to 10, and the file fails at assembly because of chunk 4.

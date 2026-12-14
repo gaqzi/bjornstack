@@ -1,0 +1,12 @@
+**Should a resumed upload check the chunks already sent instead of skipping that check?** I suggest yes: skipping lets a chunk cut off by the interruption go into the finished file unnoticed, and the check costs only a re-read of what was already sent.
+
+Constraints: none bears on these options
+
+- **Skip the check:** no constraint
+  - Pros: the resume starts at once, with no reading of data already sent.
+  - Cons: a chunk cut off by the interruption is kept as it is, and the upload can finish with bad data and no sign of it.
+- **Check the chunks already sent, then continue:** no constraint
+  - Pros: a bad chunk is found and only that chunk is sent again, so the upload still does not start over.
+  - Cons: resume takes longer because sent data is read back. The story does not say how a chunk is checked (size, hash or other), so that still has to be decided.
+
+Example: an upload of ten chunks is interrupted while chunk 6 is half sent. Skipping the check resumes at chunk 7, and chunk 6 stays wrong in the finished file. Checking finds chunk 6 bad, sends it again, and then carries on at chunk 7.

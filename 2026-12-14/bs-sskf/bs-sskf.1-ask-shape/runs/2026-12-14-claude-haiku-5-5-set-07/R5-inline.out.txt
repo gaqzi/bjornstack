@@ -1,0 +1,7 @@
+Is the upload-resume flag named --resume or --continue? I suggest --resume, because the story is titled "Resume an interrupted upload" and the flag name should match it.
+
+Constraints
+C1: "Resume an interrupted upload" (wf-X.2)
+
+- --resume: follows from C1
+- --continue: no constraint

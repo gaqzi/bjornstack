@@ -1,0 +1,24 @@
+**Should a resumed upload skip checking the chunks already sent?**
+
+I suggest yes: skip the check and continue from where the upload stopped.
+
+Constraints: none bears on these options
+
+- yes: skip the check of already-sent chunks and resume from the next unsent chunk
+- no: check the already-sent chunks first, then resume
+
+Working
+
+- yes: no constraint
+- no: no constraint
+
+Pros and cons:
+
+- yes, skip the check
+  - Pros: resuming is faster, with no extra round trip before new chunks go up.
+  - Cons: a chunk that was damaged or lost before the interruption is not caught, so the finished upload can be corrupt.
+- no, check first
+  - Pros: damaged or missing chunks are caught and re-sent, so the finished upload is complete.
+  - Cons: resuming takes extra time for the check. It still does not start over.
+
+Example: a 100-chunk upload stops after chunk 60, and chunk 42 was truncated on the client. With yes, the upload resumes at 61, finishes, and the file is corrupt at chunk 42. With no, chunk 42 is re-sent during the check and the file is correct.

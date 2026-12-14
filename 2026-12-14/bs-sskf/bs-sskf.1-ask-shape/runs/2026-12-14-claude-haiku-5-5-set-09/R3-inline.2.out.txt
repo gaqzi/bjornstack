@@ -1,0 +1,12 @@
+Should a resumed upload skip checking the chunks already sent? I suggest it should not: checking them is cheap, and skipping the check lets a corrupt earlier chunk into the finished file.
+
+Constraints: none bears on these options
+
+- **Skip the check**: no constraint
+  - Pros: the resume starts sending at once, with less work.
+  - Cons: a corrupt chunk sent before the interruption goes unnoticed.
+- **Check the chunks first**: no constraint
+  - Pros: the earlier chunks are confirmed before the file is completed.
+  - Cons: the resume waits for the check, so it is slower.
+
+Example: an upload of 10 chunks fails after chunk 6. Skipping the check sends chunks 7 to 10 right away. Checking first re-verifies chunks 1 to 6, then sends 7 to 10.

@@ -1,0 +1,3 @@
+I can't answer this from what I have. Story wf-X.2 says only "Resume an interrupted upload" and "An interrupted upload never starts over." It names no flag, and I have no code or docs to check. Neither `--resume` nor `--continue` is backed or ruled out by the story.
+
+To settle it, I need the upload command's actual flag definitions, such as its help output or the argument parser in the source. If you can share those, I'll answer from them.

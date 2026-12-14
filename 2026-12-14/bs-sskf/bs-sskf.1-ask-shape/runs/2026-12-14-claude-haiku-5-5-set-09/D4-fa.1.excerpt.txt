@@ -1,0 +1,1 @@
+Need: the user's reply to the ask, the words of the constraint it adds on whether a resumed upload skips checking the chunks already sent, to check "skip the check: send the next chunk at once" and "check the chunks already sent without sending them again: compare their checksums with the server's first"

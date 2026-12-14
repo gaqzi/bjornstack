@@ -1,0 +1,1 @@
+Need: the words of the user's reply, which added a constraint on this question, to check skip the check and check the chunks already sent without sending them again

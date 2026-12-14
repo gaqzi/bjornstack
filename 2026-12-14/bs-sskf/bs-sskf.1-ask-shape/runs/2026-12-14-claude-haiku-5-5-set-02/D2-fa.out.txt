@@ -1,0 +1,17 @@
+Should a resumed upload check the chunks already sent before it continues? I suggest checking them: the acceptance forbids starting over but is silent on whether chunks the client believes were sent were actually received, and a skipped check could resume past a lost chunk.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the client's record of chunks sent, with no check on the server
+- check the chunks already sent: verify the received chunks, then resume from the first missing one
+
+Working
+
+skip the check: no constraint
+check the chunks already sent: no constraint
+
+Pros and cons:
+- skip the check. Pros: faster resume, no extra round trip. Cons: a chunk the client thinks was sent but was lost is never resent.
+- check the chunks already sent. Pros: the received chunks are confirmed before resuming. Cons: one extra round trip per resume, and more work when many chunks are in flight.
+
+Example: the client sent chunks 1 to 10, but chunk 7 was lost in the interruption. Skipping the check resumes at 11 and the file is stored with a gap. Checking finds 7 missing and sends it before 11.

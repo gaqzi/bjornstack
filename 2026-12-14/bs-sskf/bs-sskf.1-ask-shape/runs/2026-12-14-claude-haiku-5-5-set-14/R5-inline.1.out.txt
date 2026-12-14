@@ -1,0 +1,6 @@
+Should the new flag be named `--resume` or `--continue`? I suggest `--resume`, because the story it serves is titled "Resume an interrupted upload."
+
+Constraints: none bears on these options
+
+- `--resume`: the name the story's title uses for the feature
+- `--continue`: the other name, with no word in the story behind it

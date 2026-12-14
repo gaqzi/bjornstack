@@ -1,0 +1,16 @@
+Should a resumed upload skip checking the chunks already sent? I suggest checking them first: the story only forbids starting over, and a chunk sent before the interruption would otherwise go unverified.
+
+Constraints
+C1: "An interrupted upload never starts over" (wf-X.2)
+
+Skip the check: no constraint
+Pros: resume is quicker, and only the chunks not yet sent go out.
+Cons: a chunk damaged before the interruption goes unnoticed.
+
+Check the sent chunks, then resume: no constraint
+Pros: a damaged chunk is caught before the upload completes, and the upload still never starts over.
+Cons: every resume re-reads the chunks already sent, so it costs more.
+
+Ruled out: restart the upload: contradicts C1
+
+Example: An upload of 10 chunks is interrupted after chunk 6. Skipping the check sends chunks 7 to 10 only. Checking first also verifies chunks 1 to 6, so a damaged chunk 4 is resent before 7 to 10. Restarting sends all 10 again, which C1 rules out.

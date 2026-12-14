@@ -1,0 +1,12 @@
+Should a resumed upload skip checking the chunks already sent? I suggest checking them: a sent chunk that was damaged would otherwise be assembled into the file unnoticed, and the story's rule is met either way.
+
+Constraints: none bears on these options
+
+- Skip the check: no constraint
+  Pros: the resume starts sending at once, and no sent chunk is read again.
+  Cons: a damaged chunk that was already sent goes into the file unnoticed.
+- Check the chunks already sent: no constraint
+  Pros: a damaged chunk is found before the file is assembled.
+  Cons: the resume is slower by the time the check takes, and a failed check must be handled.
+
+Example: an upload of 10 chunks drops after chunk 6. On resume with the check skipped, chunks 7 to 10 go up and the file is assembled from 1 to 10; if chunk 4 was damaged on the way, the file is wrong and nobody is told. With the check, chunks 1 to 6 are checked first, chunk 4 fails, and chunk 4 is sent again before 7 to 10.

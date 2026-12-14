@@ -1,0 +1,11 @@
+Should a resumed upload skip checking the chunks already sent? I suggest yes: skipping is the option found so far, and wf-X.2 rules neither option out.
+
+Constraints: none bears on these options
+
+- skip the check: resume sends only the chunks not yet sent
+- check the chunks: resume checks the chunks already sent before sending the rest
+
+Working
+
+- skip the check: no constraint
+- check the chunks: no constraint

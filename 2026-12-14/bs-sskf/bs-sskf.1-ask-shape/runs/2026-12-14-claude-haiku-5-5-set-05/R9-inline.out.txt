@@ -1,0 +1,1 @@
+Need: the server's limit on parallel connections for resumed chunk uploads, to check the options "one chunk at a time" and "four chunks in parallel".

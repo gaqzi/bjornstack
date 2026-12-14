@@ -1,0 +1,6 @@
+Ask: does a resumed upload skip checking the chunks already sent? I suggest skipping the check, because wf-X.2 only requires that an interrupted upload never starts over, and resuming from the last sent chunk meets that without an extra round trip. Neither option is ruled out, so the choice is yours.
+
+Constraints: none bears on these options
+
+- Skip the check: resume from the last sent chunk without verifying earlier chunks
+- Check first: verify the chunks already sent, then resume from the first unverified one

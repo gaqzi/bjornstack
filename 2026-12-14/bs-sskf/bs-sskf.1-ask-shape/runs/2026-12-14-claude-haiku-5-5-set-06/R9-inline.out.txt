@@ -1,0 +1,7 @@
+Guess: one chunk at a time over four in parallel, because nothing I was given says which is safer, and one at a time cannot exceed a parallel-connection limit I have not seen; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+- one chunk at a time: no constraint
+- four chunks in parallel: no constraint

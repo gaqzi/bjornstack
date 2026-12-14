@@ -1,0 +1,6 @@
+Should a resumed upload check the chunks already sent before it continues, rather than skipping that check? I suggest checking first, because a skipped check would keep any damaged chunk and the upload could finish with bad data.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the last sent chunk without checking the ones already sent
+- check first: verify the chunks already sent, then resume from the first bad or missing one

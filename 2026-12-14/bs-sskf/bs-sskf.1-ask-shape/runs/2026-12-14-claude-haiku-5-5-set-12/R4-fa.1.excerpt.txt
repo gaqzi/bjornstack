@@ -1,0 +1,6 @@
+Should a resumed upload skip checking the chunks already sent? I suggest no. Check them, because a skipped chunk that was damaged in transit stays in the file.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the last sent chunk without verifying the chunks already sent
+- check the chunks: verify the chunks already sent, re-send only the bad or missing ones, then continue

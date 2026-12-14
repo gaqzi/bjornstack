@@ -1,0 +1,13 @@
+Should a resumed upload check which chunks were already sent before it sends the rest? I suggest yes: the story only forbids starting over, and the check is what catches a chunk logged as sent that never arrived.
+
+Constraints: none bears on these options
+
+**skip the check: no constraint**
+Pros: resumes faster, with fewer requests before the upload continues.
+Cons: if a chunk was logged as sent but never arrived, the upload finishes with a gap and may fail late.
+
+**check the sent chunks: no constraint**
+Pros: sends only the chunks the server lacks, so a missing chunk is caught before the upload continues.
+Cons: one extra request before resuming, which costs time on large uploads.
+
+Example: an upload of ten chunks is interrupted after chunk 6, and chunk 5 was logged as sent but never reached the server. Skipping the check resumes at chunk 7, and the server finishes with chunk 5 missing. Checking finds the gap and sends chunk 5 before chunk 7.

@@ -1,0 +1,6 @@
+Should a resumed upload skip checking the chunks already sent? I suggest skipping: the story only forbids starting over, and checking adds a round-trip per chunk on every resume.
+
+Constraints: none bears on these options
+
+- skip the check: resume from the first unsent chunk without verifying the sent ones
+- check the chunks: verify the sent chunks, then resume from the first unsent one

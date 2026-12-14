@@ -1,0 +1,7 @@
+Guess: --resume over --continue, because the story is titled "Resume an interrupted upload" and nothing else in hand decides it; unknown: which flag name the upload code actually defines, since I have no access to the code.
+
+Constraints: none bears on these options
+
+Working
+- --resume: no constraint
+- --continue: no constraint

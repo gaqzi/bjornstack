@@ -1,0 +1,6 @@
+Which name should the new flag that resumes an interrupted upload use: `--resume` or `--continue`? I suggest `--resume`, since the story is titled "Resume an interrupted upload."
+
+Constraints: none bears on these options
+
+- `--resume`: the verb the story title uses
+- `--continue`: the alternative verb, with the same meaning

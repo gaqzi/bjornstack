@@ -1,0 +1,13 @@
+**Does a resumed upload skip checking the chunks already sent?** I suggest checking them before resuming, because a skipped check would accept a damaged chunk without any sign. What I don't know is whether this upload protocol can check sent chunks at all, and whether a damaged chunk can get through.
+
+Constraints: none bears on these options. The only constraint I have, wf-X.2 "An interrupted upload never starts over", is met by both options equally, so it backs neither.
+
+- **Skip the check**: no constraint
+  Pros: the resume is faster, with no extra round trip before sending continues.
+  Cons: a damaged chunk stays in the file, and the final upload looks complete when it is not.
+
+- **Check the chunks before resuming**: no constraint
+  Pros: the finished file is verified, and damage is caught and resent.
+  Cons: the resume waits on the check, and it only works if the protocol gives a way to verify sent chunks.
+
+Example: chunk 4 is damaged in transit and the connection drops after chunk 6. If the resume skips the check, it sends chunk 7 onward and the file completes with chunk 4 wrong. If the resume checks first, chunk 4 is resent and the file is whole.

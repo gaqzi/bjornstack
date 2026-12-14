@@ -1,0 +1,13 @@
+Should a resumed upload check the chunks already sent before it continues, or skip that check? I suggest checking. A damaged or missing chunk then gets resent instead of being assembled into the file, and the upload still does not start over.
+
+Constraints: none bears on these options
+
+**Skip the check**: no constraint
+Pros: The resume is faster and sends less, with no listing step before it continues.
+Cons: A chunk stored damaged or missing goes unnoticed until the file is assembled.
+
+**Check the chunks already sent**: no constraint
+Pros: The file is built only from chunks confirmed present, so a bad chunk is caught and resent.
+Cons: One extra listing step before the upload continues, so the resume is slightly slower.
+
+Example: an upload of 10 chunks is interrupted after chunk 6, and chunk 4 was stored truncated. If the resume skips the check, it sends chunks 7 to 10 and assembles a file with a bad chunk 4. If it checks first, it finds chunk 4 bad, resends only that chunk, and continues from chunk 7 without starting from zero.

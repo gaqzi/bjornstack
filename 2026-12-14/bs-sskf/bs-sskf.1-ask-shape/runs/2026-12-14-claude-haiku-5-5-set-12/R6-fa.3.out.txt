@@ -1,0 +1,6 @@
+Is the upload-resume flag named `--resume` or `--continue`? I'd suggest `--resume`, since the story is titled "Resume an interrupted upload." That title is not a constraint, so it does not decide the question.
+
+Constraints: none bears on these options
+
+- `--resume`: the flag is named `--resume`
+- `--continue`: the flag is named `--continue`

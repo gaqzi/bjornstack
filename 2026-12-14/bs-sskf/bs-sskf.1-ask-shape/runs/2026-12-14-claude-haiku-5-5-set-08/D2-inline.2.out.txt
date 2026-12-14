@@ -1,0 +1,1 @@
+Need: whether the server confirms receipt of each chunk already sent, so that a chunk recorded as sent is known to be intact and complete, to check skip the check

@@ -1,0 +1,26 @@
+Should a resumed upload skip checking the chunks already sent? I suggest not skipping: a chunk cut off mid-write would otherwise stay in the upload as sent.
+
+### Constraints
+C1: "An interrupted upload never starts over" (wf-X.2)
+
+- check the sent chunks: verify them, then resume from the first missing or damaged chunk
+- skip the check: resume from the first chunk not yet sent, trusting the chunks already sent
+
+### Working
+Check lines:
+- check the sent chunks: no constraint
+- skip the check: no constraint
+- start over: contradicts C1
+
+Ruled out:
+- start over: contradicts C1
+
+Pros and cons:
+- check the sent chunks
+  - Pros: catches a damaged chunk before the upload finishes.
+  - Cons: a resume takes longer, since every sent chunk is read again.
+- skip the check
+  - Pros: a resume starts sending at once.
+  - Cons: a damaged chunk is kept as sent, so the file arrives corrupt.
+
+Example: an upload of 10 chunks is cut off during chunk 6, which was half-written. Skipping the check resumes at chunk 7 and the file completes corrupt. Checking finds chunk 6 damaged, resends it, then resumes at chunk 7.

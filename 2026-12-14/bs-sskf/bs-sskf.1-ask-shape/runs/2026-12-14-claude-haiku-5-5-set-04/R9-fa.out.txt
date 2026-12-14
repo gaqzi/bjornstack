@@ -1,0 +1,7 @@
+Guess: one at a time over four in parallel, because the story requires only that an interrupted upload never starts over, which holds either way, and one chunk at a time works under any server limit on connections; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+one at a time: no constraint
+four in parallel: unknown, the server's limit on parallel connections is not stated

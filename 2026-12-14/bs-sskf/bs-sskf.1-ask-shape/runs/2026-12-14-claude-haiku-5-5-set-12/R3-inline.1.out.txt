@@ -1,0 +1,12 @@
+**Should a resumed upload check the chunks already sent before it continues?** I suggest yes, because a resume that skips the check has no way to confirm the stored chunks match what was sent.
+
+Constraints: none bears on these options
+
+- **Skip the check and resume from where the upload stopped**: no constraint
+  - Pros: resuming starts at once, with no extra requests.
+  - Cons: a chunk damaged or lost when the connection dropped goes unnoticed, and the upload can finish with bad data.
+- **Check the chunks already sent, then resume**: no constraint
+  - Pros: confirms what the server holds before more is sent, and catches damaged or missing chunks.
+  - Cons: every resume costs an extra check, so it is slower.
+
+Example: a 1000-chunk upload stops at chunk 400. Chunk 212 was half-written when the connection dropped. Skipping the check resumes at 401, and the file finishes assembled with chunk 212 corrupt. Checking first finds 212, resends it, and then resumes at 401.

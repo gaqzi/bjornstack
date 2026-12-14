@@ -1,0 +1,13 @@
+Should a resumed upload skip checking the chunks already sent? I suggest it does not skip the check, because a chunk cut off mid-send could be treated as received.
+
+Constraints: none bears on these options
+
+- **Skip the check: no constraint**
+  Pros: the upload resumes faster, with no re-reading of chunks already sent.
+  Cons: a chunk that was cut off mid-send could be accepted as complete.
+
+- **Check the chunks first: no constraint**
+  Pros: the upload continues only from chunks that have been verified.
+  Cons: resuming takes longer because of the verification step.
+
+Example: an upload is interrupted while chunk 7 of 10 is being written, so chunk 7 is incomplete. Skipping the check resumes at chunk 8 and leaves chunk 7 corrupt. Checking finds chunk 7 incomplete and resends only that chunk. Neither option starts the upload over from chunk 1.

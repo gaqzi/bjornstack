@@ -1,0 +1,4 @@
+Resume from the last chunk over restarting the file, because "An interrupted upload never starts over" (wf-X.2)
+
+Constraints
+C1: "An interrupted upload never starts over" (wf-X.2)

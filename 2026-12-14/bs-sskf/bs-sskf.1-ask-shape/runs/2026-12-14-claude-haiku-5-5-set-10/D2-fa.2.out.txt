@@ -1,0 +1,22 @@
+Should a resumed upload skip checking the chunks already sent? I suggest checking first, because skipping trusts the client's record of what was sent. The acceptance only rules out starting over, and both options avoid that.
+
+**Constraints:** none bears on these options
+
+- skip the check: resume from the client's recorded position without asking the server which chunks it holds
+- check first: ask the server which chunks it holds, then send only the missing ones
+
+**Working**
+
+Check lines:
+- skip the check: no constraint
+- check first: no constraint
+
+Pros and cons:
+- skip the check
+  - Pros: resume is immediate, with fewer round trips.
+  - Cons: if the server lost chunks, the upload finishes with holes and the client cannot tell.
+- check first
+  - Pros: the server's state is confirmed and only missing chunks are re-sent.
+  - Cons: one extra round trip on each resume.
+
+Example: an upload of 10 chunks is interrupted after 6, but the server stored only 1 to 4. Skipping the check resumes at 7 and leaves chunks 5 and 6 missing. Checking first finds the gap and sends 5 and 6 before 7.

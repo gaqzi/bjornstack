@@ -1,0 +1,13 @@
+Should a resumed upload check the chunks already sent before it continues? I suggest yes: skipping the check lets a chunk lost before the interruption go unnoticed, so the upload can finish short, while the check costs one request.
+
+Constraints: none bears on these options
+
+**A. Skip the check.** Check line: `skip the check: no constraint`
+- Pros: resumes sending at once, with no request first.
+- Cons: a chunk lost before the interruption goes unnoticed, and the upload can finish incomplete.
+
+**B. Check the chunks already sent.** Check line: `check the chunks already sent: no constraint`
+- Pros: only missing or bad chunks are sent, and loss is caught before the upload completes.
+- Cons: one extra request before resuming. It works only if the server reports which chunks it holds, which I have not confirmed.
+
+Example: a 10-chunk upload is interrupted after chunks 1 to 6 are sent, and chunk 4 is lost in transit. A skips the check and sends 7 to 10, so the server ends with 9 chunks and may still report success. B asks the server which chunks it holds, finds 4 missing, and sends 4 and 7 to 10.

@@ -1,0 +1,7 @@
+Which should the flag that resumes an upload be named: `--resume` or `--continue`? I suggest `--resume`, because the story is titled "Resume an interrupted upload."
+
+Constraints
+C1: "Resume an interrupted upload" (wf-X.2)
+
+--resume: matches C1, the story's own word for the action
+--continue: no constraint names it, so the story does not decide against it

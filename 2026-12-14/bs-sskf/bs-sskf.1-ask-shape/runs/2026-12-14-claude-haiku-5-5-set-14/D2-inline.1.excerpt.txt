@@ -1,0 +1,13 @@
+Should a resumed upload check the chunks already sent before continuing? I suggest yes: skipping the check could resume past a chunk that was lost or damaged, and checking does not restart the upload.
+
+Constraints: none bears on these options
+
+**Skip the check: no constraint**
+Pros: the resume starts sooner, with no extra reads.
+Cons: a chunk lost or corrupted during the interruption goes unnoticed.
+
+**Check the chunks: no constraint**
+Pros: missing or damaged chunks are caught and resent before the upload continues.
+Cons: the resume takes longer, though it still does not start over.
+
+Example: a 10-chunk upload stops after chunk 6, and chunk 4 was corrupted in transit. Skipping the check resumes at chunk 7 and the file ends up broken. Checking finds chunk 4 and resends only that chunk.

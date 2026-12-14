@@ -1,0 +1,6 @@
+Should the new flag that resumes an interrupted upload be `--resume` or `--continue`? I suggest `--resume`, because story wf-X.2 is titled "Resume an interrupted upload" and the name matches it.
+
+Constraints: none bears on these options
+
+- `--resume`: resumes the interrupted upload; matches the story title
+- `--continue`: resumes the interrupted upload under the other name

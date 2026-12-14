@@ -1,0 +1,1 @@
+Need: the user's reply constraint on whether a resumed upload skips checking the chunks already sent (its words are not in the hand-off), to check skip the check and check the chunks already sent without sending them again

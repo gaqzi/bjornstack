@@ -1,0 +1,7 @@
+Guess: one at a time over four in parallel, because it works whatever the server's connection limit is, and resuming only needs the already-uploaded chunks kept, which sequential sends preserve; unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+### Working
+- one at a time: no constraint
+- four in parallel: no constraint

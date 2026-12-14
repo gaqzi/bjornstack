@@ -1,0 +1,6 @@
+Lead: Does the upload command take `--resume` or `--continue` to resume an interrupted upload? I can't tell from what I have, and I can't check the code from here, so I need you to confirm which one exists.
+
+Constraints: none bears on these options
+
+- `--resume`: the story title says "Resume", but nothing names this flag.
+- `--continue`: nothing names this flag.

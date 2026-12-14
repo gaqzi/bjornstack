@@ -1,0 +1,6 @@
+Should the resume flag be `--resume` or `--continue`? I suggest `--resume`, since the story is titled "Resume an interrupted upload" and the flag should use the same word.
+
+Constraints: none bears on these options
+
+- `--resume`: the story's own word, from its title
+- `--continue`: the other name for the same flag

@@ -1,0 +1,7 @@
+Guess: one at a time over four in parallel, because one at a time works whatever the server's parallel connection limit is, and both options meet wf-X.2 (an interrupted upload never starts over); unknown: the server's limit on parallel connections
+
+Constraints: none bears on these options
+
+Working
+- one at a time: no constraint
+- four in parallel: no constraint; unknown: the server's limit on parallel connections, since four in parallel fails if the limit is under four
