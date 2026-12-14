@@ -61,11 +61,12 @@ assumes a capability no story provides, as The story says, or when
 the question is a spike, as above.
 
 **Short path.** For a bug, or filling one acceptance field, skip to
-[The story](#the-story) and the handoff checklist. A single story that
-builds code is not short: phase 3, Architecture, in
-`references/session.md`, runs before it is drafted, even when nothing
-needs slicing. Work that builds no code skips phase 3, as
-"Whether the architecture phase runs" below says. The other phases are for a feature that needs slicing.
+[The story](#the-story) and the handoff checklist. A structural change
+or a single story that builds code is not short: phase 3,
+Architecture, in `references/session.md`, runs before it is drafted,
+even when nothing needs slicing. Work that builds no code skips phase
+3, as "Whether the architecture phase runs" below says. The other
+phases are for a feature that needs slicing.
 
 ## Numbered threads
 
