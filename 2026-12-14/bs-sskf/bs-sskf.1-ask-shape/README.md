@@ -7,10 +7,14 @@
   the inline ask shape or the front-and-appendix one; which is shorter;
   can the owner answer from its front; and does a decision subagent
   running the draft match in every run?
-- Base and inputs commit: 11a9d9448c2c60b630c729bfd350f90368f98a81, the take-or-ask story commit
-  "Work a decision point through before asking (bs-sskf.1)" on the
-  feature branch worktree-bs-sskf-take-or-ask, which reaches main when
-  the feature lands. Known: it was not pushed when these run sets were
+- Base and inputs commit: 0b5ea7615d86b70c0ec8170fbee55b4f0ec3a304,
+  the take-or-ask story commit "Work a decision point through before
+  asking (bs-sskf.1)" on the feature branch
+  worktree-bs-sskf-take-or-ask, which reaches main when the feature
+  lands. The commit that first added this spike named 11a9d94, the same
+  story commit before DESIGN.md and cases.md section 7 were pointed at
+  this branch; the drafts and cases.md sections 1 to 6 are the same in
+  both. Known: it was not pushed when these run sets were
   added (origin/main was 9ee6958), unlike bs-bic's rule for a base.
   Paths:
   - `plugin/skills/take-or-ask/evals/cases.md` (labels, slots block,
