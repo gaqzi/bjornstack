@@ -95,7 +95,7 @@ stories, and leave the branch, its worktree, and the ledgers for the
 dispatch that continues the epic.
 
 When a story stops with `NEEDS_DECISION`, park it, unless What reaches
-the user takes it under the grant. Continue with the
+the user takes it (its Take or ask, or under the grant). Continue with the
 stories that do not depend on it, and park the ones that do. When no
 runnable story is left, stop the chain and report every parked story
 with its packet, so the user answers them in one sitting. The stop is
@@ -299,12 +299,14 @@ the existing plain one `<story-id> #1` and heads the new one `#2`; a
 later entry takes one past the highest open number under that id. An
 entry left after others are answered keeps its number, and a story
 whose entries are all answered starts plain again. You are the only
-writer of the file. An entry is the question first, then a
+writer of the file. An entry is its heading, then a
 `Category:` line (the value is one of the list in What reaches the
 user; `Land wf-X on main?` takes `commit-land`, though its yes is
 never recorded, and an entry that is no listed kind, such as a failed
-resume or a `failed` reason, takes `other`), then the
-recommendation and why, then the alternatives. Everything this skill would put to the user, and that
+resume or a `failed` reason, takes `other`), then the body, whose
+lead holds the question, the recommendation and why, and whose options
+are the alternatives, in the shape Take or ask, below, gives for the
+entry's kind. Everything this skill would put to the user, and that
 waits on the human's answer (What reaches the user, a failed resume, the
 reason for state `failed`, and `Land wf-X on main?` below), is an entry
 here instead of a message, and is not also written to the ledger: the
@@ -325,7 +327,7 @@ finding handled by the usual rounds are not calls. No recorded source
 settles a kind the grant keeps (the list in What reaches the user) or
 a failing suite on main: those are asked, grant or not. A ruling is
 only a user-ruling line What reaches the user names, a brief's
-Rulings entry not marked as taken under the grant, or a closed bead
+Rulings entry not marked as taken under the grant or as taken by dispatch, or a closed bead
 labelled `ruling`; a `call` line is never a ruling. Search the ruling
 beads with `bd list --status closed --label ruling --label asked:<category> --limit 0`, the category being the
 question's. A ruling bead is
@@ -353,12 +355,19 @@ rule settled has these lines under its heading, in this order:
 - `Example: <one concrete case and how it goes under the decision>`
 - `Asked: <the question as asked>`
 - `Why: <the recommendation's why and who gave it>`
-- `Source: no rule`
+- one `Checked:` line per option not taken
+- `Source: no rule, over <the options it beat>`
 
 A goal sentence is a sentence of the epic's or the story's description
 (its story sentence or its why) or of its acceptance, as the story
-tracker holds it. A call a rule settled is one line under its heading,
-`Source: <the rule's file:line or bead id>`. For example:
+tracker holds it. A call a rule settled has its `Checked:` lines under its heading, then
+`Source: <the rule's file:line or bead id>, over <the options it beat>`.
+A call no rule settled, taken, has one `Checked:` line per option not
+taken, in the record form of take-or-ask's check line: `Checked:
+<option>: contradicts "<quote>" (<where>)`, `Checked: <option>:
+follows from "<quote>" (<where>)`, or `Checked: <option>: no
+constraint`. Every `Source:` line ends `, over <the options it beat>`,
+or `, over nothing else workable`. For example:
 
 ```
 ## wf-X.2: A retried upload resumes from its last confirmed chunk
@@ -367,10 +376,12 @@ Rests on: "An interrupted upload never starts over" (wf-X.2)
 Example: a 40-chunk upload drops after chunk 30; the retry sends 31-40
 Asked: on retry, resume from the last chunk or restart the file?
 Why: resume, the implementer's recommendation; a restart breaks the acceptance
-Source: no rule
+Checked: restart the file: contradicts "An interrupted upload never starts over" (wf-X.2)
+Source: no rule, over restarting the file
 
 ## wf-X.3: Upload sizes are counted in bytes, never in chunks
-Source: CLAUDE.md:42
+Checked: counting in chunks: contradicts "Upload sizes are counted in bytes" (CLAUDE.md:42)
+Source: CLAUDE.md:42, over counting in chunks
 ```
 
 A call is no question: it is never counted in `questions`, sends no
@@ -402,7 +413,10 @@ sentence>", not the user's)` is majordomo's, not the user's: write it
 to `calls.md` as a call no rule settled, its Why quoting the user's
 words for the first; for the second, write the call entry that follows
 the answer line as sent, or, when none follows, one whose `Rests on:`
-quotes the goal sentence and whose Why names majordomo; and write a
+quotes the goal sentence and whose Why names majordomo (a `Source:`
+line you write ends `, over <the other options the questions.md entry
+listed>`, and `, over nothing else workable` only when the entry listed
+no other option; a copied entry keeps the one it was sent with); and write a
 `call` ledger line, in place of the ruling line in
 the steps below, which are otherwise the same, except that a parked
 packet's answer goes under the brief's "Rulings" marked "taken under
@@ -435,7 +449,8 @@ moved) with no step 4 pending, write state `ready to land`, add the
 entry `Land wf-X on main?` (recommendation: yes, with the review and
 suite result as the why; alternative: not now; the entry names the path
 of `calls.md`, quotes each call no rule settled with all its lines,
-and gives the count of the rest, or says there are none; it
+and names each rule-settled call by its heading and its `Source:`
+line, or says there are none of either; it
 names the diff to show, `<main head the chain ledger recorded last
 (step 3's head when main moved, else the one recorded when the feature
 branch was made)>..<the branch's head>`, both as commit hashes written
@@ -745,9 +760,10 @@ Reviewers' reports carry no such section.
   commit of a kind" is also written to the chain ledger as one line
   with the story id, for the final report.
 - `NEEDS_DECISION`: the report holds an escalation packet. In a chain,
-  park the story (see Chains). For a single story, put the packet to
-  the user as written, recommendation first. Under the grant, a packet
-  that What reaches the user takes is not parked or put up. Whenever the user rules on
+  park the story (see Chains). For a single story, work the packet
+  through Take or ask (What reaches the user) and put only an ask to
+  the user, recommendation first. A packet it takes is not parked or put
+  up: Take or ask says how it resumes the implementer. Whenever the user rules on
   a packet, at once for a single story or at the chain stop for a
   parked one, append the ruling to the brief under "Rulings", write
   it to the chain ledger (see What reaches the user), and resume the
@@ -875,10 +891,11 @@ selected.
 - Rounds one to three: same implementer, same model.
 - Round four: resume with the implementer's model raised one tier.
 - Round five with findings remaining: stop. Record the leftovers in the
-  story ledger with the reviewer's text, and put them to the user with
-  your recommendation per finding: fix now, land and file (filed
-  outside the epic, see Chains), or reject the finding. Land only on
-  their word.
+  story ledger with the reviewer's text. First work each through Take
+  or ask: a take is recorded as a call and acted on. Put the rest to
+  the user with your recommendation per finding: fix now, land and file
+  (filed outside the epic, see Chains), or reject the finding. Land
+  only on their word for those.
 
 An agent whose last completion notice counted more than 200,000 tokens
 is not resumed for the next round; a fresh one of the same role takes
@@ -1375,7 +1392,8 @@ the feature branch it waits on; one they overrule becomes a follow-up,
 or reopens the story if it changed the code. The ledger's `call` lines
 are listed with the rulings. A call quoted in the dispatcher's
 `Land wf-X on main?` entry or in majordomo's landing summary, and a
-rule-settled call counted there with the path of `calls.md`, is covered
+rule-settled call named there by its heading and `Source:` line, or
+counted in that landing summary, is covered
 by the landing yes: ask no separate agreement for it. Majordomo files
 the follow-up for one the user overruled with the yes; close-out's
 follow-up applies only to a call not shown at landing. Any call taken
@@ -1485,8 +1503,8 @@ grant or not.
 
 Only these, and always with a recommendation first. A decision put to
 the user opens with the question, the recommended option and why it
-is recommended, then the alternatives with their pros and cons
-(majordomo's "Decisions" gives the form):
+is recommended, then the alternatives with their pros and cons, in
+the shape Take or ask, below, gives for its kind:
 
 - An escalation packet from the arbiter or the implementer.
 - Leftover findings after round five, or a disputed finding.
@@ -1525,13 +1543,66 @@ reads it from there.
 
 Calls without a dispatcher. A dispatch with no dispatcher writes
 every call it takes without the user, a rule-settled one included
-("Running as a dispatcher" defines both), into its ledger: the layout
-of `calls.md` and the same `call` line.
+("Running as a dispatcher" defines both), into its ledger: the same
+entry, in the layout of `calls.md`, and the same `call` line.
 
-A case the acceptance leaves open that the story's stated why settles
-is taken as a call and listed at landing, grant or not, unless it is
-a kind the grant keeps (below): written as a call no rule settled,
-its `Rests on:` quoting the story's why.
+Take or ask. Load `bjornstack:take-or-ask` at three points only: an
+escalation packet's question, a leftover finding, and a case the
+acceptance leaves open. Their asks are take-or-ask's whole ask.
+Every other kind above, a failed resume, a `failed` reason
+and `Land wf-X on main?` included, runs no procedure: its entry is the
+lead and one line per option, `<option>: <its gist>`, with no
+constraint list and no `Working` appendix. The landing entry puts its
+`calls.md` path, quoted calls and diff range after the options, as
+lines of their own. Take-or-ask's slots:
+
+- constraints: the goal sentences of the story and its epic as the
+  tracker holds them (written by the user through story definition),
+  the project's tenets and decisions (the user) and rulings
+  (close-out, and the coordinator after the user's pick), each able to
+  back an option and to rule one out; a memory, on a question of fact
+  only
+- strict: yes
+- recommendation: the escalation packet's recommendation settles an
+  ask only under the unattended grant, never the coordinator's own
+- kept: the kinds the grant keeps, listed under The unattended grant
+  (the always-asked list), a failing suite on main, and fix now on a
+  round-five leftover (it runs past the round-five stop)
+- record: `calls.md`, or the ledger with no dispatcher
+- rulings: the ruling-bead search in "Running as a dispatcher"
+
+A take is written to the record as a call no rule settled, or as a
+rule-settled call when a rule's file:line or bead id is its source, and
+no `questions.md` entry is made. A goal sentence that settles the
+question is its `Rests on:`. A case the acceptance leaves open that the
+story's stated why settles is a take in the same way, listed at landing,
+grant or not, unless it is a kind the grant keeps: its `Rests on:`
+quotes the story's why. Without the grant, a leftover finding that is
+none of the kept kinds and has one option left is a take, and with none
+or more left it is asked; under the grant it is treated as The
+unattended grant says. A packet that is a take, grant or not, is not parked or put up:
+the same implementer resumes with the take appended to its brief under
+"Rulings", marked "taken by dispatch from <its source>, not the user's"
+(under the grant, with the grant's marking); like a grant entry, it
+settles no later question and is left out of the Rulings a later brief
+copies. A guess is a call headed
+`## <story id>: Guess: <the decision taken>`
+whose `Rests on:` reads
+`Rests on: no goal sentence, a best guess; unknown: <what was lacking>`. A
+`Need:` line goes to the agent that raised the question (the
+implementer for a packet or for a case the acceptance leaves open, the
+reviewer for a leftover finding), never to the user. A fact or
+constraint supplied in answer counts only once you have checked it at
+a file:line you can read, or, for a quoted goal sentence or rule,
+against the tracker's text. An unchecked one that would rule an option
+out makes the question an ask. A call that rests on such a fact names
+it and who supplied it in its `Why:`. An ask, where take-or-ask's
+step 4 gives one (two or more options left, or none) and the grant
+does not settle it, is a `questions.md` entry whose first lines are
+its heading and its `Category:` line, its body take-or-ask's ask with
+the packet's recommendation as the suggested option. A ruling the user
+gives in answer to a `questions.md` entry that states a constraint is added as
+one and the check rerun, as take-or-ask's step 6 says.
 
 The unattended grant. A dispatch is under it when the request states
 the line `Grant: unattended` (a dispatcher: "Running as a dispatcher"

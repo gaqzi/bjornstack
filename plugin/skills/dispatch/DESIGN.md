@@ -184,9 +184,11 @@ by eval.
 **Every call taken without the user is listed where the landing
 question is (wf-3srb).** A dispatcher writes each call it took, rule
 settled or taken under the grant, to `calls.md` beside `questions.md`:
-in full (`Impact:`, `Rests on:`, `Example:`, `Asked:`, `Why:`,
-`Source: no rule`) when no rule settled it, one `Source:` line when
-one did. A dispatch with no dispatcher writes
+in full (`Impact:`, `Rests on:`, `Example:`, `Asked:`, `Why:`, a
+`Checked:` line per option not taken, `Source: no rule, over <the
+options it beat>`) when no rule settled it; when one did, the
+`Checked:` lines and `Source: <file:line or bead id>, over <the
+options it beat>`. A dispatch with no dispatcher writes
 every call, rule-settled ones included, into its ledger in the same
 layout and with the same `call` line, grant or not, so majordomo's
 landing summary has them to quote and count. A rule-settled call is a
@@ -201,8 +203,9 @@ entry not marked as taken under the grant, or a closed bead labelled
 a dispatcher loads neither majordomo nor worker.md where those
 safeguards otherwise live; pacing and ordinary running are not calls. The `Land wf-X on
 main?` entry names the path, quotes the calls no rule settled with all
-their lines and counts the rest, so the user sees what was decided for them before the
-yes. The yes covers only a call so quoted, including one quoted in
+their lines and names each rule-settled call by its heading and
+`Source:` line, so the user sees what was decided for them before the
+yes. The yes covers only a call so quoted or named, including one in
 majordomo's landing summary and the rule-settled calls counted there:
 "Raise the rulings" asks no separate agreement for it, and still asks
 for any other. Majordomo files a follow-up for a call the user
@@ -222,9 +225,10 @@ A `calls.md` entry's heading is `## <story id>: <the decision taken>`,
 one rule that reads alone, in a decision title's form; under it, for a
 call no rule settled, `Impact:`, `Rests on:` (a goal sentence quoted
 verbatim with its story or epic, or `no goal sentence, the
-recommendation only`), `Example:`, `Asked:`, `Why:` and `Source: no
-rule`. No other heading sits inside an entry, so a folded file shows
-one line per call. A goal sentence is one of the epic's or story's
+recommendation only`), `Example:`, `Asked:`, `Why:`, a `Checked:` line
+per option not taken and `Source: no rule, over <the options it beat>`.
+No other heading sits inside an entry, so a folded file shows one line
+per call. A goal sentence is one of the epic's or story's
 description or acceptance. The layout is stated here as well as in
 majordomo and worker.md because a dispatcher loads neither. The user:
 "The heading should be the outcomes so I can quickly see what was
@@ -1101,6 +1105,30 @@ excuses a quiet dispatcher only when `long-commands` holds a readable
 line of 20 minutes or more for the same command, so a first long run is
 never marked. The user's words: "for 3, the bar for long-running command
 needs to be high. it needs to provably be that it will run that long."
+
+**What dispatch takes and asks goes through take-or-ask.** Dispatch loads
+`bjornstack:take-or-ask` for an escalation packet's question, a leftover
+finding and a case the acceptance leaves open, and states its slots
+there. A question a goal sentence settles is taken by dispatch itself,
+written to `calls.md` with a `Checked:` line per option it did not take,
+and never sent up. Where take-or-ask's step 4 gives an ask (two or more
+options left, or none), it is a `questions.md` entry whose body is
+take-or-ask's ask. A leftover finding that is no kept kind and has one
+option left is taken without the grant; fix now on a round-five
+leftover is a kept kind, because it runs past the round-five stop. A
+fact or constraint the asking agent supplies in answer to a `Need:`
+counts only once dispatch has checked it at a file:line or in the
+tracker's text, since the agent that wants an option could otherwise
+rule out the others itself. Every `Source:` line ends `, over <the
+options it beat>`, so a rule-settled call shows what it beat too, and
+the landing entry names each call once: a call no rule settled quoted
+whole, a rule-settled one by its heading and `Source:` line. The reason:
+the epic's aim is that every decision point goes through one procedure
+before it reaches the user, so what the project's own words settle is
+not asked, and what is taken shows the options it beat and the text
+that ruled them out, for the user to check at landing. The ledger's
+`call` line, the always-asked list and the leftover-finding rules under
+the grant stay as their own entries state them.
 
 ### Alternatives considered
 
