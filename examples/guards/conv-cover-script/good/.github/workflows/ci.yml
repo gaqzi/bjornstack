@@ -1,0 +1,11 @@
+# Passes c-tool-coverage (v-cover-script): coverage only through
+# script/cover; the plain test run takes no coverage flag.
+name: ci
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: go test -race ./...
+      - run: script/cover

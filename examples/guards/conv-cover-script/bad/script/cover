@@ -1,0 +1,5 @@
+#!/bin/sh
+# Breaks c-tool-coverage (docs/guards/go-catalog.md, v-cover-script):
+# the one coverage script lacks -coverpkg=./... and, with no -race,
+# -covermode=atomic. Source: go.md tool-coverage.
+exec go test -cover -coverprofile=cover.out ./...
