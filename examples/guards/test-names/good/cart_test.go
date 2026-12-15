@@ -17,7 +17,7 @@ func TestCart_Total(t *testing.T) {
 		prices []int
 		want   int
 	}{
-		{name: "an empty cart sums to zero", prices: nil, want: 0},
+		{name: "no items sum to zero", prices: nil, want: 0},
 		{name: "one item sums to its price", prices: []int{500}, want: 500},
 	}
 	for _, tc := range tests {

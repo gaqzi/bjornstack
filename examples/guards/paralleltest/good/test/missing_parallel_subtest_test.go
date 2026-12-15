@@ -16,8 +16,8 @@ func TestGreet_Names(t *testing.T) {
 		names []string
 		want  string
 	}{
-		{name: "one name gets one greeting", names: []string{"ada"}, want: "hello, ada\n"},
-		{name: "two names get two greetings", names: []string{"ada", "bo"}, want: "hello, ada\nhello, bo\n"},
+		{name: "one person gets one greeting", names: []string{"ada"}, want: "hello, ada\n"},
+		{name: "two people get two greetings", names: []string{"ada", "bo"}, want: "hello, ada\nhello, bo\n"},
 	}
 
 	for _, tc := range tests {
