@@ -36,15 +36,9 @@ ledger, branch, or worktree. Tell the user which stories they are and
 that each goes to a majordomo worker, which makes it directly; then
 wait for their answer and spawn nothing.
 
-A story is dispatchable when an agent can finish it with only the
-story, its epic, and the codebase. Check each story:
-
-- It names the entry point to drive and what to observe.
-- Every decision the implementer would otherwise have to make is in
-  the story's constraints or notes, or the epic.
-- It is one rule, structural or behavioural, not both.
-- Its dependencies have landed on main or on its epic's open feature
-  branch, or are earlier in this chain.
+A story is dispatchable when it passes the readiness checks in
+`references/readiness.md`. Read that file and check each story
+against its list.
 
 If one fails a check, say which and send it back through
 story-definition rather than dispatching a guess; a dispatcher says it
@@ -201,7 +195,8 @@ is written in the feature worktree, never in the main checkout:
    id>: refused at the readiness check`.
 3. Add one `questions.md` entry per failing story. Its first line is
    `## <story id>: <story id> fails the readiness check "<the first
-   check it fails, verbatim from the list>"; send it back through
+   check it fails, verbatim from the list in
+   references/readiness.md>"; send it back through
    story-definition?`, its next line `Category: other`, then the
    recommendation, yes, with what an implementer would have to guess
    as the why, then the alternative: fix the story where the tracker
