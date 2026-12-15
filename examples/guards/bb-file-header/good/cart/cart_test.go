@@ -3,6 +3,8 @@ package cart_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"example.com/guards/bb-file-header/good/cart"
 )
 
@@ -11,7 +13,5 @@ import (
 func TestTotal(t *testing.T) {
 	got := cart.Total()
 
-	if got != 0 {
-		t.Errorf("expected total 0, got %d", got)
-	}
+	require.Equal(t, 0, got, "expected an empty cart to total 0")
 }

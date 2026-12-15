@@ -5,12 +5,12 @@ package good_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"example.com/guards/testpackage/good"
 )
 
 func TestSum(t *testing.T) {
 	t.Parallel()
-	if good.Sum(1, 2) != 3 {
-		t.Fatal("wrong sum")
-	}
+	require.Equal(t, 3, good.Sum(1, 2), "expected 1 + 2")
 }
