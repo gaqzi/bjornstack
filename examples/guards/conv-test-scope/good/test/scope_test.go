@@ -1,4 +1,7 @@
-package test
+// Holds no cases: newScope, the one helper every black-box test takes
+// its identity from (v-test-scope).
+
+package test_test
 
 import (
 	"crypto/rand"
