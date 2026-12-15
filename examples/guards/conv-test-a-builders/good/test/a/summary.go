@@ -2,8 +2,10 @@ package a
 
 import "example.com/guards/conv-test-a-builders/good/order"
 
+// SummaryBuilder builds an order.Summary.
 type SummaryBuilder struct{ s order.Summary }
 
+// Summary starts from a summary of 1.20.
 func Summary() *SummaryBuilder { return &SummaryBuilder{s: order.Summary{ID: "order-1", Cents: 120}} }
 
 func (b *SummaryBuilder) WithCents(cents int) *SummaryBuilder { b.s.Cents = cents; return b }

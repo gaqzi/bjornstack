@@ -3,8 +3,10 @@ package a
 
 import "example.com/guards/conv-test-a-builders/good/order"
 
+// OrderBuilder builds an order.Order.
 type OrderBuilder struct{ o order.Order }
 
+// Order starts from an order of one Line.
 func Order() *OrderBuilder {
 	return &OrderBuilder{o: order.Order{ID: "order-1", Lines: []order.Line{Line().Build()}}}
 }
