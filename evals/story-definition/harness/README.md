@@ -346,3 +346,17 @@ the run directory's name. Its description has six sections:
   unchanged inside a code fence longer than the longest backtick run in
   the file (at least three), so no `## ` line in it opens a section.
 - `## Verdicts`: the table lines of `graded.md`'s `## Verdicts` section.
+
+## Exporting verdicts
+
+A reviewer records a verdict on a run as a note on its closed eval-run
+bead, in the form `Verdict: <score> <comment>`, where the score is `pass`
+or `fail`. `export-verdicts.sh` reads the last such line of each closed
+eval-run bead and writes `../hand-scores/reviews.tsv`, one row per run
+(name, score, comment, tab-separated, sorted by name, no header). It
+rewrites the file whole, and leaves it unchanged and exits 1 when a closed
+run has no `Verdict:` line or a score other than `pass` or `fail`. Open
+runs are left out. Its test is `tests/harness_export_verdicts/`.
+
+A feedback bead carries the labels `feedback` and `triage` and links to
+its run with `discovered-from`.
