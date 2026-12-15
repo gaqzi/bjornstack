@@ -1,0 +1,25 @@
+# v-event-store-writer (docs/guards/go-catalog.md, "Conventions that
+# unlock guards"): only the event store and the projectors import the
+# database driver. Run through check.sh, which adds one exclusion line
+# per package marked //bs:projector; run directly, it treats every
+# projector as a violation.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - depguard
+  settings:
+    depguard:
+      rules:
+        # c-replay, violation state-only-from-projectors.
+        state-only-from-projectors:
+          files:
+            - $all
+            - "!**/eventstore/**"
+            # projectors
+          deny:
+            - pkg: database/sql
+              desc: only the event store and //bs:projector packages write state (tenets/design-for-replay.md state-only-from-projectors)
+            - pkg: github.com/jackc/pgx
+              desc: only the event store and //bs:projector packages write state (tenets/design-for-replay.md state-only-from-projectors)
