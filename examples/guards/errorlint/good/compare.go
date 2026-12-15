@@ -23,10 +23,9 @@ func Path() string {
 	return ""
 }
 
-// Kind classifies with errors.As instead of a type switch.
+// Kind classifies with errors.AsType instead of a type switch.
 func Kind() string {
-	var pe *fs.PathError
-	if errors.As(lookup(), &pe) {
+	if _, ok := errors.AsType[*fs.PathError](lookup()); ok {
 		return "path"
 	}
 	return "other"
