@@ -7,6 +7,7 @@ package good_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -16,7 +17,9 @@ import (
 // The goroutine hands its result back; the test goroutine asserts.
 func TestGoRequireInGoroutine(t *testing.T) {
 	got := make(chan string, 1)
-	go func() { got <- "ab" + "c" }()
+	var wg sync.WaitGroup
+	wg.Go(func() { got <- "ab" + "c" })
+	wg.Wait()
 
 	require.Equal(t, "abc", <-got, "expected the joined word")
 }
