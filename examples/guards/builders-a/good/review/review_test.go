@@ -1,0 +1,23 @@
+package review_test
+
+import (
+	"testing"
+	"uuid"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/builders-a/good/test/a"
+)
+
+// A random id outside test/a, as a test's scope identity, is not
+// flagged: b-builders-static-ids covers the builders only.
+func TestReview_BuildsAreIndependent(t *testing.T) {
+	scope := uuid.NewV7()
+	builder := a.Review()
+	first := builder.Build()
+
+	second := builder.WithStars(1).Build()
+
+	require.NotEqual(t, scope, first.ID)
+	require.Equal(t, 5, first.Stars, "second build changed the first: %v", second)
+}
