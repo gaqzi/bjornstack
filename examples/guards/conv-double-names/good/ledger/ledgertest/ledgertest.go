@@ -12,6 +12,7 @@ import (
 
 // LedgerTest runs the compliance suite against newLedger.
 func LedgerTest(t *testing.T, newLedger func() ledger.Ledger) {
+	t.Helper()
 	t.Run("accepts a posting", func(t *testing.T) {
 		require.NoError(t, newLedger().Post(100), "expected the posting to be accepted")
 	})
