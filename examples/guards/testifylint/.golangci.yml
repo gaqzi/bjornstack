@@ -1,0 +1,13 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - testifylint
+  settings:
+    testifylint:
+      # Every checker, suite-thelper included (it is off by default).
+      enable-all: true
+      suite-extra-assert-call:
+        # s.Require().Equal, never s.Equal (go.md bb-infra).
+        mode: require
