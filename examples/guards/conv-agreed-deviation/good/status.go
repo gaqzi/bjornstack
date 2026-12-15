@@ -7,16 +7,17 @@ import "bytes"
 // Status is an order's state.
 type Status int
 
+// The states an order moves through.
 const (
 	Unset Status = iota //nolint:enumstart // zero is the unset state (agreed demo-agreed)
 	Placed
 )
 
-// Render writes s; the errcheck nolint is the rule's own allowed case,
-// not a deviation, so it needs only a reason.
+// Render writes s. errcheck already leaves bytes.Buffer writes alone,
+// so the call needs no nolint.
 func Render(s Status) string {
 	var b bytes.Buffer
-	b.WriteString(s.String()) //nolint:errcheck // bytes.Buffer.WriteString never fails
+	b.WriteString(s.String())
 	return b.String()
 }
 
