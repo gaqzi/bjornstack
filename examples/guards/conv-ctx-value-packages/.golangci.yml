@@ -1,0 +1,22 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - forbidigo
+  settings:
+    forbidigo:
+      # Match on the resolved package, so an aliased import is caught too.
+      analyze-types: true
+      forbid:
+        # c-ctx-scope-data under v-ctx-value-packages: only the packages
+        # that own a ctx value put one in ctx.
+        - pattern: ^context\.WithValue$
+          msg: only a package listed in .golangci.yml puts a value in ctx; pass data as an argument (go.md ctx-scope)
+  exclusions:
+    rules:
+      # The list of packages that own a ctx value (v-ctx-value-packages).
+      # Adding one is a change a reviewer sees.
+      - path: (^|/)(logctx|trace|auth)/
+        linters: [forbidigo]
+        text: 'context\.WithValue'
