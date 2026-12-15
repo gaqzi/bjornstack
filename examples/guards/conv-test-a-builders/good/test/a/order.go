@@ -1,0 +1,29 @@
+// Package a holds the shared test data builders.
+package a
+
+import "example.com/guards/conv-test-a-builders/good/order"
+
+type OrderBuilder struct{ o order.Order }
+
+func Order() *OrderBuilder {
+	return &OrderBuilder{o: order.Order{ID: "order-1", Lines: []order.Line{Line().Build()}}}
+}
+
+func (b *OrderBuilder) WithNote(note string) *OrderBuilder { b.o.Note = note; return b }
+
+func (b *OrderBuilder) WithLines(lines ...order.Line) *OrderBuilder { b.o.Lines = lines; return b }
+
+func (b *OrderBuilder) Modify(fns ...func(*order.Order)) *OrderBuilder {
+	for _, fn := range fns {
+		fn(&b.o)
+	}
+	return b
+}
+
+func (b *OrderBuilder) NoLines() *OrderBuilder { b.o.Lines = nil; return b }
+
+func (b *OrderBuilder) EdgeCases() map[string]*OrderBuilder {
+	return map[string]*OrderBuilder{"NoLines": Order().NoLines()}
+}
+
+func (b *OrderBuilder) Build() order.Order { return b.o }
