@@ -28,7 +28,7 @@ func WithTimeout(d time.Duration) Option { return timeoutOption(d) }
 
 // Start listens on addr with the options applied in order over the
 // defaults.
-func Start(addr string, opts ...Option) error {
+func Start(_ string, opts ...Option) error {
 	s := options{timeout: 5 * time.Second, retries: 3}
 	for _, o := range opts {
 		o.apply(&s)
