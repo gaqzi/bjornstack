@@ -1,0 +1,295 @@
+# Every guard example's golangci-lint config merged into one, for the
+# cross-check (cross-check.sh). Each block names the guard it comes
+# from. Settings two guards both set are merged, never dropped; where
+# two guards' rules contradict, both stay on and CONFLICTS.md records
+# the conflict.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    # bb-suite-require, ruleguard
+    - gocritic
+    # builders-a, forbidigo
+    - forbidigo
+    # ctx-keys
+    - contextcheck
+    # depguard
+    - depguard
+    # errorlint
+    - errorlint
+    # golangci-core
+    - errcheck
+    - forcetypeassert
+    - nilerr
+    - govet
+    - staticcheck
+    - thelper
+    - paralleltest
+    - testifylint
+    - revive
+    # nolint-reason, one-line-enables, usetesting-containedctx
+    - nolintlint
+    # one-line-enables
+    - errname
+    - musttag
+    - embeddedstructfieldcheck
+    - sloglint
+    # paralleltest
+    - tparallel
+    # testpackage
+    - testpackage
+    # usetesting-containedctx
+    - usetesting
+    - containedctx
+    # conv-scrub-shape
+    - gosec
+
+  settings:
+    gocritic:
+      disable-all: true
+      enabled-checks:
+        - ruleguard
+      settings:
+        ruleguard:
+          # bb-suite-require and ruleguard, each with its own rules file.
+          rules: "${base-path}/bb-suite-require/rules/rules.go,${base-path}/ruleguard/rules/rules.go"
+          failOn: all
+
+    forbidigo:
+      analyze-types: true
+      forbid:
+        # builders-a: b-builders-static-ids (test/a only, see exclusions).
+        - pattern: '^uuid\.(New|NewV4|NewV7)$'
+          pkg: '^uuid$'
+          msg: 'b-builders-static-ids: a builder sets a static UUID with uuid.MustParse, never a random one (go.md builders-ids)'
+        # forbidigo: the rest.
+        - pattern: ^time\.(Now|Since|Until)$
+          msg: take a clock (go.md clock-inject)
+        - pattern: ^time\.Sleep$
+          msg: tests never sleep (go.md clock-inject, test-eventually)
+        - pattern: ^context\.TODO$
+          msg: pass the caller's ctx (go.md ctx-sources)
+        - pattern: ^testing\.Testing$
+          msg: production code never branches on testing.Testing (go.md bb-setup)
+        - pattern: ^fmt\.Print(f|ln)?$
+          msg: log with the slog logger from ctx (go.md log-style)
+        - pattern: ^log\.(Print|Fatal|Panic)(f|ln)?$
+          msg: log with the slog logger from ctx (go.md log-style)
+        - pattern: ^slog\.Default$
+          msg: take the logger from ctx (go.md log-style, ctx-scope)
+        - pattern: ^errors\.Unwrap$
+          msg: use errors.Is or errors.As (go.md err-compare)
+        - pattern: ^(require|assert)\.EqualErrorf?$
+          msg: use require.ErrorIs, or ErrorContains for the facts (go.md err-test-identity)
+        - pattern: ^httptest\.NewRequest$
+          msg: use httptest.NewRequestWithContext(t.Context(), ...) (go.md test-ctx)
+        - pattern: ^os\.Chdir$
+          msg: use t.Chdir (go.md test-isolation)
+        # conv-ctx-value-packages: only listed packages put values in ctx.
+        - pattern: ^context\.WithValue$
+          msg: only a package listed in .golangci.yml puts a value in ctx; pass data as an argument (go.md ctx-scope)
+
+    depguard:
+      rules:
+        no-gocmp-in-production:
+          files:
+            - "!$test"
+          deny:
+            - pkg: github.com/google/go-cmp
+              desc: production code compares with == or its own Equal (go.md test-protobuf, err-equate-errors)
+        no-cmpopts-in-tests:
+          files:
+            - $test
+          deny:
+            - pkg: github.com/google/go-cmp/cmp/cmpopts
+              desc: compare with require.Equal; errors with require.ErrorIs (go.md test-protobuf, err-equate-errors)
+        new-stdlib:
+          files:
+            - $all
+            - "!**/billing/**"
+          deny:
+            - pkg: encoding/json$
+              desc: use encoding/json/v2 (go.md new-stdlib)
+            - pkg: github.com/google/uuid
+              desc: use the stdlib uuid package (go.md new-stdlib)
+            - pkg: github.com/gofrs/uuid
+              desc: use the stdlib uuid package (go.md new-stdlib)
+        # depguard's black-box rule, widened from its own module to every
+        # guard module: a test/ package imports only the test tree.
+        black-box-no-production-import:
+          list-mode: lax
+          files:
+            - "**/test/**"
+          allow:
+            - example.com/guards/depguard/bad/test
+            - example.com/guards/depguard/good/test
+          deny:
+            - pkg: example.com/guards
+              desc: drive the system through its binary or API (go.md bb-package)
+
+        # conv-bb-real-infra: black-box tests start real infrastructure.
+        bb-real-infra:
+          list-mode: lax
+          files:
+            - "**/test/**"
+          deny:
+            - pkg: github.com/alicebob/miniredis
+              desc: start Redis with testcontainers-go (go.md tool-bb-infra)
+            - pkg: github.com/DATA-DOG/go-sqlmock
+              desc: start the database with testcontainers-go (go.md tool-bb-infra)
+            - pkg: github.com/mattn/go-sqlite3
+              desc: start the service's own database with testcontainers-go (go.md tool-bb-infra)
+            - pkg: modernc.org/sqlite
+              desc: start the service's own database with testcontainers-go (go.md tool-bb-infra)
+            - pkg: github.com/proullon/ramsql
+              desc: start the database with testcontainers-go (go.md tool-bb-infra)
+            - pkg: github.com/dolthub/go-mysql-server/memory
+              desc: start MySQL with testcontainers-go (go.md tool-bb-infra)
+            - pkg: github.com/johannesboyne/gofakes3
+              desc: start an S3-compatible store with testcontainers-go (go.md tool-bb-infra)
+            - pkg: cloud.google.com/go/pubsub/pstest
+              desc: start the Pub/Sub emulator with testcontainers-go (go.md tool-bb-infra)
+        # conv-event-store-writer: only the event store and projectors
+        # write state. Its check.sh adds one exclusion per //bs:projector
+        # package; the projector here is conv-event-store-writer's
+        # good/userview.
+        state-only-from-projectors:
+          files:
+            - $all
+            - "!**/eventstore/**"
+            - "!**/conv-event-store-writer/good/userview/**"
+          deny:
+            - pkg: database/sql
+              desc: only the event store and //bs:projector packages write state (tenets/design-for-replay.md state-only-from-projectors)
+            - pkg: github.com/jackc/pgx
+              desc: only the event store and //bs:projector packages write state (tenets/design-for-replay.md state-only-from-projectors)
+
+    errorlint:
+      errorf: false
+      comparison: true
+      asserts: true
+
+    errcheck:
+      # one-line-enables
+      check-blank: true
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+
+    embeddedstructfieldcheck:
+      forbid-mutex: true
+
+    sloglint:
+      static-msg: true
+
+    musttag:
+      functions:
+        - name: encoding/json/v2.Marshal
+          tag: json
+          arg-pos: 0
+        - name: encoding/json/v2.MarshalWrite
+          tag: json
+          arg-pos: 1
+        - name: encoding/json/v2.Unmarshal
+          tag: json
+          arg-pos: 1
+        - name: encoding/json/v2.UnmarshalRead
+          tag: json
+          arg-pos: 1
+
+    paralleltest:
+      check-cleanup: true
+
+    revive:
+      rules:
+        # golangci-core runs revive's default rules; listing rules
+        # replaces the defaults, so they are listed here.
+        - name: blank-imports
+        - name: context-keys-type
+        - name: dot-imports
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: exported
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: var-declaration
+        - name: var-naming
+        # revive
+        - name: deep-exit
+        - name: context-as-argument
+          arguments:
+            - allow-types-before: "*testing.T,*testing.B,testing.TB"
+
+    testifylint:
+      enable-all: true
+      suite-extra-assert-call:
+        mode: require
+
+    testpackage:
+      skip-regexp: '^$'
+
+    usetesting:
+      context-background: true
+      context-todo: true
+
+    # conv-scrub-shape: G115 (integer overflow on conversion), in scrub
+    # files only (see exclusions).
+    gosec:
+      includes:
+        - G115
+
+  exclusions:
+    rules:
+      # builders-a: b-builders-static-ids applies to test/a builders only.
+      - path-except: '(^|/)test/a/'
+        linters: [forbidigo]
+        text: 'b-builders-static-ids'
+      # forbidigo: the clock package is the one place that reads the
+      # real clock.
+      - path: (^|/)clock/
+        linters: [forbidigo]
+        text: 'time\.(Now|Since|Until)'
+      # forbidigo: time.Sleep and os.Chdir are forbidden in tests only.
+      - path-except: _test\.go$
+        linters: [forbidigo]
+        text: 'time\.Sleep|os\.Chdir'
+      # forbidigo: testing.Testing is forbidden in production code only.
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: 'testing\.Testing'
+      # paralleltest: only black-box tests (any test/ directory, bs-o3yj)
+      # run in parallel. golangci-core enables paralleltest everywhere;
+      # see CONFLICTS.md.
+      - path-except: (^|/)test/
+        linters: [paralleltest, tparallel]
+
+      # conv-ctx-value-packages: the packages allowed to put values in ctx.
+      # flags is conv-flag-registry's registry, which carries the flags
+      # that are on in ctx (CONFLICTS.md C8).
+      - path: (^|/)(logctx|trace|auth|flags)/
+        linters: [forbidigo]
+        text: 'context\.WithValue'
+      # conv-scrub-shape: G115 applies to scrub files only.
+      - path-except: '(^|/)scrub[^/]*\.go$'
+        linters: [gosec]
+        text: G115
+
+formatters:
+  enable:
+    # golangci-core
+    - goimports
