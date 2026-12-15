@@ -2,12 +2,14 @@
 // its tests run goleak (languages/go.md goroutines, tool-guards).
 package worker
 
+import "sync"
+
 // Worker sums the numbers sent to it.
 type Worker struct {
 	in    chan int
 	total chan int
 	stop  chan struct{}
-	done  chan struct{}
+	wg    sync.WaitGroup
 }
 
 // Start starts the summing goroutine; Close stops it.
@@ -16,9 +18,8 @@ func Start() *Worker {
 		in:    make(chan int),
 		total: make(chan int),
 		stop:  make(chan struct{}),
-		done:  make(chan struct{}),
 	}
-	go w.run()
+	w.wg.Go(w.run)
 	return w
 }
 
@@ -31,11 +32,10 @@ func (w *Worker) Total() int { return <-w.total }
 // Close stops the goroutine and waits for it to exit.
 func (w *Worker) Close() {
 	close(w.stop)
-	<-w.done
+	w.wg.Wait()
 }
 
 func (w *Worker) run() {
-	defer close(w.done)
 	sum := 0
 	for {
 		select {

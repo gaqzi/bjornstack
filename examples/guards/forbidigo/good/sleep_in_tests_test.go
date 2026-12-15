@@ -13,6 +13,7 @@ import (
 
 func TestWorker_Start(t *testing.T) {
 	w := good.Start()
+	t.Cleanup(w.Close)
 
 	require.Eventually(t, w.Done, time.Second, time.Millisecond, "expected the worker to finish")
 }
