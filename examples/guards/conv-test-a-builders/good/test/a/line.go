@@ -2,8 +2,10 @@ package a
 
 import "example.com/guards/conv-test-a-builders/good/order"
 
+// LineBuilder builds an order.Line.
 type LineBuilder struct{ l order.Line }
 
+// Line starts from one apple at 1.20.
 func Line() *LineBuilder { return &LineBuilder{l: order.Line{SKU: "apple", Qty: 1, Cents: 120}} }
 
 func (b *LineBuilder) WithQty(qty int) *LineBuilder { b.l.Qty = qty; return b }
