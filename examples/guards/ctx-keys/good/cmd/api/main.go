@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 
 	"example.com/guards/ctx-keys/good/auth"
 	"example.com/guards/ctx-keys/good/store"
@@ -13,5 +14,12 @@ import (
 func main() {
 	ctx := auth.WithPrincipal(context.Background(), "ada")
 	user, _ := auth.Principal(ctx)
-	fmt.Println(store.LoadContext(ctx, user))
+	name, err := store.LoadContext(ctx, user)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if _, err := fmt.Fprintln(os.Stdout, name); err != nil {
+		os.Exit(1)
+	}
 }

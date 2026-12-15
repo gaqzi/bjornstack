@@ -15,5 +15,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	fmt.Fprintf(os.Stdout, "valid order with %d items\n", len(o.Items))
+	if _, err := fmt.Fprintf(os.Stdout, "valid order with %d items\n", len(o.Items)); err != nil {
+		os.Exit(1)
+	}
 }

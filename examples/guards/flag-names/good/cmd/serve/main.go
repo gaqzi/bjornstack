@@ -24,5 +24,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	fmt.Println(retry.Policy{Attempts: *maxRetries, Timeout: timeout}, *dryRun)
+	if _, err := fmt.Fprintln(os.Stdout, retry.Policy{Attempts: *maxRetries, Timeout: timeout}, *dryRun); err != nil {
+		os.Exit(1)
+	}
 }
