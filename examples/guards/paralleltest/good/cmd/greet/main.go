@@ -10,6 +10,8 @@ import (
 
 func main() {
 	for _, name := range os.Args[1:] {
-		fmt.Fprintln(os.Stdout, good.Greet(name))
+		if _, err := fmt.Fprintln(os.Stdout, good.Greet(name)); err != nil {
+			os.Exit(1)
+		}
 	}
 }

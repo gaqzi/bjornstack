@@ -12,6 +12,7 @@ import (
 // parameter.
 func Greeter() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		//nolint:errcheck // a failed write means the client went away; no one is left to tell
 		fmt.Fprintf(w, "hello %s", r.URL.Query().Get("name"))
 	})
 }
