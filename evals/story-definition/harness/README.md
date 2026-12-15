@@ -325,3 +325,24 @@ The check scripts, each run with `bash`:
 
 The spec is `briefkasten-spec.md`, the Test Task from bs-9qz.
 Score runs against `../keys/briefkasten.md` and `../rubric.md`.
+
+## Publishing a graded run
+
+`publish.sh <run-dir> --project <p> --arm <a>` records a graded run as one
+bead, so a reader can judge the run from the bead alone. It refuses a run
+with no `graded.md`, `plugin-commit.txt`, `workdir/stories.md` or
+`prompt.txt`, or whose `graded.md` has no `## Verdicts` table, and does
+nothing when a bead titled with the run directory's name already exists.
+Its test is `tests/harness_publish/test_publish.py`.
+
+The bead carries the labels `eval-run` and `area:plugin`, and its title is
+the run directory's name. Its description has six sections:
+
+- `## Ask`: `prompt.txt` without the leading `/bjornstack:story-definition `.
+- `## Project`: the `--project` value.
+- `## Arm`: the `--arm` value.
+- `## Plugin commit`: the text of `plugin-commit.txt`.
+- `## Output`: the line `workdir/stories.md`, then that file's text
+  unchanged inside a code fence longer than the longest backtick run in
+  the file (at least three), so no `## ` line in it opens a section.
+- `## Verdicts`: the table lines of `graded.md`'s `## Verdicts` section.
