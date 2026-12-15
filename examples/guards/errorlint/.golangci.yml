@@ -1,0 +1,12 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errorlint
+  settings:
+    errorlint:
+      # Wrapping is chosen per unit (go.md err-wrap-verb): %v at the edge.
+      errorf: false
+      comparison: true
+      asserts: true
