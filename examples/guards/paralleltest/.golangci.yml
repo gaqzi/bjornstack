@@ -1,0 +1,18 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - paralleltest
+    - tparallel
+  settings:
+    paralleltest:
+      # A defer in a parallel test runs before its parallel subtests do.
+      check-cleanup: true
+  exclusions:
+    rules:
+      # Only black-box tests (any test/ directory, bs-o3yj) run in
+      # parallel; unit and coordinator tests do not by default
+      # (go.md test-isolation).
+      - path-except: (^|/)test/
+        linters: [paralleltest, tparallel]
