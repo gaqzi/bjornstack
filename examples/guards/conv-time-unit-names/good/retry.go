@@ -1,6 +1,6 @@
-// Passes c-time-external (v-time-unit-names): a wire integer names its
-// unit, and inside the program a period is a time.Duration.
-// Source: languages/go.md time-external.
+// Package good passes c-time-external (v-time-unit-names): a wire
+// integer names its unit, and inside the program a period is a
+// time.Duration. Source: languages/go.md time-external.
 package good
 
 import "time"
