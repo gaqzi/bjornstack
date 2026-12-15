@@ -37,6 +37,34 @@ import the one declaring the identity, and go/analysis facts flow only
 from a package to its importers, never back. So `check.sh` runs a
 go/packages program over the whole module at once.
 
+## Protocol handoff
+
+- **Convention:** Compare errors only through `errors.Is`, `errors.As`
+  and `errors.AsType`, and name identities `Err...` and `...Error`, so
+  that an exported identity no non-test caller names is one no caller
+  handles.
+
+  ```go
+  var ErrNotFound = errors.New("not found") // in store
+
+  if errors.Is(err, store.ErrNotFound) { ... } // in app, not a test
+  ```
+
+- **Rule ids:**
+  - c-err-identity: `languages/go.md` err-identity § Pattern mappings >
+    Errors; `strategies/failure-identity.md` give-failure-identity §
+    Failure Identity.
+- **Guard covers:**
+  - c-err-identity: in an application module, an exported `Err...`
+    sentinel or `...Error` type that no non-test `errors.Is`,
+    `errors.As` or `errors.AsType` names.
+- **Protocol keeps:**
+  - c-err-identity: whether the caller that names an identity really
+    handles it differently (one `errors.Is` anywhere clears it);
+    libraries, whose callers are in other modules; identities named
+    outside the `Err...`/`...Error` pattern; running it over the whole
+    module, since it judges only what it loads.
+
 ## Commands
 
 ```sh

@@ -15,6 +15,20 @@ new code is written in the forms `go fix` writes (catalog build order
 slicescontains, waitgroupgo, stringscutprefix); `good/modern.go` holds
 all six in the modern form.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-go-fix: `languages/go.md` tool-guards § Tooling; modern-forms § Go
+    style.
+- **Guard covers:**
+  - a-go-fix: any rewrite `go fix`'s modernizers would make, minus
+    `atomictypes`, in the files the build tags passed to it select.
+- **Protocol keeps:**
+  - a-go-fix: passing `-tags` for each build tag the project uses,
+    since excluded files are skipped silently; modern forms no
+    modernizer writes; typed atomics in new code, left to
+    a-typed-atomics.
+
 ## Run
 
 From this directory:

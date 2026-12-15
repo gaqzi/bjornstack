@@ -20,6 +20,20 @@ that is passed a `*testing.T`, such as `m := newMailer(t)` or
 mockery's `NewMockMailer(t)`, counts as tested, since such a
 constructor calls `Test` itself.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-mock-test-t: `languages/go.md` coord-doubles § Pattern mappings >
+    Unit tests and coordinators.
+- **Guard covers:**
+  - b-mock-test-t: a local testify mock set up with `On` in a function
+    that never calls `Test` on it and did not get it from a call passed
+    a `*testing.T`.
+- **Protocol keeps:**
+  - b-mock-test-t: that a constructor passed `t` really calls `Test`;
+    mocks held in struct fields or returned from a call without `t`;
+    that `Test` comes before the code under test calls the mock.
+
 ## Commands
 
 ```sh

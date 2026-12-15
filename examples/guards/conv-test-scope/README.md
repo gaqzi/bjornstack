@@ -45,6 +45,38 @@ only builders and shared doubles.
 
 Exit 0 when clean, 1 when a test is reported, 2 with no directory.
 
+## Protocol handoff
+
+- **Convention:** Start each black-box test with `s := newScope(t)`,
+  the one scope helper in the black-box package (not in `test/a`), and
+  derive every id a request carries from it; never pass a literal to a
+  builder's `WithID`.
+
+  ```go
+  func TestOrders_Create(t *testing.T) {
+  	t.Parallel()
+  	s := newScope(t) // fresh tenant
+  	order := a.Order().WithTenant(s.Tenant()).WithID(s.ID("order")).Build()
+  }
+  ```
+
+- **Rule ids:**
+  - c-test-isolation-identity: `languages/go.md` test-isolation §
+    Pattern mappings > Unit tests and coordinators, and builders-ids §
+    Pattern mappings > Test data builders;
+    `strategies/isolated-test-execution.md` unique-identity-per-test,
+    factories-not-fixtures § Isolated Test Execution.
+- **Guard covers:**
+  - c-test-isolation-identity: a top-level `TestXxx` under `test/`
+    (`test/a` excluded) whose body never calls `newScope(t)`, and any
+    `WithID(` given a string literal.
+- **Protocol keeps:**
+  - c-test-isolation-identity: whether all state the test writes is
+    under the scope, and that the scope's result is used for the
+    request; literal ids held in a variable or passed to other setters
+    (`WithEmail`, `WithSlug`); testify suite methods and bodies that
+    are not gofmt'd, which the script does not read.
+
 ## Commands
 
 Run from this directory:

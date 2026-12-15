@@ -25,6 +25,39 @@ shared production code. In `good/`:
 - `test/order_test.go` runs the real binary (`cmd/order`) and imports
   only `test/a`, the test tree's builders. `go test ./good/...` passes.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-no-gocmp-prod: `languages/go.md` test-protobuf § Tooling;
+    err-equate-errors § Go pitfalls.
+  - a-new-stdlib: `languages/go.md` new-stdlib § Tooling; old-forms §
+    Pattern mappings > Old forms; `strategies/recorded-old-forms.md`
+    old-form-follows-record § Recorded Old Forms.
+  - a-bb-no-prod-import: `languages/go.md` bb-package § Pattern
+    mappings > Black-box tests;
+    `strategies/testing__black-box-integration.md`
+    enter-through-public-interface § Black Box Integration Testing.
+- **Guard covers:**
+  - a-no-gocmp-prod: any go-cmp import in production code, and cmpopts
+    in tests.
+  - a-new-stdlib: imports of `encoding/json` v1,
+    `github.com/google/uuid` and `github.com/gofrs/uuid` outside the
+    paths listed as recorded old forms.
+  - a-bb-no-prod-import: an import of the module's own packages from
+    any file under a `test/` directory, other than the black-box
+    helper package.
+- **Protocol keeps:**
+  - a-no-gocmp-prod: whether a test's `cmp` use compares protobuf
+    (b-proto-compare checks the `cmp.Diff` side).
+  - a-new-stdlib: keeping the old-form path list in step with
+    `.bjornstack/conventions.md` by hand (b-old-forms-sync is not
+    built).
+  - a-bb-no-prod-import: writing the deny entry per module; nested
+    `test` directories, which `**/test/**` also matches; whether
+    `test/a` builders may import production types for black-box tests
+    (C3) and whether a module with no binary or API may import its
+    packages from `test/` (C9), both the owner's to decide.
+
 ## Run
 
 From this directory:

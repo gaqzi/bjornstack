@@ -42,6 +42,49 @@ or in a `Validate` method; a field not acted on says so with
 `.golangci.yml`: gosec G115 (integer narrowing) only in files named
 `scrub*.go`.
 
+## Protocol handoff
+
+- **Convention:** Name the function that turns a wire value into a
+  domain value `scrub<Type>`, in a file named `scrub*.go`, and validate
+  every field of its wire input type by a `validate` tag or in the
+  type's `Validate` method; mark a field not acted on `validate:"-"`.
+  A `scrub*` function returns the package's rejection type, never an
+  `errors.Join` or a `%w` wrap of a sentinel.
+
+  ```go
+  type orderIn struct {
+  	ID   string `json:"id" validate:"required,uuid"`
+  	Qty  int    `json:"qty"`
+  	Note string `json:"note" validate:"-"`
+  }
+
+  func (in orderIn) Validate() []Violation { /* checks in.Qty */ }
+
+  // scrubOrder returns a *RejectionError, never a Join.
+  func scrubOrder(in orderIn) (order.Order, error)
+  ```
+
+- **Rule ids:**
+  - c-scrub-validate: `languages/go.md` scrub-validate § Pattern
+    mappings > Validation; `strategies/scrub-on-entry.md` (all steps)
+    § Scrub on Entry.
+  - c-scrub-collect: `languages/go.md` scrub-collect § Pattern mappings
+    > Validation.
+- **Guard covers:**
+  - c-scrub-validate: a field of a `scrub*` function's first-parameter
+    struct (same package) with no `validate` tag that `Validate` never
+    reads; integer narrowing (gosec G115) in `scrub*.go` files only.
+  - c-scrub-collect: a `scrub*` function returning `errors.Join(...)`
+    or `fmt.Errorf` wrapping a package-level error variable with `%w`.
+- **Protocol keeps:**
+  - c-scrub-validate: each constraint and each `validate:"-"`; that
+    `Validate` really constrains a field it reads; wire types no
+    `scrub*` function takes as its first parameter, from another
+    package, or maps; narrowing in helpers in other files; division by
+    a scrubbed integer, which is not built.
+  - c-scrub-collect: a Join or wrapped sentinel returned through a
+    variable or a helper; other places a caller branches on the result.
+
 ## Commands
 
 Run from this directory:

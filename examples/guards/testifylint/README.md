@@ -35,6 +35,24 @@ names the checker and the catalog row. `doc.go` in each directory holds
 an empty package: golangci-lint 2.16 exits 2 with "0 issues." on a
 directory that holds only `_test.go` files.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-testifylint: `languages/go.md` testify-traps § Go pitfalls;
+    err-test-identity § Pattern mappings > Errors; test-require §
+    Tooling.
+- **Guard covers:**
+  - a-testifylint: `(expected, actual)` order; `ErrorIs`/`ErrorAs` and
+    `NoError` instead of hand-written checks; `require` for error
+    assertions; `require` in a `go` statement's goroutine or an HTTP
+    handler; a bare suite assertion such as `s.Len`.
+- **Protocol keeps:**
+  - a-testifylint: `require` in a goroutine started by `wg.Go`;
+    `require` over `assert` beyond error assertions
+    (b-require-in-tests); `s.Require()` in suites, since
+    `suite-extra-assert-call` accepts `s.Assert()` (b-bb-suite-require);
+    encoded values compared with `Equal` that do not look like JSON.
+
 ## Run
 
 From this directory:

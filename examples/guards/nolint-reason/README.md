@@ -14,6 +14,21 @@ of every guard: its opt-out is scoped and carries a reason. Every later
 golangci guard relies on this one for its `//nolint:<linter> // <why>`
 escape hatch.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-nolint-reason: `tenets/practicality-beats-purity.md`
+    undocumented-deviation § Practicality Beats Purity;
+    `.claude/skills/guard-designer/SKILL.md` § Quality checks > Escape
+    hatch check.
+- **Guard covers:**
+  - a-nolint-reason: every `//nolint` names its linter and carries a
+    reason, and silences something for an enabled linter.
+- **Protocol keeps:**
+  - a-nolint-reason: whether the reason is a real one (`// x` passes;
+    the agreement half is c-pbp-review); a `//nolint:<linter>` for a
+    linter that is not enabled, which is not judged.
+
 ## Run
 
 From this directory:

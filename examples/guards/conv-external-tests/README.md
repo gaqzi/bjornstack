@@ -33,6 +33,31 @@ roots too. A function in the first list but not the second is reached
 only by a test; it is reported when its name, after the last dot, is
 exported (`Discount`, `Cart.Lines`).
 
+## Protocol handoff
+
+- **Convention:** Put every test in `package foo_test`, `export_test.go`
+  included, so a test can call only exports, and an export that only
+  tests reach was exported for them.
+
+  ```go
+  // cart_test.go
+  package cart_test
+  ```
+
+- **Rule ids:**
+  - c-export-for-test: `languages/go.md` pkg-internal § Pattern
+    mappings > Packages and layout; `strategies/intentionally-public.md`
+    unexported-need-is-signal § Intentionally Public.
+- **Guard covers:**
+  - c-export-for-test: in an application module, an exported function
+    or method that tests reach and the module's `main` packages do not.
+- **Protocol keeps:**
+  - c-export-for-test: libraries, whose callers are in other modules;
+    exported types, variables, constants and fields; an export `main`
+    reaches by any path, or through an interface; an export reached
+    only by a `<pkg>test` suite or a `test/a` builder before its
+    production caller ships.
+
 ## Commands
 
 ```sh

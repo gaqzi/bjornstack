@@ -28,6 +28,33 @@ Files:
   `uuid.NewV7()` outside `test/a` as a test's scope identity, which
   builders-ids allows and the path scope leaves alone.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-builders-a: `languages/go.md` builders-a § Pattern mappings >
+    Test data builders.
+  - b-builders-static-ids: `languages/go.md` builders-ids § Pattern
+    mappings > Test data builders;
+    `strategies/isolated-test-execution.md`
+    realistic-deterministic-defaults § Isolated Test Execution.
+- **Guard covers:**
+  - b-builders-a: in a package whose path ends in `/test/a`, a `Build`
+    method with parameters or a pointer (or more than one) result, and
+    any method with a doc comment.
+  - b-builders-static-ids: `uuid.New`, `uuid.NewV4` and `uuid.NewV7`
+    of the standard library's `uuid` in `test/a/` files.
+- **Protocol keeps:**
+  - b-builders-a: builders outside a `test/a` path; the parts of
+    builders-a not checked (one file per type, `With*` per field,
+    `Modify`, delegating to other builders, panics for unwritten
+    states); a `Build` or documented method on a non-builder type in
+    `test/a`, such as a shared double (C7), by nolint. C2: revive
+    `exported` reports the doc comments this rule forbids until it is
+    excluded for `test/a/`.
+  - b-builders-static-ids: random ids from a helper in another package
+    or `crypto/rand`; `github.com/google/uuid` and
+    `github.com/gofrs/uuid`, which need their own forbid entries.
+
 ## Command
 
 Run from this directory:

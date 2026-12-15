@@ -32,6 +32,36 @@ appear as consecutive words: in `TestLineItem_Total`, "a line item
 with no quantity" is reported, "a line with no quantity" is not. A
 test with no underscore, `TestParse`, has one name to leave out.
 
+## Protocol handoff
+
+- **Convention:** Name the outer test `Test<Type>_<Method>` and leave
+  its type and method out of every case name, which says the situation
+  and the outcome.
+
+  ```go
+  func TestLineItem_Total(t *testing.T) {
+  	t.Run("a line with no quantity is zero", func(t *testing.T) { ... })
+  }
+  ```
+
+- **Rule ids:**
+  - c-test-case-names: `languages/go.md` test-names and
+    test-case-names § Pattern mappings > Unit tests and coordinators;
+    `tenets/be-your-name.md` vague-test-names § Be Your Name;
+    `strategies/parameterized-test-structure.md`
+    every-test-named-branch-free § Parameterized Test Structure.
+- **Guard covers:**
+  - c-test-case-names: a constant `t.Run` name or table `name` field,
+    inside a top-level `TestXxx`, holding the outer test's type or
+    method as whole consecutive words, case ignored. The character
+    rules are b-test-names.
+- **Protocol keeps:**
+  - c-test-case-names: sentence quality (situation and outcome);
+    inflected forms ("totals") and part of a multi-word type; tables
+    declared outside the test and names built at run time; a method
+    named with a common word used in its own sense, by
+    `//nolint:casenames // <why>`.
+
 ## Commands
 
 ```sh

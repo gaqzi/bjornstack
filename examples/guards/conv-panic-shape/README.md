@@ -48,6 +48,39 @@ func (p *parser) recoverErr(errp *error) { ... }
 
 A shadowing `panic := ...` is not the builtin and is left alone.
 
+## Protocol handoff
+
+- **Convention:** Panic only with a constant message starting
+  `invariant: ` that names what broke, with `"unreachable"`, or inside
+  a `Must*` function. Call `recover` only in a function whose doc
+  comment carries `//bs:recover`: a parser's exported functions and the
+  outermost HTTP middleware or gRPC interceptor.
+
+  ```go
+  panic("invariant: ledger total below zero")
+  panic("unreachable")
+  func MustParse(s string) Rule { ... panic(err) ... }
+
+  //bs:recover
+  func (p *parser) recoverErr(errp *error) { ... }
+  ```
+
+- **Rule ids:**
+  - c-fail-loud: `languages/go.md` fail-loud § Pattern mappings > Unit
+    tests and coordinators.
+- **Guard covers:**
+  - c-fail-loud: every builtin `panic` whose argument is not such a
+    constant, outside `Must*`, `//bs:recover` functions and `test/a`
+    builders (a parser's own unwinding panic passes when its
+    `//bs:recover` function asserts that type); every `recover` outside
+    a `//bs:recover` function. The `os.Exit` half is a-deep-exit.
+- **Protocol keeps:**
+  - c-fail-loud: whether the invariant is really broken and the message
+    means something; placing `//bs:recover` only on a parser's or the
+    outermost middleware's function; panics in helpers a `Must*`
+    calls; the functions that call a helper wrapping `recover`. C10:
+    conv-role-directives reports the `//bs:recover` directive.
+
 ## Commands
 
 From this directory:

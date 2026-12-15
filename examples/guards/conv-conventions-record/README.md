@@ -48,6 +48,35 @@ outside list items are left alone; a blank line ends an entry.
 - a list item of a kind other than `old-form` or `exception`, or with no
   subject.
 
+## Protocol handoff
+
+- **Convention:** Write each `.bjornstack/conventions.md` entry as a
+  top-level `old-form` or `exception` list item with the fields
+  `packages`, `why`, `trigger` and `review-by` (YYYY-MM-DD), one per
+  line. When an entry's review date passes, review it, then move the
+  date or migrate and remove the entry.
+
+  ```
+  - old-form: encoding/json v1
+    packages: internal/billing
+    why: v2 changes wire output
+    trigger: a full pass over the billing API
+    review-by: 2027-06-01
+  ```
+
+- **Rule ids:**
+  - c-old-forms-review: `strategies/recorded-old-forms.md`
+    review-record-periodically § Recorded Old Forms.
+- **Guard covers:**
+  - c-old-forms-review: an entry past its `review-by` date fails CI;
+    so does an entry missing a field, with a field twice or unknown, or
+    not in the format, which also holds the what, why and trigger that
+    keep-conventions-record asks each entry to say.
+- **Protocol keeps:**
+  - c-old-forms-review: the review itself (a date moved forward with no
+    review passes); whether `packages` names the real packages, which
+    b-old-forms-sync would check and is not built.
+
 ## Commands
 
 From this directory (`-today` pins the date so the output below

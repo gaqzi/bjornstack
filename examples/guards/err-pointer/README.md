@@ -27,6 +27,26 @@ returns `*XxxError` instead of `error`. Catalog rows
 - An exported function or method with a result of pointer type that
   implements `error`.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-err-is-fresh-pointer: `languages/go.md` err-is-fresh-pointer § Go
+    pitfalls.
+  - b-err-return-pointer: `languages/go.md` err-identity § Pattern
+    mappings > Errors.
+- **Guard covers:**
+  - b-err-is-fresh-pointer: `errors.Is` and testify's `ErrorIs` and
+    `NotErrorIs` whose target is `&T{...}` or `new(T)` and `*T` has no
+    `Is` method.
+  - b-err-return-pointer: an exported function or method with a result
+    of a pointer type that implements `error`.
+- **Protocol keeps:**
+  - b-err-is-fresh-pointer: a fresh pointer passed in a variable, and
+    `errors.Is` reached through a project's own wrapper.
+  - b-err-return-pointer: unexported functions, whose nil pointer can
+    still escape through an exported caller; an exported constructor
+    of an error type, taken by nolint.
+
 ## Commands
 
 ```sh

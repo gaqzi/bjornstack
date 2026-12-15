@@ -32,6 +32,37 @@ receiver type) has an exported `XxxContext`:
   call, to that `XxxContext` with `context.Background()` as its
   first argument.
 
+## Protocol handoff
+
+- **Convention:** Retrofit ctx onto an exported `Xxx` by adding
+  `XxxContext(ctx, ...)` beside it, under exactly that name, and turn
+  `Xxx` into a deprecated one-statement call of
+  `XxxContext(context.Background(), ...)`.
+
+  ```go
+  // Fetch gets url.
+  //
+  // Deprecated: Use FetchContext.
+  func Fetch(url string) ([]byte, error) {
+  	return FetchContext(context.Background(), url)
+  }
+  ```
+
+- **Rule ids:**
+  - c-ctx-retrofit: `languages/go.md` ctx-retrofit § Pattern mappings >
+    Context.
+- **Guard covers:**
+  - c-ctx-retrofit: for every exported `Xxx` (function, or method on
+    the same receiver type) with an exported `XxxContext`, a doc with
+    no `Deprecated: ` paragraph, or a body that is not one call of
+    `XxxContext` with `context.Background()` first.
+- **Protocol keeps:**
+  - c-ctx-retrofit: whether to retrofit or change in place (every
+    caller yours, or no outside callers); the arguments after
+    `context.Background()`; retrofits under other names (`FetchCtx`);
+    an unrelated pair that shares the names, by
+    `//nolint:ctxretrofit // <why>`.
+
 ## Commands
 
 ```sh

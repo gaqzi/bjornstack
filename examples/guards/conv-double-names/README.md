@@ -34,6 +34,35 @@ In non-test files only:
   parameter is `*testing.T`, and the names given to
   `-helpers=Name,Name` (the helpers published for outside modules).
 
+## Protocol handoff
+
+- **Convention:** Start a test double's type name with `fake`, `stub`,
+  `spy` or `mock`, capitalised only for a shared double under
+  `test/a`. A `<pkg>test` package exports only its `<Iface>Test`
+  suites and the helpers it publishes for outside modules.
+
+  ```go
+  // billing_test.go
+  type stubLedger struct{ post func(Entry) error }
+
+  // test/a/ledger.go
+  type FakeLedger struct{ entries []Entry }
+  ```
+
+- **Rule ids:**
+  - c-doubles-home: `languages/go.md` doubles-home § Pattern mappings >
+    Unit tests and coordinators.
+- **Guard covers:**
+  - c-doubles-home: the half "No production package exports a test
+    double": an exported name with a double's prefix in a non-test
+    file outside `test/a`, and any export of a `<pkg>test` package but
+    its suites and the listed helpers.
+- **Protocol keeps:**
+  - c-doubles-home: where a stateful double lives and when it moves to
+    `test/a`; naming a double as one (a double named `InMemoryLedger`
+    passes); which helpers a `<pkg>test` package publishes, kept in
+    `-helpers`, one list for the whole run.
+
 ## Commands
 
 Run from this directory:

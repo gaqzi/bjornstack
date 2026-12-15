@@ -42,6 +42,33 @@ one `"!**/<dir>/**"` exclusion per projector directory after the
 Run directly, `golangci-lint run` treats every projector as a
 violation, which is why the script is the entry point.
 
+## Protocol handoff
+
+- **Convention:** Write current state only from the event store and
+  from projector packages, which alone import the database driver;
+  mark each projector with `//bs:projector` in its package doc.
+
+  ```go
+  // Package userview projects user events into the users table.
+  //
+  //bs:projector
+  package userview
+  ```
+
+- **Rule ids:**
+  - c-replay: `tenets/design-for-replay.md` (all violations) § Design
+    for Replay.
+- **Guard covers:**
+  - c-replay: violation state-only-from-projectors only: an import of
+    `database/sql` or pgx outside an `eventstore` directory and the
+    `//bs:projector` packages.
+- **Protocol keeps:**
+  - c-replay: every other violation (act-only-after-stored ordering,
+    reactions that skip recorded work, and the rest); placing the
+    marker (whether a package only applies events); state written
+    another way (an ORM or driver off the list, a service, a file, a
+    cache, or a store's exported write helper).
+
 ## Commands
 
 Run from this directory:

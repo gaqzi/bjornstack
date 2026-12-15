@@ -21,6 +21,20 @@ counts as "not 0 or 1"), unless a comment ends on the line above the
 call or sits on the call's first or last line. It runs on test files
 too.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-chan-size: `languages/go.md` chan-size § Go style.
+- **Guard covers:**
+  - b-chan-size: every `make` of a channel whose size is not the
+    constant 0 or 1 and has no comment above it or on its line, test
+    files included.
+- **Protocol keeps:**
+  - b-chan-size: what the comment says (how the size was chosen, what
+    keeps the channel from filling, what writers do when it is full),
+    since any comment passes, even one about something else; sizes
+    passed through a helper that wraps `make`, or `reflect.MakeChan`.
+
 ## Commands
 
 ```sh

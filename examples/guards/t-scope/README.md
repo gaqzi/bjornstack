@@ -40,6 +40,26 @@ Inside the func literal passed to `Cleanup` on a `testing` type:
 
 unless it sits inside `context.WithoutCancel(...)`.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-parent-t-in-subtest: `languages/go.md` testify-traps § Go
+    pitfalls.
+  - b-t-context-in-cleanup: `languages/go.md` t-context-cleanup § Go
+    pitfalls.
+- **Guard covers:**
+  - b-parent-t-in-subtest: inside a `t.Run` callback, testify calls,
+    `assert.New`/`require.New` values and `t.Error`/`Fatal`/`Fail`
+    calls on a `t` declared outside it, at every nesting level.
+  - b-t-context-in-cleanup: inside a `t.Cleanup` func literal,
+    `t.Context()` or a variable assigned straight from it, unless
+    wrapped in `context.WithoutCancel`.
+- **Protocol keeps:**
+  - b-parent-t-in-subtest: a parent `t` passed through a helper; a
+    callback that fails the whole test on purpose, by nolint.
+  - b-t-context-in-cleanup: a ctx derived from `t.Context()` and passed
+    on; a cleanup registered as a named function.
+
 ## Commands
 
 ```sh

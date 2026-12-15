@@ -86,18 +86,25 @@ proposal the owner has not decided.
 
 - **Rule ids:**
   - c-err-edge-verb: `languages/go.md` err-wrap-verb and err-unwrap §
-    Go pitfalls.
+    Go pitfalls; `strategies/failure-identity.md` translate-at-entry §
+    Failure Identity.
   - c-coord-logic: `languages/go.md` coord-logic § Pattern mappings >
     Unit tests and coordinators; `tenets/compute-or-coordinate.md`
-    logic-apart-from-collaborators.
-  - c-coord-doubles: `languages/go.md` coord-doubles § Pattern mappings
-    > Unit tests and coordinators; iface-consumer § Pattern mappings >
-    Interfaces.
+    logic-apart-from-collaborators and mapping-holds-no-business-rules §
+    Compute or Coordinate; `strategies/testing__unit.md`
+    classify-code-under-test § Unit Testing.
+  - c-coord-doubles: `languages/go.md` coord-doubles and coord-inject §
+    Pattern mappings > Unit tests and coordinators; iface-consumer §
+    Pattern mappings > Interfaces; `strategies/testing__unit.md`
+    double-every-collaborator, real-inputs-no-doubles and compare-output
+    § Unit Testing.
   - c-coord-globals: `languages/go.md` coord-globals § Pattern mappings
     > Unit tests and coordinators.
   - c-test-http: `languages/go.md` test-http § Pattern mappings >
-    Black-box tests; `strategies/testing__contract.md`.
-  - a-sibling-domains: `strategies/domain-first-packaging.md`
+    Black-box tests; `strategies/testing__contract.md` (all steps) §
+    Contract Testing.
+  - a-sibling-domains: `languages/go.md` proto-packages § For the
+    protocols; `strategies/domain-first-packaging.md`
     no-sibling-domain-imports § Domain-First Packaging (step 5); with
     `//bs:domain` the hand-kept domain list goes away.
 - **Guard covers:**
@@ -119,16 +126,22 @@ proposal the owner has not decided.
 - **Protocol keeps:**
   - c-err-edge-verb: deciding which package is an edge (placing
     `//bs:edge`), and wrapping a caller-supplied collaborator's error
-    with `%w` under a nolint that says why.
+    with `%w` under a nolint that says why. Unguarded: format strings
+    with explicit argument indexes, `*` widths or a non-constant format,
+    `errors.Join` and custom wrapper types; an edge that is one function
+    in a package that is not an edge, until the owner settles whether
+    an edge is a package or a function (CONFLICTS.md C13).
   - c-coord-logic: deciding which type is a coordinator (placing the
     directive), whether it handles failures, and spotting a branch-free
     transform that still needs tests of its own.
   - c-coord-doubles: whether each double checks its arguments, and the
-    fake-or-mock choice.
+    fake-or-mock choice. Unguarded: a coordinator built in a test with
+    a composite literal instead of `New*`.
   - c-coord-globals: placing the directive; nothing else.
   - c-test-http: placing `//bs:edge`; preferring a test server the
-    service's authors provide; imitations of third-party clients the
-    guard cannot see.
+    service's authors provide. Unguarded: imitations of third-party
+    clients, and an edge whose `foo_test` package does not import
+    `foo`.
   - a-sibling-domains: placing `//bs:domain`; how two domains talk
     instead (shared interface or coordinating layer).
 

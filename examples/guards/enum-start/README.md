@@ -19,6 +19,19 @@ type with an integer underlying type. Not reported: `iota + 1`,
 `1 << iota`, a first name `_` (the skip-zero idiom), untyped
 constants, and named non-integer types.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-enum-start: `languages/go.md` enum-start § Go style.
+- **Guard covers:**
+  - b-enum-start: a const block of a named integer type whose first
+    member is a bare `iota`.
+- **Protocol keeps:**
+  - b-enum-start: whether zero is the right default, or a zero member
+    that names the unset state (`Invalid`, `Unknown`), each taken by
+    `//nolint:enumstart // <why>`; enums offset another way
+    (`iota + 2`, `iota * 10`).
+
 ## Commands
 
 ```sh

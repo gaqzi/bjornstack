@@ -46,6 +46,41 @@ It is a script, not an analyzer, for the reason
 interface's package, and go/analysis facts flow only towards
 importers.
 
+## Protocol handoff
+
+- **Convention:** When an interface has two implementations, or one
+  and a stateful double under `test/a`, write its suite as
+  `<Iface>Test(t, factory)` in the test-only package `<pkg>test`, and
+  call it from a test in each implementation's package.
+
+  ```go
+  // ordertest/repository.go
+  func RepositoryTest(t *testing.T, newRepo func(*testing.T) order.Repository)
+
+  // file/file_test.go
+  func TestRepository(t *testing.T) {
+  	ordertest.RepositoryTest(t, newFileRepo)
+  }
+  ```
+
+- **Rule ids:**
+  - c-compliance-suite: `languages/go.md` compliance-suite § Pattern
+    mappings > Compliance suites; `strategies/compliance-test-suites.md`
+    (all steps) § Compliance Test Suites.
+- **Guard covers:**
+  - c-compliance-suite: an exported interface of the module with two
+    implementations, or one and a `test/a` type, and no
+    `<pkg>test.<Iface>Test`; an implementation whose package's tests
+    never reference the suite.
+- **Protocol keeps:**
+  - c-compliance-suite: the scenarios and whether they cover the
+    contract; implementation-specific tests apart from the suite;
+    whether a type that only happens to have the method set, or a thin
+    adapter, is an implementation; that the suite is called with the
+    implementation's own factory (any reference passes); a double still
+    in a `_test.go` file; interfaces from outside the module, such as
+    `slog.Handler` with `testing/slogtest`.
+
 ## Commands
 
 ```sh

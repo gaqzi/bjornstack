@@ -47,6 +47,33 @@ A line with `//nolint:testwrites` is skipped, for a golden helper's
 `-update` write (the catalog's allowed case); golangci-lint's own nolint
 handling does the same when the analyzer runs as a plugin.
 
+## Protocol handoff
+
+- **Convention:** Write files from a test only under `t.TempDir()`, or
+  under `t.ArtifactDir()` when a person is to inspect them after the
+  run; a golden helper's `-update` write takes
+  `//nolint:testwrites // <why>`.
+
+  ```go
+  dir := t.ArtifactDir()
+  os.WriteFile(filepath.Join(dir, "render.html"), out, 0o600)
+  ```
+
+- **Rule ids:**
+  - c-test-artifacts: `languages/go.md` test-artifacts § Tooling.
+- **Guard covers:**
+  - c-test-artifacts: in `_test.go` files, `os.WriteFile`, `os.Create`,
+    `os.MkdirAll` and a writing `os.OpenFile` whose path does not come,
+    through local variables, `Join` or `+`, from `TempDir()` or
+    `ArtifactDir()`.
+- **Protocol keeps:**
+  - c-test-artifacts: which of the two directories a file belongs in;
+    other writers (`os.Mkdir`, `os.CreateTemp("", ...)`, `os.Rename`,
+    `exec.Command`) and writes by production code a test calls; paths
+    reached through parameters, struct or suite fields (C12), table
+    cases or after `t.Chdir(t.TempDir())`, which are reported and take
+    nolint when scoped.
+
 ## Commands
 
 From this directory:

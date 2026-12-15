@@ -80,9 +80,14 @@ skips because they are under `testdata`.
   - c-iface-consumer: placing the marker (whether the interface really
     is the product, a run-time choice or a cycle break); declaring the
     interface when the coordinator test first needs it; looking for
-    smaller interfaces past three methods.
+    smaller interfaces past three methods. Unguarded: returning a
+    standard-library or other module's interface, an unexported
+    function returning an interface, and an interface value in an
+    exported struct field.
   - c-iface-grow: placing the marker; changed signatures and renames,
-    left to a-apidiff.
+    left to a-apidiff. Unguarded: a moved or renamed package or
+    interface, and a marker removed in the same change that grows the
+    interface.
 
 ## Commands
 

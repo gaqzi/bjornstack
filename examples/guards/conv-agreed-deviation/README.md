@@ -48,6 +48,31 @@ prints its path, so the example does not depend on this repository's
 beads. (`bd init` also writes `AGENTS.md` and `CLAUDE.md` beside
 `.beads`, which is why it runs in a temporary directory.)
 
+## Protocol handoff
+
+- **Convention:** When a nolint deviates from a rule, rather than
+  taking one of the rule's own allowed cases, name in its reason the
+  bead where a second person agreed to it, as `(agreed <bead-id>)`,
+  and close that bead once agreed.
+
+  ```go
+  Unset Status = iota //nolint:enumstart // zero is the unset state (agreed bs-a1b2)
+  ```
+
+- **Rule ids:**
+  - c-pbp-review: `tenets/practicality-beats-purity.md`
+    self-approved-deviation § Practicality Beats Purity.
+- **Guard covers:**
+  - c-pbp-review: a nolint for a linter in the configured `LINTERS`
+    set with no `(agreed <bead-id>)`, or naming a bead that does not
+    exist or is not closed.
+- **Protocol keeps:**
+  - c-pbp-review: whether the agreement stress-tested the deviation
+    (any closed bead passes, one closed by the author or closed as
+    rejected included); which linters' nolints count as deviations,
+    set once in `LINTERS`; a nolint with no linter list, left to
+    a-nolint-reason.
+
 ## Commands
 
 Run from this directory, with bd and jq on PATH:

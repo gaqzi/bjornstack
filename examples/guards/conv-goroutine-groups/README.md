@@ -32,6 +32,34 @@ function or the owning type's `Close` calls.
     holds the field.
 - `Go` on a group the function cannot name (`newGroup().Go(f)`).
 
+## Protocol handoff
+
+- **Convention:** Start no goroutine with a bare `go` statement: start
+  it from a `sync.WaitGroup` (`wg.Go`) or an `errgroup.Group`, and call
+  that group's `Wait` in the starting function or in the owning type's
+  `Close`.
+
+  ```go
+  func (d *Drainer) Start(ctx context.Context) {
+  	d.wg.Go(func() { d.drain(ctx) })
+  }
+
+  func (d *Drainer) Close() { d.cancel(); d.wg.Wait() }
+  ```
+
+- **Rule ids:**
+  - c-goroutines-lifetime: `languages/go.md` goroutines § Go style.
+- **Guard covers:**
+  - c-goroutines-lifetime: the wait half: every bare `go` statement,
+    and a `Go` or `TryGo` on a group with no `Wait` on the same group in
+    the function or in its owner's `Close`.
+- **Protocol keeps:**
+  - c-goroutines-lifetime: the signal that stops the goroutine, and
+    cancelling before waiting; that `Close` is called (goleak's
+    question); a `Wait` on a path that returns first, or before the
+    `Go`; goroutines in package-level func literals and groups embedded
+    in a struct, which the guard does not follow.
+
 ## Commands
 
 Run from this directory:

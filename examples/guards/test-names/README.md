@@ -25,6 +25,21 @@ In `_test.go` files only:
   `unicode.IsPrint` is false. Named constants count; a name built at
   run time is not judged.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-test-names: `languages/go.md` test-names § Pattern mappings > Unit
+    tests and coordinators.
+- **Guard covers:**
+  - b-test-names: an outer test name that does not match
+    `Test<Type>_<Method>` or `Test<Name>`; a constant `t.Run` name or
+    table `name` field holding `/` or a non-printing character.
+- **Protocol keeps:**
+  - b-test-names: whether a `TestTotal` tests a plain function or a
+    method whose type was left out; tests of unexported methods, by
+    nolint; case names built at run time and `b.Run` names; whether a
+    case name is a sentence (c-test-case-names).
+
 ## Commands
 
 ```sh

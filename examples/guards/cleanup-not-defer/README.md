@@ -19,6 +19,21 @@ In `_test.go` files, a top-level function that is not a `Test`,
 `defer` in its own body (not inside a function literal, such as the
 one passed to `t.Cleanup`), except a deferred `Unlock` or `RUnlock`.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-cleanup-not-defer: `languages/go.md` test-helper § Pattern
+    mappings > Unit tests and coordinators.
+- **Guard covers:**
+  - b-cleanup-not-defer: a `defer` in the body of a test-file helper
+    that takes a `*testing.T`, `*testing.B` or `testing.TB` and calls
+    `Helper()` on it, except a deferred `Unlock` or `RUnlock`.
+- **Protocol keeps:**
+  - b-cleanup-not-defer: helpers that do not call `t.Helper()` or take
+    no testing value (`func newDB() (*DB, func())`), which the guard
+    does not judge; a `defer` that is right when the helper returns,
+    such as closing a response body it read, taken by nolint.
+
 ## Commands
 
 ```sh

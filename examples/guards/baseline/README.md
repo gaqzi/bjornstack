@@ -15,6 +15,17 @@ mutex copied by a value receiver, vet's copylocks) and `race_test.go` (a
 test that passes without `-race` and fails with it). `good/` is the same
 code fixed.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-baseline: `languages/go.md` tool-finish § Tooling.
+- **Guard covers:**
+  - a-baseline: all of it: `gofmt -l .` prints nothing, `go vet ./...`
+    is clean, `go test ./... -count=1` passes, and
+    `go test -race ./...` passes, in one script CI runs.
+- **Protocol keeps:**
+  - a-baseline: nothing.
+
 ## Run
 
 From this directory:

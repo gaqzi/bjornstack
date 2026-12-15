@@ -63,8 +63,8 @@ unlock guards", subsection "Conventions already in go.md", entry
 - **Rule ids:**
   - c-test-whole-value: `languages/go.md` test-whole-value § Pattern
     mappings > Unit tests and coordinators;
-    `strategies/whole-object-assertion.md` assert-complete-object,
-    deterministic-fields (step 2) § Whole-Object Assertion;
+    `strategies/whole-object-assertion.md` (all steps; step 2
+    deterministic-fields for the fallback) § Whole-Object Assertion;
     `strategies/test-data-builders.md` builders-for-input-and-expected
     § Test Data Builders.
   - c-builders-states: `languages/go.md` builders-modify and
@@ -80,11 +80,15 @@ unlock guards", subsection "Conventions already in go.md", entry
 - **Protocol keeps:**
   - c-test-whole-value: the step 2 fallback (a field `Equal` cannot
     compare is checked alone, then copied into `want`), taken by nolint;
-    comparing through locals or other testify functions, which the
-    guard does not see.
+    comparing through locals, other testify functions (`EqualValues`,
+    `Exactly`) or suite methods, which the guard does not see; building
+    `want` from the same builder as the input (step 3); proving the
+    default first (step 4).
   - c-builders-states: which multi-field states recur and get a named
-    state method; what the edge cases are; a field set through `Modify`
-    in tests of two different packages.
+    state method; what the edge cases are and that `EdgeCases()`
+    returns them; a field set through `Modify` in tests of two
+    different packages, through a named modifier function, or in a
+    helper outside `Test*`.
 
 ## Commands
 

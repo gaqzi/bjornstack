@@ -29,6 +29,30 @@ the same function passed that variable to a `log/slog` logging call
 key `"err"`, either as a `"err", err` pair or as
 `slog.Any("err", err)`.
 
+## Protocol handoff
+
+- **Convention:** Log an error under the `err` attribute, and either
+  log it or return it, never both in one function.
+
+  ```go
+  if err := s.save(ctx, o); err != nil {
+  	return fmt.Errorf("save order: %w", err) // the caller logs it
+  }
+  ```
+
+- **Rule ids:**
+  - c-log-once: `languages/go.md` log-style § Go style.
+- **Guard covers:**
+  - c-log-once: the handle-once half, within one function: an error
+    passed to a `log/slog` call under `"err"` and also returned, or
+    wrapped with `%w` and returned.
+- **Protocol keeps:**
+  - c-log-once: the middleware half (a server logs each request through
+    middleware); logging and returning across functions, or in a func
+    literal and its outer function; an error logged under another key,
+    through `logger.With` or a wrapper around slog; one returned
+    through `%v`, `errors.Join` or an error type holding it.
+
 ## Commands
 
 ```sh
