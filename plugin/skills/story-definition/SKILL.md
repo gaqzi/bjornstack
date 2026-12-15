@@ -659,6 +659,10 @@ guess.
 
 Per story:
 
+- Does it pass each of dispatch's readiness checks in
+  `references/readiness.md`? A story that fails one is refused by
+  dispatch, so the reviewer at the end of this checklist runs them
+  again.
 - What would an agent have to ask the user to implement this? Answer
   it, or record it as an open decision for the user.
 - Does the story, the skeleton included, build only what its one rule
@@ -671,7 +675,6 @@ Per story:
   listed in no story.
 - Is every noun in the scenarios defined in the story, the epic, or the
   codebase? Check the codebase, don't assume.
-- Does the story say which entry point to drive and what to observe?
 - Does any scenario or checklist item say how the test is built (a
   layer tag, a fake, a run count, a test name) instead of what the
   actor does and what is then observed? The black-box line at the end
@@ -721,8 +724,6 @@ Per story:
   prompt it runs goes with the mechanism and run count. With no such
   item, drop the eval, tell the user in one line, and let a script
   check prove what it would have.
-- Does it depend on a story that is not yet written?
-- Does it mix structural and behavioural change?
 - Does a mechanism it names (a command, flag, file, field, label or
   agent) clash with a decision or with a tenet in the project's
   CLAUDE.md? Run `script/context --area <area>` for each area the
@@ -751,6 +752,32 @@ Across the set:
 - Does the dependency graph say what can run in parallel, and has
   every shared resource the parallel stories touch been settled in the
   epic?
+
+Then have a reviewer who did not write the stories run the readiness
+checks; their author reads them knowing what was meant, and dispatch
+will not. Spawn one fresh subagent with none of this session's
+context, on a middle-tier model: checking text against a list needs
+no stronger one. Give it the absolute path of
+`references/readiness.md`, the repository's path so it can confirm
+that a named entry point exists or is one this story or an earlier
+story in the set builds, and the epic and every story in full as they
+will be filed: sentence, scenarios or checklist, constraints, notes
+and `Depends on` lines. Ask it to run every check on each story, the
+dependency check across the set, to change nothing, and to return one
+line per failure, `<story>: "<the check, verbatim>": <the
+passage that fails it>; <what an implementer would have to guess>`,
+or the single word `ready`.
+
+Fix each flag as you fix a checklist item. When the reviewer misread
+the story, rewrite it so it cannot be misread that way; a flag is
+never dismissed with the text left as it was. When the fix needs a
+decision the user has not made, record it under "Open decisions for
+the user" instead. Then spawn a fresh reviewer the same way over the
+whole set, told which flags became open decisions so it does not
+raise them again. After the second round, show any flag still open to
+the user with the stories, the reviewer's line quoted. Where no
+subagent can be spawned, run the checks yourself and say so in one
+line in the message that shows the stories.
 
 Before showing the stories, load workflow:feedback and run it over this
 session. Its counts line for story-definition goes in the message that

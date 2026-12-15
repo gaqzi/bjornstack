@@ -70,6 +70,19 @@ skill, and its counts line for story-definition goes in the message
 that shows the stories, so the author sees how much correction the
 skill is waiting on, even at zero.
 
+**A reviewer runs dispatch's readiness checks before the stories are
+shown (bs-5tta).** The checks live once, in dispatch's
+`references/readiness.md`, which `references/readiness.md` here links
+to, so the two skills cannot drift; the handoff checklist cites them
+instead of keeping its own entry-point, one-rule and dependency items.
+A fresh subagent on a middle-tier model runs them, because the author
+reads their own stories knowing what was meant: stories kept passing
+the author's checklist and failing dispatch, bs-b6hk.1 among them,
+whose acceptance said "When the eval runner publishes" and named no
+command. The owner: "this keeps happening that I get stories that
+don't get through dispatch." Two rounds, then an open flag goes to the
+user, so a disagreement does not loop. Untested by eval.
+
 **Ask for intent, look up facts.** The user holds the mental model;
 the codebase holds the facts. An earlier "ask before proposing" made
 agents ask the user for things the router was one grep away from

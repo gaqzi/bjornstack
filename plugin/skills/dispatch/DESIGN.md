@@ -40,7 +40,9 @@ Goals, in priority order:
 Non-goals:
 
 - Defining or slicing stories. story-definition does that, and a story
-  that fails the dispatch checks goes back there.
+  that fails the dispatch checks goes back there. The checks are in
+  `references/readiness.md`, which story-definition links to and has
+  a reviewer run before filing (bs-5tta).
 - Knowing where decisions are stored. The project decides (a tracker,
   a log, a file); the skill asks the project's instructions, and when
   nothing says, the final report is the record.

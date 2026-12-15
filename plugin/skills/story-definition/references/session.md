@@ -1028,5 +1028,6 @@ from the stories: migration numbering, constraint and index names and
 who creates them, the error shape and which error wins when several
 apply, file ownership.
 
-**Exit test:** each story passes the handoff checklist.
+**Exit test:** each story passes the handoff checklist, including
+the readiness reviewer at its end.
 
