@@ -14,6 +14,10 @@ set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 logs=${LOGS:-$(mktemp -d)}
+# Builds of the larger examples overflow a small /tmp; go's temporary
+# files go under $HOME unless GOTMPDIR is set.
+export GOTMPDIR="${GOTMPDIR:-$HOME/.cache/go-tmp}"
+mkdir -p "$GOTMPDIR"
 bin="$logs/bin"
 mkdir -p "$bin"
 
@@ -162,6 +166,103 @@ g_usetesting_containedctx() {
 	bad 1 '(containedctx)' golangci-lint run ./bad/...
 	good golangci-lint run ./good/...
 }
+
+# The conv-* guards: checks a project convention unlocks
+# (docs/guards/go-catalog.md, "Conventions that unlock guards").
+g_conv_agreed_deviation() {
+	beads=$(sh demo-beads.sh) || {
+		problems="$problems; demo-beads.sh failed (needs bd)"
+		return
+	}
+	bad 1 'c-pbp-review' env LINTERS='enumstart gochecknoglobals' BEADS_DIR="$beads" sh check.sh bad
+	good env LINTERS='enumstart gochecknoglobals' BEADS_DIR="$beads" sh check.sh good
+	rm -rf "$beads"
+}
+g_conv_bb_real_infra() {
+	good go test -count=1 ./infracheck/...
+	build bb-real-infra || return
+	bad 1 'c-bb-infra-real' "$bin/bb-real-infra" bad
+	good "$bin/bb-real-infra" good
+	lint '(depguard)'
+	# good/test/orders needs Docker; its README runs only go vet on it.
+	good go vet ./good/...
+}
+g_conv_compliance_names() {
+	good go test -count=1 ./...
+	bad 1 'has 2 implementations' ./check.sh ./bad/...
+	good ./check.sh ./good/...
+}
+g_conv_conventions_record() {
+	good go test -count=1 ./record/...
+	build conventions-record || return
+	bad 1 'c-old-forms-review' "$bin/conventions-record" -today 2026-12-15 bad/.bjornstack/conventions.md
+	good "$bin/conventions-record" -today 2026-12-15 good/.bjornstack/conventions.md
+}
+g_conv_cover_script() {
+	bad 1 'c-tool-coverage' ./check.sh bad
+	good ./check.sh good
+}
+g_conv_ctx_value_packages() { lint '(forbidigo)'; }
+g_conv_double_names() {
+	analyzer double-names '(v-double-names)'
+	good go test -count=1 ./...
+}
+g_conv_err_attr() { analyzer conv-err-attr '(log-style)'; }
+g_conv_errors_is_as() {
+	good go test -count=1 ./...
+	bad 1 'is an error identity that no errors.Is' ./check.sh ./bad/...
+	good ./check.sh ./good/...
+}
+g_conv_event_store_writer() {
+	bad 1 '(depguard)' sh check.sh bad
+	good sh check.sh good
+}
+g_conv_external_tests() {
+	good go test -count=1 ./...
+	bad 1 'only tests reach it' ./check.sh ./bad/...
+	good ./check.sh ./good/...
+}
+g_conv_flag_registry() {
+	bad 1 'b-flag-expiry' env TODAY=2026-12-15 sh check.sh bad
+	bad 1 'c-flag-test' env TODAY=2026-12-15 sh check.sh bad
+	good env TODAY=2026-12-15 sh check.sh good
+	good go test -count=1 ./...
+}
+g_conv_goroutine_groups() {
+	analyzer goroutine-groups '(v-goroutine-groups)'
+	good go test -count=1 ./good/...
+}
+g_conv_identity_documented() { analyzer conv-identity-documented '(doc-comments)'; }
+g_conv_option_interface() { analyzer conv-option-interface '(func-options)'; }
+g_conv_outside_interface() {
+	analyzer outside-interface '(ifaceconsumer)'
+	build ifacegrow || return
+	bad 1 '(ifacegrow)' "$bin/ifacegrow" -baseline bad/testdata/release -current bad ./...
+	good "$bin/ifacegrow" -baseline good/testdata/release -current good ./...
+}
+g_conv_panic_shape() { analyzer panic-shape 'c-fail-loud'; }
+g_conv_pointer_identity() {
+	analyzer pointer-identity '(v-pointer-identity)'
+	bad 1 '(govet)' golangci-lint run ./bad/...
+	bad 1 '(testifylint)' golangci-lint run ./bad/...
+	good golangci-lint run ./good/...
+}
+g_conv_role_directives() { analyzer role-directives '(coorddoubles)'; }
+g_conv_scrub_shape() {
+	analyzer scrub-shape '(v-scrub-shape)'
+	lint '(gosec)'
+}
+g_conv_test_a_builders() { analyzer test-a-builders '(wholevalue)'; }
+g_conv_test_scope() {
+	bad 1 'c-test-isolation-identity' sh check.sh bad/test
+	good sh check.sh good/test
+	bad 1 'order exists' go test -count=2 ./bad/...
+	good go test -count=2 ./good/...
+}
+g_conv_test_type_method() { analyzer conv-test-type-method '(test-case-names)'; }
+g_conv_test_writes() { analyzer test-writes 'c-test-artifacts'; }
+g_conv_time_unit_names() { analyzer time-unit-names 'is named for a time'; }
+g_conv_xxx_context() { analyzer conv-xxx-context '(ctx-retrofit)'; }
 
 if [ "$#" -eq 0 ]; then
 	set -- $(cd "$here" && for d in */; do [ -f "$d/go.mod" ] && echo "${d%/}"; done)
