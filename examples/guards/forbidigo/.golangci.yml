@@ -1,0 +1,56 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - forbidigo
+  settings:
+    forbidigo:
+      # Match on the resolved package, so an aliased import is caught too.
+      analyze-types: true
+      forbid:
+        # a-no-real-clock: take a clock; only the clock package reads it.
+        - pattern: ^time\.(Now|Since|Until)$
+          msg: take a clock (go.md clock-inject)
+        # a-no-sleep-in-tests: wait with require.Eventually or a fake clock.
+        - pattern: ^time\.Sleep$
+          msg: tests never sleep (go.md clock-inject, test-eventually)
+        # a-ctx-todo: TODO marks a ctx the caller does not pass yet.
+        - pattern: ^context\.TODO$
+          msg: pass the caller's ctx (go.md ctx-sources)
+        # a-no-testing-testing: production code never branches on tests.
+        - pattern: ^testing\.Testing$
+          msg: production code never branches on testing.Testing (go.md bb-setup)
+        # a-slog-only: log through the slog logger in ctx.
+        - pattern: ^fmt\.Print(f|ln)?$
+          msg: log with the slog logger from ctx (go.md log-style)
+        - pattern: ^log\.(Print|Fatal|Panic)(f|ln)?$
+          msg: log with the slog logger from ctx (go.md log-style)
+        - pattern: ^slog\.Default$
+          msg: take the logger from ctx (go.md log-style, ctx-scope)
+        # a-no-errors-unwrap: Unwrap returns nil for a joined error.
+        - pattern: ^errors\.Unwrap$
+          msg: use errors.Is or errors.As (go.md err-compare)
+        # a-no-equalerror: never compare an error's whole text.
+        - pattern: ^(require|assert)\.EqualErrorf?$
+          msg: use require.ErrorIs, or ErrorContains for the facts (go.md err-test-identity)
+        # a-handler-req-ctx: handler requests carry the test's ctx.
+        - pattern: ^httptest\.NewRequest$
+          msg: use httptest.NewRequestWithContext(t.Context(), ...) (go.md test-ctx)
+        # a-no-os-chdir: tests change directory with t.Chdir.
+        - pattern: ^os\.Chdir$
+          msg: use t.Chdir (go.md test-isolation)
+  exclusions:
+    rules:
+      # The clock implementation is the one place that reads the real clock.
+      - path: (^|/)clock/
+        linters: [forbidigo]
+        text: 'time\.(Now|Since|Until)'
+      # time.Sleep and os.Chdir are forbidden in tests only.
+      - path-except: _test\.go$
+        linters: [forbidigo]
+        text: 'time\.Sleep|os\.Chdir'
+      # testing.Testing is forbidden in production code only.
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: 'testing\.Testing'
