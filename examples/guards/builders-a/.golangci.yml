@@ -1,0 +1,19 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - forbidigo
+  settings:
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: '^uuid\.(New|NewV4|NewV7)$'
+          pkg: '^uuid$'
+          msg: 'b-builders-static-ids: a builder sets a static UUID with uuid.MustParse, never a random one (go.md builders-ids)'
+  exclusions:
+    rules:
+      # b-builders-static-ids applies to the test/a builders only.
+      - path-except: '(^|/)test/a/'
+        linters:
+          - forbidigo
