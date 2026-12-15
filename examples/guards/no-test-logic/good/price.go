@@ -12,7 +12,8 @@ import (
 // ErrNegative is returned for a price below zero.
 var ErrNegative = errors.New("negative price")
 
-// Format renders a price in cents as "12.34".
+// Format renders a price in cents as "12.34". A negative price fails
+// with ErrNegative.
 func Format(cents int) (string, error) {
 	if cents < 0 {
 		return "", fmt.Errorf("format %d: %w", cents, ErrNegative)

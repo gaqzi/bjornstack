@@ -19,7 +19,8 @@ func Load(path string) error {
 	return nil
 }
 
-// ParseHeader puts the category sentinel first, which err-wrap-where allows.
+// ParseHeader puts the category sentinel first, which err-wrap-where
+// allows. An empty header fails with ErrBadHeader.
 func ParseHeader(raw string) error {
 	if raw == "" {
 		return fmt.Errorf("%w: empty", ErrBadHeader)
