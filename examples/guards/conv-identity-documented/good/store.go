@@ -25,7 +25,7 @@ func Get(id int) (string, error) {
 
 // Reserve reserves qty of the item. Over the limit it fails with a
 // *LimitError holding the limit.
-func Reserve(item, qty int) error {
+func Reserve(_, qty int) error {
 	if qty > 10 {
 		return &LimitError{Limit: 10}
 	}
