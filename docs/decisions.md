@@ -14,6 +14,8 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-o1tj | An agent answers an eval replay's owner questions from the eval's setup, and the owner reviews the answers afterwards | plugin |
 | bs-smkf | A Go protocol is fit for its agent when a small model, given only the protocol and a change, cites the rules the change needs in 3 of 3 fresh runs | plugin |
 | bs-s743 | Evals rely only on the machine setup that bootstrap does | plugin, story-definition |
+| bs-rw3k | bjornstack's files name no plugin outside bjornstack; a plugin that reuses a bjornstack skill keeps its own record of that | dispatch, plugin |
+| bs-2a3t | Ship take-or-ask's ask in the front-and-appendix shape, without the decision subagent | dispatch, plugin |
 
 ## Accepted
 
@@ -364,6 +366,83 @@ folder instead of allowing any number of folders".
 #### How it was decided
 
 Decided by the owner in session on 2026-12-13, approving this text (T8), after the eval setup investigation for bs-7y1u.
+
+### bs-rw3k: bjornstack's files name no plugin outside bjornstack; a plugin that reuses a bjornstack skill keeps its own record of that
+
+Areas: dispatch, plugin
+
+\## Context
+
+bs-sskf moves rules that dispatch and another plugin both apply into
+one bjornstack skill that other plugins load by name. A draft plan
+put a section into bjornstack's CLAUDE.md that named the other
+plugin's repo and asked for a bead there on each change to a shared
+rule.
+
+\## Decision
+
+bjornstack's files and beads, its CLAUDE.md and its decisions included,
+name no plugin or repo outside bjornstack, by name or by path. A plugin that loads or copies a
+bjornstack skill keeps its own record of that and its own rule for
+following bjornstack's changes. bjornstack changes a shared skill as
+it would any other skill, with no step for the plugins that reuse it.
+Mentions that exist when this is decided are removed by their own
+beads, not by this decision.
+
+\## Rationale
+
+bjornstack is meant to be installable by anyone; a plugin that reuses
+its skills may be private. A bjornstack file that names one points
+installers at something they cannot get, tells them it exists, and
+makes a bjornstack change wait on a repo most users do not have.
+
+\## Alternatives Considered
+
+\- Copy the shared rules into the other plugin, with a rule in each
+  repo to keep the copies in step: the copies drift, and bjornstack's
+  half of the rule names the other repo.
+\- A bjornstack CLAUDE.md section naming the other repo and asking for
+  a bead there on each change: bjornstack would name a plugin most
+  installers cannot get.
+
+#### How it was decided
+
+Decided by the owner on 2026-12-14 (t13). Scope (t14): new text only; mentions that exist today are removed through their own bead.
+2026-12-15: widened to beads and paths on the owner's yes, after bs-b6hk's description named a private repo and its path.
+
+### bs-2a3t: Ship take-or-ask's ask in the front-and-appendix shape, without the decision subagent
+
+Areas: dispatch, plugin
+
+\## Context
+
+take-or-ask's ask can be written inline (each option with its check line, pros and cons, then an example) or as a front (the lead, the constraint list, one line per option) with the working in an appendix under Working. The owner did not want to be overloaded with text. A cold-reader comparison on a small model picked between the two. A third shape, running the procedure in a decision subagent, was to be offered only if it matched in every run.
+
+\## Decision
+
+The ask ships as front and appendix: plugin/skills/take-or-ask/SKILL.md is evals/draft-front-and-appendix.md without its "Running it as a decision subagent" section. The Need: sentences in steps 3 and 6 stay.
+
+\## Rationale
+
+\- Model: claude-haiku-5-5 (Claude Code 2.1.347), a cold reader with no tools. Date: 2026-12-14.
+\- Evidence: set 14, on the final text, at spikes@816699f1d0aa5f81215280fb8317f185700f6e6f:2026-12-14/bs-sskf/bs-sskf.1-ask-shape/ (DESIGN.md "Results" on main at 207cd0b): 14 cells, 3 runs each.
+\- (a): inline 12 of 12, front and appendix 12 of 12.
+\- (c): tied 4 to 4, carried over from the set 12 and 13 excerpts; all are the owner's.
+\- (b): front and appendix 207 words against 299, so it ships.
+\- The decision subagent matched 11 of 12, so it is not offered.
+\- Sets 1 to 13 are earlier evidence, 353 runs in all. Over sets 8 to 12 the per-set winner changed every time.
+\- Re-run trigger: the default small model changes, the text the variants load changes, or a (c) answer turns to no.
+
+\## Alternatives Considered
+
+\- Inline: level on (a) and (c), and about 90 words longer on (b).
+\- Offering the decision subagent: it matched 12 of 12 in some sets, and 11 of 12 on the final text.
+
+Cites bs-3k3 (eval-settled choices are decision beads), bs-b3m (fixed key) and bs-bic (runs on the spikes branch).
+
+#### How it was decided
+
+Decided by the owner at bs-sskf.1's close (2026-12-15): text approved ("sure", bs-dt97) with "six are provisional" changed to "all are the owner's"; evidence path moved to the spikes branch per the owner's "yes, move" (bs-h99b). The spikes commit is local until pushed; docs/decisions.md not regenerated here (bs-7y1u holds it).
 
 ## To decide
 
