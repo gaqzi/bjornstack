@@ -13,6 +13,7 @@ import (
 
 type StoreSuite struct {
 	suite.Suite
+
 	dir string
 }
 
@@ -31,6 +32,7 @@ func (s *StoreSuite) TestStore_Write() {
 // writeNote is a suite helper; calling it is not an assertion and is
 // not reported.
 func (s *StoreSuite) writeNote(text string) string {
+	s.T().Helper()
 	path := filepath.Join(s.dir, "note")
 	err := os.WriteFile(path, []byte(text), 0o600)
 	s.Require().NoError(err, "setup: write note")
