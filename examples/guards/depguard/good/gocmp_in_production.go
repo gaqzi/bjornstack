@@ -8,8 +8,8 @@ import "slices"
 
 // Order is one customer order.
 type Order struct {
-	ID    string
-	Items []string
+	ID    string   `json:"id"`
+	Items []string `json:"items"`
 }
 
 // Changed reports whether an order differs from its last saved form.
