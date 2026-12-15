@@ -1,0 +1,18 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - forcetypeassert
+    - nilerr
+    - govet
+    - staticcheck
+    - thelper
+    - paralleltest
+    - testifylint
+    - revive
+
+formatters:
+  enable:
+    - goimports
