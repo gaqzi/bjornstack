@@ -1,8 +1,9 @@
-// Package file keeps orders as JSON files in a directory.
+// Package file keeps orders as JSON files in a directory. It formats
+// file-system errors with %v (languages/go.md err-wrap-verb).
 package file
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -49,7 +50,11 @@ func (n Notifier) Notify(o order.Order) error {
 	if err != nil {
 		return fmt.Errorf("notify %s: %v", o.ID, err)
 	}
-	defer f.Close()
-	_, err = fmt.Fprintln(f, o.ID)
-	return err
+	if _, err := fmt.Fprintln(f, o.ID); err != nil {
+		return errors.Join(fmt.Errorf("notify %s: %v", o.ID, err), f.Close())
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("notify %s: %v", o.ID, err)
+	}
+	return nil
 }
