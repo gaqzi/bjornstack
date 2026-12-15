@@ -1,0 +1,5 @@
+#!/bin/sh
+# The one coverage script (v-cover-script): it holds the flags.
+# -coverpkg counts code that only other packages' tests reach, black-box
+# tests among them; -covermode=atomic since the run has no -race.
+exec go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out "${@:-./...}"
