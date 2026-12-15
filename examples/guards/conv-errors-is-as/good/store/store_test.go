@@ -1,0 +1,15 @@
+package store_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-errors-is-as/good/store"
+)
+
+func TestStore_Reserve(t *testing.T) {
+	err := store.Reserve(0, 1)
+
+	require.EqualError(t, err, "item 0 is out of stock")
+}
