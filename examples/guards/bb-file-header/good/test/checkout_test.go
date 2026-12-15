@@ -2,18 +2,20 @@
 // package cart. This file keeps only the path through the real entry
 // point, which no unit test can see.
 
-package test
+package test_test
 
 import (
+	"os/exec"
 	"testing"
 
-	"example.com/guards/bb-file-header/good/cart"
+	"github.com/stretchr/testify/require"
 )
 
 func TestCheckout_Total(t *testing.T) {
-	got := cart.Total(500, 250)
+	t.Parallel()
 
-	if got != 750 {
-		t.Errorf("expected total 750, got %d", got)
-	}
+	out, err := exec.CommandContext(t.Context(), "go", "run", "example.com/guards/bb-file-header/good/cmd/checkout", "500", "250").CombinedOutput()
+
+	require.NoError(t, err, "expected checkout to run, output:\n%s", out)
+	require.Equal(t, "750\n", string(out), "expected the total in cents")
 }
