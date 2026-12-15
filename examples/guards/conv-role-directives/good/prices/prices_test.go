@@ -5,11 +5,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"example.com/guards/conv-role-directives/good/prices"
 )
 
 func TestClient_Price(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("X-Price", "120")
 	}))
 	t.Cleanup(srv.Close)
@@ -17,7 +19,6 @@ func TestClient_Price(t *testing.T) {
 
 	got, err := c.Price(t.Context(), "apple")
 
-	if err != nil || got != 120 {
-		t.Fatalf("expected 120, got %d, %v", got, err)
-	}
+	require.NoError(t, err, "expected the service to price the SKU")
+	require.Equal(t, 120, got, "expected the service's price")
 }

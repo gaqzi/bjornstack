@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"example.com/guards/conv-role-directives/good/web"
 )
 
@@ -14,7 +16,5 @@ func TestHandler_ServeHTTP(t *testing.T) {
 
 	web.Handler{}.ServeHTTP(rec, req)
 
-	if rec.Body.String() != "4" {
-		t.Fatalf("expected 4, got %q", rec.Body.String())
-	}
+	require.Equal(t, "4", rec.Body.String(), "expected the path's length")
 }
