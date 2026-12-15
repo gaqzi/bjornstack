@@ -1,5 +1,7 @@
 // Black-box test of the web package: under a test/ path, serving the
-// real handler on a port is what the rule asks for.
+// real handler on a port is what the rule asks for. The handler's
+// cases are in web's own tests; this file keeps the path over HTTP.
+
 package web_test
 
 import (
@@ -7,16 +9,19 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"example.com/guards/conv-role-directives/good/web"
 )
 
 func TestServer(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(web.Handler{})
 	t.Cleanup(srv.Close)
 
 	resp, err := srv.Client().Get(srv.URL + "/abc")
 
-	if err != nil || resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200, got %v", err)
-	}
+	require.NoError(t, err, "expected the server to answer")
+	require.NoError(t, resp.Body.Close(), "expected the body to close")
+	require.Equal(t, http.StatusOK, resp.StatusCode, "expected 200")
 }
