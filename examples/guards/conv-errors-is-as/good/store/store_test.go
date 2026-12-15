@@ -11,5 +11,5 @@ import (
 func TestStore_Reserve(t *testing.T) {
 	err := store.Reserve(0, 1)
 
-	require.EqualError(t, err, "item 0 is out of stock")
+	require.ErrorContains(t, err, "item 0 is out of stock", "expected the facts of the failure")
 }
