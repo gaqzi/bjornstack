@@ -1,0 +1,17 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - revive
+  settings:
+    revive:
+      rules:
+        - name: deep-exit
+        - name: dot-imports
+        - name: context-as-argument
+          arguments:
+            # Test helpers take t first by Go convention, then ctx.
+            - allow-types-before: "*testing.T,*testing.B,testing.TB"
+        - name: context-keys-type
+        - name: exported
