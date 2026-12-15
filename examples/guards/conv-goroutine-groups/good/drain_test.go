@@ -11,7 +11,7 @@ import (
 )
 
 func TestDrainer_Close(t *testing.T) {
-	d := good.NewDrainer(context.Background())
+	d := good.NewDrainer(t.Context())
 
 	d.Close()
 }
@@ -24,7 +24,7 @@ func TestFetchAll(t *testing.T) {
 		func(ctx context.Context) error { <-ctx.Done(); return nil },
 	}
 
-	err := good.FetchAll(context.Background(), fetches)
+	err := good.FetchAll(t.Context(), fetches)
 
 	require.ErrorIs(t, err, errFetch, "expected the first fetch's error, with the second cancelled")
 }

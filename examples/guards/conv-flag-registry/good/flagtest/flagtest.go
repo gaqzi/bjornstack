@@ -20,9 +20,9 @@ type Case[T any] struct {
 func OffOn[T any](t *testing.T, f flags.Flag, c Case[T]) {
 	t.Helper()
 	t.Run("off", func(t *testing.T) {
-		c.Off(t, c.Act(context.Background()))
+		c.Off(t, c.Act(t.Context()))
 	})
 	t.Run("on", func(t *testing.T) {
-		c.On(t, c.Act(flags.With(context.Background(), f)))
+		c.On(t, c.Act(flags.With(t.Context(), f)))
 	})
 }
