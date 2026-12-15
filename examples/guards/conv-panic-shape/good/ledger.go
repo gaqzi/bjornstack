@@ -1,6 +1,7 @@
-// Passes c-fail-loud (v-panic-shape): an expected failure is an error,
-// each panic says which allowed case it is, and recover sits only in a
-// //bs:recover function. Source: languages/go.md fail-loud.
+// Package good passes c-fail-loud (v-panic-shape): an expected failure
+// is an error, each panic says which allowed case it is, and recover
+// sits only in a //bs:recover function. Source: languages/go.md
+// fail-loud.
 package good
 
 import (
@@ -14,7 +15,8 @@ var ErrOverdrawn = errors.New("overdrawn")
 // Ledger holds a running total in cents.
 type Ledger struct{ totalCents int }
 
-// Withdraw returns the expected failure.
+// Withdraw returns ErrOverdrawn, the expected failure, when cents is
+// more than the total.
 func (l *Ledger) Withdraw(cents int) error {
 	if cents > l.totalCents {
 		return ErrOverdrawn
