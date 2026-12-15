@@ -1,6 +1,7 @@
 // Rule: errorlint comparison and asserts. Catalog a-errorlint (go.md
 // err-compare:1215).
 
+// Package good compares and asserts errors the way errorlint wants.
 package good
 
 import (

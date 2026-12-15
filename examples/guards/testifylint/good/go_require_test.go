@@ -23,7 +23,7 @@ func TestGoRequireInGoroutine(t *testing.T) {
 
 // A handler reports with assert, which only marks the test failed.
 func TestGoRequireInHandler(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodGet, r.Method, "expected a GET")
 	}))
 	t.Cleanup(srv.Close)

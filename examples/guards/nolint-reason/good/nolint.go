@@ -1,6 +1,8 @@
 // Rule: nolintlint (require-explanation, require-specific,
 // allow-unused: false). Catalog a-nolint-reason.
 
+// Package good carries only nolint directives that name a linter and a
+// reason.
 package good
 
 import "os"

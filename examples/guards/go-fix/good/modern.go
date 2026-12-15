@@ -2,6 +2,7 @@
 // waitgroupgo, stringscutprefix). Catalog a-go-fix (go.md
 // tool-guards:78, modern-forms:1307): the forms go fix writes.
 
+// Package good holds each modernizer's form, as go fix writes it.
 package good
 
 import (
