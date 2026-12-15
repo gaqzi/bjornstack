@@ -1,10 +1,10 @@
 // Follows languages/go.md test-helper, catalog b-cleanup-not-defer:
-// startServer registers the server's Close with t.Cleanup, so it runs
-// after the test is done with the server.
+// startGreetingService registers the stub service's Close with
+// t.Cleanup, so it runs after the test is done with the service.
 package good_test
 
 import (
-	"io"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,21 +14,23 @@ import (
 	"example.com/guards/cleanup-not-defer/good"
 )
 
-func startServer(t *testing.T) string {
+// startGreetingService stubs the greeting service across the boundary
+// (languages/go.md test-http).
+func startGreetingService(t *testing.T) string {
 	t.Helper()
-	srv := httptest.NewServer(good.Greeter())
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		//nolint:errcheck // a failed write fails the test's request, which reports it
+		fmt.Fprintf(w, "hello %s", r.URL.Query().Get("name"))
+	}))
 	t.Cleanup(srv.Close)
 	return srv.URL
 }
 
-func TestGreeter_ServeHTTP(t *testing.T) {
-	url := startServer(t)
+func TestGreeting(t *testing.T) {
+	url := startGreetingService(t)
 
-	resp, err := http.Get(url + "/?name=ada")
-	require.NoError(t, err, "expected the server to answer")
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	require.NoError(t, err, "expected to read the body")
+	got, err := good.Greeting(t.Context(), http.DefaultClient, url, "ada")
 
-	require.Equal(t, "hello ada", string(body), "expected a greeting")
+	require.NoError(t, err, "expected the service to answer")
+	require.Equal(t, "hello ada", got, "expected a greeting")
 }

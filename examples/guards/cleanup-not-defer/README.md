@@ -35,9 +35,10 @@ exits 3):
 exit status 3
 ```
 
-Output on `good/`: nothing, exit code 0. `good/greeter_test.go` keeps
-`defer resp.Body.Close()` in the test function itself, which is not a
-helper and is not reported.
+Output on `good/`: nothing, exit code 0. In `good/` the code under
+test is a client of a greeting service, and the helper stubs that
+service with `httptest.NewServer` (languages/go.md test-http) and
+registers its `Close` with `t.Cleanup`.
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/cleanup-not-defer/analyzer`.
 
@@ -54,8 +55,8 @@ already run when the test sends its request.
         	            	Get "http://127.0.0.1:29429/?name=ada": dial tcp 127.0.0.1:29429: connect: connection refused
 ```
 
-(path shortened; the port changes per run). `go test ./good/`, the
-same helper with `t.Cleanup(srv.Close)`, passes.
+(path shortened; the port changes per run). `go test ./good/`, whose
+helper registers `srv.Close` with `t.Cleanup`, passes.
 
 ## Known false positives and negatives
 
