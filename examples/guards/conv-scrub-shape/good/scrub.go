@@ -19,13 +19,13 @@ type Violation struct {
 	Field, Value, Constraint string
 }
 
-// Rejection lists every violation in one record. It comes as
-// *Rejection.
-type Rejection struct {
+// RejectionError lists every violation in one record. It comes as
+// *RejectionError.
+type RejectionError struct {
 	Violations []Violation
 }
 
-func (r *Rejection) Error() string {
+func (r *RejectionError) Error() string {
 	return "order rejected: " + strconv.Itoa(len(r.Violations)) + " violations"
 }
 
@@ -46,7 +46,7 @@ func (in orderIn) Validate() []Violation {
 }
 
 // scrubOrder turns the wire input into an Order, or returns a
-// *Rejection holding every violation.
+// *RejectionError holding every violation.
 func scrubOrder(in orderIn) (Order, error) {
 	var violations []Violation
 	if in.ID == "" {
@@ -54,12 +54,12 @@ func scrubOrder(in orderIn) (Order, error) {
 	}
 	violations = append(violations, in.Validate()...)
 	if len(violations) > 0 {
-		return Order{}, &Rejection{Violations: violations}
+		return Order{}, &RejectionError{Violations: violations}
 	}
 	// Validate checked this range already; G115 sees only a check in
 	// the same function, so the conversion repeats it.
 	if in.Qty <= 0 || in.Qty > math.MaxInt32 {
-		return Order{}, &Rejection{Violations: []Violation{{Field: "qty", Value: strconv.Itoa(in.Qty), Constraint: "1..MaxInt32"}}}
+		return Order{}, &RejectionError{Violations: []Violation{{Field: "qty", Value: strconv.Itoa(in.Qty), Constraint: "1..MaxInt32"}}}
 	}
 	return Order{ID: in.ID, Qty: int32(in.Qty)}, nil
 }
