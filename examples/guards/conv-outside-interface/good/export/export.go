@@ -4,6 +4,8 @@ package export
 import (
 	"os"
 	"time"
+
+	"example.com/guards/conv-outside-interface/good/clock"
 )
 
 // Record is one exported record.
@@ -15,13 +17,13 @@ type Record struct {
 // FileSink writes records to a file.
 type FileSink struct {
 	f     *os.File
-	clock clock
+	clock nower
 }
 
 // NewFileSink returns the concrete type, so it can gain methods
 // without breaking anyone.
 func NewFileSink(f *os.File) *FileSink {
-	return &FileSink{f: f, clock: systemClock{}}
+	return &FileSink{f: f, clock: clock.System{}}
 }
 
 // Write writes one record.
@@ -30,10 +32,6 @@ func (s *FileSink) Write(r Record) error {
 	return err
 }
 
-type clock interface {
+type nower interface {
 	Now() time.Time
 }
-
-type systemClock struct{}
-
-func (systemClock) Now() time.Time { return time.Now() }
