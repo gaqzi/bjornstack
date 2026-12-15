@@ -15,11 +15,8 @@ func Order() *OrderBuilder {
 	}}
 }
 
-// WithID sets the id.
 func (b *OrderBuilder) WithID(id string) *OrderBuilder { b.o.ID = id; return b }
 
-// WithTenant sets the tenant.
 func (b *OrderBuilder) WithTenant(t string) *OrderBuilder { b.o.Tenant = t; return b }
 
-// Build returns the order.
 func (b *OrderBuilder) Build() orders.Order { return b.o }

@@ -1,4 +1,8 @@
-package test
+// The example has no unit tests; these two cases are the black-box
+// path, each taking its tenant and ids from newScope so a second run on
+// the shared store does not collide with the first.
+
+package test_test
 
 import (
 	"testing"
