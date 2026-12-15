@@ -1,0 +1,32 @@
+package analyzer_test
+
+import (
+	"testing"
+
+	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/analysistest"
+
+	"example.com/guards/conv-role-directives/analyzer"
+)
+
+func TestAnalyzers(t *testing.T) {
+	tests := []struct {
+		name     string
+		analyzer *analysis.Analyzer
+		packages []string
+	}{
+		{name: "roles reads every directive form and exports facts", analyzer: analyzer.Roles, packages: []string{"roles", "order"}},
+		{name: "edgeverb checks the verb on both sides of the edge", analyzer: analyzer.EdgeVerb, packages: []string{"edge", "above"}},
+		{name: "coordlogic allows only err and ok branches", analyzer: analyzer.CoordLogic, packages: []string{"coordlogic"}},
+		{name: "coordglobals allows sentinels and metrics", analyzer: analyzer.CoordGlobals, packages: []string{"coordglobals"}},
+		{name: "coorddoubles checks fields and test constructor arguments", analyzer: analyzer.CoordDoubles, packages: []string{"coorddoubles"}},
+		{name: "testhttp checks handler and edge tests", analyzer: analyzer.TestHTTP, packages: []string{"web", "test/web", "edgefake", "edgeserved"}},
+		{name: "siblingdomains reads the imported package's fact", analyzer: analyzer.SiblingDomains, packages: []string{"shop"}},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			analysistest.Run(t, analysistest.TestData(), tc.analyzer, tc.packages...)
+		})
+	}
+}
