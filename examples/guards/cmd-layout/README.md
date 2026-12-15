@@ -1,0 +1,89 @@
+# cmd-layout: binaries in cmd/, no pkg/, no grab-bag package names
+
+Catalog build-order entry 23 (`docs/guards/go-catalog.md`, list b,
+b-cmd-layout and b-grab-bag-pkg): one CI script over
+`go list -f '{{.Name}} {{.Dir}}' ./...`.
+
+## Rules enforced
+
+| Rule | Enforces | Source |
+|---|---|---|
+| b-cmd-layout | each `package main` is in `cmd/<name>/`; a root `main` only with the exception recorded in `.bjornstack/conventions.md` | `languages/go.md` layout-cmd, under "Packages and layout" |
+| b-cmd-layout | no `pkg/` directory | `languages/go.md` pkg-internal, under "Packages and layout" |
+| b-grab-bag-pkg | no package named `utils`, `util`, `helpers`, `helper`, `common`, `misc`, `shared`, `models`, `types`, `base`, `lib` | `languages/go.md` proto-packages, under "For the protocols"; `tenets/structure-is-intent.md` no-grab-bag-packages; `strategies/domain-first-packaging.md` name-for-domain |
+
+Files:
+
+- `check.sh`: POSIX sh. Takes a layout root (the module root in a real
+  repo; `bad` or `good` here, so both trees share one `go.mod`), lists
+  its packages with `go list`, checks each `package main`'s directory
+  relative to the root and each package's name, then looks for `pkg`
+  directories with `find`.
+- `bad/`: a root `main.go`, a `main` in `tools/gen/`, `pkg/billing/`,
+  `internal/utils/` and `internal/models/`, each with a comment naming
+  its rule and source; plus `cmd/api/`, which passes.
+- `good/`: `cmd/api/`, `cmd/gen/`, `internal/billing/`,
+  `internal/invoice/`.
+
+## Command
+
+Run from this directory:
+
+```sh
+sh check.sh bad
+sh check.sh good
+```
+
+## Output on bad/ (go 1.27.5)
+
+```
+.: package main at the root, and .bjornstack/conventions.md records no layout-cmd exception (b-cmd-layout, languages/go.md layout-cmd)
+internal/models: package models is named for a technical role; name it for the domain it owns (b-grab-bag-pkg, languages/go.md proto-packages)
+internal/utils: package utils is named for a technical role; name it for the domain it owns (b-grab-bag-pkg, languages/go.md proto-packages)
+tools/gen: package main outside cmd/<name>/ (b-cmd-layout, languages/go.md layout-cmd)
+pkg: a pkg/ directory; supporting packages go under internal/ (b-cmd-layout, languages/go.md pkg-internal)
+exit=1
+```
+
+## Output on good/
+
+```
+exit=0
+```
+
+## False positives and negatives
+
+Checked on a scratch copy of `bad/`:
+
+- The root exception: with `bad/.bjornstack/conventions.md` holding a
+  line that mentions `layout-cmd`, the root `main` is no longer
+  flagged. The entry's format is not defined anywhere yet (layout-cmd
+  says only that the exception is "recorded"), so the script takes any
+  mention of the rule id. A conventions file that mentions
+  `layout-cmd` for some other reason also lifts the check (false
+  negative).
+- `cmd/api/sub/main.go` (a `main` nested below `cmd/<name>/`) is
+  flagged.
+
+Not run, from the script's logic:
+
+- False negative: grab-bag names outside the list (`utilities`,
+  `apputil`, `stuff`), and a directory named `utils` whose package
+  clause says something else (the script checks the package name, not
+  the directory).
+- False positive: `types` or `base` as a real domain noun (a package
+  owning a type system, a database's base tables). That takes a
+  documented exception; the script has no nolint, so the list itself is
+  edited, which the reviewer sees.
+- False positive: a `pkg` directory that holds no Go code (a Debian
+  `pkg/` for packaging) is flagged, since `find` does not look inside.
+- Not seen: directories `go list ./...` skips (`testdata`, names
+  starting with `_` or `.`), and nested modules, which `go list` from
+  the root does not enter.
+
+## Tried / didn't work
+
+- Nothing failed outright. The catalog row offers "CI script or
+  analyzer"; a go/analysis analyzer sees one package at a time and not
+  its place in the tree, so the layout half fits a script better, and
+  both halves share one `go list`.
