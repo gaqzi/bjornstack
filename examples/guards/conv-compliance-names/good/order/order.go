@@ -8,8 +8,8 @@ var ErrNotFound = errors.New("order not found")
 
 // Order is one customer order.
 type Order struct {
-	ID    string
-	Total int
+	ID    string `json:"id"`
+	Total int    `json:"total"`
 }
 
 // Repository stores orders. memory and file implement it.
