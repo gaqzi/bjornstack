@@ -1,0 +1,18 @@
+# gosec G115 (integer narrowing) at the boundary only. golangci-lint
+# scopes a rule by path, not by function, so this needs scrub functions
+# in files named scrub*.go: an addition to v-scrub-shape.
+version: "2"
+linters:
+  default: none
+  enable:
+    - gosec
+  settings:
+    gosec:
+      includes:
+        - G115
+  exclusions:
+    rules:
+      - path-except: '(^|/)scrub[^/]*\.go$'
+        linters:
+          - gosec
+        text: G115
