@@ -5,6 +5,6 @@ package good
 import "context"
 
 // Fetch takes ctx first.
-func Fetch(ctx context.Context, id string) error {
+func Fetch(ctx context.Context, _ string) error {
 	return ctx.Err()
 }

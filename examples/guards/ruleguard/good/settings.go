@@ -7,6 +7,7 @@ import (
 	"os"
 )
 
+// ErrBadHeader is returned when a settings header is empty.
 var ErrBadHeader = errors.New("bad header")
 
 // Load wraps one cause, at the end, naming the action.
