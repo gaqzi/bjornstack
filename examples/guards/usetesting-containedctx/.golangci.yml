@@ -1,0 +1,17 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - usetesting
+    - containedctx
+    - nolintlint
+  settings:
+    usetesting:
+      # Defaults differ between the README and the CLI help; set them.
+      context-background: true
+      context-todo: true
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
