@@ -6,17 +6,16 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestGuardedCounter(t *testing.T) {
 	t.Parallel()
 	var n atomic.Int64
 	var wg sync.WaitGroup
-	for range 2 {
-		wg.Go(func() { n.Add(1) })
-	}
+	wg.Go(func() { n.Add(1) })
+	wg.Go(func() { n.Add(1) })
 	wg.Wait()
-	if n.Load() != 2 {
-		t.Fatalf("got %d increments, want 2", n.Load())
-	}
+	require.Equal(t, int64(2), n.Load(), "expected both goroutines to increment")
 }

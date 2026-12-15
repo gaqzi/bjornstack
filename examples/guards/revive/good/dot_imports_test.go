@@ -5,11 +5,11 @@ package good_test
 import (
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestUpper(t *testing.T) {
 	t.Parallel()
-	if strings.ToUpper("a") != "A" {
-		t.Fatal("not upper-cased")
-	}
+	require.Equal(t, "A", strings.ToUpper("a"), "expected the letter upper-cased")
 }

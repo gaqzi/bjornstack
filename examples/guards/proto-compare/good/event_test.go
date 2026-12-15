@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/protobuf/testing/protocmp"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -20,7 +22,5 @@ func TestStamp(t *testing.T) {
 
 	got, _ := good.Stamp(at)
 
-	if diff := cmp.Diff(&timestamppb.Timestamp{Seconds: at.Unix()}, got, protocmp.Transform()); diff != "" {
-		t.Errorf("Stamp mismatch (-want +got):\n%s", diff)
-	}
+	require.Empty(t, cmp.Diff(&timestamppb.Timestamp{Seconds: at.Unix()}, got, protocmp.Transform()), "expected the stamp's seconds (-want +got)")
 }

@@ -6,6 +6,8 @@ package good_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"example.com/guards/test-names/good"
 )
 
@@ -22,9 +24,7 @@ func TestCart_Total(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := good.Cart{Prices: tc.prices}.Total()
 
-			if got != tc.want {
-				t.Errorf("expected total %d, got %d", tc.want, got)
-			}
+			require.Equal(t, tc.want, got, "expected the cart's total")
 		})
 	}
 }

@@ -6,12 +6,14 @@ package good_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"example.com/guards/usetesting-containedctx/good"
 )
 
 func TestFetch(t *testing.T) {
 	t.Parallel()
-	if err := good.Fetch(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	err := good.Fetch(t.Context())
+
+	require.NoError(t, err, "expected the fetch to succeed")
 }
