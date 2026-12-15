@@ -1,0 +1,40 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errname
+    - nilerr
+    - errcheck
+    - musttag
+    - embeddedstructfieldcheck
+    - sloglint
+    - nolintlint
+  settings:
+    errcheck:
+      # `_ = f()` also needs //nolint:errcheck // <why>.
+      check-blank: true
+    embeddedstructfieldcheck:
+      forbid-mutex: true
+    sloglint:
+      static-msg: true
+    musttag:
+      # musttag knows encoding/json but not encoding/json/v2, which go.md
+      # new-stdlib wants on go >= 1.27.
+      functions:
+        - name: encoding/json/v2.Marshal
+          tag: json
+          arg-pos: 0
+        - name: encoding/json/v2.MarshalWrite
+          tag: json
+          arg-pos: 1
+        - name: encoding/json/v2.Unmarshal
+          tag: json
+          arg-pos: 1
+        - name: encoding/json/v2.UnmarshalRead
+          tag: json
+          arg-pos: 1
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
