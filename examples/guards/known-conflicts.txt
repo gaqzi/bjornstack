@@ -1,0 +1,25 @@
+# Findings cross-check.sh counts as known, one per line:
+# "<id> <extended regex>", matched against a finding
+# "<guard> <checker>: <message>". Each id is a section of CONFLICTS.md:
+# C<n> two guards contradict each other, N1 a convention a good/ has
+# not adopted, H<n> a limit of running a checker outside its own guard.
+
+C1 golangci-lint: [^ ]*good/[^ ]+: Error return value of `(f|resp\.Body)\.Close` is not checked \(errcheck\)$
+C2 golangci-lint: [^ ]*good/test/a/[^ ]+: exported: exported method [A-Za-z]+\.[A-Za-z]+ should have comment or be unexported \(revive\)$
+C3 golangci-lint: [^ ]*good/test/a/[^ ]+: (import '[^']+' is not allowed from list 'black-box-no-production-import'|Function [A-Za-z_]+ missing the call to method parallel)
+C3 (bb-file-header|bb-real-infra|external-tests): [^ ]*good/test/a/
+C4 ^t-scope require-in-tests: t-scope/good/store_test\.go:[0-9]+:[0-9]+: require\.NoError outside the test's own code
+C6 bb-real-infra: good/test/[^ ]+: (black-box test package has no TestMain|TestMain starts no infrastructure)
+C7 builders: [^ ]*good/test/a/ledger\.go:[0-9]+:[0-9]+: b-builders-a: builder method Post has a doc comment
+C9 ^(conv-cover-script|conv-role-directives|conv-test-scope) golangci-lint: [^ ]*good/test/[^ ]+: import '[^']+' is not allowed from list 'black-box-no-production-import'
+C10 role-directives: [^ ]+: (unknown (package|type) directive //bs:|directive //bs:[a-z-]+[^:]* is not in a package or type doc comment)
+C11 ^conv-option-interface (outside-interface|compliance-names): [^ ]*good/server\.go
+C12 ^bb-suite-require test-writes: bb-suite-require/good/store_test\.go
+C13 ^(errorlint|ruleguard|conv-compliance-names) role-directives: [^ ]+: error passed with %v outside a //bs:edge package
+H1 ^conv-agreed-deviation enum-start: conv-agreed-deviation/good/status\.go
+H2 ^conv-flag-registry double-names: [^ ]*good/flagtest/
+N1 test-scope: [^ ]+: Test[A-Za-z_]* never calls newScope
+N1 errors-is-as: [^ ]+: [a-z]+\.[A-Za-z]+ is an error identity that no errors\.Is
+N1 test-a-builders: [^ ]+: builder [A-Za-z]+ has no EdgeCases\(\) method
+N1 ^forbidigo (outside-interface|compliance-names): forbidigo/good/clock/clock\.go
+N1 ^revive golangci-lint: revive/good/[^ ]+: use of `context\.WithValue` forbidden
