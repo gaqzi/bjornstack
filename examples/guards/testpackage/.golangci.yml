@@ -1,0 +1,11 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - testpackage
+  settings:
+    testpackage:
+      # The default skips export_test.go and internal_test.go; go.md
+      # test-pkg wants those outside the package too.
+      skip-regexp: '^$'
