@@ -13,6 +13,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-jsqm | A double without state fails any call the test did not set up, including one with other arguments | strategies |
 | bs-o1tj | An agent answers an eval replay's owner questions from the eval's setup, and the owner reviews the answers afterwards | plugin |
 | bs-smkf | A Go protocol is fit for its agent when a small model, given only the protocol and a change, cites the rules the change needs in 3 of 3 fresh runs | plugin |
+| bs-s743 | Evals rely only on the machine setup that bootstrap does | plugin, story-definition |
 
 ## Accepted
 
@@ -334,6 +335,35 @@ Evidence: evals/protocols/results.md at d6fe2b5 (21 runs, $0.08).
 Last met with claude-haiku-5-5, 2026-12-13.
 
 Approval: owner, 2026-12-13: "t33: yes, go"
+
+### bs-s743: Evals rely only on the machine setup that bootstrap does
+
+Areas: plugin, story-definition
+
+\## Context
+Eval runs need a claude login and a folder claude trusts. Each harness
+script could set these up its own way, per run or per arm.
+
+\## Decision
+The eval harness runs on what script/bootstrap sets up once per machine,
+the same on macOS and Linux: the machine's own claude login and one
+trusted eval folder. The harness brings no credentials, tokens or
+approvals of its own. When evals need something new from the machine,
+bootstrap gains a one-time step for it.
+
+\## Rationale
+Owner: "one command to get all we need to run", "I'm a bit uncomfortable
+with giving a token like this into the session", and "pre-approve one
+folder instead of allowing any number of folders".
+
+\## Alternatives Considered
+\- Harness-held credentials, such as a Keychain token for headless runs:
+  puts a token into each session.
+\- Trusting a new folder per run: any number of approved folders.
+
+#### How it was decided
+
+Decided by the owner in session on 2026-12-13, approving this text (T8), after the eval setup investigation for bs-7y1u.
 
 ## To decide
 
