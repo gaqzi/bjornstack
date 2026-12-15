@@ -31,6 +31,27 @@ a table case, doubles, the `f.Fuzz` property callback), named helpers,
 `TestMain`, benchmarks (`for b.Loop()`), names such as `Testlowercase`
 that `go test` does not run, and non-test files.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-no-test-logic: `languages/go.md` no-test-logic § Pattern mappings
+    > Unit tests and coordinators; `strategies/testing.md` no-test-logic
+    § Test Layer Selection; `strategies/parameterized-test-structure.md`
+    one-test-body § Parameterized Test Structure;
+    `tenets/fail-early-and-loud.md` hidden-test-control-flow § Fail
+    Early and Loud.
+- **Guard covers:**
+  - b-no-test-logic: every `if`, `switch`, type `switch`, `select`, and
+    every loop that does not call `t.Run` (or `f.Add`), in `TestXxx` and
+    `FuzzXxx` bodies and the func literals passed to `t.Run`.
+- **Protocol keeps:**
+  - b-no-test-logic: branches hidden in named helpers or in func
+    literals not passed to `t.Run` (`check := func() { if ... }`);
+    subtests run through a wrapper such as a suite's `s.Run`, and suite
+    methods, which are not checked; extra statements beside `t.Run` in a
+    table loop; short circuits and map-index tricks that branch without
+    a statement.
+
 ## Commands
 
 ```sh

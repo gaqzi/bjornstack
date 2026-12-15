@@ -21,6 +21,23 @@ whose flag is a constant with `O_WRONLY` or `O_RDWR` set. A deferred
 closure that checks Close's error, and any file from `os.Open`, are
 not reported.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-defer-close-written: `languages/go.md` err-check § Go pitfalls.
+- **Guard covers:**
+  - b-defer-close-written: a bare `defer x.Close()` where `x` is a
+    local assigned in the same function from `os.Create`,
+    `os.CreateTemp`, or `os.OpenFile` with a constant `O_WRONLY` or
+    `O_RDWR` flag.
+- **Protocol keeps:**
+  - b-defer-close-written: files opened elsewhere (a parameter, a
+    helper's result, a struct field, a flag computed at run time); a
+    deferred closure that discards `Close`'s error
+    (`defer func() { _ = f.Close() }()`); a non-deferred discarded
+    `Close`, which errcheck reports today but would not under C1's
+    proposal until this guard is widened.
+
 ## Commands
 
 ```sh

@@ -23,6 +23,18 @@ go-cmp.
   call among its options, whatever it compares, since the rule allows
   go-cmp only for protobuf.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-proto-compare: `languages/go.md` test-protobuf § Tooling.
+- **Guard covers:**
+  - b-proto-compare: testify `Equal`, `NotEqual`, `EqualValues` and
+    `Exactly` on a protobuf message or a slice, array, map or pointer of
+    one; `cmp.Diff` and `cmp.Equal` without `protocmp.Transform()`.
+- **Protocol keeps:**
+  - b-proto-compare: options spread from a variable (`opts...`); a
+    message passed as `any` or inside a field of an ordinary struct.
+
 ## Commands
 
 ```sh

@@ -39,6 +39,57 @@ text:
 - path `_test\.go$`: `testing.Testing` allowed (forbidden in production
   code only).
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-no-real-clock: `languages/go.md` clock-inject § Pattern mappings >
+    Time; `strategies/time-in-tests.md` clock-in-coordination-only §
+    Time in Tests.
+  - a-no-sleep-in-tests: `languages/go.md` clock-inject § Pattern
+    mappings > Time; test-eventually § Pattern mappings > Unit tests and
+    coordinators.
+  - a-ctx-todo: `languages/go.md` ctx-sources § Pattern mappings >
+    Context.
+  - a-no-testing-testing: `languages/go.md` bb-setup § Pattern mappings
+    > Black-box tests.
+  - a-slog-only: `languages/go.md` log-style § Go style; ctx-scope §
+    Pattern mappings > Context.
+  - a-no-errors-unwrap: `languages/go.md` err-compare § Go pitfalls.
+  - a-no-equalerror: `languages/go.md` err-test-identity § Pattern
+    mappings > Errors.
+  - a-handler-req-ctx: `languages/go.md` test-ctx § Pattern mappings >
+    Unit tests and coordinators; test-http § Pattern mappings >
+    Black-box tests.
+  - a-no-os-chdir: `languages/go.md` test-isolation § Pattern mappings
+    > Unit tests and coordinators.
+- **Guard covers:**
+  - a-no-real-clock: `time.Now`, `Since` and `Until`, called or taken as
+    a value, outside the `clock` package.
+  - a-no-sleep-in-tests: `time.Sleep` in test files.
+  - a-ctx-todo: every `context.TODO`.
+  - a-no-testing-testing: `testing.Testing` in production code.
+  - a-slog-only: `fmt.Print*`, `log.Print*`, `log.Fatal*`,
+    `log.Panic*` and `slog.Default`.
+  - a-no-errors-unwrap: every `errors.Unwrap`.
+  - a-no-equalerror: `require` and `assert` `EqualError` and
+    `EqualErrorf`.
+  - a-handler-req-ctx: every `httptest.NewRequest`.
+  - a-no-os-chdir: `os.Chdir` in test files.
+- **Protocol keeps:**
+  - a-no-real-clock: placing the clock package (one path exclusion per
+    project).
+  - a-no-sleep-in-tests: nothing.
+  - a-ctx-todo: nothing.
+  - a-no-testing-testing: nothing.
+  - a-slog-only: the package-level `slog.Info` and friends, left to
+    sloglint `no-global`, which this block does not run; printing with
+    `fmt.Fprint*` to `os.Stderr`.
+  - a-no-errors-unwrap: nothing.
+  - a-no-equalerror: the `require.Equal(t, ..., err.Error())` form,
+    which is b-err-text-compare.
+  - a-handler-req-ctx: nothing.
+  - a-no-os-chdir: `os.Setenv` in tests, left to usetesting.
+
 ## Run
 
 From this directory:

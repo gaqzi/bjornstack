@@ -52,6 +52,42 @@ Flag =`. For each one:
 Exit 0 when clean, 1 when a flag is reported, 2 when `dir` is missing
 or holds no `flags` package.
 
+## Protocol handoff
+
+- **Convention:** Declare each rollout flag as a constant of type
+  `Flag` in the one `flags` package, with `//bs:flag expires=YYYY-MM-DD`
+  on the line above, and read it only through that package. Test every
+  flag off and on through `flagtest.OffOn`, with its own assertions per
+  run.
+
+  ```go
+  //bs:flag expires=2027-03-01
+  const VATIncluded Flag = "vat-included"
+
+  flagtest.OffOn(t, flags.VATIncluded, flagtest.Case[int64]{
+  	Act: total(10000, 0), Off: is(10000), On: is(12500),
+  })
+  ```
+
+- **Rule ids:**
+  - c-flag-test: `languages/go.md` flag-test § Pattern mappings >
+    Flags; `strategies/flag-your-changes.md` wire-behind-flag-off §
+    Flag Your Changes.
+  - b-flag-expiry: `languages/go.md` proto-flag-expiry § For the
+    protocols; `strategies/flag-your-changes.md` name-and-classify-flag,
+    remove-rollout-flags § Flag Your Changes.
+- **Guard covers:**
+  - c-flag-test: a flag constant in `flags` that no test under the
+    directory passes to `flagtest.OffOn`.
+  - b-flag-expiry: a flag constant with no expiry marker on the line
+    above, or a malformed one, and a marker past its date.
+- **Protocol keeps:**
+  - c-flag-test: what each run asserts; reading flags only through the
+    package (a flag read by its string or a flag service called
+    directly passes).
+  - b-flag-expiry: removing the flag, or moving the date with a reason,
+    once CI escalates.
+
 ## Commands
 
 Run from this directory:

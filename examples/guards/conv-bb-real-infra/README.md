@@ -46,6 +46,36 @@ or its compose module only, and `test/` imports no in-process imitation.
 | `bad/test/orders/orders_test.go` | both | sqlmock, and no TestMain |
 | `good/test/orders/main_test.go` | - | TestMain starts Postgres through a helper that calls the testcontainers postgres module |
 
+## Protocol handoff
+
+- **Convention:** Start black-box infrastructure in `TestMain` through
+  testcontainers-go or its compose module only. Import no in-process
+  imitation (an in-memory database, miniredis, sqlmock) under `test/`.
+
+  ```go
+  func TestMain(m *testing.M) {
+  	pg, err := postgres.Run(ctx, "postgres:17")
+  	...
+  	os.Exit(m.Run())
+  }
+  ```
+
+- **Rule ids:**
+  - c-bb-infra-real: `languages/go.md` tool-bb-infra § Tooling;
+    `languages/go.md` bb-infra § Pattern mappings > Black-box tests.
+- **Guard covers:**
+  - c-bb-infra-real: a file under `test/` importing a listed imitation
+    (depguard); a black-box package under the root `test/` with no
+    `TestMain`, or whose `TestMain` reaches no testcontainers-go call
+    through functions of its own package.
+- **Protocol keeps:**
+  - c-bb-infra-real: the imitation deny list; whether the containers
+    started are the real dependency (any testcontainers call passes,
+    and an imitation off the list is not seen); a black-box package
+    that needs no infrastructure, which the guard reports (C6), and a
+    suite starting it in `SetupSuite`, which go.md allows; compose run
+    through `os/exec`, which the convention does not take.
+
 ## Commands
 
 From this directory:

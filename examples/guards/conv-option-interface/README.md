@@ -33,6 +33,38 @@ no option structs".
   ends in `Options`, `Opts`, `Config`, `Params` or `Args`
   (`ServerOptions`, `*StartParams`).
 
+## Protocol handoff
+
+- **Convention:** Give optional settings as variadic `Option` values,
+  where `Option` is an interface with an unexported `apply(*options)`
+  method. Never take an option struct (a type named `*Options`,
+  `*Opts`, `*Config`, `*Params` or `*Args`) as an exported function's
+  last parameter.
+
+  ```go
+  type Option interface{ apply(*options) }
+
+  func Start(ctx context.Context, addr string, opts ...Option) error
+  ```
+
+- **Rule ids:**
+  - c-func-options: `languages/go.md` func-options § Pattern mappings >
+    Unit tests and coordinators.
+- **Guard covers:**
+  - c-func-options: a type named `Option` that is not an interface with
+    an `apply` (or exported `Apply`) method taking one pointer; an
+    exported non-test function or method whose last parameter is a
+    struct, or pointer to one, whose name ends in `Options`, `Opts`,
+    `Config`, `Params` or `Args`.
+- **Protocol keeps:**
+  - c-func-options: a domain struct with such a name passed last, by
+    `//nolint:optioniface // <why>`; option structs with other names or
+    not in last place; option func types not named `Option`; that
+    `apply` points at the package's own settings struct; no ctx or
+    collaborators as options, and `WithX(bool)` over `EnableX()`. C11:
+    conv-outside-interface and conv-compliance-names report the
+    `Option` interface this convention asks for.
+
 ## Commands
 
 ```sh

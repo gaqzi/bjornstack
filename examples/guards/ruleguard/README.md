@@ -25,6 +25,40 @@ Files:
   and its catalog source.
 - `good/`: the same code written the way the rules want.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-errorf-one-w: `languages/go.md` err-wrap-verb § Go pitfalls;
+    scrub-collect § Pattern mappings > Validation.
+  - b-errorf-w-position: `languages/go.md` err-wrap-where § Pattern
+    mappings > Errors.
+  - b-errmsg-no-failed-to: `languages/go.md` err-wrap-where § Pattern
+    mappings > Errors.
+  - b-err-text-compare: `languages/go.md` err-test-identity § Pattern
+    mappings > Errors.
+  - b-test-time-utc: `languages/go.md` test-time § Go pitfalls.
+- **Guard covers:**
+  - b-errorf-one-w: more than one `%w` in a `fmt.Errorf` format literal.
+  - b-errorf-w-position: a `%w` neither at the end nor at the start of a
+    format literal.
+  - b-errmsg-no-failed-to: "failed to", "couldn't", "could not" and
+    "unable to" in a `fmt.Errorf` or `errors.New` literal.
+  - b-err-text-compare: `require.Equal` or `assert.Equal` with
+    `err.Error()` as an argument.
+  - b-test-time-utc: `time.Date` without `time.UTC`, and any
+    `time.Local`, in test files and `test/a`.
+- **Protocol keeps:**
+  - b-errorf-one-w: formats held in a constant, concatenated or built
+    with `fmt.Sprintf`.
+  - b-errorf-w-position: that a leading `%w` wraps a category sentinel;
+    formats not written as a literal at the call.
+  - b-errmsg-no-failed-to: that the text names the action, beyond the
+    four phrases; formats not written as a literal; quoting another
+    system's text, by nolint.
+  - b-err-text-compare: `err.Error()` compared through a local, or with
+    `EqualValues`, `Contains` or `strings.Contains`.
+  - b-test-time-utc: `time.Unix` (which returns Local) and `t.In(loc)`.
+
 ## Command
 
 Run from this directory:

@@ -40,6 +40,29 @@ joins backslash-continued lines, and finds each `go test` command:
 | `good/script/cover` | - | the one script, with the flags |
 | `good/price`, `good/test` | - | a package only a black-box test reaches |
 
+## Protocol handoff
+
+- **Convention:** Run coverage only through `script/cover`, which holds
+  the coverage flags; no other CI config, Makefile or script passes a
+  coverage flag to `go test`.
+
+  ```sh
+  # script/cover
+  go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out ./...
+  ```
+
+- **Rule ids:**
+  - c-tool-coverage: `languages/go.md` tool-coverage § Tooling.
+- **Guard covers:**
+  - c-tool-coverage: a `go test` with a coverage flag outside
+    `script/cover`, in the CI config and script files it reads; in
+    `script/cover`, a `go test` without `-coverpkg=./...`, or without
+    `-covermode=atomic` when it has no `-race`.
+- **Protocol keeps:**
+  - c-tool-coverage: coverage runs the guard cannot see: through
+    another runner (`gotestsum`), flags in a variable, or files outside
+    its list (a `ci/` directory, a `magefile.go`).
+
 ## Commands
 
 From this directory:

@@ -31,6 +31,32 @@ test in random order, twice, under the race detector.
 the black-box tests run it. `order_dependent_test.go` is a unit test
 outside `test/`: it has no `t.Parallel` and the linters leave it alone.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-paralleltest-bb: `languages/go.md` test-isolation § Pattern
+    mappings > Unit tests and coordinators;
+    `strategies/isolated-test-execution.md` validate-parallel-safety §
+    Isolated Test Execution.
+  - a-shuffle: `strategies/isolated-test-execution.md`
+    validate-parallel-safety § Isolated Test Execution;
+    `tenets/no-shared-fate.md` shared-state-between-tests § No Shared
+    Fate.
+- **Guard covers:**
+  - a-paralleltest-bb: a test or subtest under a `test/` directory that
+    does not call `t.Parallel()`, a parallel subtest under a serial
+    test, and `defer` in a parallel test; `t.Setenv` and `t.Chdir`
+    keep a test serial without a nolint.
+  - a-shuffle: tests that fail in some order, found by running every
+    test shuffled, twice, under `-race`.
+- **Protocol keeps:**
+  - a-paralleltest-bb: nothing for black-box tests; the scope is any
+    `test/` directory, so `test/a` and unit tests placed under such a
+    directory are treated as black-box tests (C3).
+  - a-shuffle: keeping tests free of shared state; shuffle finds a
+    dependency only in the orders it happens to run, and does not see
+    tests that collide only when run in parallel.
+
 ## Run
 
 From this directory:

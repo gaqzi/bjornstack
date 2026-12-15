@@ -35,6 +35,33 @@ it with its own packages.
 | `good/logctx/logctx.go` | - | the listed package that owns the logger value |
 | `good/order/order.go` | - | passes the customer id as an argument, uses `logctx` |
 
+## Protocol handoff
+
+- **Convention:** Call `context.WithValue` only in the packages that
+  own a ctx value, listed once in `.golangci.yml`; everything else
+  passes data as arguments and reaches ctx values through those
+  packages' exported setters and getters.
+
+  ```go
+  // in logctx, trace and auth only
+  func With(ctx context.Context, l *slog.Logger) context.Context {
+  	return context.WithValue(ctx, loggerKey{}, l)
+  }
+  ```
+
+- **Rule ids:**
+  - c-ctx-scope-data: `languages/go.md` ctx-scope § Pattern mappings >
+    Context.
+- **Guard covers:**
+  - c-ctx-scope-data: any use of `context.WithValue`, resolved by type,
+    outside the listed packages' paths.
+- **Protocol keeps:**
+  - c-ctx-scope-data: adding a package to the list (whether its value
+    is a setting the whole program needs); a listed package that
+    exports a generic `Put` for any value; a type implementing
+    `context.Context` with its own `Value`; packages below a listed
+    directory, which the path exclusion lets through unless anchored.
+
 ## Commands
 
 From this directory (`--allow-parallel-runners` only because other

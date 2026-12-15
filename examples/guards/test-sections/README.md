@@ -21,6 +21,20 @@ Files:
 - `good/`: the same tests with blank lines only, plus a prose comment
   starting with "When" that the check leaves alone.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-test-sections: `languages/go.md` test-body-sections § Pattern
+    mappings > Unit tests and coordinators.
+- **Guard covers:**
+  - b-test-sections: a `//` comment in a `_test.go` file that is a
+    section word alone, a section word and a colon, or section words
+    joined by `&`, `/`, `,`, `+` or `and`.
+- **Protocol keeps:**
+  - b-test-sections: a section word followed by prose (`// Given a
+    user`), a trailing period (`// Act.`), block comments, and helpers
+    outside `_test.go` files (`test/a`).
+
 ## Command
 
 Run from this directory:

@@ -25,6 +25,32 @@ Files:
 - `good/`: `cmd/api/`, `cmd/gen/`, `internal/billing/`,
   `internal/invoice/`.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-cmd-layout: `languages/go.md` layout-cmd and pkg-internal §
+    Pattern mappings > Packages and layout.
+  - b-grab-bag-pkg: `languages/go.md` proto-packages § For the
+    protocols; `tenets/structure-is-intent.md` no-grab-bag-packages §
+    Structure Is Intent; `tenets/be-your-name.md` overloaded-names § Be
+    Your Name; `strategies/domain-first-packaging.md` name-for-domain §
+    Domain-First Packaging.
+- **Guard covers:**
+  - b-cmd-layout: a `package main` outside `cmd/<name>/`, a root `main`
+    with no `layout-cmd` mention in `.bjornstack/conventions.md`, and
+    any `pkg/` directory.
+  - b-grab-bag-pkg: a package named `utils`, `util`, `helpers`,
+    `helper`, `common`, `misc`, `shared`, `models`, `types`, `base` or
+    `lib`.
+- **Protocol keeps:**
+  - b-cmd-layout: whether a root `main` exception is really recorded,
+    since any mention of `layout-cmd` lifts the check (no entry format
+    exists yet); packages `go list ./...` skips and nested modules.
+  - b-grab-bag-pkg: naming the package for the domain it owns
+    (c-pkg-naming); technical-role names outside the list (`utilities`,
+    `apputil`); a directory named for a role whose package clause is
+    not; `types` or `base` as a real domain noun, by editing the list.
+
 ## Command
 
 Run from this directory:

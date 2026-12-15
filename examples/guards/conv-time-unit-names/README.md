@@ -42,6 +42,36 @@ so it passes. Named types (`time.Duration`, a project's `type Millis
 int64`) carry their meaning in the type and pass; an alias of `int`
 does not. Results and local variables are not checked.
 
+## Protocol handoff
+
+- **Convention:** End the name of every integer field or parameter
+  that stands for a time in its unit (`Nanos`, `Micros`, `Millis`,
+  `Seconds`, `Minutes`, `Hours`, `Days`, `Unix`), or give it a named
+  type; prefer `time.Time` and `time.Duration` where the wire allows.
+
+  ```go
+  type retryIn struct {
+  	TimeoutMillis int   `json:"timeout_millis"`
+  	CreatedUnix   int64 `json:"created_unix"`
+  }
+  ```
+
+- **Rule ids:**
+  - c-time-external: `languages/go.md` time-external § Pattern mappings
+    > Time; `strategies/utc-computation.md` utc-unless-one-zone-matters,
+    convert-to-utc-on-entry, compute-in-its-zone,
+    local-time-only-for-people § UTC Computation.
+- **Guard covers:**
+  - c-time-external: a struct field or function parameter of an
+    unnamed integer type whose last word is `Timeout`, `Interval`,
+    `Delay`, `TTL`, `Age`, `At`, `Deadline` or `Expiry`.
+- **Protocol keeps:**
+  - c-time-external: integers named for time outside the word list
+    (`when`, `period`); floats, named integer types that name no unit,
+    results and locals; a unit the list cannot name, by a named type or
+    nolint; the whole local-time-with-zone half and the UTC strategy
+    steps.
+
 ## Commands
 
 From this directory:

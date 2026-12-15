@@ -25,6 +25,23 @@ On any value whose type implements `suite.TestingSuite` (so any
 `s.Require().Equal(...)`, `s.T()`, `s.Run(...)` and the suite's own
 helpers are not reported (`good/store_test.go` calls `s.writeNote`).
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-bb-suite-require: `languages/go.md` bb-infra § Pattern mappings >
+    Black-box tests.
+- **Guard covers:**
+  - b-bb-suite-require: on any value implementing
+    `suite.TestingSuite`, `s.Assert().X(...)` and every assertion
+    method `suite.Suite` promotes from `*assert.Assertions` (testify
+    v1.12.1), `f` forms included.
+- **Protocol keeps:**
+  - b-bb-suite-require: assertions through a saved `s.Assert()` value
+    or `assert.X(s.T(), ...)` (testifylint `require-error` catches the
+    error ones); assertions added after testify v1.12.1 until the list
+    is updated; that the suite holds only shared infrastructure, the
+    rest of bb-infra.
+
 ## Commands
 
 From this directory:

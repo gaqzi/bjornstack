@@ -26,6 +26,30 @@ Files:
   `Principal`; `LoadContext` plus a deprecated `Load` shim; `main` and
   `TestMain` starting from `context.Background()`.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-ctx-key-unexported: `languages/go.md` ctx-scope § Pattern
+    mappings > Context.
+  - b-ctx-background: `languages/go.md` ctx-sources and ctx-retrofit §
+    Pattern mappings > Context.
+- **Guard covers:**
+  - b-ctx-key-unexported: a `context.WithValue` key whose type is
+    exported or declared in another package.
+  - b-ctx-background: `context.Background()` anywhere but `main` of
+    package main, `init`, `TestMain` and a function with a `Deprecated:`
+    paragraph; with `contextcheck`, a function that has a ctx and passes
+    a fresh one on, followed through calls.
+- **Protocol keeps:**
+  - b-ctx-key-unexported: keys of a basic type (left to staticcheck
+    SA1029, a-ctx-key-type), of an unnamed struct type, or held in an
+    `any`; callers that type-assert `ctx.Value` themselves instead of
+    using the exported getter, and whether that getter exists.
+  - b-ctx-background: whether a `Deprecated:` function is really an
+    `XxxContext` shim; an entry point or goroutine root that is handed
+    no ctx (a CLI library's entry, a server's `Serve` loop), raised in
+    review and taken by nolint.
+
 ## Command
 
 Run from this directory:

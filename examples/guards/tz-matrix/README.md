@@ -26,6 +26,22 @@ Files:
 - `good/`: the same function with `.UTC()` before formatting, and the
   same tests.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-tz-matrix: `strategies/utc-computation.md`
+    run-tests-in-other-zones and test-east-and-west § UTC Computation;
+    `languages/go.md` test-time § Go pitfalls.
+- **Guard covers:**
+  - b-tz-matrix: running the whole suite with `TZ` set to UTC,
+    `Pacific/Auckland` and `America/Los_Angeles`, failing on any zone
+    where a test fails.
+- **Protocol keeps:**
+  - b-tz-matrix: choosing each test's moment so it falls on different
+    dates in the two zones (test-east-and-west), as the matrix catches
+    only what the tests put across midnight; code paths no test runs;
+    which packages to run when the matrix is scoped.
+
 ## Command
 
 Run from this directory:

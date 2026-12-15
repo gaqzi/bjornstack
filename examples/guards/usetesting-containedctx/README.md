@@ -18,6 +18,23 @@ a-ctx-not-stored in `docs/guards/go-catalog.md`).
   `guards/nolint-reason`) is enabled so the escape hatch must name the
   linter and a reason.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-test-ctx: `languages/go.md` test-ctx § Pattern mappings > Unit
+    tests and coordinators; ctx-sources § Pattern mappings > Context.
+  - a-ctx-not-stored: `languages/go.md` ctx-per-call § Pattern mappings
+    > Context.
+- **Guard covers:**
+  - a-test-ctx: `context.Background()` and `context.TODO()` in a test
+    function or a func literal inside one.
+  - a-ctx-not-stored: every struct with a `context.Context` field.
+- **Protocol keeps:**
+  - a-test-ctx: a `_test.go` helper with no `t` in scope that returns
+    `context.Background()`.
+  - a-ctx-not-stored: whether a stored ctx is the one allowed per-call
+    adapter, taken by nolint.
+
 ## Run
 
 From this directory:

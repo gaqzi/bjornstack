@@ -16,6 +16,28 @@ them, but their examples live on the branches that own them
 (`guards/paralleltest`, `guards/testifylint`), so `bad/` has no file for
 them.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-golangci-core: `languages/go.md` tool-guards § Tooling.
+  - a-forcetypeassert: `languages/go.md` tool-guards § Tooling;
+    `tenets/fail-early-and-loud.md` § Fail Early and Loud.
+  - a-nilerr: `tenets/fail-early-and-loud.md`
+    silent-default-substitution § Fail Early and Loud.
+- **Guard covers:**
+  - a-golangci-core: one `.golangci.yml` enabling errcheck,
+    forcetypeassert, nilerr, govet, staticcheck, thelper, paralleltest,
+    testifylint, revive and goimports, at their defaults.
+  - a-forcetypeassert: every unchecked type assertion.
+  - a-nilerr: returning nil while holding a non-nil error.
+- **Protocol keeps:**
+  - a-golangci-core: nothing; each linter's tuned settings are their
+    own guards' (errcheck `check-blank` in one-line-enables, revive,
+    testifylint, paralleltest's black-box scope, which C5 says this
+    config lacks).
+  - a-forcetypeassert: nothing.
+  - a-nilerr: nothing.
+
 ## Run
 
 From this directory:

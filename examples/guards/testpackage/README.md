@@ -12,6 +12,18 @@ order 8, row a-test-pkg in `docs/guards/go-catalog.md`).
 - `strategies/public-api-surface-testing.md`, step
   **tests-outside-package**.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-test-pkg: `languages/go.md` test-pkg § Pattern mappings >
+    Packages and layout; `strategies/public-api-surface-testing.md`
+    tests-outside-package § Public API Surface Testing.
+- **Guard covers:**
+  - a-test-pkg: every test file not in `package foo_test`,
+    `export_test.go` and `internal_test.go` included.
+- **Protocol keeps:**
+  - a-test-pkg: nothing.
+
 ## Run
 
 From this directory:

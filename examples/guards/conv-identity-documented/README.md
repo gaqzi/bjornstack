@@ -36,6 +36,32 @@ its name as a word:
 
 A func literal's returns are its own and are not counted.
 
+## Protocol handoff
+
+- **Convention:** Name in an exported function's doc comment every
+  exported error identity of its package that it returns.
+
+  ```go
+  // Get returns the order with the id, or ErrNotFound when there is
+  // none.
+  func (s *Store) Get(id string) (Order, error)
+  ```
+
+- **Rule ids:**
+  - c-doc-content: `languages/go.md` doc-comments § Pattern mappings >
+    Unit tests and coordinators; `strategies/say-it-once.md` (steps
+    1-5) § Say It Once.
+- **Guard covers:**
+  - c-doc-content: the error-identity half: an exported function or
+    method that returns its own package's exported sentinel, error
+    type, or a `%w` wrap of a sentinel, without the name in its doc.
+- **Protocol keeps:**
+  - c-doc-content: the rest of the content (what it takes and returns,
+    nothing obvious); whether the doc says when the identity comes and
+    whether as a pointer; identities returned through another call, an
+    earlier variable or from another package, which the guard does not
+    see.
+
 ## Commands
 
 ```sh

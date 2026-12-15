@@ -26,6 +26,21 @@ In `_test.go` files of a package whose import path (with a trailing
 Files outside the black-box path, and non-test files inside it (such as
 helpers), are not judged.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-bb-file-header: `languages/go.md` bb-file-header § Pattern
+    mappings > Black-box tests.
+- **Guard covers:**
+  - b-bb-file-header: a `_test.go` file under the black-box path
+    (`test/` by default, `-pkg` to change it) with no header comment
+    before `package`, or with one touching `package` so it becomes the
+    package doc.
+- **Protocol keeps:**
+  - b-bb-file-header: what the header says (where the cases went and
+    why the file is small), since any comment passes; a black-box path
+    other than `test/` unless `-pkg` is set.
+
 ## Commands
 
 ```sh

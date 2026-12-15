@@ -39,6 +39,28 @@ Left alone: methods on a type with a `T()` method (testify suites),
 `TestMain`, functions in non-test files, `assert.New` and
 `require.New` themselves.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-require-in-tests: `languages/go.md` test-require § Tooling.
+  - b-testify-in-doubles: `languages/go.md` coord-doubles § Pattern
+    mappings > Unit tests and coordinators; testify-traps § Go
+    pitfalls.
+- **Guard covers:**
+  - b-require-in-tests: `assert` called in any function in a test file
+    that takes a `*testing.T`, `B` or `F`: tests, `t.Run` callbacks,
+    assertion functions and helpers.
+  - b-testify-in-doubles: `require`, `Fatal`, `Fatalf` and `FailNow` in
+    inline and struct doubles, goroutines, `Eventually` conditions and
+    `EventuallyWithT` callbacks (except on the `*assert.CollectT`).
+- **Protocol keeps:**
+  - b-require-in-tests: a test that deliberately collects independent
+    failures with `assert`, by nolint; suite methods, left to
+    b-bb-suite-require.
+  - b-testify-in-doubles: a named helper with no testing parameter that
+    calls `require` on a package-level `t`; doubles declared in non-test
+    files, such as a shared fake in a `testutil` package.
+
 ## Commands
 
 ```sh

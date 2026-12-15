@@ -16,6 +16,42 @@ a-doc-exported, a-stutter in `docs/guards/go-catalog.md`).
 | `exported_doc.go` | exported | `languages/go.md`, "Unit tests and coordinators", **doc-comments**; `strategies/say-it-once.md` **leave-documented-names** |
 | `exported_stutter.go` | exported (stutter) | `languages/go.md`, "Packages and layout", **pkg-naming**; `strategies/domain-first-packaging.md` **exports-extend-package-name** |
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-deep-exit: `languages/go.md` layout-cmd § Pattern mappings >
+    Packages and layout; fail-loud § Pattern mappings > Unit tests and
+    coordinators.
+  - a-dot-import: `languages/go.md` no-dot-import § Go style.
+  - a-ctx-first: `languages/go.md` ctx-per-call § Pattern mappings >
+    Context.
+  - a-ctx-key-type: `languages/go.md` ctx-scope § Pattern mappings >
+    Context.
+  - a-doc-exported: `languages/go.md` doc-comments § Pattern mappings >
+    Unit tests and coordinators; `strategies/say-it-once.md`
+    leave-documented-names § Say It Once.
+  - a-stutter: `languages/go.md` pkg-naming § Pattern mappings >
+    Packages and layout; `strategies/domain-first-packaging.md`
+    exports-extend-package-name § Domain-First Packaging.
+- **Guard covers:**
+  - a-deep-exit: `os.Exit` and `log.Fatal` outside `main`, `init` and
+    `TestMain`.
+  - a-dot-import: every `import .`, test files included.
+  - a-ctx-first: a ctx that is not the first parameter, after a
+    `*testing.T`, `*testing.B` or `testing.TB`.
+  - a-ctx-key-type: a built-in type used as a ctx key.
+  - a-doc-exported: an exported name with no doc comment.
+  - a-stutter: an export that repeats its package name.
+- **Protocol keeps:**
+  - a-deep-exit: nothing.
+  - a-dot-import: nothing.
+  - a-ctx-first: nothing.
+  - a-ctx-key-type: nothing; the unexported-key half is
+    b-ctx-key-unexported.
+  - a-doc-exported: nothing for presence; what the doc says is
+    c-doc-content.
+  - a-stutter: nothing.
+
 ## Run
 
 From this directory:

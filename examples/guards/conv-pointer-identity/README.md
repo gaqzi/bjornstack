@@ -33,6 +33,38 @@ returned as a pointer, so the `errors.As` target is always `*T`.
   the analyzer to do this half too; these existing checks already do it
   once the receiver half holds, so the analyzer does not repeat it.
 
+## Protocol handoff
+
+- **Convention:** Declare `Error()` on a pointer receiver for every
+  exported error type, and return it as a pointer, so the `errors.As`
+  target is always `*T`.
+
+  ```go
+  type NotFoundError struct{ ID string }
+
+  func (e *NotFoundError) Error() string { ... }
+
+  var nf *NotFoundError
+  errors.As(err, &nf)
+  ```
+
+- **Rule ids:**
+  - c-err-pitfalls-facts (err-as-pointer only): `languages/go.md`
+    err-as-pointer § Go pitfalls. The row's other sources,
+    err-join-match, err-equate-errors and err-timeout-ctx § Go pitfalls,
+    are facts this guard does not touch.
+- **Guard covers:**
+  - c-err-pitfalls-facts: an `Error()` on a value receiver of an
+    exported named type (the analyzer), and with that `errors.As` or
+    `require.ErrorAs` into a value of such a type (govet `errorsas`,
+    testifylint `error-is-as`).
+- **Protocol keeps:**
+  - c-err-pitfalls-facts: imported error types that break the
+    convention, and `errors.As` into a value of one, which pass; the
+    err-join-match, err-equate-errors and err-timeout-ctx facts. The
+    doc-comments line on "whether it comes as a pointer" says nothing
+    new under the convention.
+
 ## Commands
 
 Run from this directory:

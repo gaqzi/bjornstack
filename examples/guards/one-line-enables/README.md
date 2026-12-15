@@ -18,6 +18,42 @@ the `_ =` escape hatch must name errcheck and a reason.
 | `embeddedstructfieldcheck.go` | embeddedstructfieldcheck, `forbid-mutex: true` | `languages/go.md`, "Go pitfalls", **iface-grow** (never embed a `sync.Mutex`) |
 | `sloglint.go` | sloglint, `static-msg: true` | `languages/go.md`, "Go style", **log-style** |
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-errname: `languages/go.md` err-identity § Pattern mappings >
+    Errors.
+  - a-nilerr: `tenets/fail-early-and-loud.md`
+    silent-default-substitution § Fail Early and Loud.
+  - a-errcheck: `languages/go.md` err-check § Go pitfalls.
+  - a-wire-tags: `languages/go.md` wire-tags § Pattern mappings > Wire
+    formats; `strategies/boundary-communication.md` explicit-contract §
+    Boundary Communication.
+  - a-no-mutex-embed: `languages/go.md` iface-grow § Go pitfalls.
+  - a-slog-static-msg: `languages/go.md` log-style § Go style.
+- **Guard covers:**
+  - a-errname: a sentinel not named `Err...` and an error type not
+    named `...Error`.
+  - a-nilerr: returning nil while a checked error is non-nil.
+  - a-errcheck: every unchecked error, and every `_` for one, unless it
+    carries `//nolint:errcheck // <why>`.
+  - a-wire-tags: an untagged exported field of a struct passed to
+    `json` (v1 and v2), `yaml` or `xml` Marshal and Unmarshal.
+  - a-no-mutex-embed: an embedded `sync.Mutex`.
+  - a-slog-static-msg: a log message that is not a literal or constant.
+- **Protocol keeps:**
+  - a-errname: nothing.
+  - a-nilerr: nothing.
+  - a-errcheck: whether a `_`'s reason is a real one; a bare
+    `defer f.Close()` on a read-only file, which err-check allows but
+    errcheck reports, takes a nolint (C1), and the written-file half is
+    b-defer-close-written.
+  - a-wire-tags: structs marshalled through jsontext streams
+    (`MarshalEncode`, `UnmarshalDecode`) or any call musttag does not
+    list.
+  - a-no-mutex-embed: nothing.
+  - a-slog-static-msg: nothing.
+
 ## Run
 
 From this directory:

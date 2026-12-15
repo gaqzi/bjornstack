@@ -28,6 +28,27 @@ Files:
   `t.Cleanup(w.Close)`, and `VerifyTestMain` passes.
 - `good/pricing`: no goroutine, no goleak, not flagged.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-goleak-present: `languages/go.md` tool-guards § Tooling;
+    goroutines § Go style.
+  - a-goleak: `languages/go.md` tool-guards § Tooling; goroutines § Go
+    style.
+- **Guard covers:**
+  - b-goleak-present: a package whose non-test code has a line starting
+    with `go` and whose test files never call `goleak.VerifyTestMain`
+    or `goleak.VerifyNone`.
+  - a-goleak: at run time, a goroutine still running when the
+    package's tests end, where goleak is present.
+- **Protocol keeps:**
+  - b-goleak-present: a `go` statement not at the start of a line (in a
+    one-line func literal); goleak called through a shared helper,
+    which is flagged; goroutines started only in test files.
+  - a-goleak: `VerifyNone` in some tests but not others, which leaves
+    the rest unchecked (prefer `VerifyTestMain`); the signal that stops
+    a goroutine (c-goroutines-lifetime).
+
 ## Command
 
 Run from this directory:

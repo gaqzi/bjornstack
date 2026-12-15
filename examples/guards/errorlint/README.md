@@ -15,6 +15,19 @@ Settings: `comparison: true`, `asserts: true`, `errorf: false`.
 `errorf` stays off because go.md **err-wrap-verb** wants `%v` at the
 edge of a unit, and errorf would demand `%w` everywhere.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - a-errorlint: `languages/go.md` err-compare § Go pitfalls;
+    `strategies/failure-identity.md` compare-identity-not-text §
+    Failure Identity.
+- **Guard covers:**
+  - a-errorlint: comparing an error with `==`, a type assertion on an
+    error and a type switch on one.
+- **Protocol keeps:**
+  - a-errorlint: a sentinel a project's own function documents as
+    returned unwrapped, taken by `//nolint:errorlint // <why>`.
+
 ## Run
 
 From this directory:

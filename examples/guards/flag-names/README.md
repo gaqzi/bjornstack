@@ -27,6 +27,24 @@ Files:
 - `good/`: the same command with kebab-case names, and `retry` taking a
   `Policy` value instead of reading a flag.
 
+## Protocol handoff
+
+- **Rule ids:**
+  - b-flag-names: `languages/go.md` flag-names § Go style.
+  - b-flags-in-main: `languages/go.md` coord-globals § Pattern mappings
+    > Unit tests and coordinators.
+- **Guard covers:**
+  - b-flag-names: a constant flag name that is not kebab-case, on the
+    standard `flag` package's functions and `*flag.FlagSet` methods.
+  - b-flags-in-main: a `flag` package flag-defining call or
+    `flag.CommandLine` outside `package main`.
+- **Protocol keeps:**
+  - b-flag-names: names that are not constants; `pflag` and cobra
+    flags, which the catalog row names and the guard does not cover;
+    names passed through a project's wrapper of `flag`.
+  - b-flags-in-main: the rare library flag coord-globals allows with a
+    stated reason, taken by nolint.
+
 ## Command
 
 Run from this directory:
