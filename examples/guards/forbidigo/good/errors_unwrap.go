@@ -11,7 +11,8 @@ import (
 // ErrNotFound is returned when no user has the id.
 var ErrNotFound = errors.New("not found")
 
-// Find looks up a user; every id is unknown.
+// Find looks up a user; every id is unknown, so it always fails with
+// ErrNotFound.
 func Find(id string) error {
 	return fmt.Errorf("load user %s: %w", id, ErrNotFound)
 }
