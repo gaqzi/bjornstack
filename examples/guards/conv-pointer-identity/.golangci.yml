@@ -1,0 +1,18 @@
+# The errors.As half of v-pointer-identity: once every error type has a
+# pointer-receiver Error, a value target does not implement error, and
+# these two checks (already in golangci-lint) reject it.
+version: "2"
+linters:
+  default: none
+  enable:
+    - govet
+    - testifylint
+  settings:
+    govet:
+      disable-all: true
+      enable:
+        - errorsas
+    testifylint:
+      disable-all: true
+      enable:
+        - error-is-as
