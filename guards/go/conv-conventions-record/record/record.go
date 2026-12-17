@@ -1,0 +1,139 @@
+// Package record checks a .bjornstack/conventions.md file against the
+// fixed entry format of convention v-conventions-record
+// (guards/go/catalog.md, "Conventions that unlock guards"), and
+// fails an entry past its review-by date: catalog row
+// c-old-forms-review, for strategies/recorded-old-forms.md
+// review-record-periodically.
+//
+// An entry is a top-level list item. Its first line names the kind and
+// the subject, and each field follows on its own line, indented:
+//
+//   - old-form: encoding/json v1
+//     packages: internal/billing
+//     why: v2 changes wire output
+//     trigger: a full pass over the billing API
+//     review-by: 2027-06-01
+//
+// The kinds are old-form (strategies/recorded-old-forms.md) and
+// exception (a local exception a languages/go.md rule names, such as
+// layout-cmd). Every field is required, once. Text that is not a
+// top-level list item (headings, prose) is left alone.
+package record
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Problem is one finding, at a 1-based line of the file.
+type Problem struct {
+	Line int
+	Msg  string
+}
+
+func (p Problem) String() string {
+	return fmt.Sprintf("%d: %s", p.Line, p.Msg)
+}
+
+// Kinds an entry may have.
+var Kinds = []string{"old-form", "exception"}
+
+// Fields every entry carries, in the order problems name them.
+var Fields = []string{"packages", "why", "trigger", "review-by"}
+
+const dateLayout = time.DateOnly
+
+var (
+	entryLine = regexp.MustCompile(`^- ([a-z-]+):\s*(.*)$`)
+	fieldLine = regexp.MustCompile(`^\s+([a-z-]+):\s*(.*)$`)
+)
+
+// Check returns the problems in text, a conventions record, on the day
+// today. An entry whose review-by is before today is overdue.
+func Check(text string, today time.Time) []Problem {
+	var problems []Problem
+	var current *entry
+	finish := func() {
+		if current != nil {
+			problems = append(problems, current.problems(today)...)
+		}
+		current = nil
+	}
+	for i, line := range strings.Split(text, "\n") {
+		n := i + 1
+		switch {
+		case strings.HasPrefix(line, "- "):
+			finish()
+			m := entryLine.FindStringSubmatch(line)
+			if m == nil || !slices.Contains(Kinds, m[1]) {
+				problems = append(problems, Problem{n, "entry does not start with \"- old-form: <subject>\" or \"- exception: <subject>\""})
+				continue
+			}
+			current = &entry{line: n, kind: m[1], subject: m[2], fields: map[string]field{}}
+			if m[2] == "" {
+				problems = append(problems, Problem{n, fmt.Sprintf("%s entry names no subject", m[1])})
+			}
+		case current != nil && strings.TrimSpace(line) == "":
+			finish()
+		case current != nil:
+			m := fieldLine.FindStringSubmatch(line)
+			switch {
+			case m == nil:
+				problems = append(problems, Problem{n, "line in an entry is not \"<field>: <value>\""})
+			case !slices.Contains(Fields, m[1]):
+				problems = append(problems, Problem{n, fmt.Sprintf("unknown field %q; the fields are %s", m[1], strings.Join(Fields, ", "))})
+			case current.has(m[1]):
+				problems = append(problems, Problem{n, fmt.Sprintf("field %q given twice", m[1])})
+			default:
+				current.fields[m[1]] = field{line: n, value: m[2]}
+			}
+		}
+	}
+	finish()
+	return problems
+}
+
+type field struct {
+	line  int
+	value string
+}
+
+type entry struct {
+	line    int
+	kind    string
+	subject string
+	fields  map[string]field
+}
+
+func (e *entry) has(name string) bool {
+	_, ok := e.fields[name]
+	return ok
+}
+
+func (e *entry) problems(today time.Time) []Problem {
+	var problems []Problem
+	for _, name := range Fields {
+		f, ok := e.fields[name]
+		switch {
+		case !ok:
+			problems = append(problems, Problem{e.line, fmt.Sprintf("%s entry has no %s field", e.kind, name)})
+		case strings.TrimSpace(f.value) == "":
+			problems = append(problems, Problem{f.line, fmt.Sprintf("field %s is empty", name)})
+		}
+	}
+	f, ok := e.fields["review-by"]
+	if !ok || strings.TrimSpace(f.value) == "" {
+		return problems
+	}
+	due, err := time.Parse(dateLayout, strings.TrimSpace(f.value))
+	if err != nil {
+		return append(problems, Problem{f.line, fmt.Sprintf("review-by %q is not a date (YYYY-MM-DD)", f.value)})
+	}
+	if due.Before(today) {
+		problems = append(problems, Problem{f.line, fmt.Sprintf("%s %q was due for review on %s; review it, then move the date or migrate and remove the entry", e.kind, e.subject, f.value)})
+	}
+	return problems
+}
