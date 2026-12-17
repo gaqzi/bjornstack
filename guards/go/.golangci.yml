@@ -8,8 +8,6 @@ version: "2"
 linters:
   default: none
   enable:
-    # bb-suite-require
-    - gocritic
     # builders-a, forbidigo
     - forbidigo
     # ctx-keys
@@ -46,16 +44,6 @@ linters:
     - gosec
 
   settings:
-    gocritic:
-      disable-all: true
-      enabled-checks:
-        - ruleguard
-      settings:
-        ruleguard:
-          # bb-suite-require, with its own rules file.
-          rules: "${base-path}/bb-suite-require/rules/rules.go"
-          failOn: all
-
     forbidigo:
       analyze-types: true
       forbid:

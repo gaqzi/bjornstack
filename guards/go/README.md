@@ -38,9 +38,9 @@ agreed, the `good/` code was changed. Where two guards contradict each
 other, both stay on: `CONFLICTS.md` records the conflict and a proposed
 resolution, and `known-conflicts.txt` lists the findings it explains,
 which the run counts but does not fail on. golangci-lint runs with
-`GOWORK=cross-check.work`, a workspace of every module, so the ruleguard
-rules file of bb-suite-require resolves their DSL import from any module; nothing else uses
-the workspace.
+`GOWORK=cross-check.work`, a workspace of every module. No linter in
+the golangci config uses it now; the multichecker build and the
+cross-check do.
 
 Both scripts take `LOGS=<dir>` to keep their logs. Both pass
 `-count=1` to `go test`; neither clears the test cache. Both put go's
@@ -52,8 +52,7 @@ cores.
 ## Guards
 
 Kind: lint is a golangci-lint config, analyzer a go/analysis analyzer
-under `cmd/`, ruleguard a gocritic ruleguard rules file, script a shell
-check. Status: works means every rule named fires on `bad/` and `good/`
+under `cmd/`, script a shell check. Status: works means every rule named fires on `bad/` and `good/`
 is clean, with the false negatives the README lists; partial means part
 of the catalog row is not covered, as the README says.
 
@@ -61,7 +60,7 @@ of the catalog row is not covered, as the README says.
 | --- | --- | --- | --- |
 | baseline | script | gofmt, `go vet`, tests and `-race` all pass | works |
 | bb-file-header | analyzer | a black-box test file starts with a header comment, not the package doc | works |
-| bb-suite-require | ruleguard | testify suite assertions go through `s.Require()` | works |
+| bb-suite-require | analyzer | testify suite assertions go through `s.Require()` | works |
 | builders-a | analyzer + lint | `test/a` builders: no doc comments, `Build()` takes nothing and returns a value, static ids | works |
 | chan-size | analyzer | a channel buffer is 0 or 1, or carries a comment on its size | works |
 | cleanup-not-defer | analyzer | a test helper registers teardown with `t.Cleanup`, not `defer` | works |
