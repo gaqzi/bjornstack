@@ -1,0 +1,105 @@
+#!/bin/sh
+# check: the dev-box command beside `go test`. Builds the guards
+# multichecker, then runs it through `go vet` and runs golangci-lint
+# with the shared config, both over the project in the current
+# directory.
+#
+# Usage: check [package pattern...]   (default: ./...)
+# Exit:  0 when both are clean, 1 when either has findings, 2 when the
+#        multichecker does not build, golangci-lint cannot load its
+#        config, or a package does not load or type-check.
+# Env:   GUARDS_CONFIG (default $here/.golangci.yml) and
+#        GUARDS_MULTICHECKER_DIR (default $here/multichecker).
+
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+
+usage() {
+	cat <<USAGE
+Usage: check [package pattern...]   (default ./...)
+
+Run from inside a project. check:
+  1. builds the guards multichecker into $here/bin/guards
+     (go's build cache makes this fast when nothing changed);
+  2. runs: go vet -vettool=$here/bin/guards <patterns>
+  3. runs: golangci-lint run -c $here/.golangci.yml <patterns>
+Both run even when the first finds something; each one's output is
+headed by a "== vet" or "== golangci-lint" line.
+
+Environment:
+  GUARDS_CONFIG            golangci-lint config (default $here/.golangci.yml)
+  GUARDS_MULTICHECKER_DIR  multichecker source (default $here/multichecker)
+
+Exit: 0 when both are clean, 1 when either has findings, 2 when the
+multichecker does not build, golangci-lint cannot load its config, or a
+package does not load or type-check (a tool or build error, not a
+finding).
+
+Not part of check, because they cannot use go's test cache and run in
+CI only:
+  - tz-matrix: runs the tests with -count=1 once per time zone, since
+    the test cache ignores TZ;
+  - paralleltest's shuffle (-race -shuffle=on -count=2): it re-runs
+    the tests.
+USAGE
+}
+
+case ${1:-} in
+-h | --help)
+	usage
+	exit 0
+	;;
+esac
+
+# Builds of the larger examples overflow a small /tmp; go's temporary
+# files go under $HOME unless GOTMPDIR is set.
+export GOTMPDIR="${GOTMPDIR:-$HOME/.cache/go-tmp}"
+mkdir -p "$GOTMPDIR"
+
+[ "$#" -eq 0 ] && set -- ./...
+
+config=${GUARDS_CONFIG:-$here/.golangci.yml}
+mcdir=${GUARDS_MULTICHECKER_DIR:-$here/multichecker}
+# The default multichecker is built through the workspace that holds
+# the analyzers; another directory is its own module.
+workspace=off
+[ -z "${GUARDS_MULTICHECKER_DIR:-}" ] && workspace="$here/cross-check.work"
+
+mkdir -p "$here/bin"
+if ! out=$(cd "$mcdir" && GOWORK="$workspace" go build -o "$here/bin/guards" . 2>&1); then
+	echo "check: building the multichecker in $mcdir failed:" >&2
+	echo "$out" >&2
+	exit 2
+fi
+
+status=0
+broken=false
+
+echo "== vet"
+vetout=$(go vet -vettool="$here/bin/guards" "$@" 2>&1)
+vetcode=$?
+[ -z "$vetout" ] || echo "$vetout"
+[ "$vetcode" -eq 0 ] || status=1
+# vet exits 1 for findings and for a package that does not load; a
+# package that does not type-check is reported as "vet: <error>".
+if [ "$vetcode" -gt 1 ] || printf '%s\n' "$vetout" | grep -q '^vet: '; then
+	broken=true
+fi
+
+echo "== golangci-lint"
+lintout=$(golangci-lint run -c "$config" "$@" 2>&1)
+lintcode=$?
+[ -z "$lintout" ] || echo "$lintout"
+[ "$lintcode" -eq 0 ] || status=1
+# golangci-lint exits 3 when its config or the load fails; a package
+# that does not parse or type-check is a finding tagged (typecheck).
+if [ "$lintcode" -gt 1 ] || printf '%s\n' "$lintout" | grep -q '(typecheck)$'; then
+	broken=true
+fi
+
+if $broken; then
+	echo "check: a tool, its config or a package load failed; see the output above" >&2
+	exit 2
+fi
+exit "$status"
