@@ -1,4 +1,4 @@
-// Package bad holds code each ruleguard rule in rules/rules.go flags.
+// Package bad holds code the errwrap analyzer flags, one case per rule.
 // Each violation names its rule and its catalog source.
 package bad
 

@@ -33,6 +33,7 @@ import (
 	notestlogic "example.com/guards/no-test-logic/analyzer"
 	protocompare "example.com/guards/proto-compare/analyzer"
 	requireintests "example.com/guards/require-in-tests/analyzer"
+	"example.com/guards/ruleguard/errwrap"
 	tscope "example.com/guards/t-scope/analyzer"
 	testnames "example.com/guards/test-names/analyzer"
 )
@@ -65,6 +66,7 @@ func analyzers() []*analysis.Analyzer {
 		notestlogic.Analyzer,
 		protocompare.Analyzer,
 		requireintests.Analyzer,
+		errwrap.Analyzer,
 		tscope.Analyzer,
 		testnames.Analyzer,
 	}

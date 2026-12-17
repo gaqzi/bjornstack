@@ -25,7 +25,7 @@ func TestAnalyzers_Names(t *testing.T) {
 		"bbfileheader", "builders", "casenames", "chansize", "cleanupnotdefer",
 		"coorddoubles", "coordglobals", "coordlogic", "ctxkeys", "ctxretrofit",
 		"deferclosewritten", "docidentity", "doublenames", "edgecases", "edgeverb",
-		"enumstart", "errattr", "errpointer", "flagnames", "goroutinegroups",
+		"enumstart", "errattr", "errpointer", "errwrap", "flagnames", "goroutinegroups",
 		"ifaceconsumer", "mocktestt", "modifyfields", "notestlogic", "optioniface",
 		"panicshape", "pointeridentity", "protocompare", "requireintests", "roles",
 		"scrubshape", "siblingdomains", "testabuilders", "testhttp", "testnames",
