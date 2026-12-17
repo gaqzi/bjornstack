@@ -1,5 +1,9 @@
 # usetesting-containedctx
 
+Kind: lint
+Status: works
+Summary: tests use `t.Context()`; no struct stores a `context.Context`
+
 usetesting reports `context.Background()` and `context.TODO()` in tests,
 where `t.Context()` belongs; containedctx reports a struct that stores a
 `context.Context` (catalog build order 9, rows a-test-ctx and
@@ -35,18 +39,22 @@ a-ctx-not-stored in `guards/go/catalog.md`).
   - a-ctx-not-stored: whether a stored ctx is the one allowed per-call
     adapter, taken by nolint.
 
+<!-- generated:run -->
 ## Run
 
-From this directory:
+Catalog rows: [a-test-ctx](../catalog.md#a-installable-today), [a-ctx-not-stored](../catalog.md#a-installable-today)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
+<!-- generated:output-bad -->
 ## Output on bad/
 
-```text
+```
 $ golangci-lint run ./bad/...
 bad/containedctx.go:10:2: found a struct that contains a context.Context field (containedctx)
 	ctx  context.Context
@@ -63,13 +71,211 @@ bad/context_todo_test.go:15:22: context.TODO() could be replaced by t.Context() 
 (exit status 1)
 ```
 
+```
+$ golangci-lint run ./bad/...
+bad/containedctx.go:10:2: found a struct that contains a context.Context field (containedctx)
+	ctx  context.Context
+	^
+bad/context_background_test.go:15:22: context.Background() could be replaced by t.Context() in TestFetchBackground (usetesting)
+	if err := bad.Fetch(context.Background()); err != nil {
+	                    ^
+bad/context_todo_test.go:15:22: context.TODO() could be replaced by t.Context() in TestFetchTODO (usetesting)
+	if err := bad.Fetch(context.TODO()); err != nil {
+	                    ^
+3 issues:
+* containedctx: 1
+* usetesting: 2
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
 ## Output on good/
 
-```text
+```
 $ golangci-lint run ./good/...
 0 issues.
 (exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/containedctx.go
+
+```go
+// Rule: containedctx. Catalog a-ctx-not-stored (go.md ctx-per-call:229):
+// ctx is never stored in a struct.
+
+package bad
+
+import "context"
+
+// Client keeps a ctx that outlives the call that made it.
+type Client struct {
+	ctx  context.Context
+	addr string
+}
+
+// Get uses the stored ctx instead of one passed per call.
+func (c *Client) Get() error { return c.ctx.Err() }
+```
+
+### bad/context_background_test.go
+
+```go
+// Rule: usetesting context-background. Catalog a-test-ctx (go.md
+// test-ctx:614, ctx-sources:266): tests take ctx from t.Context().
+
+package bad_test
+
+import (
+	"context"
+	"testing"
+
+	"example.com/guards/usetesting-containedctx/bad"
+)
+
+func TestFetchBackground(t *testing.T) {
+	t.Parallel()
+	if err := bad.Fetch(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}
+```
+
+### bad/context_todo_test.go
+
+```go
+// Rule: usetesting context-todo. Catalog a-test-ctx (go.md test-ctx:614,
+// ctx-sources:266): tests take ctx from t.Context().
+
+package bad_test
+
+import (
+	"context"
+	"testing"
+
+	"example.com/guards/usetesting-containedctx/bad"
+)
+
+func TestFetchTODO(t *testing.T) {
+	t.Parallel()
+	if err := bad.Fetch(context.TODO()); err != nil {
+		t.Fatal(err)
+	}
+}
+```
+
+### bad/doc.go
+
+```go
+// Package bad holds the examples for usetesting and containedctx.
+package bad
+```
+
+### bad/fetch.go
+
+```go
+// Shared code under test for the usetesting examples.
+
+package bad
+
+import "context"
+
+// Fetch fails when ctx is done.
+func Fetch(ctx context.Context) error { return ctx.Err() }
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/containedctx.go
+
+```go
+// Rule: containedctx. Catalog a-ctx-not-stored (go.md ctx-per-call:229).
+
+package good
+
+import (
+	"context"
+	"io"
+)
+
+// Client takes ctx per call.
+type Client struct {
+	addr string
+}
+
+// Get uses the ctx of this call.
+func (c *Client) Get(ctx context.Context) error { return ctx.Err() }
+
+// ctxReader is the one allowed case: a value built inside one call to fit
+// an io.Reader, which cannot take a ctx, and never outliving the call.
+type ctxReader struct {
+	ctx context.Context //nolint:containedctx // per-call adapter for io.Reader (go.md ctx-per-call)
+	r   io.Reader
+}
+
+func (cr ctxReader) Read(p []byte) (int, error) {
+	if err := cr.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return cr.r.Read(p)
+}
+
+// Copy stops copying when ctx is cancelled.
+func Copy(ctx context.Context, dst io.Writer, src io.Reader) (int64, error) {
+	return io.Copy(dst, ctxReader{ctx: ctx, r: src})
+}
+```
+
+### good/context_test.go
+
+```go
+// Rule: usetesting context-background and context-todo. Catalog
+// a-test-ctx (go.md test-ctx:614).
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/usetesting-containedctx/good"
+)
+
+func TestFetch(t *testing.T) {
+	t.Parallel()
+	err := good.Fetch(t.Context())
+
+	require.NoError(t, err, "expected the fetch to succeed")
+}
+```
+
+### good/doc.go
+
+```go
+// Package good holds the examples for usetesting and containedctx.
+package good
+```
+
+### good/fetch.go
+
+```go
+// Shared code under test for the usetesting examples.
+
+package good
+
+import "context"
+
+// Fetch fails when ctx is done.
+func Fetch(ctx context.Context) error { return ctx.Err() }
+```
+<!-- /generated:code-good -->
 
 ## Tried / didn't work
 

@@ -1,5 +1,9 @@
 # testifylint, every checker
 
+Kind: lint
+Status: partial: two parts of the catalog row are only partly covered
+Summary: every testifylint checker, suite assertions through `s.Require()`
+
 Catalog row `a-testifylint` (build order 4) in `guards/go/catalog.md`
 on branch `guards/catalog`. Result: **works**. All 25 testifylint
 v1.6.4 checkers fire on `bad/` and `good/` is clean; two parts of the
@@ -53,21 +57,22 @@ directory that holds only `_test.go` files.
     `suite-extra-assert-call` accepts `s.Assert()` (b-bb-suite-require);
     encoded values compared with `Equal` that do not look like JSON.
 
+<!-- generated:run -->
 ## Run
 
-From this directory:
+Catalog rows: [a-testifylint](../catalog.md#a-installable-today)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
-The asdf shim picks golangci-lint's version from the repo's
-`.tool-versions`; outside the repo set `ASDF_GOLANG_VERSION=1.27.5`.
+<!-- generated:output-bad -->
+## Output on bad/
 
-### Output on bad/ (exit 1)
-
-```text
+```
+$ golangci-lint run ./bad/...
 bad/blank_import_test.go:10:2: blank-import: avoid blank import of github.com/stretchr/testify/assert as it does nothing (testifylint)
 	_ "github.com/stretchr/testify/assert"
 	^
@@ -148,13 +153,1255 @@ bad/useless_assert_test.go:16:2: useless-assert: asserting of the same variable 
 	^
 26 issues:
 * testifylint: 26
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
 
-### Output on good/ (exit 0)
+<!-- generated:output-good -->
+## Output on good/
 
-```text
+```
+$ golangci-lint run ./good/...
 0 issues.
+(exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/blank_import_test.go
+
+```go
+// Breaks testifylint checker blank-import.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	_ "github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestBlankImport(t *testing.T) {
+	require.Equal(t, 1, 1+0, "expected sum to be one")
+}
+```
+
+### bad/bool_compare_test.go
+
+```go
+// Breaks testifylint checker bool-compare.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestBoolCompare(t *testing.T) {
+	got := len("ab") == 2
+
+	require.Equal(t, true, got, "expected length check to hold")
+}
+```
+
+### bad/compares_test.go
+
+```go
+// Breaks testifylint checker compares.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestCompares(t *testing.T) {
+	got := len("abc")
+
+	require.True(t, got == 3, "expected three bytes")
+}
+```
+
+### bad/contains_test.go
+
+```go
+// Breaks testifylint checker contains.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestContains(t *testing.T) {
+	got := "hello world"
+
+	require.True(t, strings.Contains(got, "world"), "expected greeting to name the world")
+}
+```
+
+### bad/doc.go
+
+```go
+// Package bad holds tests that each break one testifylint checker.
+package bad
+```
+
+### bad/empty_test.go
+
+```go
+// Breaks testifylint checker empty.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestEmpty(t *testing.T) {
+	var got []string
+
+	require.Len(t, got, 0, "expected no items")
+}
+```
+
+### bad/encoded_compare_test.go
+
+```go
+// Breaks testifylint checker encoded-compare.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestEncodedCompare(t *testing.T) {
+	got, err := json.Marshal(map[string]string{"name": "ada"})
+	require.NoError(t, err, "expected marshal to succeed")
+
+	require.Equal(t, `{"name":"ada"}`, string(got), "expected encoded map")
+}
+```
+
+### bad/equal_values_test.go
+
+```go
+// Breaks testifylint checker equal-values.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestEqualValues(t *testing.T) {
+	got := len("abc")
+
+	require.EqualValues(t, 3, got, "expected three bytes")
+}
+```
+
+### bad/error_is_as_test.go
+
+```go
+// Breaks testifylint checker error-is-as.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+var errNotFound = errors.New("not found")
+
+func TestErrorIsAs(t *testing.T) {
+	err := fmt.Errorf("load user: %w", errNotFound)
+
+	require.True(t, errors.Is(err, errNotFound), "expected not found")
+}
+```
+
+### bad/error_nil_test.go
+
+```go
+// Breaks testifylint checker error-nil.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestErrorNil(t *testing.T) {
+	_, err := strconv.Atoi("12")
+
+	require.Nil(t, err, "expected a number")
+}
+```
+
+### bad/expected_actual_test.go
+
+```go
+// Breaks testifylint checker expected-actual.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestExpectedActual(t *testing.T) {
+	got := len("abc")
+
+	require.Equal(t, got, 3, "expected three bytes")
+}
+```
+
+### bad/float_compare_test.go
+
+```go
+// Breaks testifylint checker float-compare.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestFloatCompare(t *testing.T) {
+	got := 0.1 + 0.2
+
+	require.Equal(t, 0.3, got, "expected the sum")
+}
+```
+
+### bad/formatter_test.go
+
+```go
+// Breaks testifylint checker formatter.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"fmt"
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestFormatter(t *testing.T) {
+	in := "x"
+
+	_, err := strconv.Atoi(in)
+
+	require.Error(t, err, fmt.Sprintf("expected %q to be rejected", in))
+}
+```
+
+### bad/go_require_test.go
+
+```go
+// Breaks testifylint checker go-require.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+// require.* calls t.FailNow, which must run on the test goroutine.
+func TestGoRequireInGoroutine(t *testing.T) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		require.Equal(t, "abc", "ab"+"c", "expected the joined word")
+	}()
+	<-done
+}
+
+// An HTTP handler runs on the server goroutine, not the test one.
+func TestGoRequireInHandler(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, http.MethodGet, r.Method, "expected a GET")
+	}))
+	t.Cleanup(srv.Close)
+
+	resp, err := srv.Client().Get(srv.URL)
+	require.NoError(t, err, "expected the request to succeed")
+	require.NoError(t, resp.Body.Close(), "expected the body to close")
+}
+```
+
+### bad/len_test.go
+
+```go
+// Breaks testifylint checker len.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestLen(t *testing.T) {
+	got := []string{"a", "b"}
+
+	require.Equal(t, 2, len(got), "expected two items")
+}
+```
+
+### bad/negative_positive_test.go
+
+```go
+// Breaks testifylint checker negative-positive.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestNegativePositive(t *testing.T) {
+	got := len("abc")
+
+	require.Greater(t, got, 0, "expected some bytes")
+}
+```
+
+### bad/nil_compare_test.go
+
+```go
+// Breaks testifylint checker nil-compare.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestNilCompare(t *testing.T) {
+	var got *int
+
+	require.Equal(t, nil, got, "expected no value")
+}
+```
+
+### bad/regexp_test.go
+
+```go
+// Breaks testifylint checker regexp.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"regexp"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestRegexp(t *testing.T) {
+	got := "order-42"
+
+	require.Regexp(t, regexp.MustCompile(`^order-\d+$`), got, "expected an order id")
+}
+```
+
+### bad/require_error_test.go
+
+```go
+// Breaks testifylint checker require-error.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestRequireError(t *testing.T) {
+	got, err := strconv.Atoi("12")
+
+	assert.NoError(t, err, "expected a number")
+	require.Equal(t, 12, got, "expected twelve")
+}
+```
+
+### bad/suite_broken_parallel_test.go
+
+```go
+// Breaks testifylint checker suite-broken-parallel.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type brokenParallelSuite struct{ suite.Suite }
+
+func TestBrokenParallelSuite(t *testing.T) { suite.Run(t, new(brokenParallelSuite)) }
+
+func (s *brokenParallelSuite) TestLength() {
+	s.T().Parallel()
+
+	s.Require().Len("abc", 3, "expected three bytes")
+}
+```
+
+### bad/suite_dont_use_pkg_test.go
+
+```go
+// Breaks testifylint checker suite-dont-use-pkg.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+)
+
+type dontUsePkgSuite struct{ suite.Suite }
+
+func TestDontUsePkgSuite(t *testing.T) { suite.Run(t, new(dontUsePkgSuite)) }
+
+func (s *dontUsePkgSuite) TestLength() {
+	require.Len(s.T(), "abc", 3, "expected three bytes")
+}
+```
+
+### bad/suite_extra_assert_call_test.go
+
+```go
+// Breaks testifylint checker suite-extra-assert-call.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type extraAssertCallSuite struct{ suite.Suite }
+
+func TestExtraAssertCallSuite(t *testing.T) { suite.Run(t, new(extraAssertCallSuite)) }
+
+// mode: require, so s.Len (assert semantics) is flagged.
+func (s *extraAssertCallSuite) TestLength() {
+	s.Len("abc", 3, "expected three bytes")
+}
+```
+
+### bad/suite_method_signature_test.go
+
+```go
+// Breaks testifylint checker suite-method-signature.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type methodSignatureSuite struct{ suite.Suite }
+
+func TestMethodSignatureSuite(t *testing.T) { suite.Run(t, new(methodSignatureSuite)) }
+
+// A suite hook name with the wrong signature: testify never calls it.
+func (s *methodSignatureSuite) BeforeTest(testName string) {}
+
+func (s *methodSignatureSuite) TestLength() {
+	s.Require().Len("abc", 3, "expected three bytes")
+}
+```
+
+### bad/suite_subtest_run_test.go
+
+```go
+// Breaks testifylint checker suite-subtest-run.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type subtestRunSuite struct{ suite.Suite }
+
+func TestSubtestRunSuite(t *testing.T) { suite.Run(t, new(subtestRunSuite)) }
+
+func (s *subtestRunSuite) TestLength() {
+	s.T().Run("a short word", func(t *testing.T) {
+		s.Require().Len("abc", 3, "expected three bytes")
+	})
+}
+```
+
+### bad/suite_thelper_test.go
+
+```go
+// Breaks testifylint checker suite-thelper.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type thelperSuite struct{ suite.Suite }
+
+func TestTHelperSuite(t *testing.T) { suite.Run(t, new(thelperSuite)) }
+
+func (s *thelperSuite) TestLength() {
+	s.requireThreeBytes("abc")
+}
+
+func (s *thelperSuite) requireThreeBytes(in string) {
+	s.Require().Len(in, 3, "expected three bytes")
+}
+```
+
+### bad/useless_assert_test.go
+
+```go
+// Breaks testifylint checker useless-assert.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestUselessAssert(t *testing.T) {
+	got := len("abc")
+
+	require.Equal(t, got, got, "expected the length")
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/blank_import_test.go
+
+```go
+// Passes testifylint checker blank-import.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestBlankImport(t *testing.T) {
+	require.Equal(t, 1, 1+0, "expected sum to be one")
+}
+```
+
+### good/bool_compare_test.go
+
+```go
+// Passes testifylint checker bool-compare.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestBoolCompare(t *testing.T) {
+	got := len("ab") == 2
+
+	require.True(t, got, "expected length check to hold")
+}
+```
+
+### good/compares_test.go
+
+```go
+// Passes testifylint checker compares.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestCompares(t *testing.T) {
+	got := len("abc")
+
+	require.Equal(t, 3, got, "expected three bytes")
+}
+```
+
+### good/contains_test.go
+
+```go
+// Passes testifylint checker contains.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestContains(t *testing.T) {
+	got := "hello world"
+
+	require.Contains(t, got, "world", "expected greeting to name the world")
+}
+```
+
+### good/doc.go
+
+```go
+// Package good holds the compliant form of each bad/ test.
+package good
+```
+
+### good/empty_test.go
+
+```go
+// Passes testifylint checker empty.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestEmpty(t *testing.T) {
+	var got []string
+
+	require.Empty(t, got, "expected no items")
+}
+```
+
+### good/encoded_compare_test.go
+
+```go
+// Passes testifylint checker encoded-compare.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"encoding/json/v2"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestEncodedCompare(t *testing.T) {
+	got, err := json.Marshal(map[string]string{"name": "ada"})
+	require.NoError(t, err, "expected marshal to succeed")
+
+	require.JSONEq(t, `{"name":"ada"}`, string(got), "expected encoded map")
+}
+```
+
+### good/equal_values_test.go
+
+```go
+// Passes testifylint checker equal-values.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestEqualValues(t *testing.T) {
+	got := len("abc")
+
+	require.Equal(t, 3, got, "expected three bytes")
+}
+```
+
+### good/error_is_as_test.go
+
+```go
+// Passes testifylint checker error-is-as.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+var errNotFound = errors.New("not found")
+
+func TestErrorIsAs(t *testing.T) {
+	err := fmt.Errorf("load user: %w", errNotFound)
+
+	require.ErrorIs(t, err, errNotFound, "expected not found")
+}
+```
+
+### good/error_nil_test.go
+
+```go
+// Passes testifylint checker error-nil.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestErrorNil(t *testing.T) {
+	_, err := strconv.Atoi("12")
+
+	require.NoError(t, err, "expected a number")
+}
+```
+
+### good/expected_actual_test.go
+
+```go
+// Passes testifylint checker expected-actual.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestExpectedActual(t *testing.T) {
+	got := len("abc")
+
+	require.Equal(t, 3, got, "expected three bytes")
+}
+```
+
+### good/float_compare_test.go
+
+```go
+// Passes testifylint checker float-compare.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestFloatCompare(t *testing.T) {
+	got := 0.1 + 0.2
+
+	require.InDelta(t, 0.3, got, 1e-9, "expected the sum")
+}
+```
+
+### good/formatter_test.go
+
+```go
+// Passes testifylint checker formatter.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestFormatter(t *testing.T) {
+	in := "x"
+
+	_, err := strconv.Atoi(in)
+
+	require.Errorf(t, err, "expected %q to be rejected", in)
+}
+```
+
+### good/go_require_test.go
+
+```go
+// Passes testifylint checker go-require.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// The goroutine hands its result back; the test goroutine asserts.
+func TestGoRequireInGoroutine(t *testing.T) {
+	got := make(chan string, 1)
+	var wg sync.WaitGroup
+	wg.Go(func() { got <- "ab" + "c" })
+	wg.Wait()
+
+	require.Equal(t, "abc", <-got, "expected the joined word")
+}
+
+// A handler reports with assert, which only marks the test failed.
+func TestGoRequireInHandler(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodGet, r.Method, "expected a GET")
+	}))
+	t.Cleanup(srv.Close)
+
+	resp, err := srv.Client().Get(srv.URL)
+	require.NoError(t, err, "expected the request to succeed")
+	require.NoError(t, resp.Body.Close(), "expected the body to close")
+}
+```
+
+### good/len_test.go
+
+```go
+// Passes testifylint checker len.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestLen(t *testing.T) {
+	got := []string{"a", "b"}
+
+	require.Len(t, got, 2, "expected two items")
+}
+```
+
+### good/negative_positive_test.go
+
+```go
+// Passes testifylint checker negative-positive.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestNegativePositive(t *testing.T) {
+	got := len("abc")
+
+	require.Positive(t, got, "expected some bytes")
+}
+```
+
+### good/nil_compare_test.go
+
+```go
+// Passes testifylint checker nil-compare.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestNilCompare(t *testing.T) {
+	var got *int
+
+	require.Nil(t, got, "expected no value")
+}
+```
+
+### good/regexp_test.go
+
+```go
+// Passes testifylint checker regexp.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestRegexp(t *testing.T) {
+	got := "order-42"
+
+	require.Regexp(t, `^order-\d+$`, got, "expected an order id")
+}
+```
+
+### good/require_error_test.go
+
+```go
+// Passes testifylint checker require-error.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestRequireError(t *testing.T) {
+	got, err := strconv.Atoi("12")
+
+	require.NoError(t, err, "expected a number")
+	require.Equal(t, 12, got, "expected twelve")
+}
+```
+
+### good/suite_broken_parallel_test.go
+
+```go
+// Passes testifylint checker suite-broken-parallel.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type brokenParallelSuite struct{ suite.Suite }
+
+func TestBrokenParallelSuite(t *testing.T) { suite.Run(t, new(brokenParallelSuite)) }
+
+func (s *brokenParallelSuite) TestLength() {
+	s.Require().Len("abc", 3, "expected three bytes")
+}
+```
+
+### good/suite_dont_use_pkg_test.go
+
+```go
+// Passes testifylint checker suite-dont-use-pkg.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type dontUsePkgSuite struct{ suite.Suite }
+
+func TestDontUsePkgSuite(t *testing.T) { suite.Run(t, new(dontUsePkgSuite)) }
+
+func (s *dontUsePkgSuite) TestLength() {
+	s.Require().Len("abc", 3, "expected three bytes")
+}
+```
+
+### good/suite_extra_assert_call_test.go
+
+```go
+// Passes testifylint checker suite-extra-assert-call.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type extraAssertCallSuite struct{ suite.Suite }
+
+func TestExtraAssertCallSuite(t *testing.T) { suite.Run(t, new(extraAssertCallSuite)) }
+
+func (s *extraAssertCallSuite) TestLength() {
+	s.Require().Len("abc", 3, "expected three bytes")
+}
+```
+
+### good/suite_method_signature_test.go
+
+```go
+// Passes testifylint checker suite-method-signature.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type methodSignatureSuite struct{ suite.Suite }
+
+func TestMethodSignatureSuite(t *testing.T) { suite.Run(t, new(methodSignatureSuite)) }
+
+func (s *methodSignatureSuite) BeforeTest(_, _ string) {}
+
+func (s *methodSignatureSuite) TestLength() {
+	s.Require().Len("abc", 3, "expected three bytes")
+}
+```
+
+### good/suite_subtest_run_test.go
+
+```go
+// Passes testifylint checker suite-subtest-run.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type subtestRunSuite struct{ suite.Suite }
+
+func TestSubtestRunSuite(t *testing.T) { suite.Run(t, new(subtestRunSuite)) }
+
+func (s *subtestRunSuite) TestLength() {
+	s.Run("a short word", func() {
+		s.Require().Len("abc", 3, "expected three bytes")
+	})
+}
+```
+
+### good/suite_thelper_test.go
+
+```go
+// Passes testifylint checker suite-thelper.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type thelperSuite struct{ suite.Suite }
+
+func TestTHelperSuite(t *testing.T) { suite.Run(t, new(thelperSuite)) }
+
+func (s *thelperSuite) TestLength() {
+	s.requireThreeBytes("abc")
+}
+
+func (s *thelperSuite) requireThreeBytes(in string) {
+	s.T().Helper()
+	s.Require().Len(in, 3, "expected three bytes")
+}
+```
+
+### good/useless_assert_test.go
+
+```go
+// Passes testifylint checker useless-assert.
+// Catalog row a-testifylint (guards/go/catalog.md), source go.md
+// testify-traps, err-test-identity, test-require.
+
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestUselessAssert(t *testing.T) {
+	got := len("abc")
+
+	require.Equal(t, 3, got, "expected the length")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+The asdf shim picks golangci-lint's version from the repo's
+`.tool-versions`; outside the repo set `ASDF_GOLANG_VERSION=1.27.5`.
 
 `go test ./bad/` also fails `TestNilCompare`: `require.Equal(t, nil, p)`
 with a typed nil pointer is false, the bug `nil-compare` exists for.

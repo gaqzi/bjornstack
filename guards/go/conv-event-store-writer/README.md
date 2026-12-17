@@ -1,5 +1,9 @@
 # conv-event-store-writer
 
+Kind: lint + script
+Status: works
+Summary: only the event store and `//bs:projector` packages import the database driver
+
 The guard that convention **v-event-store-writer** unlocks: a depguard
 rule that denies the database driver outside the event store and the
 packages marked `//bs:projector`, run through a script that lists the
@@ -69,18 +73,22 @@ violation, which is why the script is the entry point.
     another way (an ORM or driver off the list, a service, a file, a
     cache, or a store's exported write helper).
 
-## Commands
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [c-replay](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-sh check.sh bad
-sh check.sh good
+$ sh check.sh bad
+$ sh check.sh good
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (golangci-lint 2.16.0, verbatim, exit 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ sh check.sh bad
 bad/signup/signup.go:10:2: import 'database/sql' is not allowed from list 'state-only-from-projectors': only the event store and //bs:projector packages write state (tenets/design-for-replay.md state-only-from-projectors) (depguard)
 	"database/sql"
 	^
@@ -89,17 +97,245 @@ bad/userview/userview.go:9:2: import 'database/sql' is not allowed from list 'st
 	^
 2 issues:
 * depguard: 2
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ sh check.sh good
+projector: good/userview
+0 issues.
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/eventstore/eventstore.go
+
+```go
+// Package eventstore appends events. It is the one package besides the
+// projectors that writes to the database.
+package eventstore
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+)
+
+// Event is one stored fact.
+type Event struct {
+	Stream string
+	Type   string
+	Data   []byte
+}
+
+// Store appends events to the events table.
+type Store struct{ db *sql.DB }
+
+// New returns a Store over db.
+func New(db *sql.DB) *Store { return &Store{db: db} }
+
+// Append stores e.
+func (s *Store) Append(ctx context.Context, e Event) error {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO events (stream, type, data) VALUES ($1, $2, $3)`, e.Stream, e.Type, e.Data); err != nil {
+		return fmt.Errorf("append %s to %s: %w", e.Type, e.Stream, err)
+	}
+	return nil
+}
+```
+
+### bad/signup/signup.go
+
+```go
+// Package signup registers users. Breaks v-event-store-writer
+// (guards/go/catalog.md, "Conventions that unlock guards"; row
+// c-replay, violation state-only-from-projectors): the handler inserts
+// the user row itself, in the transaction that stores the event, so a
+// rebuild from events runs different code from the live path.
+package signup
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+)
+
+// Handler signs users up.
+type Handler struct{ db *sql.DB }
+
+// New returns a Handler over db.
+func New(db *sql.DB) *Handler { return &Handler{db: db} }
+
+// SignUp stores "user created" and writes the users row.
+func (h *Handler) SignUp(ctx context.Context, email string) (err error) {
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("sign up %s: %w", email, err)
+	}
+	defer func() {
+		if err != nil {
+			err = fmt.Errorf("sign up %s: %w", email, err)
+			_ = tx.Rollback() // the first error is the one to report
+		}
+	}()
+	if _, err = tx.ExecContext(ctx, `INSERT INTO events (stream, type, data) VALUES ($1, 'user-created', $2)`, "user-"+email, email); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO users (email) VALUES ($1)`, email); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+```
+
+### bad/userview/userview.go
+
+```go
+// Package userview projects user events into the users table. Breaks
+// v-event-store-writer (guards/go/catalog.md, "Conventions that
+// unlock guards"; row c-replay): it imports the driver with no
+// //bs:projector marker, so nothing records it as a projector.
+package userview
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"example.com/guards/conv-event-store-writer/bad/eventstore"
+)
+
+// Projector writes the users table from events.
+type Projector struct{ db *sql.DB }
+
+// New returns a Projector over db.
+func New(db *sql.DB) *Projector { return &Projector{db: db} }
+
+// Apply writes the state e implies.
+func (p *Projector) Apply(ctx context.Context, e eventstore.Event) error {
+	if e.Type != "user-created" {
+		return nil
+	}
+	if _, err := p.db.ExecContext(ctx, `INSERT INTO users (email) VALUES ($1)`, string(e.Data)); err != nil {
+		return fmt.Errorf("project %s: %w", e.Type, err)
+	}
+	return nil
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/eventstore/eventstore.go
+
+```go
+// Package eventstore appends events. It is the one package besides the
+// projectors that writes to the database.
+package eventstore
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+)
+
+// Event is one stored fact.
+type Event struct {
+	Stream string
+	Type   string
+	Data   []byte
+}
+
+// Store appends events to the events table.
+type Store struct{ db *sql.DB }
+
+// New returns a Store over db.
+func New(db *sql.DB) *Store { return &Store{db: db} }
+
+// Append stores e.
+func (s *Store) Append(ctx context.Context, e Event) error {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO events (stream, type, data) VALUES ($1, $2, $3)`, e.Stream, e.Type, e.Data); err != nil {
+		return fmt.Errorf("append %s to %s: %w", e.Type, e.Stream, err)
+	}
+	return nil
+}
+```
+
+### good/signup/signup.go
+
+```go
+// Package signup registers users by storing an event; the users table
+// is the projector's.
+package signup
+
+import (
+	"context"
+	"fmt"
+
+	"example.com/guards/conv-event-store-writer/good/eventstore"
+)
+
+// Handler signs users up.
+type Handler struct{ store *eventstore.Store }
+
+// New returns a Handler storing to store.
+func New(store *eventstore.Store) *Handler { return &Handler{store: store} }
+
+// SignUp stores "user created" for email.
+func (h *Handler) SignUp(ctx context.Context, email string) error {
+	if err := h.store.Append(ctx, eventstore.Event{Stream: "user-" + email, Type: "user-created", Data: []byte(email)}); err != nil {
+		return fmt.Errorf("sign up %s: %w", email, err)
+	}
+	return nil
+}
+```
+
+### good/userview/userview.go
+
+```go
+// Package userview projects user events into the users table.
+//
+//bs:projector
+package userview
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"example.com/guards/conv-event-store-writer/good/eventstore"
+)
+
+// Projector writes the users table from events.
+type Projector struct{ db *sql.DB }
+
+// New returns a Projector over db.
+func New(db *sql.DB) *Projector { return &Projector{db: db} }
+
+// Apply writes the state e implies.
+func (p *Projector) Apply(ctx context.Context, e eventstore.Event) error {
+	if e.Type != "user-created" {
+		return nil
+	}
+	if _, err := p.db.ExecContext(ctx, `INSERT INTO users (email) VALUES ($1)`, string(e.Data)); err != nil {
+		return fmt.Errorf("project %s: %w", e.Type, err)
+	}
+	return nil
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `bad/signup` writes the users row beside the event; `bad/userview` is a
 real projector with no marker.
-
-Output on `good/` (verbatim, exit 0):
-
-```
-projector: good/userview
-0 issues.
-```
 
 `golangci-lint run ./good/...` without the script reports
 `good/userview/userview.go:8:2: import 'database/sql' is not allowed

@@ -1,5 +1,9 @@
 # conv-test-writes
 
+Kind: analyzer
+Status: works
+Summary: tests write only under `t.TempDir()` or `t.ArtifactDir()` (many false positives on the standard library, per its README)
+
 The guard that convention **v-test-writes** unlocks: rank 15 under
 "Conventions that unlock guards" in `guards/go/catalog.md`
 (branch `guards/catalog-conventions`), catalog row `c-test-artifacts`.
@@ -74,27 +78,155 @@ handling does the same when the analyzer runs as a plugin.
     cases or after `t.Chdir(t.TempDir())`, which are reported and take
     nolint when scoped.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-From this directory:
+Catalog rows: [c-test-artifacts](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/test-writes ./bad/...
-go run ./cmd/test-writes ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/test-writes ./cmd/test-writes
+$ bin/test-writes ./bad/...
+$ bin/test-writes ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/test-writes ./bad/...
+./bad/render_test.go:20:21: os.WriteFile in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
+./bad/render_test.go:25:21: os.MkdirAll in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
+./bad/render_test.go:27:12: os.Create in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-test-writes/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim, with this directory's absolute path cut to
-keep lines short; exit code 1 from `go run`, the analyzer exits 3):
-
 ```
-bad/render_test.go:20:21: os.WriteFile in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
-bad/render_test.go:25:21: os.MkdirAll in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
-bad/render_test.go:27:12: os.Create in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
-exit status 3
+$ bin/test-writes ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/render.go
+
+```go
+// Package bad renders a report; its tests write where they should not.
+package bad
+
+import "fmt"
+
+// Render returns the report page for a total in cents.
+func Render(totalCents int) []byte {
+	return fmt.Appendf(nil, "<p>total %d.%02d</p>\n", totalCents/100, totalCents%100)
+}
 ```
 
-Output on `good/`: nothing, exit 0. `go test ./good/...` passes.
+### bad/render_test.go
+
+```go
+// Breaks c-test-artifacts (guards/go/catalog.md, v-test-writes):
+// the tests write files to the repository and to an ad-hoc /tmp path,
+// not under t.TempDir() or t.ArtifactDir().
+// Source: languages/go.md test-artifacts.
+package bad_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-test-writes/bad"
+)
+
+func TestRender_WritesPageForInspection(t *testing.T) {
+	out := bad.Render(12500)
+
+	require.NoError(t, os.WriteFile("render.html", out, 0o600), "expected to write the page")
+}
+
+func TestRender_KeepsRunsUnderTmp(t *testing.T) {
+	dir := filepath.Join(os.TempDir(), "render-runs")
+	require.NoError(t, os.MkdirAll(dir, 0o700), "expected to create the run dir")
+
+	f, err := os.Create(filepath.Join(dir, t.Name()+".html"))
+
+	require.NoError(t, err, "expected to create the page file")
+	require.NoError(t, f.Close(), "expected to close the page file")
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/render.go
+
+```go
+// Package good renders a report; its tests write only under the test's
+// own directories.
+package good
+
+import "fmt"
+
+// Render returns the report page for a total in cents.
+func Render(totalCents int) []byte {
+	return fmt.Appendf(nil, "<p>total %d.%02d</p>\n", totalCents/100, totalCents%100)
+}
+```
+
+### good/render_test.go
+
+```go
+// Passes c-test-artifacts (v-test-writes): the page for a person goes in
+// t.ArtifactDir(), scratch files in t.TempDir().
+// Source: languages/go.md test-artifacts.
+package good_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-test-writes/good"
+)
+
+func TestRender_WritesPageForInspection(t *testing.T) {
+	out := good.Render(12500)
+
+	require.NoError(t, os.WriteFile(filepath.Join(t.ArtifactDir(), "render.html"), out, 0o600), "expected to write the page")
+}
+
+func TestRender_RoundTripsThroughAFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "render.html")
+	require.NoError(t, os.WriteFile(path, good.Render(12500), 0o600), "expected to write the page")
+
+	got, err := os.ReadFile(path)
+
+	require.NoError(t, err, "expected to read the page back")
+	require.Equal(t, "<p>total 125.00</p>\n", string(got), "expected the page to survive the round trip")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints
 `ok  	example.com/guards/conv-test-writes/analyzer`.
@@ -102,6 +234,8 @@ Output on `good/`: nothing, exit 0. `go test ./good/...` passes.
 Running `go test ./bad/...` once, while building the example, left
 `bad/render.html` in the source tree and `/tmp/render-runs/` behind,
 which is the failure the rule exists for; both were deleted.
+
+`go test ./good/...` passes.
 
 ## Measured on the standard library
 

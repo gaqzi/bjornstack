@@ -1,5 +1,9 @@
 # defer-close-written
 
+Kind: analyzer
+Status: works
+Summary: no bare `defer f.Close()` on a file opened for writing
+
 A go/analysis analyzer that reports a bare `defer f.Close()` on a file
 the same function opened for writing. Catalog row
 `b-defer-close-written`, build order 29, in
@@ -38,28 +42,166 @@ not reported.
     `Close`, which errcheck reports today but would not under C1's
     proposal until this guard is widened.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-defer-close-written](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/defer-close-written ./bad/...
-go run ./cmd/defer-close-written ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/defer-close-written ./cmd/defer-close-written
+$ bin/defer-close-written ./bad/...
+$ bin/defer-close-written ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/defer-close-written ./bad/...
+./bad/report.go:19:2: defer f.Close() discards the error of closing a file opened with os.Create: close it on the success path and return the error (err-check)
+./bad/report.go:33:2: defer f.Close() discards the error of closing a file opened with os.OpenFile: close it on the success path and return the error (err-check)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/defer-close-written/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/defer-close-written/bad/report.go:19:2: defer f.Close() discards the error of closing a file opened with os.Create: close it on the success path and return the error (err-check)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/defer-close-written/bad/report.go:33:2: defer f.Close() discards the error of closing a file opened with os.OpenFile: close it on the success path and return the error (err-check)
-exit status 3
+$ bin/defer-close-written ./good/...
+(exit status 0)
 ```
+<!-- /generated:output-good -->
 
-Output on `good/`: nothing, exit code 0. `good/report.go` keeps a bare
-`defer f.Close()` in `ReadReport`, on a file from `os.Open`, which is
-not reported.
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/report.go
+
+```go
+// Package bad breaks languages/go.md err-check (catalog row
+// b-defer-close-written, guards/go/catalog.md): a bare defer
+// f.Close() on a file it writes. On a full disk or a network file
+// system the write can succeed into a buffer and fail only at Close,
+// so SaveReport returns nil for a report that was never stored.
+package bad
+
+import (
+	"fmt"
+	"os"
+)
+
+// SaveReport writes body to path.
+func SaveReport(path, body string) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("create report: %w", err)
+	}
+	defer f.Close()
+
+	if _, err := f.WriteString(body); err != nil {
+		return fmt.Errorf("write report: %w", err)
+	}
+	return nil
+}
+
+// AppendLog adds line to the log at path.
+func AppendLog(path, line string) error {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return fmt.Errorf("open log: %w", err)
+	}
+	defer f.Close()
+
+	_, err = fmt.Fprintln(f, line)
+	return err
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/report.go
+
+```go
+// Package good follows languages/go.md err-check (catalog row
+// b-defer-close-written, guards/go/catalog.md): a written file is
+// closed on the success path, or in a deferred function that returns
+// the error; a bare defer f.Close() is kept for a file only read.
+package good
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+)
+
+// SaveReport writes body to path.
+func SaveReport(path, body string) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("create report: %w", err)
+	}
+	if _, err := f.WriteString(body); err != nil {
+		return errors.Join(fmt.Errorf("write report: %w", err), f.Close())
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close report: %w", err)
+	}
+	return nil
+}
+
+// AppendLog adds line to the log at path.
+func AppendLog(path, line string) (err error) {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o600)
+	if err != nil {
+		return fmt.Errorf("open log: %w", err)
+	}
+	defer func() {
+		if cerr := f.Close(); cerr != nil && err == nil {
+			err = fmt.Errorf("close log: %w", cerr)
+		}
+	}()
+
+	_, err = fmt.Fprintln(f, line)
+	return err
+}
+
+// ReadReport returns the report at path. The file is only read, so a
+// bare deferred Close loses nothing.
+func ReadReport(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("open report: %w", err)
+	}
+	defer f.Close()
+
+	body, err := io.ReadAll(f)
+	if err != nil {
+		return "", fmt.Errorf("read report: %w", err)
+	}
+	return string(body), nil
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/defer-close-written/analyzer`.
+
+`good/report.go` keeps a bare
+`defer f.Close()` in `ReadReport`, on a file from `os.Open`, which is
+not reported.
 
 ## Known false positives and negatives
 

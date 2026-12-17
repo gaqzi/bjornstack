@@ -1,5 +1,9 @@
 # conv-test-type-method
 
+Kind: analyzer
+Status: works
+Summary: a case name does not repeat the type or method
+
 A go/analysis analyzer that reports a test case name repeating the
 type or method its outer `Test<Type>_<Method>` already names. Catalog
 row `c-test-case-names`, unlocked by convention `v-test-type-method`
@@ -62,25 +66,164 @@ test with no underscore, `TestParse`, has one name to leave out.
     named with a common word used in its own sense, by
     `//nolint:casenames // <why>`.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-test-case-names](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/conv-test-type-method ./bad/...
-go run ./cmd/conv-test-type-method ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/conv-test-type-method ./cmd/conv-test-type-method
+$ bin/conv-test-type-method ./bad/...
+$ bin/conv-test-type-method ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/conv-test-type-method ./bad/...
+./bad/cart_test.go:22:10: case name "total of an empty cart is zero" repeats "cart", which TestCart_Total already says (test-case-names)
+./bad/cart_test.go:23:10: case name "a cart with two lines sums both" repeats "cart", which TestCart_Total already says (test-case-names)
+./bad/cart_test.go:24:10: case name "Total_counts_a_single_line" repeats "total", which TestCart_Total already says (test-case-names)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-test-type-method/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-test-type-method/bad/cart_test.go:22:10: case name "total of an empty cart is zero" repeats "cart", which TestCart_Total already says (test-case-names)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-test-type-method/bad/cart_test.go:23:10: case name "a cart with two lines sums both" repeats "cart", which TestCart_Total already says (test-case-names)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-test-type-method/bad/cart_test.go:24:10: case name "Total_counts_a_single_line" repeats "total", which TestCart_Total already says (test-case-names)
-exit status 3
+$ bin/conv-test-type-method ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/cart.go
+
+```go
+// Package bad sums a shopping cart.
+package bad
+
+// Cart holds line totals in cents.
+type Cart struct{ Lines []int }
+
+// Total returns the sum of the lines in cents.
+func (c Cart) Total() int {
+	sum := 0
+	for _, l := range c.Lines {
+		sum += l
+	}
+	return sum
+}
 ```
 
-Output on `good/`: nothing, exit code 0.
+### bad/cart_test.go
+
+```go
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-test-type-method/bad"
+)
+
+// Flagged: test-case-names ("a case name leaves out what the outer
+// Test<Type>_<Method> already says"), catalog row c-test-case-names
+// (convention v-test-type-method). The first name repeats the type
+// and the method (the report names the first it finds), the second
+// the type, the third the method.
+func TestCart_Total(t *testing.T) {
+	tests := []struct {
+		name string
+		cart bad.Cart
+		want int
+	}{
+		{name: "total of an empty cart is zero", cart: bad.Cart{}, want: 0},
+		{name: "a cart with two lines sums both", cart: bad.Cart{Lines: []int{100, 250}}, want: 350},
+		{name: "Total_counts_a_single_line", cart: bad.Cart{Lines: []int{100}}, want: 100},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.cart.Total()
+
+			require.Equal(t, tc.want, got, "expected the sum of the lines")
+		})
+	}
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/cart.go
+
+```go
+// Package good sums a shopping cart.
+package good
+
+// Cart holds line totals in cents.
+type Cart struct{ Lines []int }
+
+// Total returns the sum of the lines in cents.
+func (c Cart) Total() int {
+	sum := 0
+	for _, l := range c.Lines {
+		sum += l
+	}
+	return sum
+}
+```
+
+### good/cart_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-test-type-method/good"
+)
+
+func TestCart_Total(t *testing.T) {
+	tests := []struct {
+		name string
+		cart good.Cart
+		want int
+	}{
+		{name: "no lines sum to zero", cart: good.Cart{}, want: 0},
+		{name: "two lines sum to both prices", cart: good.Cart{Lines: []int{100, 250}}, want: 350},
+		{name: "one line sums to its price", cart: good.Cart{Lines: []int{100}}, want: 100},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.cart.Total()
+
+			require.Equal(t, tc.want, got, "expected the sum of the lines")
+		})
+	}
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/conv-test-type-method/analyzer`.
 Renaming a phrase match in the testdata (`"http client"`) made it fail

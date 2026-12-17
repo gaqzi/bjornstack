@@ -1,5 +1,9 @@
 # conv-option-interface
 
+Kind: analyzer
+Status: works
+Summary: `Option` is an interface with `apply(*options)`; no option struct as last parameter
+
 A go/analysis analyzer that reports an `Option` type that is not an
 interface with an `apply(*options)` method, and an exported function
 whose last parameter is an option struct. Catalog row
@@ -65,24 +69,134 @@ no option structs".
     conv-outside-interface and conv-compliance-names report the
     `Option` interface this convention asks for.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-func-options](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/conv-option-interface ./bad/...
-go run ./cmd/conv-option-interface ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/conv-option-interface ./cmd/conv-option-interface
+$ bin/conv-option-interface ./bad/...
+$ bin/conv-option-interface ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/conv-option-interface ./bad/...
+./bad/server.go:12:6: Option must be an interface with an unexported apply(*options) method (func-options)
+./bad/server.go:33:30: Start takes its settings as *ServerOptions: use variadic Option values with defaults (func-options)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-option-interface/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-option-interface/bad/server.go:12:6: Option must be an interface with an unexported apply(*options) method (func-options)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-option-interface/bad/server.go:33:30: Start takes its settings as *ServerOptions: use variadic Option values with defaults (func-options)
-exit status 3
+$ bin/conv-option-interface ./good/...
+(exit status 0)
 ```
+<!-- /generated:output-good -->
 
-Output on `good/`: nothing, exit code 0.
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/server.go
+
+```go
+// Package bad starts a server with an option struct and func options.
+package bad
+
+import "time"
+
+// Option changes one of the server's settings.
+//
+// Flagged: func-options ("an Option interface with an unexported
+// apply(*options) method, so options can be compared in tests"),
+// catalog row c-func-options (convention v-option-interface). A func
+// type cannot be compared.
+type Option func(*settings)
+
+type settings struct {
+	timeout time.Duration
+	retries int
+}
+
+// WithRetries sets how often a failed request is retried.
+func WithRetries(n int) Option { return func(s *settings) { s.retries = n } }
+
+// ServerOptions holds Start's settings.
+type ServerOptions struct {
+	Timeout time.Duration
+	Retries int
+}
+
+// Start listens on addr.
+//
+// Flagged: func-options ("There are no option structs"), catalog row
+// c-func-options. A caller must name every setting's zero value or
+// know which ones Start replaces with a default.
+func Start(addr string, opts *ServerOptions) error { return nil }
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/server.go
+
+```go
+// Package good starts a server with variadic options.
+package good
+
+import "time"
+
+type options struct {
+	timeout time.Duration
+	retries int
+}
+
+// Option changes one of the server's settings.
+type Option interface{ apply(*options) }
+
+type retriesOption int
+
+func (o retriesOption) apply(s *options) { s.retries = int(o) }
+
+// WithRetries sets how often a failed request is retried; the default
+// is 3.
+func WithRetries(n int) Option { return retriesOption(n) }
+
+type timeoutOption time.Duration
+
+func (o timeoutOption) apply(s *options) { s.timeout = time.Duration(o) }
+
+// WithTimeout sets the request timeout; the default is 5s.
+func WithTimeout(d time.Duration) Option { return timeoutOption(d) }
+
+// Start listens on addr with the options applied in order over the
+// defaults.
+func Start(_ string, opts ...Option) error {
+	s := options{timeout: 5 * time.Second, retries: 3}
+	for _, o := range opts {
+		o.apply(&s)
+	}
+	return nil
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/conv-option-interface/analyzer`.
 

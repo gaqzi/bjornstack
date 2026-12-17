@@ -1,5 +1,9 @@
 # conv-ctx-value-packages
 
+Kind: lint
+Status: works
+Summary: only listed packages call `context.WithValue`
+
 The guard that convention **v-ctx-value-packages** unlocks: rank 12
 under "Conventions that unlock guards" in `guards/go/catalog.md`
 (branch `guards/catalog-conventions`), catalog row `c-ctx-scope-data`.
@@ -62,19 +66,22 @@ it with its own packages.
     `context.Context` with its own `Value`; packages below a listed
     directory, which the path exclusion lets through unless anchored.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-From this directory (`--allow-parallel-runners` only because other
-lint runs shared the machine; it changes no result):
+Catalog rows: [c-ctx-scope-data](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim, golangci-lint 2.16.0, exit 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ golangci-lint run ./bad/...
 bad/order/order.go:13:9: use of `context.WithValue` forbidden because "only a package listed in .golangci.yml puts a value in ctx; pass data as an argument (go.md ctx-scope)" (forbidigo)
 	return context.WithValue(ctx, customerKey{}, id)
 	       ^
@@ -83,9 +90,122 @@ bad/session/session.go:14:9: use of `stdctx.WithValue` forbidden because "only a
 	       ^
 2 issues:
 * forbidigo: 2
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ golangci-lint run ./good/...
+0 issues.
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/order/order.go
+
+```go
+// Breaks c-ctx-scope-data (guards/go/catalog.md, v-ctx-value-packages):
+// order is not a listed package, and it carries business data in ctx.
+// Source: go.md ctx-scope.
+
+package order
+
+import "context"
+
+type customerKey struct{}
+
+// WithCustomer stashes the customer id for code further down.
+func WithCustomer(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, customerKey{}, id)
+}
+
+// Customer reads the id back.
+func Customer(ctx context.Context) string {
+	id, _ := ctx.Value(customerKey{}).(string)
+	return id
+}
 ```
 
-Output on `good/`: `0 issues.`, exit 0.
+### bad/session/session.go
+
+```go
+// Breaks c-ctx-scope-data (guards/go/catalog.md, v-ctx-value-packages):
+// an aliased import of context does not hide the call, since forbidigo
+// matches the resolved package (analyze-types).
+// Source: go.md ctx-scope.
+
+package session
+
+import stdctx "context"
+
+type cartKey struct{}
+
+// WithCart carries the cart in ctx instead of passing it.
+func WithCart(ctx stdctx.Context, cart []string) stdctx.Context {
+	return stdctx.WithValue(ctx, cartKey{}, cart)
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/logctx/logctx.go
+
+```go
+// Package logctx owns the logger ctx value; it is on the list in
+// .golangci.yml, so its context.WithValue passes (v-ctx-value-packages).
+package logctx
+
+import (
+	"context"
+	"log/slog"
+)
+
+type loggerKey struct{}
+
+// With returns a ctx that carries l.
+func With(ctx context.Context, l *slog.Logger) context.Context {
+	return context.WithValue(ctx, loggerKey{}, l)
+}
+
+// From returns the logger in ctx, or a discarding one.
+func From(ctx context.Context) *slog.Logger {
+	if l, ok := ctx.Value(loggerKey{}).(*slog.Logger); ok {
+		return l
+	}
+	return slog.New(slog.DiscardHandler)
+}
+```
+
+### good/order/order.go
+
+```go
+// Package order passes the customer id as an argument and reaches ctx
+// only through logctx (v-ctx-value-packages).
+package order
+
+import (
+	"context"
+	"log/slog"
+
+	"example.com/guards/conv-ctx-value-packages/good/logctx"
+)
+
+// Place places an order for the customer.
+func Place(ctx context.Context, customerID string, items []string) error {
+	ctx = logctx.With(ctx, logctx.From(ctx).With(slog.String("customer", customerID)))
+	logctx.From(ctx).InfoContext(ctx, "placing order", slog.Int("items", len(items)))
+	return ctx.Err()
+}
+```
+<!-- /generated:code-good -->
 
 ## How long the list gets
 

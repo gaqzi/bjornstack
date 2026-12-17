@@ -1,5 +1,9 @@
 # builders-a: test/a builder shape and static ids
 
+Kind: analyzer + lint
+Status: works
+Summary: `test/a` builders: no doc comments, `Build()` takes nothing and returns a value, static ids
+
 Catalog build-order entry 22 (`guards/go/catalog.md`, list b,
 b-builders-a and b-builders-static-ids): a go/analysis analyzer scoped
 to packages whose path ends in `/test/a`, plus a forbidigo rule scoped
@@ -55,23 +59,29 @@ Files:
     or `crypto/rand`; `github.com/google/uuid` and
     `github.com/gofrs/uuid`, which need their own forbid entries.
 
-## Command
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [b-builders-a](../catalog.md#b-implementable-ourselves), [b-builders-static-ids](../catalog.md#b-implementable-ourselves)
 
 ```sh
-sh check.sh ./bad/...
-sh check.sh ./good/...
+$ go test ./builders/...
+$ sh check.sh ./bad/...
+$ sh check.sh ./bad/...
+$ sh check.sh ./good/...
 ```
+<!-- /generated:run -->
 
-## Output on bad/ (go 1.27.5, golang.org/x/tools v0.54.0, golangci-lint 2.16.0)
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ sh check.sh ./bad/...
 == builders analyzer (b-builders-a)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/builders-a/bad/test/a/review.go:26:1: b-builders-a: builder method WithStars has a doc comment; test/a methods carry none (go.md builders-a)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/builders-a/bad/test/a/review.go:32:1: b-builders-a: builder method Build has a doc comment; test/a methods carry none (go.md builders-a)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/builders-a/bad/test/a/review.go:34:30: b-builders-a: Build takes parameters; it takes no *testing.T or anything else (go.md builders-a)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/builders-a/bad/test/a/review.go:34:45: b-builders-a: Build returns a pointer; return a value so each build is independent (go.md builders-a)
+./bad/test/a/review.go:26:1: b-builders-a: builder method WithStars has a doc comment; test/a methods carry none (go.md builders-a)
+./bad/test/a/review.go:32:1: b-builders-a: builder method Build has a doc comment; test/a methods carry none (go.md builders-a)
+./bad/test/a/review.go:34:30: b-builders-a: Build takes parameters; it takes no *testing.T or anything else (go.md builders-a)
+./bad/test/a/review.go:34:45: b-builders-a: Build returns a pointer; return a value so each build is independent (go.md builders-a)
 exit status 3
 == golangci-lint forbidigo (b-builders-static-ids)
 bad/test/a/review.go:20:14: use of `uuid.NewV7` forbidden because "b-builders-static-ids: a builder sets a static UUID with uuid.MustParse, never a random one (go.md builders-ids)" (forbidigo)
@@ -79,19 +89,203 @@ bad/test/a/review.go:20:14: use of `uuid.NewV7` forbidden because "b-builders-st
 		           ^
 1 issues:
 * forbidigo: 1
-exit=1
+(exit status 1)
 ```
 
-`exit status 3` is `singlechecker` reporting findings.
+```
+$ sh check.sh ./bad/...
+== builders analyzer (b-builders-a)
+./bad/test/a/review.go:26:1: b-builders-a: builder method WithStars has a doc comment; test/a methods carry none (go.md builders-a)
+./bad/test/a/review.go:32:1: b-builders-a: builder method Build has a doc comment; test/a methods carry none (go.md builders-a)
+./bad/test/a/review.go:34:30: b-builders-a: Build takes parameters; it takes no *testing.T or anything else (go.md builders-a)
+./bad/test/a/review.go:34:45: b-builders-a: Build returns a pointer; return a value so each build is independent (go.md builders-a)
+exit status 3
+== golangci-lint forbidigo (b-builders-static-ids)
+bad/test/a/review.go:20:14: use of `uuid.NewV7` forbidden because "b-builders-static-ids: a builder sets a static UUID with uuid.MustParse, never a random one (go.md builders-ids)" (forbidigo)
+		ID:        uuid.NewV7(), // b-builders-static-ids: a random default id
+		           ^
+1 issues:
+* forbidigo: 1
+(exit status 1)
+```
+<!-- /generated:output-bad -->
 
+<!-- generated:output-good -->
 ## Output on good/
 
 ```
+$ go test ./builders/...
+?   	example.com/guards/builders-a/builders	[no test files]
+(exit status 0)
+```
+
+```
+$ sh check.sh ./good/...
 == builders analyzer (b-builders-a)
 == golangci-lint forbidigo (b-builders-static-ids)
 0 issues.
-exit=0
+(exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/review/review.go
+
+```go
+// Package review owns product reviews.
+package review
+
+import (
+	"time"
+	"uuid"
+)
+
+// Review is one customer's rating of a product.
+type Review struct {
+	ID        uuid.UUID
+	Stars     int
+	CreatedAt time.Time
+}
+```
+
+### bad/test/a/review.go
+
+```go
+// Package a holds the shared test data builders. This one breaks
+// b-builders-a and b-builders-static-ids (guards/go/catalog.md;
+// languages/go.md builders-a, builders-ids).
+package a
+
+import (
+	"testing"
+	"time"
+	"uuid"
+
+	"example.com/guards/builders-a/bad/review"
+)
+
+// ReviewBuilder builds a review.Review.
+type ReviewBuilder struct{ r review.Review }
+
+// Review returns a builder for a five-star review.
+func Review() *ReviewBuilder {
+	return &ReviewBuilder{r: review.Review{
+		ID:        uuid.NewV7(), // b-builders-static-ids: a random default id
+		Stars:     5,
+		CreatedAt: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
+	}}
+}
+
+// WithStars sets the rating. b-builders-a: a doc comment on a method.
+func (b *ReviewBuilder) WithStars(n int) *ReviewBuilder {
+	b.r.Stars = n
+	return b
+}
+
+// Build returns the review. b-builders-a: takes *testing.T, returns a
+// pointer, and has a doc comment.
+func (b *ReviewBuilder) Build(t *testing.T) *review.Review {
+	t.Helper()
+	r := b.r
+	return &r
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/review/review.go
+
+```go
+// Package review owns product reviews.
+package review
+
+import (
+	"time"
+	"uuid"
+)
+
+// Review is one customer's rating of a product.
+type Review struct {
+	ID        uuid.UUID
+	Stars     int
+	CreatedAt time.Time
+}
+```
+
+### good/review/review_test.go
+
+```go
+package review_test
+
+import (
+	"testing"
+	"uuid"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/builders-a/good/test/a"
+)
+
+// A random id outside test/a, as a test's scope identity, is not
+// flagged: b-builders-static-ids covers the builders only.
+func TestReview_BuildsAreIndependent(t *testing.T) {
+	scope := uuid.NewV7()
+	builder := a.Review()
+	first := builder.Build()
+
+	second := builder.WithStars(1).Build()
+
+	require.NotEqual(t, scope, first.ID)
+	require.Equal(t, 5, first.Stars, "second build changed the first: %v", second)
+}
+```
+
+### good/test/a/review.go
+
+```go
+// Package a holds the shared test data builders (languages/go.md
+// builders-a, builders-ids).
+package a
+
+import (
+	"time"
+	"uuid"
+
+	"example.com/guards/builders-a/good/review"
+)
+
+// ReviewBuilder builds a review.Review.
+type ReviewBuilder struct{ r review.Review }
+
+// Review returns a builder for a five-star review with a static id.
+func Review() *ReviewBuilder {
+	return &ReviewBuilder{r: review.Review{
+		ID:        uuid.MustParse("0193c1a2-7b00-7000-8000-000000000001"),
+		Stars:     5,
+		CreatedAt: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
+	}}
+}
+
+func (b *ReviewBuilder) WithStars(n int) *ReviewBuilder {
+	b.r.Stars = n
+	return b
+}
+
+func (b *ReviewBuilder) Build() review.Review {
+	return b.r
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+`exit status 3` is `singlechecker` reporting findings.
+
+Recorded with go 1.27.5, golang.org/x/tools v0.54.0, golangci-lint 2.16.0.
 
 ## False positives and negatives
 

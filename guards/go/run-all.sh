@@ -26,15 +26,36 @@ mkdir -p "$GOTMPDIR"
 bin="$logs/bin"
 mkdir -p "$bin"
 
+# quote <arg...>: print the args on one line, each shell-quoted unless
+# it holds only [A-Za-z0-9_@%+=:,./-].
+quote() {
+	qsep=
+	for qa in "$@"; do
+		case $qa in
+		'' | *[!A-Za-z0-9_@%+=:,./-]*) qa="'$(printf '%s' "$qa" | sed "s/'/'\\\\''/g")'" ;;
+		esac
+		printf '%s%s' "$qsep" "$qa"
+		qsep=' '
+	done
+	printf '\n'
+}
+
+# Each check leaves <guard>.<n>.<kind>.log (its output), .cmd (its
+# command line, quoted) and .exit (its exit status) in $logs; generate
+# reads them.
+
 # bad <exit> <marker> <cmd...>: the check must exit <exit> and print
 # <marker>.
 bad() {
 	want=$1 marker=$2
 	shift 2
 	n=$((n + 1))
-	log="$logs/$guard.$n.bad.log"
+	base="$logs/$guard.$n.bad"
+	log="$base.log"
+	quote "$@" >"$base.cmd"
 	"$@" >"$log" 2>&1
 	got=$?
+	echo "$got" >"$base.exit"
 	if [ "$got" -ne "$want" ] || ! grep -qF -- "$marker" "$log"; then
 		problems="$problems; bad: '$*' exited $got (want $want with '$marker'), see $log"
 	fi
@@ -43,8 +64,13 @@ bad() {
 # good <cmd...>: the check must exit 0.
 good() {
 	n=$((n + 1))
-	log="$logs/$guard.$n.good.log"
-	if ! "$@" >"$log" 2>&1; then
+	base="$logs/$guard.$n.good"
+	log="$base.log"
+	quote "$@" >"$base.cmd"
+	"$@" >"$log" 2>&1
+	got=$?
+	echo "$got" >"$base.exit"
+	if [ "$got" -ne 0 ]; then
 		problems="$problems; good: '$*' exited non-zero, see $log"
 	fi
 }
@@ -52,8 +78,13 @@ good() {
 # build <cmd>: build ./cmd/<cmd> into the bin dir.
 build() {
 	n=$((n + 1))
-	log="$logs/$guard.$n.build.log"
-	if ! go build -o "$bin/$1" "./cmd/$1" >"$log" 2>&1; then
+	base="$logs/$guard.$n.build"
+	log="$base.log"
+	quote go build -o "$bin/$1" "./cmd/$1" >"$base.cmd"
+	go build -o "$bin/$1" "./cmd/$1" >"$log" 2>&1
+	got=$?
+	echo "$got" >"$base.exit"
+	if [ "$got" -ne 0 ]; then
 		problems="$problems; build of ./cmd/$1 failed, see $log"
 		return 1
 	fi

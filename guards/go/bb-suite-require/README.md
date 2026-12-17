@@ -1,5 +1,9 @@
 # bb-suite-require
 
+Kind: analyzer
+Status: works
+Summary: testify suite assertions go through `s.Require()`
+
 A go/analysis analyzer, `bbsuiterequire`, that reports a testify suite
 assertion not made through `s.Require()`: `s.Equal(...)`,
 `s.NoError(...)` and the rest, and `s.Assert().X(...)`. Catalog row
@@ -55,33 +59,160 @@ helpers are not reported (`good/store_test.go` calls `s.writeNote`).
     is updated; that the suite holds only shared infrastructure, the
     rest of bb-infra.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-From this directory:
+Catalog rows: [b-bb-suite-require](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go build -o bb-suite-require ./cmd/bb-suite-require
-./bb-suite-require ./bad/...
-./bb-suite-require ./good/...
+$ go test ./bbsuiterequire/...
+$ go build -o bin/bb-suite-require ./cmd/bb-suite-require
+$ bin/bb-suite-require ./bad/...
+$ bin/bb-suite-require ./bad/...
+$ bin/bb-suite-require ./good/...
 ```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/bb-suite-require ./bad/...
+./bad/store_test.go:28:2: b-bb-suite-require: assert through s.Require().NoError, since s.NoError behaves like assert (go.md bb-infra)
+./bad/store_test.go:31:2: b-bb-suite-require: assert through s.Require().NoError, not s.Assert() (go.md bb-infra)
+./bad/store_test.go:32:2: b-bb-suite-require: assert through s.Require().Equal, since s.Equal behaves like assert (go.md bb-infra)
+./bad/store_test.go:33:2: b-bb-suite-require: assert through s.Require().Lenf, since s.Lenf behaves like assert (go.md bb-infra)
+(exit status 3)
+```
+
+```
+$ bin/bb-suite-require ./bad/...
+./bad/store_test.go:28:2: b-bb-suite-require: assert through s.Require().NoError, since s.NoError behaves like assert (go.md bb-infra)
+./bad/store_test.go:31:2: b-bb-suite-require: assert through s.Require().NoError, not s.Assert() (go.md bb-infra)
+./bad/store_test.go:32:2: b-bb-suite-require: assert through s.Require().Equal, since s.Equal behaves like assert (go.md bb-infra)
+./bad/store_test.go:33:2: b-bb-suite-require: assert through s.Require().Lenf, since s.Lenf behaves like assert (go.md bb-infra)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./bbsuiterequire/...
+ok  	example.com/guards/bb-suite-require/bbsuiterequire
+(exit status 0)
+```
+
+```
+$ bin/bb-suite-require ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/store_test.go
+
+```go
+// Rule: languages/go.md bb-infra, catalog b-bb-suite-require. A suite's
+// assertions go through s.Require(): s.Equal and s.NoError behave like
+// assert, so the test runs on after a failed check and reports a pile
+// of follow-on failures instead of the first one.
+package bad_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type StoreSuite struct {
+	suite.Suite
+	dir string
+}
+
+func (s *StoreSuite) SetupSuite() {
+	s.dir = s.T().TempDir()
+}
+
+func (s *StoreSuite) TestStore_Write() {
+	path := filepath.Join(s.dir, "note")
+
+	err := os.WriteFile(path, []byte("hello"), 0o600)
+	s.NoError(err)
+
+	got, err := os.ReadFile(path)
+	s.Assert().NoError(err)
+	s.Equal("hello", string(got))
+	s.Lenf(got, 5, "expected %d bytes", 5)
+}
+
+func TestStoreSuite(t *testing.T) {
+	suite.Run(t, new(StoreSuite))
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/store_test.go
+
+```go
+// Follows languages/go.md bb-infra, catalog b-bb-suite-require: every
+// suite assertion goes through s.Require(), so the first failed check
+// stops the test.
+package good_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/suite"
+)
+
+type StoreSuite struct {
+	suite.Suite
+
+	dir string
+}
+
+func (s *StoreSuite) SetupSuite() {
+	s.dir = s.T().TempDir()
+}
+
+func (s *StoreSuite) TestStore_Write() {
+	path := s.writeNote("hello")
+
+	got, err := os.ReadFile(path)
+	s.Require().NoError(err)
+	s.Require().Equal("hello", string(got), "expected the note to read back as written")
+}
+
+// writeNote is a suite helper; calling it is not an assertion and is
+// not reported.
+func (s *StoreSuite) writeNote(text string) string {
+	s.T().Helper()
+	path := filepath.Join(s.dir, "note")
+	err := os.WriteFile(path, []byte(text), 0o600)
+	s.Require().NoError(err, "setup: write note")
+	return path
+}
+
+func TestStoreSuite(t *testing.T) {
+	suite.Run(t, new(StoreSuite))
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 The multichecker runs it too: `go vet -vettool=guards/go/bin/guards ./...`.
-
-Output on `bad/` (the absolute path prefix is shortened to `bad/`):
-
-```text
-bad/store_test.go:28:2: b-bb-suite-require: assert through s.Require().NoError, since s.NoError behaves like assert (go.md bb-infra)
-bad/store_test.go:31:2: b-bb-suite-require: assert through s.Require().NoError, not s.Assert() (go.md bb-infra)
-bad/store_test.go:32:2: b-bb-suite-require: assert through s.Require().Equal, since s.Equal behaves like assert (go.md bb-infra)
-bad/store_test.go:33:2: b-bb-suite-require: assert through s.Require().Lenf, since s.Lenf behaves like assert (go.md bb-infra)
-exit=3
-```
-
-Output on `good/`:
-
-```text
-exit=0
-```
 
 ## Known false positives and negatives
 

@@ -1,5 +1,9 @@
 # conv-test-a-builders
 
+Kind: analyzer
+Status: works
+Summary: `test/a` builders have `With*`, `Modify` and `EdgeCases()`
+
 Guards for the convention **v-test-a-builders**: shared builders live in
 package `test/a`, each with `With*` methods and a `Modify` escape hatch,
 and every builder declares its edge cases in one method named
@@ -90,37 +94,363 @@ unlock guards", subsection "Conventions already in go.md", entry
     different packages, through a named modifier function, or in a
     helper outside `Test*`.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-test-whole-value](../catalog.md#c-not-mechanically-checkable), [c-builders-states](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/test-a-builders ./bad/...
-go run ./cmd/test-a-builders ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/test-a-builders ./cmd/test-a-builders
+$ bin/test-a-builders ./bad/...
+$ bin/test-a-builders ./good/...
 ```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/test-a-builders ./bad/...
+./bad/test/a/line.go:8:6: builder LineBuilder has no EdgeCases() method: declare what is not the happy path (edgecases)
+./bad/order/order_test.go:15:7: struct literal of order.Order, which test/a builds: use a.Order() or add the With* method it lacks (wholevalue)
+./bad/order/order_test.go:15:54: struct literal of order.Line, which test/a builds: use a.Line() or add the With* method it lacks (wholevalue)
+./bad/order/order_test.go:20:2: Equal compares one field, Cents: compare the whole value built from the same builder (wholevalue)
+./bad/order/order_test.go:32:2: Equal compares one field, Gift: compare the whole value built from the same builder (wholevalue)
+./bad/order/order_test.go:27:47: field Note is set through OrderBuilder.Modify in 2 tests: add WithNote to the builder (modifyfields)
+./bad/order/order_test.go:28:66: field Note is set through OrderBuilder.Modify in 2 tests: add WithNote to the builder (modifyfields)
+./bad/order/order_test.go:36:47: field Note is set through OrderBuilder.Modify in 2 tests: add WithNote to the builder (modifyfields)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-test-a-builders/analyzer
+(exit status 0)
+```
+
+```
+$ bin/test-a-builders ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/order/order.go
+
+```go
+// Package order holds orders and their totals.
+package order
+
+// Order is a customer's order.
+type Order struct {
+	ID       string
+	Lines    []Line
+	Note     string
+	Discount float64
+}
+
+// Line is one SKU, its quantity and its unit price in cents.
+type Line struct {
+	SKU   string
+	Qty   int
+	Cents int
+}
+
+// Summary is what Summarise returns.
+type Summary struct {
+	ID    string
+	Cents int
+	Gift  bool
+}
+
+// Summarise totals o and marks a gift note.
+func Summarise(o Order) Summary {
+	cents := 0
+	for _, l := range o.Lines {
+		cents += l.Qty * l.Cents
+	}
+	return Summary{ID: o.ID, Cents: cents, Gift: o.Note == "gift"}
+}
+```
+
+### bad/order/order_test.go
+
+```go
+package order_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-test-a-builders/bad/order"
+	"example.com/guards/conv-test-a-builders/bad/test/a"
+)
+
+func TestSummarise_Cents(t *testing.T) {
+	// Rule: languages/go.md test-whole-value; catalog row
+	// c-test-whole-value. A struct literal of a type test/a builds.
+	o := order.Order{ID: "order-1", Lines: []order.Line{{SKU: "apple", Qty: 2, Cents: 120}}}
+
+	got := order.Summarise(o)
+
+	// Same rule: comparing one field instead of the whole value.
+	require.Equal(t, order.Summary{Cents: 240}.Cents, got.Cents, "expected the total in cents")
+}
+
+func TestSummarise_Gift(t *testing.T) {
+	// Rule: languages/go.md builders-modify; catalog row
+	// c-builders-states. Note is set through Modify here and in the
+	// next test, and OrderBuilder has no WithNote.
+	o := a.Order().Modify(func(o *order.Order) { o.Note = "gift" }).Build()
+	want := order.Summarise(a.Order().Modify(func(o *order.Order) { o.Note = "gift" }).Build())
+
+	got := order.Summarise(o)
+
+	require.Equal(t, want.Gift, got.Gift, "expected a gift")
+}
+
+func TestSummarise_NoGift(t *testing.T) {
+	o := a.Order().Modify(func(o *order.Order) { o.Note = "rush" }).Build()
+
+	got := order.Summarise(o)
+
+	require.Equal(t, order.Summary{ID: "order-1", Cents: 120}, got, "expected no gift")
+}
+```
+
+### bad/test/a/line.go
+
+```go
+package a
+
+import "example.com/guards/conv-test-a-builders/bad/order"
+
+// Rule: languages/go.md builders-states, strategies/test-data-builders.md
+// declare-edge-cases; catalog row c-builders-states. LineBuilder
+// declares no EdgeCases().
+type LineBuilder struct{ l order.Line }
+
+func Line() *LineBuilder { return &LineBuilder{l: order.Line{SKU: "apple", Qty: 1, Cents: 120}} }
+
+func (b *LineBuilder) Build() order.Line { return b.l }
+```
+
+### bad/test/a/order.go
+
+```go
+// Package a holds the shared test data builders.
+package a
+
+import "example.com/guards/conv-test-a-builders/bad/order"
+
+type OrderBuilder struct{ o order.Order }
+
+func Order() *OrderBuilder {
+	return &OrderBuilder{o: order.Order{ID: "order-1", Lines: []order.Line{Line().Build()}}}
+}
+
+func (b *OrderBuilder) Modify(fns ...func(*order.Order)) *OrderBuilder {
+	for _, fn := range fns {
+		fn(&b.o)
+	}
+	return b
+}
+
+func (b *OrderBuilder) NoLines() *OrderBuilder { b.o.Lines = nil; return b }
+
+func (b *OrderBuilder) EdgeCases() map[string]*OrderBuilder {
+	return map[string]*OrderBuilder{"NoLines": Order().NoLines()}
+}
+
+func (b *OrderBuilder) Build() order.Order { return b.o }
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/order/order.go
+
+```go
+// Package order holds orders and their totals.
+package order
+
+// Order is a customer's order.
+type Order struct {
+	ID       string
+	Lines    []Line
+	Note     string
+	Discount float64
+}
+
+// Line is one SKU, its quantity and its unit price in cents.
+type Line struct {
+	SKU   string
+	Qty   int
+	Cents int
+}
+
+// Summary is what Summarise returns.
+type Summary struct {
+	ID    string
+	Cents int
+	Gift  bool
+}
+
+// Summarise totals o and marks a gift note.
+func Summarise(o Order) Summary {
+	cents := 0
+	for _, l := range o.Lines {
+		cents += l.Qty * l.Cents
+	}
+	return Summary{ID: o.ID, Cents: cents, Gift: o.Note == "gift"}
+}
+```
+
+### good/order/order_test.go
+
+```go
+package order_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-test-a-builders/good/order"
+	"example.com/guards/conv-test-a-builders/good/test/a"
+)
+
+func TestSummarise_Cents(t *testing.T) {
+	o := a.Order().WithLines(a.Line().WithQty(2).Build()).Build()
+
+	got := order.Summarise(o)
+
+	require.Equal(t, a.Summary().WithCents(240).Build(), got, "expected the total in cents")
+}
+
+func TestSummarise_Gift(t *testing.T) {
+	o := a.Order().WithNote("gift").Build()
+
+	got := order.Summarise(o)
+
+	require.Equal(t, a.Summary().Gift().Build(), got, "expected a gift")
+}
+
+func TestSummarise_NoGift(t *testing.T) {
+	o := a.Order().WithNote("rush").Build()
+
+	got := order.Summarise(o)
+
+	require.Equal(t, a.Summary().Build(), got, "expected no gift")
+}
+
+func TestSummarise_Discount(t *testing.T) {
+	o := a.Order().Modify(func(o *order.Order) { o.Discount = 0.1 }).Build()
+
+	require.InDelta(t, 0.1, o.Discount, 0.001, "expected the discount kept")
+}
+```
+
+### good/test/a/line.go
+
+```go
+package a
+
+import "example.com/guards/conv-test-a-builders/good/order"
+
+// LineBuilder builds an order.Line.
+type LineBuilder struct{ l order.Line }
+
+// Line starts from one apple at 1.20.
+func Line() *LineBuilder { return &LineBuilder{l: order.Line{SKU: "apple", Qty: 1, Cents: 120}} }
+
+func (b *LineBuilder) WithQty(qty int) *LineBuilder { b.l.Qty = qty; return b }
+
+func (b *LineBuilder) NoQty() *LineBuilder { b.l.Qty = 0; return b }
+
+func (b *LineBuilder) EdgeCases() map[string]*LineBuilder {
+	return map[string]*LineBuilder{"NoQty": Line().NoQty()}
+}
+
+func (b *LineBuilder) Build() order.Line { return b.l }
+```
+
+### good/test/a/order.go
+
+```go
+// Package a holds the shared test data builders.
+package a
+
+import "example.com/guards/conv-test-a-builders/good/order"
+
+// OrderBuilder builds an order.Order.
+type OrderBuilder struct{ o order.Order }
+
+// Order starts from an order of one Line.
+func Order() *OrderBuilder {
+	return &OrderBuilder{o: order.Order{ID: "order-1", Lines: []order.Line{Line().Build()}}}
+}
+
+func (b *OrderBuilder) WithNote(note string) *OrderBuilder { b.o.Note = note; return b }
+
+func (b *OrderBuilder) WithLines(lines ...order.Line) *OrderBuilder { b.o.Lines = lines; return b }
+
+func (b *OrderBuilder) Modify(fns ...func(*order.Order)) *OrderBuilder {
+	for _, fn := range fns {
+		fn(&b.o)
+	}
+	return b
+}
+
+func (b *OrderBuilder) NoLines() *OrderBuilder { b.o.Lines = nil; return b }
+
+func (b *OrderBuilder) EdgeCases() map[string]*OrderBuilder {
+	return map[string]*OrderBuilder{"NoLines": Order().NoLines()}
+}
+
+func (b *OrderBuilder) Build() order.Order { return b.o }
+```
+
+### good/test/a/summary.go
+
+```go
+package a
+
+import "example.com/guards/conv-test-a-builders/good/order"
+
+// SummaryBuilder builds an order.Summary.
+type SummaryBuilder struct{ s order.Summary }
+
+// Summary starts from a summary of 1.20.
+func Summary() *SummaryBuilder { return &SummaryBuilder{s: order.Summary{ID: "order-1", Cents: 120}} }
+
+func (b *SummaryBuilder) WithCents(cents int) *SummaryBuilder { b.s.Cents = cents; return b }
+
+func (b *SummaryBuilder) Gift() *SummaryBuilder { b.s.Gift = true; return b }
+
+func (b *SummaryBuilder) EdgeCases() map[string]*SummaryBuilder {
+	return map[string]*SummaryBuilder{"Free": Summary().WithCents(0)}
+}
+
+func (b *SummaryBuilder) Build() order.Summary { return b.s }
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `cmd/test-a-builders` is a multichecker over the four analyzers, so each
 row keeps its own analyzer name and, in golangci-lint, its own nolint id
 (`../conv-role-directives/README.md` found that nolint matches the
 plugin's name, so each analyzer is registered as its own plugin).
-
-Output on `bad/` (verbatim; `go run` exits 1, the checker exits 3):
-
-```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-test-a-builders/bad/test/a/line.go:8:6: builder LineBuilder has no EdgeCases() method: declare what is not the happy path (edgecases)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-test-a-builders/bad/order/order_test.go:15:7: struct literal of order.Order, which test/a builds: use a.Order() or add the With* method it lacks (wholevalue)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-test-a-builders/bad/order/order_test.go:15:54: struct literal of order.Line, which test/a builds: use a.Line() or add the With* method it lacks (wholevalue)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-test-a-builders/bad/order/order_test.go:20:2: Equal compares one field, Cents: compare the whole value built from the same builder (wholevalue)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-test-a-builders/bad/order/order_test.go:32:2: Equal compares one field, Gift: compare the whole value built from the same builder (wholevalue)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-test-a-builders/bad/order/order_test.go:27:47: field Note is set through OrderBuilder.Modify in 2 tests: add WithNote to the builder (modifyfields)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-test-a-builders/bad/order/order_test.go:28:66: field Note is set through OrderBuilder.Modify in 2 tests: add WithNote to the builder (modifyfields)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-test-a-builders/bad/order/order_test.go:36:47: field Note is set through OrderBuilder.Modify in 2 tests: add WithNote to the builder (modifyfields)
-exit status 3
-```
-
-Output on `good/`: nothing, exit code 0. `good/` builds every value
-through `test/a`, adds `WithNote`, compares whole values, and keeps one
-`Modify` for a field set in one test only (`Discount`, a float checked
-with `require.InDelta`).
 
 `go test ./analyzer/...` prints
 `ok  	example.com/guards/conv-test-a-builders/analyzer`. Removing the
@@ -135,6 +465,11 @@ the same eight reports, and on `./bad/order/` alone the four
 `test/a` without `test/a` being in the run. The golangci-lint module
 plugin was not rebuilt for this module; the conv-role-directives trial
 showed facts crossing packages inside it.
+
+`good/` builds every value
+through `test/a`, adds `WithNote`, compares whole values, and keeps one
+`Modify` for a field set in one test only (`Discount`, a float checked
+with `require.InDelta`).
 
 ## Known false positives and negatives
 

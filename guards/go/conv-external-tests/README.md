@@ -1,5 +1,9 @@
 # conv-external-tests
 
+Kind: script
+Status: works
+Summary: no exported function that only tests reach (application modules)
+
 A script that reports an exported function only tests reach. Catalog
 row `c-export-for-test`, unlocked by convention `v-external-tests`
 ("Conventions that unlock guards", rank 4), in
@@ -58,22 +62,217 @@ exported (`Discount`, `Cart.Lines`).
     only by a `<pkg>test` suite or a `test/a` builder before its
     production caller ships.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-export-for-test](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./...
-./check.sh ./bad/...
-./check.sh ./good/...
+$ go test ./...
+$ ./check.sh ./bad/...
+$ ./check.sh ./good/...
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim; exit code 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ ./check.sh ./bad/...
 bad/cart/cart.go:29:16: Cart.Lines is exported, but only tests reach it; reshape the boundary or move it into an internal/ package (pkg-internal)
 bad/cart/cart.go:35:6: Discount is exported, but only tests reach it; reshape the boundary or move it into an internal/ package (pkg-internal)
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./...
+ok  	example.com/guards/conv-external-tests
+ok  	example.com/guards/conv-external-tests/bad/cart
+?   	example.com/guards/conv-external-tests/bad/cmd/shop	[no test files]
+ok  	example.com/guards/conv-external-tests/good/cart
+?   	example.com/guards/conv-external-tests/good/cmd/shop	[no test files]
+(exit status 0)
 ```
 
-Output on `good/`: nothing, exit code 0.
+```
+$ ./check.sh ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/cart/cart.go
+
+```go
+// Package cart sums a shopping cart.
+package cart
+
+// Cart holds line totals in cents.
+type Cart struct {
+	lines []int
+}
+
+// New returns an empty cart.
+func New() *Cart { return &Cart{} }
+
+// Add adds a line of qty items at price cents each.
+func (c *Cart) Add(price, qty int) { c.lines = append(c.lines, price*qty) }
+
+// Total returns the sum of the lines in cents.
+func (c *Cart) Total() int {
+	sum := 0
+	for _, l := range c.lines {
+		sum += l
+	}
+	return sum
+}
+
+// Lines returns the number of lines.
+//
+// Flagged: pkg-internal ("never export it for the test"), catalog row
+// c-export-for-test (convention v-external-tests). The shop never
+// calls it; it was exported so cart_test could count lines.
+func (c *Cart) Lines() int { return len(c.lines) }
+
+// Discount returns the cents taken off a total.
+//
+// Flagged: pkg-internal, catalog row c-export-for-test. Exported so
+// the test could check the rule directly; Total does not use it yet.
+func Discount(total int) int { return total / 10 }
+```
+
+### bad/cart/cart_test.go
+
+```go
+package cart_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-external-tests/bad/cart"
+)
+
+func TestCart_Add(t *testing.T) {
+	c := cart.New()
+
+	c.Add(100, 2)
+
+	require.Equal(t, 1, c.Lines(), "expected one line")
+}
+
+func TestDiscount(t *testing.T) {
+	require.Equal(t, 10, cart.Discount(100), "expected a tenth off")
+}
+```
+
+### bad/cmd/shop/main.go
+
+```go
+// Command shop prints a cart's total.
+package main
+
+import (
+	"fmt"
+
+	"example.com/guards/conv-external-tests/bad/cart"
+)
+
+func main() {
+	c := cart.New()
+	c.Add(250, 2)
+	fmt.Println(c.Total())
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/cart/cart.go
+
+```go
+// Package cart sums a shopping cart.
+package cart
+
+// Cart holds line totals in cents.
+type Cart struct {
+	lines []int
+}
+
+// New returns an empty cart.
+func New() *Cart { return &Cart{} }
+
+// Add adds a line of qty items at price cents each.
+func (c *Cart) Add(price, qty int) { c.lines = append(c.lines, price*qty) }
+
+// Total returns the sum of the lines in cents, less a tenth.
+func (c *Cart) Total() int {
+	sum := 0
+	for _, l := range c.lines {
+		sum += l
+	}
+	return sum - discount(sum)
+}
+
+// discount stays unexported: the test reaches it through Total.
+func discount(total int) int { return total / 10 }
+```
+
+### good/cart/cart_test.go
+
+```go
+package cart_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-external-tests/good/cart"
+)
+
+func TestCart_Total(t *testing.T) {
+	c := cart.New()
+	c.Add(100, 2)
+
+	total := c.Total()
+
+	require.Equal(t, 180, total, "expected the lines less a tenth")
+}
+```
+
+### good/cmd/shop/main.go
+
+```go
+// Command shop prints a cart's total.
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"example.com/guards/conv-external-tests/good/cart"
+)
+
+func main() {
+	c := cart.New()
+	c.Add(250, 2)
+	if _, err := fmt.Fprintln(os.Stdout, c.Total()); err != nil {
+		os.Exit(1)
+	}
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./...` runs `check_test.go`, which runs the script on both
 directories and compares its output and exit code:

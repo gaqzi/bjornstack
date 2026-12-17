@@ -1,5 +1,9 @@
 # require-in-tests
 
+Kind: analyzer
+Status: works
+Summary: `require` in test code, `assert` in doubles and goroutines
+
 A go/analysis analyzer for where testify's two packages belong: it
 reports `assert` in test code and `require`, `t.Fatal` or `t.FailNow`
 in code that is not the test's own, such as a double. Catalog rows
@@ -61,25 +65,171 @@ Left alone: methods on a type with a `T()` method (testify suites),
     calls `require` on a package-level `t`; doubles declared in non-test
     files, such as a shared fake in a `testutil` package.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-require-in-tests](../catalog.md#b-implementable-ourselves), [b-testify-in-doubles](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/require-in-tests ./bad/...
-go run ./cmd/require-in-tests ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/require-in-tests ./cmd/require-in-tests
+$ bin/require-in-tests ./bad/...
+$ bin/require-in-tests ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/require-in-tests ./bad/...
+./bad/signup_test.go:18:3: require.Equal outside the test's own code (a double, goroutine or Eventually condition): report with assert or t.Errorf (coord-doubles)
+./bad/signup_test.go:24:2: assert.NoError in test code: use require, or //nolint with the reason the failures are collected (test-require)
+./bad/signup_test.go:25:2: assert.Equal in test code: use require, or //nolint with the reason the failures are collected (test-require)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/require-in-tests/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/require-in-tests/bad/signup_test.go:18:3: require.Equal outside the test's own code (a double, goroutine or Eventually condition): report with assert or t.Errorf (coord-doubles)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/require-in-tests/bad/signup_test.go:24:2: assert.NoError in test code: use require, or //nolint with the reason the failures are collected (test-require)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/require-in-tests/bad/signup_test.go:25:2: assert.Equal in test code: use require, or //nolint with the reason the failures are collected (test-require)
-exit status 3
+$ bin/require-in-tests ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/signup.go
+
+```go
+// Package bad holds a coordinator whose test breaks languages/go.md
+// test-require and coord-doubles (catalog rows b-require-in-tests and
+// b-testify-in-doubles, guards/go/catalog.md).
+package bad
+
+import (
+	"context"
+	"fmt"
+)
+
+// SaveFunc stores a user's email.
+type SaveFunc func(ctx context.Context, email string) error
+
+// Signup stores the email through save.
+func Signup(ctx context.Context, save SaveFunc, email string) (string, error) {
+	if err := save(ctx, email); err != nil {
+		return "", fmt.Errorf("signup %s: %w", email, err)
+	}
+	return "welcome " + email, nil
+}
 ```
 
-Output on `good/`: nothing, exit code 0.
+### bad/signup_test.go
+
+```go
+package bad_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/require-in-tests/bad"
+)
+
+// The test asserts with assert, so a failed check runs on into the
+// next line; the double asserts with require, which calls t.FailNow
+// and would end the wrong goroutine if Signup called save on one.
+func TestSignup(t *testing.T) {
+	save := func(_ context.Context, email string) error {
+		require.Equal(t, "ada@example.com", email, "expected the email to be saved")
+		return nil
+	}
+
+	got, err := bad.Signup(t.Context(), save, "ada@example.com")
+
+	assert.NoError(t, err, "expected no error")
+	assert.Equal(t, "welcome ada@example.com", got, "expected a welcome")
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/signup.go
+
+```go
+// Package good holds a coordinator whose test keeps languages/go.md
+// test-require and coord-doubles (catalog rows b-require-in-tests and
+// b-testify-in-doubles, guards/go/catalog.md).
+package good
+
+import (
+	"context"
+	"fmt"
+)
+
+// SaveFunc stores a user's email.
+type SaveFunc func(ctx context.Context, email string) error
+
+// Signup stores the email through save.
+func Signup(ctx context.Context, save SaveFunc, email string) (string, error) {
+	if err := save(ctx, email); err != nil {
+		return "", fmt.Errorf("signup %s: %w", email, err)
+	}
+	return "welcome " + email, nil
+}
+```
+
+### good/signup_test.go
+
+```go
+package good_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/require-in-tests/good"
+)
+
+var errUnexpectedCall = errors.New("unexpected call")
+
+// The double reports with assert and returns an error the test file
+// declares; the test body asserts with require.
+func TestSignup(t *testing.T) {
+	save := func(_ context.Context, email string) error {
+		if !assert.Equal(t, "ada@example.com", email, "expected the email to be saved") {
+			return errUnexpectedCall
+		}
+		return nil
+	}
+
+	got, err := good.Signup(t.Context(), save, "ada@example.com")
+
+	require.NoError(t, err, "expected no error")
+	require.Equal(t, "welcome ada@example.com", got, "expected a welcome")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/require-in-tests/analyzer`.
 The testdata uses stub `assert` and `require` packages under

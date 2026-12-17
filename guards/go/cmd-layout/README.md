@@ -1,5 +1,9 @@
 # cmd-layout: binaries in cmd/, no pkg/, no grab-bag package names
 
+Kind: script
+Status: works
+Summary: `package main` only under `cmd/<name>/`, no `pkg/`, no grab-bag package names
+
 Catalog build-order entry 23 (`guards/go/catalog.md`, list b,
 b-cmd-layout and b-grab-bag-pkg): one CI script over
 `go list -f '{{.Name}} {{.Dir}}' ./...`.
@@ -51,31 +55,164 @@ Files:
     `apputil`); a directory named for a role whose package clause is
     not; `types` or `base` as a real domain noun, by editing the list.
 
-## Command
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [b-cmd-layout](../catalog.md#b-implementable-ourselves), [b-grab-bag-pkg](../catalog.md#b-implementable-ourselves)
 
 ```sh
-sh check.sh bad
-sh check.sh good
+$ sh check.sh bad
+$ sh check.sh bad
+$ sh check.sh good
 ```
+<!-- /generated:run -->
 
-## Output on bad/ (go 1.27.5)
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ sh check.sh bad
 .: package main at the root, and .bjornstack/conventions.md records no layout-cmd exception (b-cmd-layout, languages/go.md layout-cmd)
 internal/models: package models is named for a technical role; name it for the domain it owns (b-grab-bag-pkg, languages/go.md proto-packages)
 internal/utils: package utils is named for a technical role; name it for the domain it owns (b-grab-bag-pkg, languages/go.md proto-packages)
 tools/gen: package main outside cmd/<name>/ (b-cmd-layout, languages/go.md layout-cmd)
 pkg: a pkg/ directory; supporting packages go under internal/ (b-cmd-layout, languages/go.md pkg-internal)
-exit=1
+(exit status 1)
 ```
 
+```
+$ sh check.sh bad
+.: package main at the root, and .bjornstack/conventions.md records no layout-cmd exception (b-cmd-layout, languages/go.md layout-cmd)
+internal/models: package models is named for a technical role; name it for the domain it owns (b-grab-bag-pkg, languages/go.md proto-packages)
+internal/utils: package utils is named for a technical role; name it for the domain it owns (b-grab-bag-pkg, languages/go.md proto-packages)
+tools/gen: package main outside cmd/<name>/ (b-cmd-layout, languages/go.md layout-cmd)
+pkg: a pkg/ directory; supporting packages go under internal/ (b-cmd-layout, languages/go.md pkg-internal)
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
 ## Output on good/
 
 ```
-exit=0
+$ sh check.sh good
+(exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/cmd/api/main.go
+
+```go
+// Command api is laid out the way layout-cmd wants; check.sh does not
+// flag it.
+package main
+
+func main() {}
+```
+
+### bad/internal/models/models.go
+
+```go
+// Package models is named for a technical role: b-grab-bag-pkg
+// (guards/go/catalog.md; languages/go.md proto-packages).
+package models
+
+// Invoice is a bill sent to a customer.
+type Invoice struct{ Total int }
+```
+
+### bad/internal/utils/utils.go
+
+```go
+// Package utils is named for a technical role: b-grab-bag-pkg
+// (guards/go/catalog.md; languages/go.md proto-packages).
+package utils
+
+// Max returns the larger of a and b.
+func Max(a, b int) int { return max(a, b) }
+```
+
+### bad/main.go
+
+```go
+// b-cmd-layout (guards/go/catalog.md; languages/go.md layout-cmd):
+// a package main at the root, with no exception recorded in
+// .bjornstack/conventions.md.
+package main
+
+func main() {}
+```
+
+### bad/pkg/billing/billing.go
+
+```go
+// Package billing sits under pkg/: b-cmd-layout
+// (guards/go/catalog.md; languages/go.md pkg-internal).
+package billing
+
+// Cents is an amount of money in cents.
+type Cents int
+```
+
+### bad/tools/gen/main.go
+
+```go
+// b-cmd-layout (guards/go/catalog.md; languages/go.md layout-cmd):
+// a package main outside cmd/<name>/.
+package main
+
+func main() {}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/cmd/api/main.go
+
+```go
+// Command api serves the billing API.
+package main
+
+func main() {}
+```
+
+### good/cmd/gen/main.go
+
+```go
+// Command gen generates invoices.
+package main
+
+func main() {}
+```
+
+### good/internal/billing/billing.go
+
+```go
+// Package billing owns charging customers.
+package billing
+
+// Cents is an amount of money in cents.
+type Cents int
+```
+
+### good/internal/invoice/invoice.go
+
+```go
+// Package invoice owns the bills sent to customers.
+package invoice
+
+// Invoice is a bill sent to a customer.
+type Invoice struct{ Total int }
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+Recorded with go 1.27.5.
 
 ## False positives and negatives
 

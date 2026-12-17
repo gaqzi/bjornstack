@@ -1,5 +1,9 @@
 # conv-role-directives
 
+Kind: analyzer
+Status: works
+Summary: `//bs:edge`, `//bs:domain` and `//bs:coordinator` roles keep their rules
+
 Guards for the convention **v-role-directives**: a package says it is
 an edge or a domain with `//bs:edge` or `//bs:domain` in its package doc
 comment, and a type says it is a coordinator with `//bs:coordinator` (or
@@ -145,38 +149,612 @@ proposal the owner has not decided.
   - a-sibling-domains: placing `//bs:domain`; how two domains talk
     instead (shared interface or coordinating layer).
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-err-edge-verb](../catalog.md#c-not-mechanically-checkable), [c-coord-logic](../catalog.md#c-not-mechanically-checkable), [c-coord-doubles](../catalog.md#c-not-mechanically-checkable), [c-coord-globals](../catalog.md#c-not-mechanically-checkable), [c-test-http](../catalog.md#c-not-mechanically-checkable), [a-sibling-domains](../catalog.md#a-installable-today)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/role-directives ./bad/...
-go run ./cmd/role-directives ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/role-directives ./cmd/role-directives
+$ bin/role-directives ./bad/...
+$ bin/role-directives ./good/...
 ```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/role-directives ./bad/...
+./bad/order/order.go:31:43: error passed with %v outside a //bs:edge package: wrap it with %w (edgeverb)
+./bad/prices/prices.go:36:45: error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error or a caller-supplied collaborator's (edgeverb)
+./bad/prices/prices.go:52:22: error type *PriceError has an Unwrap method in a //bs:edge package: keep the outside message in Error() instead (edgeverb)
+./bad/checkout/checkout.go:41:2: loop in coordinator method Total: extract the transform into a collaborator (coordlogic)
+./bad/checkout/checkout.go:48:2: if in coordinator method Total branches on more than err or ok: extract the decision into a collaborator (coordlogic)
+./bad/checkout/checkout.go:49:20: coordinator method Total reads package-level var checkout.discountPercent: inject it as a collaborator or argument (coordglobals)
+./bad/checkout/checkout.go:27:2: coordinator Checkout field prices has concrete type *example.com/guards/conv-role-directives/bad/prices.Client: declare an interface or func type so tests can double it (coorddoubles)
+./bad/checkout/checkout_test.go:15:20: argument to coordinator constructor New is not a double: pass a func literal, a type declared in a _test.go file or test/a, or t.Context() (coorddoubles)
+./bad/prices/prices_test.go:4:9: tests of //bs:edge package prices start no httptest server or container: test it through the real client against a test server (testhttp)
+./bad/prices/prices_test.go:16:6: test type fakeDoer imitates prices.doer, the client the edge wraps: test through the real client against a test server (testhttp)
+./bad/web/web_test.go:15:9: unit test serves web's own handler with httptest: call ServeHTTP with httptest.NewRecorder (testhttp)
+./bad/checkout/checkout.go:12:2: domain package checkout imports domain package order: siblings never import each other (siblingdomains)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-role-directives/analyzer
+(exit status 0)
+```
+
+```
+$ bin/role-directives ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/checkout/checkout.go
+
+```go
+// Package checkout prices and places orders.
+//
+//bs:domain
+package checkout
+
+import (
+	"context"
+
+	// Rule: strategies/domain-first-packaging.md
+	// no-sibling-domain-imports; catalog row a-sibling-domains, fed by
+	// //bs:domain. checkout and order are both domains.
+	"example.com/guards/conv-role-directives/bad/order"
+	"example.com/guards/conv-role-directives/bad/prices"
+)
+
+// discountPercent is a hidden collaborator: a package-level var a
+// coordinator reads (languages/go.md coord-globals; catalog row
+// c-coord-globals).
+var discountPercent = 10
+
+// Checkout prices an order.
+//
+//bs:coordinator
+type Checkout struct {
+	// Rule: languages/go.md coord-doubles; catalog row c-coord-doubles.
+	// A concrete client cannot be replaced by a double.
+	prices *prices.Client
+}
+
+// New returns a Checkout.
+func New(p *prices.Client) *Checkout { return &Checkout{prices: p} }
+
+// Total prices every line of o.
+func (c *Checkout) Total(ctx context.Context, o order.Order) (int, error) {
+	if err := order.Validate(o); err != nil {
+		return 0, err
+	}
+	total := 0
+	// Rule: languages/go.md coord-logic; catalog row c-coord-logic. The
+	// loop and the discount branch are computation inside a coordinator.
+	for _, l := range o.Lines {
+		p, err := c.prices.Price(ctx, l.SKU)
+		if err != nil {
+			return 0, err
+		}
+		total += p * l.Qty
+	}
+	if total > 10000 {
+		total -= total * discountPercent / 100
+	}
+	return total, nil
+}
+```
+
+### bad/checkout/checkout_test.go
+
+```go
+package checkout_test
+
+import (
+	"net/http"
+	"testing"
+
+	"example.com/guards/conv-role-directives/bad/checkout"
+	"example.com/guards/conv-role-directives/bad/order"
+	"example.com/guards/conv-role-directives/bad/prices"
+)
+
+func TestCheckout_Total(t *testing.T) {
+	// Rule: languages/go.md coord-doubles; catalog row c-coord-doubles.
+	// The coordinator gets the production client, not a double.
+	c := checkout.New(prices.New(http.DefaultClient, "http://localhost:1"))
+
+	_, err := c.Total(t.Context(), order.Order{ID: "o1"})
+
+	if err == nil {
+		t.Fatal("expected an error for an empty order")
+	}
+}
+```
+
+### bad/order/order.go
+
+```go
+// Package order holds orders and their totals.
+//
+//bs:domain
+package order
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrEmpty means the order has no lines.
+var ErrEmpty = errors.New("empty order")
+
+// Order is a customer's order.
+type Order struct {
+	ID    string
+	Lines []Line
+}
+
+// Line is one SKU and its quantity.
+type Line struct {
+	SKU string
+	Qty int
+}
+
+// Validate returns ErrEmpty for an order with no lines.
+func Validate(o Order) error {
+	if len(o.Lines) == 0 {
+		// Rule: languages/go.md err-wrap-verb; catalog row c-err-edge-verb.
+		// Above the edge, %v drops the identity callers match on.
+		return fmt.Errorf("order %s: %v", o.ID, ErrEmpty)
+	}
+	return nil
+}
+```
+
+### bad/prices/prices.go
+
+```go
+// Package prices fetches prices from the outside price service.
+//
+//bs:edge
+package prices
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"strconv"
+)
+
+type doer interface {
+	Do(req *http.Request) (*http.Response, error)
+}
+
+// Client calls the price service.
+type Client struct {
+	http doer
+	base string
+}
+
+// New returns a client for the service at base.
+func New(http doer, base string) *Client { return &Client{http: http, base: base} }
+
+// Price returns the price of sku in cents.
+func (c *Client) Price(ctx context.Context, sku string) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/prices/"+sku, nil)
+	if err != nil {
+		return 0, &PriceError{SKU: sku, cause: err}
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		// Rule: languages/go.md err-wrap-verb; catalog row c-err-edge-verb.
+		// %w at the edge passes the transport's identity on.
+		return 0, fmt.Errorf("price %s: %w", sku, err)
+	}
+	defer resp.Body.Close()
+	return strconv.Atoi(resp.Header.Get("X-Price"))
+}
+
+// PriceError says which SKU the service could not price.
+type PriceError struct {
+	SKU   string
+	cause error
+}
+
+func (e *PriceError) Error() string { return "price " + e.SKU + ": " + e.cause.Error() }
+
+// Unwrap breaks err-unwrap (catalog row c-err-edge-verb): at the edge an
+// error type keeps the outside message and has no Unwrap.
+func (e *PriceError) Unwrap() error { return e.cause }
+```
+
+### bad/prices/prices_test.go
+
+```go
+// Rule: languages/go.md test-http; catalog row c-test-http. The edge is
+// tested against a hand-written imitation of its HTTP client, and no
+// test starts a server.
+package prices_test
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"example.com/guards/conv-role-directives/bad/prices"
+)
+
+type fakeDoer struct{ price string }
+
+func (f fakeDoer) Do(*http.Request) (*http.Response, error) {
+	h := http.Header{}
+	h.Set("X-Price", f.price)
+	return &http.Response{Header: h, Body: io.NopCloser(strings.NewReader(""))}, nil
+}
+
+func TestClient_Price(t *testing.T) {
+	c := prices.New(fakeDoer{price: "120"}, "http://prices")
+
+	got, err := c.Price(context.Background(), "apple")
+
+	if err != nil || got != 120 {
+		t.Fatalf("expected 120, got %d, %v", got, err)
+	}
+}
+```
+
+### bad/web/web.go
+
+```go
+// Package web serves the checkout over HTTP.
+package web
+
+import (
+	"net/http"
+	"strconv"
+)
+
+// Handler answers price checks.
+type Handler struct{}
+
+func (Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	_, _ = w.Write([]byte(strconv.Itoa(len(r.URL.Path))))
+}
+```
+
+### bad/web/web_test.go
+
+```go
+package web_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.com/guards/conv-role-directives/bad/web"
+)
+
+func TestHandler_ServeHTTP(t *testing.T) {
+	// Rule: languages/go.md test-http; catalog row c-test-http. A
+	// handler's unit test serves it on a real port instead of calling
+	// ServeHTTP.
+	srv := httptest.NewServer(web.Handler{})
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/abc")
+
+	if err != nil || resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200, got %v", err)
+	}
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/checkout/checkout.go
+
+```go
+// Package checkout prices and places orders. It is not a domain of its
+// own: it coordinates order and prices.
+package checkout
+
+import (
+	"context"
+
+	"example.com/guards/conv-role-directives/good/order"
+)
+
+type pricer func(ctx context.Context, o order.Order) (map[string]int, error)
+
+// Checkout prices an order.
+//
+//bs:coordinator
+type Checkout struct {
+	prices pricer
+	total  func(order.Order, map[string]int) int
+}
+
+// New returns a Checkout.
+func New(prices pricer, total func(order.Order, map[string]int) int) *Checkout {
+	return &Checkout{prices: prices, total: total}
+}
+
+// Total prices every line of o.
+func (c *Checkout) Total(ctx context.Context, o order.Order) (int, error) {
+	if err := order.Validate(o); err != nil {
+		return 0, err
+	}
+	prices, err := c.prices(ctx, o)
+	if err != nil {
+		return 0, err
+	}
+	return c.total(o, prices), nil
+}
+```
+
+### good/checkout/checkout_test.go
+
+```go
+package checkout_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-role-directives/good/checkout"
+	"example.com/guards/conv-role-directives/good/order"
+)
+
+func TestCheckout_Total(t *testing.T) {
+	o := order.Order{ID: "o1", Lines: []order.Line{{SKU: "apple", Qty: 2}}}
+	prices := func(context.Context, order.Order) (map[string]int, error) {
+		return map[string]int{"apple": 120}, nil
+	}
+	total := func(order.Order, map[string]int) int { return 240 }
+	c := checkout.New(prices, total)
+
+	got, err := c.Total(t.Context(), o)
+
+	require.NoError(t, err, "expected the checkout to price the order")
+	require.Equal(t, 240, got, "expected the total")
+}
+```
+
+### good/order/order.go
+
+```go
+// Package order holds orders and their totals.
+//
+//bs:domain
+package order
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrEmpty means the order has no lines.
+var ErrEmpty = errors.New("empty order")
+
+// Order is a customer's order.
+type Order struct {
+	ID    string
+	Lines []Line
+}
+
+// Line is one SKU and its quantity.
+type Line struct {
+	SKU string
+	Qty int
+}
+
+// Validate returns ErrEmpty for an order with no lines.
+func Validate(o Order) error {
+	if len(o.Lines) == 0 {
+		return fmt.Errorf("order %s: %w", o.ID, ErrEmpty)
+	}
+	return nil
+}
+
+// Total sums the priced lines, with a tenth off above 100.00.
+func Total(o Order, price map[string]int) int {
+	total := 0
+	for _, l := range o.Lines {
+		total += price[l.SKU] * l.Qty
+	}
+	if total > 10000 {
+		total -= total / 10
+	}
+	return total
+}
+```
+
+### good/prices/prices.go
+
+```go
+// Package prices fetches prices from the outside price service.
+//
+//bs:edge
+package prices
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+)
+
+// Client calls the price service.
+type Client struct {
+	http *http.Client
+	base string
+}
+
+// New returns a client for the service at base.
+func New(c *http.Client, base string) *Client { return &Client{http: c, base: base} }
+
+// Price returns the price of sku in cents. A failure is a *PriceError,
+// except that a cancelled or expired ctx stays reachable with
+// errors.Is.
+func (c *Client) Price(ctx context.Context, sku string) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/prices/"+sku, nil)
+	if err != nil {
+		return 0, &PriceError{SKU: sku, Reason: err.Error()}
+	}
+	resp, err := c.http.Do(req)
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return 0, fmt.Errorf("price %s: %w", sku, ctx.Err())
+	}
+	if err != nil {
+		return 0, &PriceError{SKU: sku, Reason: fmt.Errorf("call: %v", err).Error()}
+	}
+	defer resp.Body.Close()
+	return strconv.Atoi(resp.Header.Get("X-Price"))
+}
+
+// PriceError says which SKU the service could not price, keeping the
+// outside message as text.
+type PriceError struct {
+	SKU    string
+	Reason string
+}
+
+func (e *PriceError) Error() string { return "price " + e.SKU + ": " + e.Reason }
+```
+
+### good/prices/prices_test.go
+
+```go
+package prices_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-role-directives/good/prices"
+)
+
+func TestClient_Price(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Price", "120")
+	}))
+	t.Cleanup(srv.Close)
+	c := prices.New(srv.Client(), srv.URL)
+
+	got, err := c.Price(t.Context(), "apple")
+
+	require.NoError(t, err, "expected the service to price the SKU")
+	require.Equal(t, 120, got, "expected the service's price")
+}
+```
+
+### good/test/web/web_test.go
+
+```go
+// Black-box test of the web package: under a test/ path, serving the
+// real handler on a port is what the rule asks for. The handler's
+// cases are in web's own tests; this file keeps the path over HTTP.
+
+package web_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-role-directives/good/web"
+)
+
+func TestServer(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(web.Handler{})
+	t.Cleanup(srv.Close)
+
+	resp, err := srv.Client().Get(srv.URL + "/abc")
+
+	require.NoError(t, err, "expected the server to answer")
+	require.NoError(t, resp.Body.Close(), "expected the body to close")
+	require.Equal(t, http.StatusOK, resp.StatusCode, "expected 200")
+}
+```
+
+### good/web/web.go
+
+```go
+// Package web serves the checkout over HTTP.
+package web
+
+import (
+	"net/http"
+	"strconv"
+)
+
+// Handler answers price checks.
+type Handler struct{}
+
+func (Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	//nolint:errcheck // a failed write means the client went away; no one is left to tell
+	w.Write([]byte(strconv.Itoa(len(r.URL.Path))))
+}
+```
+
+### good/web/web_test.go
+
+```go
+package web_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-role-directives/good/web"
+)
+
+func TestHandler_ServeHTTP(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/abc", nil)
+
+	web.Handler{}.ServeHTTP(rec, req)
+
+	require.Equal(t, "4", rec.Body.String(), "expected the path's length")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `cmd/role-directives` is a multichecker over all seven analyzers, not a
 singlechecker: the rows are separate analyzers so each has its own
 `//nolint` id in golangci-lint (below).
-
-Output on `bad/` (verbatim; `go run` exits 1, the checker exits 3):
-
-```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/order/order.go:31:43: error passed with %v outside a //bs:edge package: wrap it with %w (edgeverb)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/prices/prices.go:36:45: error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error or a caller-supplied collaborator's (edgeverb)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/prices/prices.go:52:22: error type *PriceError has an Unwrap method in a //bs:edge package: keep the outside message in Error() instead (edgeverb)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/checkout/checkout.go:41:2: loop in coordinator method Total: extract the transform into a collaborator (coordlogic)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/checkout/checkout.go:48:2: if in coordinator method Total branches on more than err or ok: extract the decision into a collaborator (coordlogic)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/checkout/checkout.go:49:20: coordinator method Total reads package-level var checkout.discountPercent: inject it as a collaborator or argument (coordglobals)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/checkout/checkout.go:27:2: coordinator Checkout field prices has concrete type *example.com/guards/conv-role-directives/bad/prices.Client: declare an interface or func type so tests can double it (coorddoubles)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/checkout/checkout_test.go:15:20: argument to coordinator constructor New is not a double: pass a func literal, a type declared in a _test.go file or test/a, or t.Context() (coorddoubles)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/prices/prices_test.go:4:9: tests of //bs:edge package prices start no httptest server or container: test it through the real client against a test server (testhttp)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/prices/prices_test.go:16:6: test type fakeDoer imitates prices.doer, the client the edge wraps: test through the real client against a test server (testhttp)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/web/web_test.go:15:9: unit test serves web's own handler with httptest: call ServeHTTP with httptest.NewRecorder (testhttp)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-role-directives/bad/checkout/checkout.go:12:2: domain package checkout imports domain package order: siblings never import each other (siblingdomains)
-exit status 3
-exit status 3
-```
-
-Output on `good/`: nothing, exit code 0.
 
 `go test ./analyzer/...` prints
 `ok  	example.com/guards/conv-role-directives/analyzer`. Removing the

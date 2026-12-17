@@ -1,5 +1,9 @@
 # mock-test-t
 
+Kind: analyzer
+Status: works
+Summary: a testify mock set up with `.On` is given `.Test(t)`
+
 A go/analysis analyzer that reports a testify mock set up with `.On`
 that is never given `.Test(t)`. Catalog row `b-mock-test-t`, build
 order 29, in `guards/go/catalog.md`.
@@ -34,26 +38,198 @@ constructor calls `Test` itself.
     mocks held in struct fields or returned from a call without `t`;
     that `Test` comes before the code under test calls the mock.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-mock-test-t](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/mock-test-t ./bad/...
-go run ./cmd/mock-test-t ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/mock-test-t ./cmd/mock-test-t
+$ bin/mock-test-t ./bad/...
+$ bin/mock-test-t ./good/...
+$ go test ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/mock-test-t ./bad/...
+./bad/notifier_test.go:24:2: mock m is set up with On but never given .Test(t): an unexpected call panics instead of failing the test (coord-doubles)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/mock-test-t/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/mock-test-t/bad/notifier_test.go:24:2: mock m is set up with On but never given .Test(t): an unexpected call panics instead of failing the test (coord-doubles)
-exit status 3
+$ bin/mock-test-t ./good/...
+(exit status 0)
 ```
 
-Output on `good/`: nothing, exit code 0. `good/` has both forms: a
-`newMailer(t)` helper and an inline `m.Test(t)`.
+```
+$ go test ./good/...
+ok  	example.com/guards/mock-test-t/good
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/notifier.go
+
+```go
+// Package bad sends a welcome mail through a Mailer; its test breaks
+// languages/go.md coord-doubles (catalog row b-mock-test-t,
+// guards/go/catalog.md).
+package bad
+
+import "fmt"
+
+// Mailer sends mail.
+type Mailer interface {
+	Send(to, subject string) error
+}
+
+// Welcome mails a new user.
+func Welcome(m Mailer, email string) error {
+	if err := m.Send(email, "Welcome"); err != nil {
+		return fmt.Errorf("send welcome to %s: %w", email, err)
+	}
+	return nil
+}
+```
+
+### bad/notifier_test.go
+
+```go
+// Rule: languages/go.md coord-doubles, catalog b-mock-test-t. The mock
+// is never given .Test(t), so a call the test did not set up panics
+// inside the code under test instead of failing the test with the
+// mock's report.
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/mock-test-t/bad"
+)
+
+type mailer struct{ mock.Mock }
+
+func (m *mailer) Send(to, subject string) error {
+	return m.Called(to, subject).Error(0)
+}
+
+func TestWelcome(t *testing.T) {
+	m := &mailer{}
+	m.On("Send", "ada@example.com", "Welcome").Return(nil).Once()
+
+	err := bad.Welcome(m, "ada@example.com")
+
+	require.NoError(t, err)
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/notifier.go
+
+```go
+// Package good sends a welcome mail through a Mailer; its test follows
+// languages/go.md coord-doubles (catalog row b-mock-test-t,
+// guards/go/catalog.md).
+package good
+
+import "fmt"
+
+// Mailer sends mail.
+type Mailer interface {
+	Send(to, subject string) error
+}
+
+// Welcome mails a new user.
+func Welcome(m Mailer, email string) error {
+	if err := m.Send(email, "Welcome"); err != nil {
+		return fmt.Errorf("send welcome to %s: %w", email, err)
+	}
+	return nil
+}
+```
+
+### good/notifier_test.go
+
+```go
+// Follows languages/go.md coord-doubles, catalog b-mock-test-t: the
+// mock is given .Test(t) before use, so a call the test did not set up
+// fails the test with the mock's report instead of panicking.
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/mock-test-t/good"
+)
+
+type mailer struct{ mock.Mock }
+
+func newMailer(t *testing.T) *mailer {
+	t.Helper()
+	m := &mailer{}
+	m.Test(t)
+	t.Cleanup(func() { m.AssertExpectations(t) })
+	return m
+}
+
+func (m *mailer) Send(to, subject string) error {
+	return m.Called(to, subject).Error(0)
+}
+
+func TestWelcome(t *testing.T) {
+	m := newMailer(t)
+	m.On("Send", "ada@example.com", "Welcome").Return(nil).Once()
+
+	err := good.Welcome(m, "ada@example.com")
+
+	require.NoError(t, err, "expected the welcome mail to send")
+}
+
+func TestWelcome_Inline(t *testing.T) {
+	m := &mailer{}
+	m.Test(t)
+	m.On("Send", "bob@example.com", "Welcome").Return(nil).Once()
+
+	err := good.Welcome(m, "bob@example.com")
+
+	require.NoError(t, err, "expected the welcome mail to send")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/mock-test-t/analyzer`.
+
+`good/` has both forms: a
+`newMailer(t)` helper and an inline `m.Test(t)`.
 
 ## What the flagged code does
 

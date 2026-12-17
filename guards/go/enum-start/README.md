@@ -1,5 +1,9 @@
 # enum-start
 
+Kind: analyzer
+Status: works
+Summary: an `iota` enum does not start at zero
+
 A go/analysis analyzer that reports an `iota` enum of a named integer
 type whose first member is zero. Catalog row `b-enum-start`, build
 order 29, in `guards/go/catalog.md`.
@@ -32,23 +36,190 @@ constants, and named non-integer types.
     `//nolint:enumstart // <why>`; enums offset another way
     (`iota + 2`, `iota * 10`).
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-enum-start](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/enum-start ./bad/...
-go run ./cmd/enum-start ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/enum-start ./cmd/enum-start
+$ bin/enum-start ./bad/...
+$ bin/enum-start ./good/...
+$ go test ./bad/...
+$ go test ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/enum-start ./bad/...
+./bad/order.go:14:2: enum Status starts at zero, so an unset Status reads as Pending: start at iota + 1, or add //nolint:enumstart // <why zero is the right default> (enum-start)
+(exit status 3)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
+```
+$ go test ./bad/...
+--- FAIL: TestOrder_Validate
+    order_test.go:14: 
+        	Error Trace:	./bad/order_test.go:14
+        	Error:      	An error is expected but got nil.
+        	Test:       	TestOrder_Validate
+        	Messages:   	expected an order with no status to be invalid
+FAIL
+FAIL	example.com/guards/enum-start/bad
+FAIL
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
 
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/enum-start/bad/order.go:14:2: enum Status starts at zero, so an unset Status reads as Pending: start at iota + 1, or add //nolint:enumstart // <why zero is the right default> (enum-start)
-exit status 3
+$ go test ./analyzer/...
+ok  	example.com/guards/enum-start/analyzer
+(exit status 0)
 ```
 
-Output on `good/`: nothing, exit code 0.
+```
+$ bin/enum-start ./good/...
+(exit status 0)
+```
+
+```
+$ go test ./good/...
+ok  	example.com/guards/enum-start/good
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/order.go
+
+```go
+// Package bad breaks languages/go.md enum-start (catalog row
+// b-enum-start, guards/go/catalog.md): Status starts at zero, so
+// an Order built without a status, or decoded from a message that
+// left it out, is silently Pending and passes Validate.
+package bad
+
+import "errors"
+
+// Status is where an order is in its life.
+type Status int
+
+// The statuses an order moves through.
+const (
+	Pending Status = iota
+	Paid
+	Shipped
+)
+
+// Order is one customer order.
+type Order struct {
+	ID     string
+	Status Status
+}
+
+var errUnknownStatus = errors.New("unknown order status")
+
+// Validate reports an order whose status is not one of the enum's.
+func (o Order) Validate() error {
+	if o.Status < Pending || o.Status > Shipped {
+		return errUnknownStatus
+	}
+	return nil
+}
+```
+
+### bad/order_test.go
+
+```go
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/enum-start/bad"
+)
+
+func TestOrder_Validate(t *testing.T) {
+	err := bad.Order{ID: "o-1"}.Validate()
+
+	require.Error(t, err, "expected an order with no status to be invalid")
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/order.go
+
+```go
+// Package good follows languages/go.md enum-start (catalog row
+// b-enum-start, guards/go/catalog.md): Status starts at one, so an
+// Order whose status was never set fails Validate.
+package good
+
+import "errors"
+
+// Status is where an order is in its life.
+type Status int
+
+// The statuses an order moves through. Zero is no status.
+const (
+	Pending Status = iota + 1
+	Paid
+	Shipped
+)
+
+// Order is one customer order.
+type Order struct {
+	ID     string
+	Status Status
+}
+
+var errUnknownStatus = errors.New("unknown order status")
+
+// Validate reports an order whose status is not one of the enum's.
+func (o Order) Validate() error {
+	if o.Status < Pending || o.Status > Shipped {
+		return errUnknownStatus
+	}
+	return nil
+}
+```
+
+### good/order_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/enum-start/good"
+)
+
+func TestOrder_Validate(t *testing.T) {
+	err := good.Order{ID: "o-1"}.Validate()
+
+	require.Error(t, err, "expected an order with no status to be invalid")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/enum-start/analyzer`.
 

@@ -1,5 +1,9 @@
 # conv-xxx-context
 
+Kind: analyzer
+Status: works
+Summary: an `Xxx` beside `XxxContext` is a deprecated one-line shim
+
 A go/analysis analyzer that reports an exported `Xxx` beside an
 exported `XxxContext` when `Xxx` is not a deprecated one-line call of
 `XxxContext(context.Background(), ...)`. Catalog row
@@ -63,25 +67,164 @@ receiver type) has an exported `XxxContext`:
     an unrelated pair that shares the names, by
     `//nolint:ctxretrofit // <why>`.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-ctx-retrofit](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/conv-xxx-context ./bad/...
-go run ./cmd/conv-xxx-context ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/conv-xxx-context ./cmd/conv-xxx-context
+$ bin/conv-xxx-context ./bad/...
+$ bin/conv-xxx-context ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/conv-xxx-context ./bad/...
+./bad/fetch.go:30:6: Get has GetContext beside it but no Deprecated: paragraph in its doc (ctx-retrofit)
+./bad/fetch.go:30:6: Get must be one statement calling GetContext(context.Background(), ...) (ctx-retrofit)
+./bad/fetch.go:51:17: Head must be one statement calling HeadContext(context.Background(), ...) (ctx-retrofit)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-xxx-context/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-xxx-context/bad/fetch.go:30:6: Get has GetContext beside it but no Deprecated: paragraph in its doc (ctx-retrofit)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-xxx-context/bad/fetch.go:30:6: Get must be one statement calling GetContext(context.Background(), ...) (ctx-retrofit)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-xxx-context/bad/fetch.go:51:17: Head must be one statement calling HeadContext(context.Background(), ...) (ctx-retrofit)
-exit status 3
+$ bin/conv-xxx-context ./good/...
+(exit status 0)
 ```
+<!-- /generated:output-good -->
 
-Output on `good/`: nothing, exit code 0.
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/fetch.go
+
+```go
+// Package bad fetches pages and has retrofitted ctx badly.
+package bad
+
+import (
+	"context"
+	"net/http"
+)
+
+// GetContext fetches url and returns the status code.
+func GetContext(ctx context.Context, url string) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
+// Get fetches url and returns the status code.
+//
+// Flagged: ctx-retrofit ("mark the old one deprecated" and "keep the
+// old function working by calling the new one with
+// context.Background()"), catalog row c-ctx-retrofit (convention
+// v-xxx-context). It is not deprecated and keeps its own copy of the
+// body, which drifts from the new form.
+func Get(url string) (int, error) {
+	resp, err := http.Get(url)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
+// Client fetches pages from one host.
+type Client struct{ Host string }
+
+// HeadContext checks that path exists on the host.
+func (c Client) HeadContext(ctx context.Context, path string) error {
+	_, err := GetContext(ctx, c.Host+path)
+	return err
+}
+
+// Head checks that path exists on the host.
+//
+// Deprecated: Use HeadContext.
+func (c Client) Head(path string) error {
+	// Flagged: ctx-retrofit, catalog row c-ctx-retrofit. context.TODO is
+	// not context.Background, and the retrofit says which.
+	return c.HeadContext(context.TODO(), path)
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/fetch.go
+
+```go
+// Package good fetches pages and keeps its pre-ctx form as a shim.
+package good
+
+import (
+	"context"
+	"net/http"
+)
+
+// GetContext fetches url and returns the status code.
+func GetContext(ctx context.Context, url string) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
+// Get fetches url and returns the status code.
+//
+// Deprecated: Use GetContext, which a caller can cancel.
+func Get(url string) (int, error) {
+	return GetContext(context.Background(), url)
+}
+
+// Client fetches pages from one host.
+type Client struct{ Host string }
+
+// HeadContext checks that path exists on the host.
+func (c Client) HeadContext(ctx context.Context, path string) error {
+	_, err := GetContext(ctx, c.Host+path)
+	return err
+}
+
+// Head checks that path exists on the host.
+//
+// Deprecated: Use HeadContext.
+func (c Client) Head(path string) error {
+	return c.HeadContext(context.Background(), path)
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/conv-xxx-context/analyzer`.
 

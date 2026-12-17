@@ -1,5 +1,9 @@
 # conv-err-attr
 
+Kind: analyzer
+Status: works
+Summary: an error logged under `err` is not also returned
+
 A go/analysis analyzer that reports an error a function both logs
 under the `err` attribute and returns. Catalog row `c-log-once` (its
 handle-once half), unlocked by convention `v-err-attr` ("Conventions
@@ -53,24 +57,133 @@ key `"err"`, either as a `"err", err` pair or as
     through `logger.With` or a wrapper around slog; one returned
     through `%v`, `errors.Join` or an error type holding it.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-log-once](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/conv-err-attr ./bad/...
-go run ./cmd/conv-err-attr ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/conv-err-attr ./cmd/conv-err-attr
+$ bin/conv-err-attr ./bad/...
+$ bin/conv-err-attr ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/conv-err-attr ./bad/...
+./bad/orders.go:24:10: err is logged under the err attribute at line 23 and also returned: handle it once, log it or return it (log-style)
+./bad/orders.go:38:9: err is logged under the err attribute at line 37 and also returned: handle it once, log it or return it (log-style)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-err-attr/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-err-attr/bad/orders.go:24:10: err is logged under the err attribute at line 23 and also returned: handle it once, log it or return it (log-style)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-err-attr/bad/orders.go:38:9: err is logged under the err attribute at line 37 and also returned: handle it once, log it or return it (log-style)
-exit status 3
+$ bin/conv-err-attr ./good/...
+(exit status 0)
 ```
+<!-- /generated:output-good -->
 
-Output on `good/`: nothing, exit code 0.
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/orders.go
+
+```go
+// Package bad saves orders and logs the failure twice.
+package bad
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+)
+
+// Store saves an order.
+type Store interface {
+	Save(ctx context.Context, id string) error
+}
+
+// Place saves the order and returns the store's failure, wrapped.
+//
+// Flagged: log-style ("a unit that returns it does not also log it"),
+// catalog row c-log-once (convention v-err-attr). The caller logs the
+// returned error again, so one failure shows up twice.
+func Place(ctx context.Context, log *slog.Logger, s Store, id string) error {
+	if err := s.Save(ctx, id); err != nil {
+		log.ErrorContext(ctx, "save order", "order_id", id, "err", err)
+		return fmt.Errorf("place order %s: %w", id, err)
+	}
+	return nil
+}
+
+// Cancel returns the store's failure as it is.
+//
+// Flagged: log-style, catalog row c-log-once.
+func Cancel(ctx context.Context, s Store, id string) error {
+	err := s.Save(ctx, id)
+	if errors.Is(err, context.Canceled) {
+		return nil
+	}
+	slog.Warn("cancel order", slog.String("order_id", id), slog.Any("err", err))
+	return err
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/orders.go
+
+```go
+// Package good saves orders and handles each failure once.
+package good
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+)
+
+// Store saves an order.
+type Store interface {
+	Save(ctx context.Context, id string) error
+}
+
+// Place saves the order and returns the store's failure, wrapped; the
+// caller decides whether to log it.
+func Place(ctx context.Context, s Store, id string) error {
+	if err := s.Save(ctx, id); err != nil {
+		return fmt.Errorf("place order %s: %w", id, err)
+	}
+	return nil
+}
+
+// Handle places the order and handles its failure by logging it,
+// returning nothing.
+func Handle(ctx context.Context, log *slog.Logger, s Store, id string) {
+	if err := Place(ctx, s, id); err != nil {
+		log.ErrorContext(ctx, "place order", "order_id", id, "err", err)
+	}
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/conv-err-attr/analyzer`.
 Renaming the `slog.Any` match in `analyzer/analyzer.go` made it fail

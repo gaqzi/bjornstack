@@ -1,5 +1,9 @@
 # conv-panic-shape
 
+Kind: analyzer
+Status: works
+Summary: panics name an invariant or say unreachable
+
 The guard that convention **v-panic-shape** unlocks: rank 14 under
 "Conventions that unlock guards" in `guards/go/catalog.md`
 (branch `guards/catalog-conventions`), catalog row `c-fail-loud`.
@@ -81,28 +85,198 @@ A shadowing `panic := ...` is not the builtin and is left alone.
     calls; the functions that call a helper wrapping `recover`. C10:
     conv-role-directives reports the `//bs:recover` directive.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-From this directory:
+Catalog rows: [c-fail-loud](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/panic-shape ./bad/...
-go run ./cmd/panic-shape ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/panic-shape ./cmd/panic-shape
+$ bin/panic-shape ./bad/...
+$ bin/panic-shape ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/panic-shape ./bad/...
+./bad/ledger.go:20:3: panic message is not a constant "invariant: <what broke>" or "unreachable": return an error, or name the invariant (c-fail-loud, languages/go.md fail-loud)
+./bad/ledger.go:28:3: panic message is not a constant "invariant: <what broke>" or "unreachable": return an error, or name the invariant (c-fail-loud, languages/go.md fail-loud)
+./bad/ledger.go:40:2: panic message is not a constant "invariant: <what broke>" or "unreachable": return an error, or name the invariant (c-fail-loud, languages/go.md fail-loud)
+./bad/ledger.go:46:11: recover outside a //bs:recover function: only a parser's exported functions and the outermost middleware recover (c-fail-loud, languages/go.md fail-loud)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-panic-shape/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim, with this directory's absolute path cut to
-keep lines short; exit code 1 from `go run`, the analyzer exits 3):
-
 ```
-bad/ledger.go:20:3: panic message is not a constant "invariant: <what broke>" or "unreachable": return an error, or name the invariant (c-fail-loud, languages/go.md fail-loud)
-bad/ledger.go:28:3: panic message is not a constant "invariant: <what broke>" or "unreachable": return an error, or name the invariant (c-fail-loud, languages/go.md fail-loud)
-bad/ledger.go:40:2: panic message is not a constant "invariant: <what broke>" or "unreachable": return an error, or name the invariant (c-fail-loud, languages/go.md fail-loud)
-bad/ledger.go:46:11: recover outside a //bs:recover function: only a parser's exported functions and the outermost middleware recover (c-fail-loud, languages/go.md fail-loud)
-exit status 3
+$ bin/panic-shape ./good/...
+(exit status 0)
 ```
+<!-- /generated:output-good -->
 
-Output on `good/`: nothing, exit 0.
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/ledger.go
+
+```go
+// Breaks c-fail-loud (guards/go/catalog.md, v-panic-shape): panics
+// that do not say which allowed case they are, and a recover outside a
+// //bs:recover function. Source: languages/go.md fail-loud.
+package bad
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrOverdrawn is a failure a caller can expect.
+var ErrOverdrawn = errors.New("overdrawn")
+
+// Ledger holds a running total in cents.
+type Ledger struct{ totalCents int }
+
+// Withdraw panics on an expected failure instead of returning it.
+func (l *Ledger) Withdraw(cents int) {
+	if cents > l.totalCents {
+		panic(ErrOverdrawn)
+	}
+	l.totalCents -= cents
+}
+
+// Check names no invariant.
+func (l *Ledger) Check() {
+	if l.totalCents < 0 {
+		panic(fmt.Sprintf("bad total %d", l.totalCents))
+	}
+}
+
+// Kind has no default case to reach.
+func Kind(n int) string {
+	switch {
+	case n < 0:
+		return "debit"
+	case n >= 0:
+		return "credit"
+	}
+	panic("impossible")
+}
+
+// SafeApply swallows a panic in an unmarked function.
+func SafeApply(f func()) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("recovered: %v", r)
+		}
+	}()
+	f()
+	return nil
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/ledger.go
+
+```go
+// Package good passes c-fail-loud (v-panic-shape): an expected failure
+// is an error, each panic says which allowed case it is, and recover
+// sits only in a //bs:recover function. Source: languages/go.md
+// fail-loud.
+package good
+
+import (
+	"errors"
+	"strconv"
+)
+
+// ErrOverdrawn is a failure a caller can expect.
+var ErrOverdrawn = errors.New("overdrawn")
+
+// Ledger holds a running total in cents.
+type Ledger struct{ totalCents int }
+
+// Withdraw returns ErrOverdrawn, the expected failure, when cents is
+// more than the total.
+func (l *Ledger) Withdraw(cents int) error {
+	if cents > l.totalCents {
+		return ErrOverdrawn
+	}
+	l.totalCents -= cents
+	return nil
+}
+
+// Check panics when state is unrecoverable, naming the invariant.
+func (l *Ledger) Check() {
+	if l.totalCents < 0 {
+		panic("invariant: ledger total below zero")
+	}
+}
+
+// Kind cannot fall through its switch.
+func Kind(n int) string {
+	switch {
+	case n < 0:
+		return "debit"
+	case n >= 0:
+		return "credit"
+	}
+	panic("unreachable")
+}
+
+// MustCents is for initialisation; a bad literal is misuse.
+func MustCents(s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		panic(err)
+	}
+	return n
+}
+
+type parseError struct{ msg string }
+
+// Parse unwinds with parseError internally and returns it as an error.
+func Parse(s string) (n int, err error) {
+	defer recoverParse(&err)
+	if s == "" {
+		panic(parseError{"empty input"})
+	}
+	return len(s), nil
+}
+
+// recoverParse turns the parser's own panic into an error and
+// re-panics anything else.
+//
+//bs:recover
+func recoverParse(errp *error) {
+	r := recover()
+	if r == nil {
+		return
+	}
+	if pe, ok := r.(parseError); ok {
+		*errp = errors.New(pe.msg)
+		return
+	}
+	panic(r)
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints
 `ok  	example.com/guards/conv-panic-shape/analyzer`. Removing the

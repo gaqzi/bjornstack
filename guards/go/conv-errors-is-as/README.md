@@ -1,5 +1,9 @@
 # conv-errors-is-as
 
+Kind: script
+Status: works
+Summary: an exported error identity is handled by some `errors.Is` or `errors.As`
+
 A whole-module script that reports an exported error identity no
 caller handles. Catalog row `c-err-identity`, unlocked by convention
 `v-errors-is-as` ("Conventions that unlock guards", rank 3), in
@@ -65,27 +69,253 @@ go/packages program over the whole module at once.
     outside the `Err...`/`...Error` pattern; running it over the whole
     module, since it judges only what it loads.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-err-identity](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./...
-./check.sh ./bad/...
-./check.sh ./good/...
+$ go test ./...
+$ ./check.sh ./bad/...
+$ ./check.sh ./good/...
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim; exit code 1 from `check.sh`):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-errors-is-as/bad/store/store.go:18:5: store.ErrOutOfStock is an error identity that no errors.Is, errors.As or errors.AsType outside tests names; return it inline or handle it (err-identity)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-errors-is-as/bad/store/store.go:25:6: store.LimitError is an error identity that no errors.Is, errors.As or errors.AsType outside tests names; return it inline or handle it (err-identity)
+$ ./check.sh ./bad/...
+./bad/store/store.go:18:5: store.ErrOutOfStock is an error identity that no errors.Is, errors.As or errors.AsType outside tests names; return it inline or handle it (err-identity)
+./bad/store/store.go:25:6: store.LimitError is an error identity that no errors.Is, errors.As or errors.AsType outside tests names; return it inline or handle it (err-identity)
 exit status 1
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./...
+?   	example.com/guards/conv-errors-is-as/bad/app	[no test files]
+ok  	example.com/guards/conv-errors-is-as/bad/store
+?   	example.com/guards/conv-errors-is-as/cmd/conv-errors-is-as	[no test files]
+?   	example.com/guards/conv-errors-is-as/good/app	[no test files]
+ok  	example.com/guards/conv-errors-is-as/good/store
+ok  	example.com/guards/conv-errors-is-as/identities
+(exit status 0)
+```
+
+```
+$ ./check.sh ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/app/app.go
+
+```go
+// Package app answers order requests.
+package app
+
+import (
+	"errors"
+	"net/http"
+
+	"example.com/guards/conv-errors-is-as/bad/store"
+)
+
+// Status returns the HTTP status for reading order id and reserving
+// qty of item.
+func Status(id, item, qty int) int {
+	if _, err := store.Get(id); errors.Is(err, store.ErrNotFound) {
+		return http.StatusNotFound
+	}
+	if err := store.Reserve(item, qty); err != nil {
+		return http.StatusInternalServerError
+	}
+	return http.StatusOK
+}
+```
+
+### bad/store/store.go
+
+```go
+// Package store keeps orders.
+package store
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNotFound is returned by Get when no order has the id. The app
+// answers it with 404, so it earns its identity.
+var ErrNotFound = errors.New("order not found")
+
+// ErrOutOfStock is returned by Reserve when the item has no stock.
+//
+// Flagged: err-identity, catalog row c-err-identity (convention
+// v-errors-is-as). Only the test below tells it apart; no caller
+// handles it differently, so it should be an inline error.
+var ErrOutOfStock = errors.New("out of stock")
+
+// LimitError is returned by Reserve when the quantity is over the
+// limit.
+//
+// Flagged: err-identity, catalog row c-err-identity. No errors.As or
+// errors.AsType names it.
+type LimitError struct{ Limit int }
+
+func (e *LimitError) Error() string { return fmt.Sprintf("over the limit of %d", e.Limit) }
+
+// Get returns ErrNotFound for any id but 1.
+func Get(id int) (string, error) {
+	if id != 1 {
+		return "", ErrNotFound
+	}
+	return "order 1", nil
+}
+
+// Reserve returns ErrOutOfStock for item 0 and a *LimitError for a
+// quantity over 10.
+func Reserve(item, qty int) error {
+	if item == 0 {
+		return ErrOutOfStock
+	}
+	if qty > 10 {
+		return &LimitError{Limit: 10}
+	}
+	return nil
+}
+```
+
+### bad/store/store_test.go
+
+```go
+package store_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-errors-is-as/bad/store"
+)
+
+func TestStore_Reserve(t *testing.T) {
+	err := store.Reserve(0, 1)
+
+	require.ErrorIs(t, err, store.ErrOutOfStock)
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/app/app.go
+
+```go
+// Package app answers order requests.
+package app
+
+import (
+	"errors"
+	"net/http"
+
+	"example.com/guards/conv-errors-is-as/good/store"
+)
+
+// Status returns the HTTP status for reading order id and reserving
+// qty of item.
+func Status(id, item, qty int) int {
+	if _, err := store.Get(id); errors.Is(err, store.ErrNotFound) {
+		return http.StatusNotFound
+	}
+	err := store.Reserve(item, qty)
+	if _, ok := errors.AsType[*store.LimitError](err); ok {
+		return http.StatusUnprocessableEntity
+	}
+	if err != nil {
+		return http.StatusInternalServerError
+	}
+	return http.StatusOK
+}
+```
+
+### good/store/store.go
+
+```go
+// Package store keeps orders.
+package store
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNotFound is returned by Get when no order has the id.
+var ErrNotFound = errors.New("order not found")
+
+// LimitError is returned by Reserve when the quantity is over the
+// limit; the app tells the caller the limit.
+type LimitError struct{ Limit int }
+
+func (e *LimitError) Error() string { return fmt.Sprintf("over the limit of %d", e.Limit) }
+
+// Get returns ErrNotFound for any id but 1.
+func Get(id int) (string, error) {
+	if id != 1 {
+		return "", ErrNotFound
+	}
+	return "order 1", nil
+}
+
+// Reserve fails for item 0 with an inline error, since no caller
+// handles it differently, and with a *LimitError for a quantity over
+// 10.
+func Reserve(item, qty int) error {
+	if item == 0 {
+		return fmt.Errorf("item %d is out of stock", item)
+	}
+	if qty > 10 {
+		return &LimitError{Limit: 10}
+	}
+	return nil
+}
+```
+
+### good/store/store_test.go
+
+```go
+package store_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-errors-is-as/good/store"
+)
+
+func TestStore_Reserve(t *testing.T) {
+	err := store.Reserve(0, 1)
+
+	require.ErrorContains(t, err, "item 0 is out of stock", "expected the facts of the failure")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `bad/store.ErrNotFound` passes: `bad/app` handles it with
 `errors.Is`. `ErrOutOfStock` is named only by `require.ErrorIs` in a
 test, which does not count.
-
-Output on `good/`: nothing, exit code 0.
 
 `go test ./...` prints `ok  	example.com/guards/conv-errors-is-as/identities`.
 Renaming the `"AsType"` case in `identities/identities.go` made the

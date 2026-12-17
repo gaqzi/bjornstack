@@ -1,5 +1,9 @@
 # nolint-reason
 
+Kind: lint
+Status: works
+Summary: every `//nolint` names its linter and a reason, and silences something
+
 nolintlint makes every `//nolint` escape hatch name the linter it
 silences and the reason, and removes directives that silence nothing
 (catalog build order 2, row a-nolint-reason in
@@ -29,20 +33,21 @@ escape hatch.
     the agreement half is c-pbp-review); a `//nolint:<linter>` for a
     linter that is not enabled, which is not judged.
 
+<!-- generated:run -->
 ## Run
 
-From this directory:
+Catalog rows: [a-nolint-reason](../catalog.md#a-installable-today)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
-errcheck is enabled only so there is something to silence.
-
+<!-- generated:output-bad -->
 ## Output on bad/
 
-```text
+```
 $ golangci-lint run ./bad/...
 bad/no_explanation.go:11:18: directive `//nolint:errcheck` should provide explanation such as `//nolint:errcheck // this is why` (nolintlint)
 	os.Remove(path) //nolint:errcheck
@@ -57,14 +62,107 @@ bad/unused.go:9:15: directive `//nolint:errcheck // nothing here returns an erro
 * nolintlint: 3
 (exit status 1)
 ```
+<!-- /generated:output-bad -->
 
+<!-- generated:output-good -->
 ## Output on good/
 
-```text
+```
 $ golangci-lint run ./good/...
 0 issues.
 (exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/no_explanation.go
+
+```go
+// Rule: nolintlint require-explanation. Catalog a-nolint-reason (T:
+// practicality-beats-purity.md undocumented-deviation): a deviation
+// names its reason.
+
+package bad
+
+import "os"
+
+// Remove drops the error with no reason given.
+func Remove(path string) {
+	os.Remove(path) //nolint:errcheck
+}
+```
+
+### bad/not_specific.go
+
+```go
+// Rule: nolintlint require-specific. Catalog a-nolint-reason (T:
+// practicality-beats-purity.md undocumented-deviation): a deviation is
+// scoped to the linter it silences.
+
+package bad
+
+import "os"
+
+// Unset silences every linter on the line, not just errcheck.
+func Unset(key string) {
+	os.Unsetenv(key) //nolint // the key may not be set
+}
+```
+
+### bad/unused.go
+
+```go
+// Rule: nolintlint allow-unused: false. Catalog a-nolint-reason (T:
+// practicality-beats-purity.md undocumented-deviation): a directive
+// that silences nothing is removed.
+
+package bad
+
+// Double has a nolint directive for a problem that is not there.
+func Double(n int) int {
+	return n * 2 //nolint:errcheck // nothing here returns an error
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/nolint.go
+
+```go
+// Rule: nolintlint (require-explanation, require-specific,
+// allow-unused: false). Catalog a-nolint-reason.
+
+// Package good carries only nolint directives that name a linter and a
+// reason.
+package good
+
+import "os"
+
+// Remove deletes a scratch file; a leftover file is harmless, so the
+// error is dropped with the linter named and the reason stated.
+func Remove(path string) {
+	os.Remove(path) //nolint:errcheck // a leftover scratch file is harmless
+}
+
+// Unset returns the error instead of silencing it.
+func Unset(key string) error {
+	return os.Unsetenv(key)
+}
+
+// Double needs no directive.
+func Double(n int) int {
+	return n * 2
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+errcheck is enabled only so there is something to silence.
 
 ## Tried / didn't work
 

@@ -1,5 +1,9 @@
 # conv-bb-real-infra
 
+Kind: tool + lint
+Status: partial: the TestMain half fits only services whose black-box tests need infrastructure; `good/test/orders` needs Docker and is only vetted
+Summary: black-box tests start real infrastructure in TestMain, never an in-memory fake
+
 The guard that convention **v-bb-real-infra** unlocks: rank 17 under
 "Conventions that unlock guards" in `guards/go/catalog.md`
 (branch `guards/catalog-conventions`), catalog row `c-bb-infra-real`.
@@ -76,32 +80,34 @@ or its compose module only, and `test/` imports no in-process imitation.
     suite starting it in `SetupSuite`, which go.md allows; compose run
     through `os/exec`, which the convention does not take.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-From this directory:
+Catalog rows: [c-bb-infra-real](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./infracheck/...
-go run ./cmd/bb-real-infra bad
-go run ./cmd/bb-real-infra good
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ go test ./infracheck/...
+$ go build -o bin/bb-real-infra ./cmd/bb-real-infra
+$ bin/bb-real-infra bad
+$ bin/bb-real-infra good
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
+$ go vet ./good/...
 ```
+<!-- /generated:run -->
 
-`go run ./cmd/bb-real-infra bad` (verbatim; exit code 1 from `go run`,
-the command exits 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ bin/bb-real-infra bad
 bad/test/cache/main_test.go:16: TestMain starts no infrastructure through testcontainers-go or its compose module (c-bb-infra-real, languages/go.md tool-bb-infra)
 bad/test/orders/orders_test.go: black-box test package has no TestMain; start its infrastructure there with testcontainers-go (c-bb-infra-real, languages/go.md bb-infra)
-exit status 1
+(exit status 1)
 ```
 
-`golangci-lint run ./bad/...` (verbatim, golangci-lint 2.16.0, exit 1;
-run with `--allow-parallel-runners` because other lint runs shared the
-machine):
-
 ```
+$ golangci-lint run ./bad/...
 bad/test/cache/main_test.go:11:2: import 'github.com/alicebob/miniredis/v2' is not allowed from list 'bb-real-infra': start Redis with testcontainers-go (go.md tool-bb-infra) (depguard)
 	"github.com/alicebob/miniredis/v2"
 	^
@@ -110,7 +116,179 @@ bad/test/orders/orders_test.go:10:2: import 'github.com/DATA-DOG/go-sqlmock' is 
 	^
 2 issues:
 * depguard: 2
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./infracheck/...
+ok  	example.com/guards/conv-bb-real-infra/infracheck
+(exit status 0)
+```
+
+```
+$ bin/bb-real-infra good
+(exit status 0)
+```
+
+```
+$ golangci-lint run ./good/...
+0 issues.
+(exit status 0)
+```
+
+```
+$ go vet ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/test/cache/cache_test.go
+
+```go
+package cache_test
+
+import "testing"
+
+func TestCache_Starts(t *testing.T) {
+	t.Log(redisAddr)
+}
+```
+
+### bad/test/cache/main_test.go
+
+```go
+// Breaks c-bb-infra-real (guards/go/catalog.md, v-bb-real-infra):
+// the black-box suite imports an in-process imitation (depguard rule
+// bb-real-infra), and TestMain starts nothing through testcontainers-go
+// (cmd/bb-real-infra). Source: languages/go.md tool-bb-infra, bb-infra.
+package cache_test
+
+import (
+	"os"
+	"testing"
+
+	"github.com/alicebob/miniredis/v2"
+)
+
+var redisAddr string
+
+func TestMain(m *testing.M) {
+	srv, err := miniredis.Run()
+	if err != nil {
+		panic(err)
+	}
+	redisAddr = srv.Addr()
+	code := m.Run()
+	srv.Close()
+	os.Exit(code)
+}
+```
+
+### bad/test/orders/orders_test.go
+
+```go
+// Breaks c-bb-infra-real (guards/go/catalog.md, v-bb-real-infra):
+// a mocked database driver in a black-box suite (depguard rule
+// bb-real-infra), and no TestMain at all (cmd/bb-real-infra).
+// Source: languages/go.md tool-bb-infra, bb-infra.
+package orders_test
+
+import (
+	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
+)
+
+func TestOrders_List(t *testing.T) {
+	db, _, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/test/orders/main_test.go
+
+```go
+// Passes c-bb-infra-real (v-bb-real-infra): TestMain starts the
+// service's own database for real, once per package, through a helper
+// that calls testcontainers-go. Source: languages/go.md tool-bb-infra,
+// bb-infra.
+
+package orders_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"testing"
+
+	"github.com/testcontainers/testcontainers-go/modules/postgres"
+)
+
+var dsn string
+
+func TestMain(m *testing.M) {
+	ctx := context.Background()
+	pg, stop, err := startPostgres(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	dsn = pg
+	code := m.Run()
+	if err := stop(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	os.Exit(code)
+}
+
+func startPostgres(ctx context.Context) (string, func() error, error) {
+	ctr, err := postgres.Run(ctx, "postgres:17", postgres.BasicWaitStrategies())
+	if err != nil {
+		return "", nil, fmt.Errorf("start postgres: %w", err)
+	}
+	stop := func() error { return ctr.Terminate(ctx) }
+	conn, err := ctr.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		return "", nil, fmt.Errorf("read the postgres address: %w", errors.Join(err, stop()))
+	}
+	return conn, stop, nil
+}
+```
+
+### good/test/orders/orders_test.go
+
+```go
+// The order rules are unit tested where they live. This file keeps
+// only the check that a black-box test reaches the database TestMain
+// started, which no unit test can see.
+
+package orders_test
+
+import "testing"
+
+func TestOrders_Started(t *testing.T) {
+	t.Parallel()
+	t.Log(dsn)
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 On `good/`: `bb-real-infra` prints nothing, exit 0; golangci-lint
 prints `0 issues.`, exit 0. The good tests were compiled (`go vet

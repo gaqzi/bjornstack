@@ -1,5 +1,9 @@
 # forbidigo block
 
+Kind: lint
+Status: partial: package-level `slog.Info` and friends are left to sloglint
+Summary: no real clock, sleep, `context.TODO`, `testing.Testing`, fmt or log printing, `slog.Default`, `errors.Unwrap`, `EqualError`, `httptest.NewRequest`, `os.Chdir` in tests
+
 Catalog build order 5 (`a-forbidigo pack`) in `guards/go/catalog.md`
 on branch `guards/catalog`. Result: **works**. One forbidigo config holds
 all nine rows; the test-only and production-only rows are scoped with
@@ -90,18 +94,22 @@ text:
   - a-handler-req-ctx: nothing.
   - a-no-os-chdir: `os.Setenv` in tests, left to usetesting.
 
+<!-- generated:run -->
 ## Run
 
-From this directory:
+Catalog rows: [a-no-real-clock](../catalog.md#a-installable-today), [a-no-sleep-in-tests](../catalog.md#a-installable-today), [a-ctx-todo](../catalog.md#a-installable-today), [a-no-testing-testing](../catalog.md#a-installable-today), [a-slog-only](../catalog.md#a-installable-today), [a-no-errors-unwrap](../catalog.md#a-installable-today), [a-no-equalerror](../catalog.md#a-installable-today), [a-handler-req-ctx](../catalog.md#a-installable-today), [a-no-os-chdir](../catalog.md#a-installable-today)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
-### Output on bad/ (exit 1)
+<!-- generated:output-bad -->
+## Output on bad/
 
-```text
+```
+$ golangci-lint run ./bad/...
 bad/ctx_todo.go:10:15: use of `context.TODO` forbidden because "pass the caller's ctx (go.md ctx-sources)" (forbidigo)
 	return fetch(context.TODO(), id)
 	             ^
@@ -146,13 +154,650 @@ bad/testing_testing.go:10:5: use of `testing.Testing` forbidden because "product
 	   ^
 14 issues:
 * forbidigo: 14
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
 
-### Output on good/ (exit 0)
+<!-- generated:output-good -->
+## Output on good/
 
-```text
+```
+$ golangci-lint run ./good/...
 0 issues.
+(exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/config.go
+
+```go
+package bad
+
+import "os"
+
+// ReadName reads the name file in the working directory.
+func ReadName() (string, error) {
+	b, err := os.ReadFile("name.txt")
+	return string(b), err
+}
+```
+
+### bad/ctx_todo.go
+
+```go
+// Breaks a-ctx-todo: context.TODO ships (forbidigo).
+// Catalog row a-ctx-todo (guards/go/catalog.md), source go.md ctx-sources.
+
+package bad
+
+import "context"
+
+// Load fetches the user with id.
+func Load(id string) (string, error) {
+	return fetch(context.TODO(), id)
+}
+
+func fetch(ctx context.Context, id string) (string, error) {
+	return id, ctx.Err()
+}
+```
+
+### bad/equal_error_test.go
+
+```go
+// Breaks a-no-equalerror: a test compares an error's whole text (forbidigo).
+// Catalog row a-no-equalerror (guards/go/catalog.md), source go.md err-test-identity.
+
+package bad_test
+
+import (
+	"testing"
+
+	"example.com/guards/forbidigo/bad"
+	"github.com/stretchr/testify/require"
+)
+
+func TestFind(t *testing.T) {
+	err := bad.Find("ada")
+
+	require.EqualError(t, err, "load user ada: not found", "expected not found")
+}
+```
+
+### bad/errors_unwrap.go
+
+```go
+// Breaks a-no-errors-unwrap: inspecting a chain with errors.Unwrap (forbidigo).
+// Catalog row a-no-errors-unwrap (guards/go/catalog.md), source go.md err-compare.
+
+package bad
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNotFound is returned when no user has the id.
+var ErrNotFound = errors.New("not found")
+
+// Find looks up a user; every id is unknown.
+func Find(id string) error {
+	return fmt.Errorf("load user %s: %w", id, ErrNotFound)
+}
+
+// IsNotFound misses ErrNotFound once it is wrapped twice or joined.
+func IsNotFound(err error) bool {
+	return errors.Unwrap(err) == ErrNotFound
+}
+```
+
+### bad/handler_req_ctx_test.go
+
+```go
+// Breaks a-handler-req-ctx: a handler test builds a request without the test's ctx (forbidigo).
+// Catalog row a-handler-req-ctx (guards/go/catalog.md), source go.md test-ctx, test-http.
+
+package bad_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.com/guards/forbidigo/bad"
+	"github.com/stretchr/testify/require"
+)
+
+func TestHealth(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+
+	bad.Health(rec, req)
+
+	require.Equal(t, http.StatusNoContent, rec.Code, "expected no content")
+}
+```
+
+### bad/health.go
+
+```go
+package bad
+
+import "net/http"
+
+// Health answers that the service is up.
+func Health(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNoContent)
+}
+```
+
+### bad/os_chdir_test.go
+
+```go
+// Breaks a-no-os-chdir: a test changes directory with os.Chdir (forbidigo).
+// Catalog row a-no-os-chdir (guards/go/catalog.md), source go.md test-isolation.
+
+package bad_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"example.com/guards/forbidigo/bad"
+	"github.com/stretchr/testify/require"
+)
+
+func TestReadName(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "name.txt"), []byte("ada"), 0o600), "expected the file to be written")
+	require.NoError(t, os.Chdir(dir), "expected to enter the directory")
+
+	got, err := bad.ReadName()
+
+	require.NoError(t, err, "expected the name to be read")
+	require.Equal(t, "ada", got, "expected the name")
+}
+```
+
+### bad/real_clock.go
+
+```go
+// Breaks a-no-real-clock: code under test reads the real clock (forbidigo).
+// Catalog row a-no-real-clock (guards/go/catalog.md), source go.md clock-inject.
+
+// Package bad breaks each rule of the forbidigo block once.
+package bad
+
+import (
+	"time"
+	wall "time"
+)
+
+// IsExpired reports whether deadline has passed.
+func IsExpired(deadline time.Time) bool {
+	return time.Now().After(deadline)
+}
+
+// Age is how long ago start was.
+func Age(start time.Time) time.Duration {
+	return time.Since(start)
+}
+
+// Remaining is how long until deadline.
+func Remaining(deadline time.Time) time.Duration {
+	return time.Until(deadline)
+}
+
+// Stamp reads the clock through an aliased import; analyze-types sees it.
+func Stamp() int64 {
+	return wall.Now().Unix()
+}
+```
+
+### bad/sleep_in_tests_test.go
+
+```go
+// Breaks a-no-sleep-in-tests: a test waits with time.Sleep (forbidigo).
+// Catalog row a-no-sleep-in-tests (guards/go/catalog.md), source go.md clock-inject, test-eventually.
+
+package bad_test
+
+import (
+	"testing"
+	"time"
+
+	"example.com/guards/forbidigo/bad"
+	"github.com/stretchr/testify/require"
+)
+
+func TestWorker_Start(t *testing.T) {
+	w := bad.Start()
+
+	time.Sleep(50 * time.Millisecond)
+
+	require.True(t, w.Done(), "expected the worker to finish")
+}
+```
+
+### bad/slog_only.go
+
+```go
+// Breaks a-slog-only: logging with fmt, log or the global slog logger (forbidigo).
+// Catalog row a-slog-only (guards/go/catalog.md), source go.md log-style, ctx-scope.
+
+package bad
+
+import (
+	"fmt"
+	"log"
+	"log/slog"
+)
+
+// Report logs how many items were processed.
+func Report(n int) {
+	fmt.Println("processed", n)
+	log.Printf("processed %d", n)
+	slog.Default().Info("processed", "count", n)
+}
+```
+
+### bad/testing_testing.go
+
+```go
+// Breaks a-no-testing-testing: production code branches on testing.Testing (forbidigo).
+// Catalog row a-no-testing-testing (guards/go/catalog.md), source go.md bb-setup.
+
+package bad
+
+import "testing"
+
+// DataDir is where the store keeps its files.
+func DataDir() string {
+	if testing.Testing() {
+		return "testdata"
+	}
+	return "/var/lib/app"
+}
+```
+
+### bad/worker.go
+
+```go
+package bad
+
+import "sync/atomic"
+
+// Worker runs one job in the background.
+type Worker struct{ done atomic.Bool }
+
+// Start runs the job on its own goroutine.
+func Start() *Worker {
+	w := &Worker{}
+	go w.done.Store(true)
+	return w
+}
+
+// Done reports whether the job has finished.
+func (w *Worker) Done() bool { return w.done.Load() }
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/clock/clock.go
+
+```go
+// Package clock is the one place that reads the real clock; the
+// exclusion rule for paths under clock/ allows time.Now here only.
+// Catalog row a-no-real-clock, source go.md clock-inject.
+package clock
+
+import "time"
+
+// Clock tells the current instant.
+type Clock interface {
+	Now() time.Time
+}
+
+// System is the real clock.
+type System struct{}
+
+// Now returns the current instant in UTC.
+func (System) Now() time.Time { return time.Now().UTC() }
+
+// Fixed is a clock stopped at one instant, for tests.
+type Fixed time.Time
+
+// Now returns the fixed instant.
+func (f Fixed) Now() time.Time { return time.Time(f) }
+```
+
+### good/config.go
+
+```go
+package good
+
+import "os"
+
+// ReadName reads the name file in the working directory.
+func ReadName() (string, error) {
+	b, err := os.ReadFile("name.txt")
+	return string(b), err
+}
+
+// EnterWorkDir is a CLI's -C flag. os.Chdir is forbidden in tests only,
+// so production code may call it (scope check for a-no-os-chdir).
+func EnterWorkDir(dir string) error {
+	return os.Chdir(dir)
+}
+```
+
+### good/ctx_todo.go
+
+```go
+// Passes a-ctx-todo: the caller passes ctx (forbidigo).
+// Catalog row a-ctx-todo (guards/go/catalog.md), source go.md ctx-sources.
+
+package good
+
+import "context"
+
+// Load fetches the user with id.
+func Load(ctx context.Context, id string) (string, error) {
+	return fetch(ctx, id)
+}
+
+func fetch(ctx context.Context, id string) (string, error) {
+	return id, ctx.Err()
+}
+```
+
+### good/equal_error_test.go
+
+```go
+// Passes a-no-equalerror: the test checks the identity (forbidigo).
+// Catalog row a-no-equalerror (guards/go/catalog.md), source go.md err-test-identity.
+
+package good_test
+
+import (
+	"testing"
+
+	"example.com/guards/forbidigo/good"
+	"github.com/stretchr/testify/require"
+)
+
+func TestFind(t *testing.T) {
+	err := good.Find("ada")
+
+	require.ErrorIs(t, err, good.ErrNotFound, "expected not found")
+}
+```
+
+### good/errors_unwrap.go
+
+```go
+// Passes a-no-errors-unwrap: compare with errors.Is (forbidigo).
+// Catalog row a-no-errors-unwrap (guards/go/catalog.md), source go.md err-compare.
+
+package good
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNotFound is returned when no user has the id.
+var ErrNotFound = errors.New("not found")
+
+// Find looks up a user; every id is unknown, so it always fails with
+// ErrNotFound.
+func Find(id string) error {
+	return fmt.Errorf("load user %s: %w", id, ErrNotFound)
+}
+
+// IsNotFound matches ErrNotFound anywhere in the chain.
+func IsNotFound(err error) bool {
+	return errors.Is(err, ErrNotFound)
+}
+```
+
+### good/handler_req_ctx_test.go
+
+```go
+// Passes a-handler-req-ctx: the request carries t.Context() (forbidigo).
+// Catalog row a-handler-req-ctx (guards/go/catalog.md), source go.md test-ctx, test-http.
+
+package good_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"example.com/guards/forbidigo/good"
+	"github.com/stretchr/testify/require"
+)
+
+func TestHealth(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)
+
+	good.Health(rec, req)
+
+	require.Equal(t, http.StatusNoContent, rec.Code, "expected no content")
+}
+```
+
+### good/health.go
+
+```go
+package good
+
+import "net/http"
+
+// Health answers that the service is up.
+func Health(w http.ResponseWriter, _ *http.Request) {
+	w.WriteHeader(http.StatusNoContent)
+}
+```
+
+### good/main_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+
+	"go.uber.org/goleak"
+)
+
+// The package starts goroutines, so its tests check that none is left
+// running (languages/go.md tool-guards).
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
+```
+
+### good/os_chdir_test.go
+
+```go
+// Passes a-no-os-chdir: the test changes directory with t.Chdir (forbidigo).
+// Catalog row a-no-os-chdir (guards/go/catalog.md), source go.md test-isolation.
+
+package good_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"example.com/guards/forbidigo/good"
+	"github.com/stretchr/testify/require"
+)
+
+func TestReadName(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "name.txt"), []byte("ada"), 0o600), "expected the file to be written")
+	t.Chdir(dir)
+
+	got, err := good.ReadName()
+
+	require.NoError(t, err, "expected the name to be read")
+	require.Equal(t, "ada", got, "expected the name")
+}
+```
+
+### good/real_clock.go
+
+```go
+// Passes a-no-real-clock: code takes a clock (forbidigo).
+// Catalog row a-no-real-clock (guards/go/catalog.md), source go.md clock-inject.
+
+// Package good is the compliant form of each bad/ file.
+package good
+
+import (
+	"time"
+
+	"example.com/guards/forbidigo/good/clock"
+)
+
+// IsExpired reports whether deadline has passed.
+func IsExpired(c clock.Clock, deadline time.Time) bool {
+	return c.Now().After(deadline)
+}
+
+// Age is how long ago start was.
+func Age(c clock.Clock, start time.Time) time.Duration {
+	return c.Now().Sub(start)
+}
+
+// Remaining is how long until deadline.
+func Remaining(c clock.Clock, deadline time.Time) time.Duration {
+	return deadline.Sub(c.Now())
+}
+```
+
+### good/real_clock_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+	"time"
+
+	"example.com/guards/forbidigo/good"
+	"example.com/guards/forbidigo/good/clock"
+	"github.com/stretchr/testify/require"
+)
+
+func TestIsExpired(t *testing.T) {
+	now := clock.Fixed(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
+
+	got := good.IsExpired(now, time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC))
+
+	require.True(t, got, "expected an hour-old deadline to have passed")
+}
+```
+
+### good/sleep_in_tests_test.go
+
+```go
+// Passes a-no-sleep-in-tests: the test waits with require.Eventually (forbidigo).
+// Catalog row a-no-sleep-in-tests (guards/go/catalog.md), source go.md clock-inject, test-eventually.
+
+package good_test
+
+import (
+	"testing"
+	"time"
+
+	"example.com/guards/forbidigo/good"
+	"github.com/stretchr/testify/require"
+)
+
+func TestWorker_Start(t *testing.T) {
+	w := good.Start()
+	t.Cleanup(w.Close)
+
+	require.Eventually(t, w.Done, time.Second, time.Millisecond, "expected the worker to finish")
+}
+```
+
+### good/slog_only.go
+
+```go
+// Passes a-slog-only: log through the logger the caller hands over (forbidigo).
+// Catalog row a-slog-only (guards/go/catalog.md), source go.md log-style, ctx-scope.
+
+package good
+
+import "log/slog"
+
+// Report logs how many items were processed.
+func Report(logger *slog.Logger, n int) {
+	logger.Info("processed", "count", n)
+}
+```
+
+### good/testing_testing.go
+
+```go
+// Passes a-no-testing-testing: the caller chooses the directory (forbidigo).
+// Catalog row a-no-testing-testing (guards/go/catalog.md), source go.md bb-setup.
+
+package good
+
+// Store keeps its files in one directory.
+type Store struct{ dir string }
+
+// NewStore keeps files in dir; a test passes t.TempDir().
+func NewStore(dir string) *Store { return &Store{dir: dir} }
+
+// Dir is where the store keeps its files.
+func (s *Store) Dir() string { return s.dir }
+```
+
+### good/worker.go
+
+```go
+package good
+
+import (
+	"sync"
+	"sync/atomic"
+)
+
+// Worker runs one job in the background.
+type Worker struct {
+	wg   sync.WaitGroup
+	done atomic.Bool
+}
+
+// Start runs the job on its own goroutine.
+func Start() *Worker {
+	w := &Worker{}
+	w.wg.Go(func() { w.done.Store(true) })
+	return w
+}
+
+// Done reports whether the job has finished.
+func (w *Worker) Done() bool { return w.done.Load() }
+
+// Close waits for the job to finish.
+func (w *Worker) Close() { w.wg.Wait() }
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 Both packages' tests pass (`go test ./...`): the guard is about form,
 `bad/` works by luck (the sleep, the shared working directory).
