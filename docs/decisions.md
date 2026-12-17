@@ -16,6 +16,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-s743 | Evals rely only on the machine setup that bootstrap does | plugin, story-definition |
 | bs-rw3k | bjornstack's files name no plugin outside bjornstack; a plugin that reuses a bjornstack skill keeps its own record of that | dispatch, plugin |
 | bs-2a3t | Ship take-or-ask's ask in the front-and-appendix shape, without the decision subagent | dispatch, plugin |
+| bs-arnv | Write custom Go guards as go/analysis analyzers | guards-go |
 
 ## Accepted
 
@@ -443,6 +444,31 @@ Cites bs-3k3 (eval-settled choices are decision beads), bs-b3m (fixed key) and b
 #### How it was decided
 
 Decided by the owner at bs-sskf.1's close (2026-12-15): text approved ("sure", bs-dt97) with "six are provisional" changed to "all are the owner's"; evidence path moved to the spikes branch per the owner's "yes, move" (bs-h99b). The spikes commit is local until pushed; docs/decisions.md not regenerated here (bs-7y1u holds it).
+
+### bs-arnv: Write custom Go guards as go/analysis analyzers
+
+Areas: guards-go
+
+\## Context
+Custom Go guards were built three ways: go/analysis analyzers, ruleguard rules run by gocritic, and shell or Go scripts. Measured on a 2-core machine, ruleguard inside golangci-lint cost 126s per edit, and 17s standalone. One multichecker run through `go vet -vettool` took 0.87s after an edit and 0.24s cached.
+
+\## Decision
+Take the first case that fits:
+1\. A check that needs every caller across packages, or reads files that are not Go, is a script.
+2\. A check of behaviour at run time is a test-run guard, run in CI only when it can't be cached.
+3\. Any other custom check is a go/analysis analyzer, built into the shared multichecker and tested with analysistest.
+
+\## Rationale
+Analyzers are cached per package by `go vet`, so they run beside `go test` on a dev box. The same code loads as a golangci-lint plugin.
+
+\## Alternatives Considered
+\- ruleguard: short rules, but slow and untestable on its own.
+\- semgrep: no type information.
+\- scripts everywhere: no per-package cache.
+
+#### How it was decided
+
+Decided 2026-12-17 by the user in the Go guards spike session (epic bs-n8et): approved the text (T5) and picked the label `area:guards-go` over `area:language-go` alone or `area:guards`+`area:language-go`, so it shows only for Go guard work.
 
 ## To decide
 

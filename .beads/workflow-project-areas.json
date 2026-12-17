@@ -33,6 +33,16 @@
         "languages/go.md"
       ]
     },
+    "guards-go": {
+      "loads": [
+        "guards",
+        "language-go"
+      ],
+      "rules": [],
+      "dirs": [
+        "guards/go/"
+      ]
+    },
     "plugin": {
       "loads": [
         "tenets",
