@@ -20,13 +20,22 @@ finding, so a build error is not mistaken for one. It exits non-zero
 when any `bad/` is not flagged or any `good/` is not clean. Name guards
 to run only those: `./run-all.sh chan-size forbidigo`.
 
-`cross-check.sh` runs, over every `good/`:
+`cross-check.sh` runs, over every `good/`, once for all of them through
+the workspace `cross-check.work`:
+
+- every go/analysis analyzer, as the one multichecker `bin/guards`
+  (`-json`; the analyzer's name is the checker in a finding);
+- `gofmt -l` and `go vet` (checker `baseline`);
+- `go test` in three time zones (tz-matrix) and once under
+  `-race -shuffle=on -count=2` (shuffle), except conv-bb-real-infra's
+  `good/test/orders`, which needs Docker.
+
+These report as the target `all`. Per target it runs:
 
 - golangci-lint with `.golangci.yml` here, every guard's golangci-lint
-  config merged into one;
-- every analyzer under `*/cmd/`, built once;
-- every script guard: baseline, cmd-layout, goleak-present,
-  test-sections, tz-matrix, paralleltest's `shuffle.sh`, and
+  config merged into one, two targets at a time and without a
+  workspace;
+- the script guards cmd-layout, goleak-present, test-sections and
   `go fix -diff`;
 - the conv-* tools and scripts that take any module (the header of
   `cross-check.sh` lists which run where). conv-outside-interface's
@@ -37,17 +46,20 @@ A `good/` that another guard flags is a conflict. Where the rules
 agreed, the `good/` code was changed. Where two guards contradict each
 other, both stay on: `CONFLICTS.md` records the conflict and a proposed
 resolution, and `known-conflicts.txt` lists the findings it explains,
-which the run counts but does not fail on. golangci-lint runs with
-`GOWORK=cross-check.work`, a workspace of every module. No linter in
-the golangci config uses it now; the multichecker build and the
-cross-check do.
+which the run counts but does not fail on. The multichecker build and
+the runs over every `good/` use `cross-check.work`, a workspace of every
+module; golangci-lint does not.
 
-Both scripts take `LOGS=<dir>` to keep their logs. Both pass
-`-count=1` to `go test`; neither clears the test cache. Both put go's
+Both scripts take `LOGS=<dir>` to keep their logs. Neither clears the
+test cache; `cross-check.sh` passes `-count=1` only for the two non-UTC
+zones of tz-matrix, since the cache ignores TZ. Both put go's
 temporary files under `$HOME/.cache/go-tmp` unless `GOTMPDIR` is set,
 since the larger builds overflow a small `/tmp`. conv-agreed-deviation
-needs `bd` and `jq`. A full `cross-check.sh` takes about an hour on two
-cores.
+needs `bd` and `jq`.
+
+Without names it also runs `check-test.sh` (the exit codes of `check`)
+and `analysis-findings-test.sh` (the helper that turns the
+multichecker's `-json` into finding lines).
 
 ## Run on a project
 
@@ -60,7 +72,8 @@ guards/go/check [package pattern...]   # default ./...
 `check` builds the multichecker into `guards/go/bin/guards`, runs
 `go vet -vettool=guards/go/bin/guards` and then
 `golangci-lint run -c guards/go/.golangci.yml`, both over the patterns,
-and exits 0 only when both are clean. `bin/` is git-ignored; `check`
+and exits 0 only when both are clean, 1 when either has findings, and 2
+when the build, a config or a package load fails. `bin/` is git-ignored; `check`
 builds it, and go's build cache makes a rebuild fast when nothing
 changed. To run only the analyzers, build once with `check` and run
 `go vet -vettool=guards/go/bin/guards ./...`.

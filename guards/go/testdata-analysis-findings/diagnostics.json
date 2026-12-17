@@ -1,0 +1,23 @@
+{
+	"example.com/guards/chan-size/bad": {
+		"chansize": [
+			{
+				"posn": "/root/chan-size/bad/pool.go:19:12",
+				"end": "/root/chan-size/bad/pool.go:19:12",
+				"message": "channel buffer is not 0 or 1: add a comment on how the size was chosen and what writers do when it is full (chan-size)"
+			},
+			{
+				"posn": "/root/chan-size/bad/pool.go:20:12",
+				"end": "/root/chan-size/bad/pool.go:20:12",
+				"message": "channel buffer is not 0 or 1: add a comment on how the size was chosen and what writers do when it is full (chan-size)"
+			}
+		],
+		"goroutinegroups": [
+			{
+				"posn": "/root/chan-size/bad/pool.go:23:3",
+				"end": "/root/chan-size/bad/pool.go:23:3",
+				"message": "bare go statement: start the goroutine with a sync.WaitGroup or errgroup.Group Go and Wait for it (v-goroutine-groups)"
+			}
+		]
+	}
+}
