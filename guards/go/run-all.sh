@@ -7,6 +7,11 @@
 # as a finding), and each of its good/ checks exits 0.
 #
 # Usage: run-all.sh [guard...]   (default: every guard)
+# Several guards run two at a time, each in its own child of this
+# script, so the lines come out in no fixed order. A single guard runs
+# in-process. The test cache is kept: go test passes -count=1 only
+# where a replayed result is wrong (tz-matrix's zones, in its
+# check.sh, and the paralleltest -shuffle=<seed> replay).
 # Logs:  LOGS=<dir> keeps the per-check logs (default: a temp dir).
 # Exit:  0 when every guard passes, 1 when any fails.
 
@@ -57,7 +62,7 @@ build() {
 # analyzer <cmd> <marker>: a go/analysis singlechecker; its own tests
 # pass, it exits 3 with findings on bad/ and 0 on good/.
 analyzer() {
-	good go test -count=1 ./analyzer/...
+	good go test ./analyzer/...
 	build "$1" || return
 	bad 3 "$2" "$bin/$1" ./bad/...
 	good "$bin/$1" ./good/...
@@ -75,14 +80,14 @@ g_baseline() {
 }
 g_bb_file_header() { analyzer bb-file-header '(bb-file-header)'; }
 g_bb_suite_require() {
-	good go test -count=1 ./bbsuiterequire/...
+	good go test ./bbsuiterequire/...
 	build bb-suite-require || return
 	bad 3 'not s.Assert()' "$bin/bb-suite-require" ./bad/...
 	bad 3 'behaves like assert' "$bin/bb-suite-require" ./bad/...
 	good "$bin/bb-suite-require" ./good/...
 }
 g_builders_a() {
-	good go test -count=1 ./builders/...
+	good go test ./builders/...
 	bad 1 'b-builders-a' sh check.sh ./bad/...
 	bad 1 'b-builders-static-ids' sh check.sh ./bad/...
 	good sh check.sh ./good/...
@@ -90,8 +95,8 @@ g_builders_a() {
 g_chan_size() { analyzer chan-size '(chan-size)'; }
 g_cleanup_not_defer() {
 	analyzer cleanup-not-defer '(test-helper)'
-	bad 1 'FAIL' go test -count=1 ./bad/...
-	good go test -count=1 ./good/...
+	bad 1 'FAIL' go test ./bad/...
+	good go test ./good/...
 }
 g_cmd_layout() {
 	bad 1 'b-cmd-layout' sh check.sh bad
@@ -107,12 +112,12 @@ g_ctx_keys() {
 g_defer_close_written() { analyzer defer-close-written '(err-check)'; }
 g_depguard() {
 	lint '(depguard)'
-	good go test -count=1 ./good/...
+	good go test ./good/...
 }
 g_enum_start() {
 	analyzer enum-start '(enum-start)'
-	bad 1 'FAIL' go test -count=1 ./bad/...
-	good go test -count=1 ./good/...
+	bad 1 'FAIL' go test ./bad/...
+	good go test ./good/...
 }
 g_err_pointer() { analyzer err-pointer '(err-identity)'; }
 g_errorlint() { lint '(errorlint)'; }
@@ -130,12 +135,12 @@ g_golangci_core() { lint 'issues:'; }
 g_goleak_present() {
 	bad 1 'b-goleak-present' sh check.sh ./bad/...
 	good sh check.sh ./good/...
-	bad 1 'goleak: Errors' go test -count=1 ./bad/...
-	good go test -count=1 ./good/...
+	bad 1 'goleak: Errors' go test ./bad/...
+	good go test ./good/...
 }
 g_mock_test_t() {
 	analyzer mock-test-t '(coord-doubles)'
-	good go test -count=1 ./good/...
+	good go test ./good/...
 }
 g_no_test_logic() { analyzer no-test-logic '(no-test-logic)'; }
 g_nolint_reason() { lint '(nolintlint)'; }
@@ -149,13 +154,13 @@ g_paralleltest() {
 }
 g_proto_compare() {
 	analyzer proto-compare '(test-protobuf)'
-	bad 1 'FAIL' go test -count=1 ./bad/...
-	good go test -count=1 ./good/...
+	bad 1 'FAIL' go test ./bad/...
+	good go test ./good/...
 }
 g_require_in_tests() { analyzer require-in-tests '(test-require)'; }
 g_revive() { lint '(revive)'; }
 g_ruleguard() {
-	good go test -count=1 ./errwrap/...
+	good go test ./errwrap/...
 	build errwrap || return
 	bad 3 'b-errorf-one-w' "$bin/errwrap" ./bad/...
 	bad 3 'b-errorf-w-position' "$bin/errwrap" ./bad/...
@@ -194,7 +199,7 @@ g_conv_agreed_deviation() {
 	rm -rf "$beads"
 }
 g_conv_bb_real_infra() {
-	good go test -count=1 ./infracheck/...
+	good go test ./infracheck/...
 	build bb-real-infra || return
 	bad 1 'c-bb-infra-real' "$bin/bb-real-infra" bad
 	good "$bin/bb-real-infra" good
@@ -203,12 +208,12 @@ g_conv_bb_real_infra() {
 	good go vet ./good/...
 }
 g_conv_compliance_names() {
-	good go test -count=1 ./...
+	good go test ./...
 	bad 1 'has 2 implementations' ./check.sh ./bad/...
 	good ./check.sh ./good/...
 }
 g_conv_conventions_record() {
-	good go test -count=1 ./record/...
+	good go test ./record/...
 	build conventions-record || return
 	bad 1 'c-old-forms-review' "$bin/conventions-record" -today 2026-12-15 bad/.bjornstack/conventions.md
 	good "$bin/conventions-record" -today 2026-12-15 good/.bjornstack/conventions.md
@@ -220,11 +225,11 @@ g_conv_cover_script() {
 g_conv_ctx_value_packages() { lint '(forbidigo)'; }
 g_conv_double_names() {
 	analyzer double-names '(v-double-names)'
-	good go test -count=1 ./...
+	good go test ./...
 }
 g_conv_err_attr() { analyzer conv-err-attr '(log-style)'; }
 g_conv_errors_is_as() {
-	good go test -count=1 ./...
+	good go test ./...
 	bad 1 'is an error identity that no errors.Is' ./check.sh ./bad/...
 	good ./check.sh ./good/...
 }
@@ -233,7 +238,7 @@ g_conv_event_store_writer() {
 	good sh check.sh good
 }
 g_conv_external_tests() {
-	good go test -count=1 ./...
+	good go test ./...
 	bad 1 'only tests reach it' ./check.sh ./bad/...
 	good ./check.sh ./good/...
 }
@@ -241,11 +246,11 @@ g_conv_flag_registry() {
 	bad 1 'b-flag-expiry' env TODAY=2026-12-15 sh check.sh bad
 	bad 1 'c-flag-test' env TODAY=2026-12-15 sh check.sh bad
 	good env TODAY=2026-12-15 sh check.sh good
-	good go test -count=1 ./...
+	good go test ./...
 }
 g_conv_goroutine_groups() {
 	analyzer goroutine-groups '(v-goroutine-groups)'
-	good go test -count=1 ./good/...
+	good go test ./good/...
 }
 g_conv_identity_documented() { analyzer conv-identity-documented '(doc-comments)'; }
 g_conv_option_interface() { analyzer conv-option-interface '(func-options)'; }
@@ -279,6 +284,31 @@ g_conv_test_writes() { analyzer test-writes 'c-test-artifacts'; }
 g_conv_time_unit_names() { analyzer time-unit-names 'is named for a time'; }
 g_conv_xxx_context() { analyzer conv-xxx-context '(ctx-retrofit)'; }
 
+# One guard, in-process. With RUN_ALL_CHILD set (by the parent below)
+# print only the ok/FAIL line, no footer.
+run_guard() {
+	guard=$1
+	fn="g_$(echo "$guard" | tr - _)"
+	if ! command -v "$fn" >/dev/null 2>&1; then
+		echo "FAIL $guard: run-all.sh has no checks for it"
+		return 1
+	fi
+	n=0 problems=''
+	cd "$here/$guard" || exit 2
+	"$fn"
+	if [ -z "$problems" ]; then
+		printf 'ok   %-24s %d checks\n' "$guard" "$n"
+	else
+		printf 'FAIL %-24s%s\n' "$guard" "$problems"
+		return 1
+	fi
+}
+
+if [ -n "${RUN_ALL_CHILD:-}" ]; then
+	run_guard "$1"
+	exit 0
+fi
+
 all=false
 if [ "$#" -eq 0 ]; then
 	all=true
@@ -286,24 +316,17 @@ if [ "$#" -eq 0 ]; then
 fi
 
 passed=0 failed=0
-for guard in "$@"; do
-	fn="g_$(echo "$guard" | tr - _)"
-	if ! command -v "$fn" >/dev/null 2>&1; then
-		echo "FAIL $guard: run-all.sh has no checks for it"
-		failed=$((failed + 1))
-		continue
-	fi
-	n=0 problems=''
-	cd "$here/$guard" || exit 2
-	"$fn"
-	if [ -z "$problems" ]; then
-		printf 'ok   %-24s %d checks\n' "$guard" "$n"
-		passed=$((passed + 1))
-	else
-		printf 'FAIL %-24s%s\n' "$guard" "$problems"
-		failed=$((failed + 1))
-	fi
-done
+if [ "$#" -eq 1 ]; then
+	if run_guard "$1"; then passed=1; else failed=1; fi
+else
+	export LOGS="$logs" RUN_ALL_CHILD=1
+	results="$logs/results.txt"
+	printf '%s\n' "$@" | xargs -P2 -I{} sh "$0" {} | tee "$results"
+	passed=$(grep -c '^ok ' "$results")
+	failed=$(grep -c '^FAIL ' "$results")
+	# A child that died before printing its line counts as failed.
+	failed=$((failed + $# - passed - failed))
+fi
 
 # multichecker is not a guard: it combines the analyzers into one binary,
 # and its own tests run only with the full list.

@@ -27,6 +27,6 @@ gofmt_clean() {
 
 step gofmt_clean
 step go vet "$dir/..."
-step go test -count=1 "$dir/..."
-step go test -count=1 -race "$dir/..."
+step go test "$dir/..."
+step go test -race "$dir/..."
 exit $status

@@ -51,8 +51,11 @@ the runs over every `good/` use `cross-check.work`, a workspace of every
 module; golangci-lint does not.
 
 Both scripts take `LOGS=<dir>` to keep their logs. Neither clears the
-test cache; `cross-check.sh` passes `-count=1` only for the two non-UTC
-zones of tz-matrix, since the cache ignores TZ. Both put go's
+test cache. `run-all.sh` passes `-count=1` only where a replayed result
+would be wrong: tz-matrix's zones (the cache ignores TZ) and the
+paralleltest `-shuffle=<seed>` replay. `cross-check.sh` passes it only
+for the two non-UTC zones of tz-matrix. `run-all.sh` runs two guards at
+a time, so its lines come out in no fixed order. Both put go's
 temporary files under `$HOME/.cache/go-tmp` unless `GOTMPDIR` is set,
 since the larger builds overflow a small `/tmp`. conv-agreed-deviation
 needs `bd` and `jq`.
