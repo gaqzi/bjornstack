@@ -1,4 +1,4 @@
-// Package good passes every ruleguard rule in rules/rules.go.
+// Package good holds code the errwrap analyzer passes.
 package good
 
 import (

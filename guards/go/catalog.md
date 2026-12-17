@@ -110,11 +110,11 @@ Ground rules every row assumes:
 | b-chan-size | A channel is unbuffered or size one, else it carries a comment on the size | go.md chan-size:1360 [Go style] | b | analyzer: `make(chan T, n)` where `n` is not the constant 0 or 1 and no comment group ends on the line above or the same line | high |
 | b-goleak-present | Every package whose code starts goroutines runs goleak in its tests | go.md tool-guards:75, goroutines:1334 | b | CI script over `go list`: a package whose non-test files contain a `go` statement (AST `GoStmt`) and whose test files never call `goleak.VerifyTestMain` or `goleak.VerifyNone` fails | high |
 | b-tz-matrix | Tests of code that turns time into dates pass in a zone east and west of UTC | S: utc-computation.md run-tests-in-other-zones, test-east-and-west; go.md test-time:1134 | b | CI job running `go test ./...` under `TZ=Pacific/Auckland` and `TZ=America/Los_Angeles` (plus the default) | high |
-| b-errorf-one-w | At most one `%w` per `fmt.Errorf` | go.md err-wrap-verb:1154 [Go pitfalls], scrub-collect:378 [Validation] | b | ruleguard rule via gocritic's `ruleguard` checker: `fmt.Errorf($f, $*_)` where `$f` is a const string with more than one `%w` (or a 20-line analyzer) | high |
-| b-errorf-w-position | `%w` goes at the end, or first for a category sentinel | go.md err-wrap-where:324 | b | same ruleguard file: `%w` neither at the end nor at the start of the format | high |
-| b-errmsg-no-failed-to | Wrap text names the action; no "failed to", "couldn't", "unable to" | go.md err-wrap-where:324 | b | ruleguard: `fmt.Errorf($f, ...)` / `errors.New($f)` where `$f` matches `(?i)\b(failed to|couldn't|could not|unable to)\b` | high |
+| b-errorf-one-w | At most one `%w` per `fmt.Errorf` | go.md err-wrap-verb:1154 [Go pitfalls], scrub-collect:378 [Validation] | b | `errwrap` go/analysis analyzer (bs-arnv): `fmt.Errorf(f, ...)` where `f` is a constant with more than one `%w` in its source text | high |
+| b-errorf-w-position | `%w` goes at the end, or first for a category sentinel | go.md err-wrap-where:324 | b | same `errwrap` analyzer: `%w` neither at the end nor at the start of the format | high |
+| b-errmsg-no-failed-to | Wrap text names the action; no "failed to", "couldn't", "unable to" | go.md err-wrap-where:324 | b | `errwrap` analyzer: `fmt.Errorf(f, ...)` / `errors.New(f)` where constant `f` matches `(?i)\b(failed to|couldn't|could not|unable to)\b` | high |
 | b-err-is-fresh-pointer | `errors.Is(err, &T{})` matches only with an `Is` method | go.md err-is-fresh-pointer:1192 | b | analyzer: second argument of `errors.Is`, `require.ErrorIs`, `assert.ErrorIs` is `&CompositeLit` (or `new(T)`) and `T` has no `Is(error) bool` method | high |
-| b-err-text-compare | Tests never compare `err.Error()` with `require.Equal` | go.md err-test-identity:339 | b | ruleguard: `require.Equal($t, $_, $e.Error(), $*_)` or with sides swapped, `$e` of type `error` | high |
+| b-err-text-compare | Tests never compare `err.Error()` with `require.Equal` | go.md err-test-identity:339 | b | `errwrap` analyzer: `require.Equal(t, _, e.Error(), ...)` or with sides swapped, `e` of type `error` | high |
 | b-err-return-pointer | An error identity is returned as `error`, never as `*XxxError` | go.md err-identity:300 | b | analyzer: an exported function result type is a pointer to a type that implements `error` | high |
 | b-testify-in-doubles | A double reports with `assert` or `t.Errorf`, never `require` or `t.Fatal` | go.md coord-doubles:684, testify-traps:1272 | b | analyzer: in `_test.go`, a func literal stored in a struct field, assigned to a var, or passed as an argument other than to `t.Run`/`require.Eventually`/assertion helpers, that calls `require.*`, `t.Fatal*` or `t.FailNow` | med (shares the test-body walker with b-no-test-logic) |
 | b-require-in-tests | Assert with `require`; `assert` only in doubles or deliberate collection | go.md test-require:98 | b | analyzer `require-in-tests`: `assert.*` called directly in a `TestXxx` body or a `t.Run` callback; accepts `assert.*` inside double func literals and in `EventuallyWithT` callbacks on `*assert.CollectT` (guard-designer's own example) | high |
@@ -123,7 +123,7 @@ Ground rules every row assumes:
 | b-t-context-in-cleanup | Cleanup does not use `t.Context()`, which is already cancelled | go.md t-context-cleanup:1266 | b | analyzer: a func literal passed to `t.Cleanup` that calls `t.Context()` or `b.Context()` | high (a ctx captured from before is not seen) |
 | b-test-names | Outer test is `Test<Type>_<Method>`; `t.Run` names have no `/` or non-printing characters | go.md test-names:484 | b | analyzer: `TestXxx` function names must match `^Test[A-Z][A-Za-z0-9]*(_[A-Z][A-Za-z0-9]*)?$`; string-literal first args to `t.Run` and table `name` fields must not contain `/` or `unicode.IsPrint == false` runes | med (a plain function is `TestFunc`; the rule names only types) |
 | b-test-messages | Every `require` assertion carries a message; it does not start with "should" | go.md test-messages:580 | b | analyzer: `require.Equal`, `require.ErrorIs` and the like called with no `msgAndArgs`; or a message literal matching `(?i)^should` | med (the rule's wording does not say every assertion; owner to confirm) |
-| b-test-time-utc | Builder defaults and expected times use `time.Date(..., time.UTC)` | go.md test-time:1134 | b | ruleguard over `_test.go` and `test/a`: `time.Date($*_, $loc)` where `$loc` is not `time.UTC`, and any `time.Local` | high |
+| b-test-time-utc | Builder defaults and expected times use `time.Date(..., time.UTC)` | go.md test-time:1134 | b | `errwrap` analyzer over `_test.go` and `test/a`: `time.Date(..., loc)` where `loc` is not `time.UTC`, and any `time.Local` | high |
 | b-proto-compare | Protobuf messages compare with `cmp.Diff(..., protocmp.Transform())`, never `require.Equal` | go.md test-protobuf:109 | b | analyzer: `require.Equal`/`assert.Equal` whose argument type implements `proto.Message`; and `cmp.Diff` without a `protocmp.Transform()` argument | high |
 | b-mock-test-t | A testify mock calls `.Test(t)` before use | go.md coord-doubles:684 | b | analyzer: in a test function, a value of a type embedding `mock.Mock` on which `.On(` is called with no `.Test(` call on it in the same function or in a `Build(t)` it came from | med |
 | b-builders-a | `test/a` builders: `Build()` takes no `*testing.T`, returns a value, methods carry no doc comments | go.md builders-a:941 [Test data builders] | b | analyzer limited to package path `*/test/a`: method `Build` with parameters or a pointer result; any method with a doc comment | high |
@@ -138,7 +138,7 @@ Ground rules every row assumes:
 | b-share-backing | An exported method returning a slice or map the type holds returns a copy | go.md share-backing:1253 [Go pitfalls] | b | analyzer: in an exported method, `return r.f` where `f` is a slice or map field of the receiver; and `r.f = p` where `p` is a slice or map parameter | low (rule allows a documented "do not modify"; nolint for those) |
 | b-enum-start | An `iota` enum starts at one | go.md enum-start:1371 | b | analyzer: a const block whose first spec is a bare `iota` (not `iota + 1`) and whose type is a named integer type | med (zero-as-default cases take nolint) |
 | b-bb-file-header | A black-box test file starts with a comment, then a blank line, then `package` | go.md bb-file-header:1014 | b | analyzer or script over the black-box path: the file's first comment group must end at least two lines before the `package` clause | high |
-| b-bb-suite-require | Suite assertions go through `s.Require()` | go.md bb-infra:1032 | b | ruleguard: on a receiver embedding `suite.Suite`, calls `s.Equal`, `s.NoError` and other assertion methods; testifylint `suite-extra-assert-call` `mode: require` may already cover it (check first) | med |
+| b-bb-suite-require | Suite assertions go through `s.Require()` | go.md bb-infra:1032 | b | `bbsuiterequire` go/analysis analyzer (bs-arnv): on a receiver implementing `suite.TestingSuite`, calls `s.Equal`, `s.NoError` and other assertion methods; testifylint `suite-extra-assert-call` `mode: require` may already cover it (check first) | med |
 | b-scrub-domain-tags | Domain types carry no wire or validation tags | go.md scrub-boundary:356, scrub-validate:363; S: scrub-on-entry.md construct-domain-object | b | analyzer: struct fields with `json`, `yaml`, `xml` or `validate` tags in packages the project lists as domain packages | med (needs the domain list) |
 | b-external-types-in-domain | Third-party types do not appear in domain signatures | S: domain-first-packaging.md wrap-external-at-boundary | b | analyzer: exported function or method signatures in listed domain packages mention a type from a package outside the stdlib and the module | med |
 | b-coord-ctor-sets-all | A coordinator's constructor sets every field | go.md coord-inject:677 | b | analyzer: in `func New<T>(...) *T`/`T`, the returned composite literal of `T` names every field; or `exhaustruct_v5` with `enforce-patterns` limited to those types (an install, needs the list) | med |
@@ -499,12 +499,12 @@ func MustParse(s string) Rule { ... panic(err) ... }
 func (p *parser) recoverErr(errp *error) { ... }
 ```
 
-- c-fail-loud: analyzer (or ruleguard for the panic half). A `panic`
-  whose argument is not a string constant starting `invariant: ` or
-  equal to `unreachable` fails, unless it is in a function named
-  `Must*`, re-panics the recovered value in a `//bs:recover` function,
-  or is a `test/a` builder's panic for a state not written yet; a
-  `recover()` call outside a `//bs:recover` function fails.
+- c-fail-loud: analyzer. A `panic` whose argument is not a string
+  constant starting `invariant: ` or equal to `unreachable` fails,
+  unless it is in a function named `Must*`, re-panics the recovered
+  value in a `//bs:recover` function, or is a `test/a` builder's panic
+  for a state not written yet; a `recover()` call outside a
+  `//bs:recover` function fails.
 
 Stays judgment: whether the invariant is really broken. Cost: panic
 messages and a directive on the parser's and the middleware's recover
@@ -817,7 +817,7 @@ break passes; effort counts new code and project config.
 12. b-no-test-logic, list b: go/analysis analyzer; the most cited test rule, and the example WORKFLOW.md names.
 13. b-test-sections, list b: grep in CI.
 14. b-tz-matrix, list b: CI job.
-15. b-errorf-one-w, b-errorf-w-position, b-errmsg-no-failed-to, b-err-text-compare, b-test-time-utc, list b: one ruleguard file.
+15. b-errorf-one-w, b-errorf-w-position, b-errmsg-no-failed-to, b-err-text-compare, b-test-time-utc, list b: the `errwrap` analyzer (bs-arnv).
 16. b-chan-size, list b: small analyzer.
 17. b-goleak-present (with a-goleak), list b: CI script.
 18. b-require-in-tests and b-testify-in-doubles, list b: one analyzer, sharing the walker from b-no-test-logic.

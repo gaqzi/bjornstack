@@ -8,7 +8,7 @@ version: "2"
 linters:
   default: none
   enable:
-    # bb-suite-require, ruleguard
+    # bb-suite-require
     - gocritic
     # builders-a, forbidigo
     - forbidigo
@@ -52,8 +52,8 @@ linters:
         - ruleguard
       settings:
         ruleguard:
-          # bb-suite-require and ruleguard, each with its own rules file.
-          rules: "${base-path}/bb-suite-require/rules/rules.go,${base-path}/ruleguard/rules/rules.go"
+          # bb-suite-require, with its own rules file.
+          rules: "${base-path}/bb-suite-require/rules/rules.go"
           failOn: all
 
     forbidigo:

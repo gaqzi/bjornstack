@@ -39,7 +39,7 @@ other, both stay on: `CONFLICTS.md` records the conflict and a proposed
 resolution, and `known-conflicts.txt` lists the findings it explains,
 which the run counts but does not fail on. golangci-lint runs with
 `GOWORK=cross-check.work`, a workspace of every module, so the ruleguard
-rules files resolve their DSL import from any module; nothing else uses
+rules file of bb-suite-require resolves their DSL import from any module; nothing else uses
 the workspace.
 
 Both scripts take `LOGS=<dir>` to keep their logs. Both pass
@@ -85,7 +85,7 @@ of the catalog row is not covered, as the README says.
 | proto-compare | analyzer | protobuf messages are compared with `cmp.Diff(..., protocmp.Transform())` | works |
 | require-in-tests | analyzer | `require` in test code, `assert` in doubles and goroutines | works |
 | revive | lint | deep-exit, dot-imports, context-as-argument, context-keys-type, exported | works |
-| ruleguard | ruleguard | one `%w` at the end, no "failed to", no `err.Error()` compare, UTC test times | works |
+| ruleguard | analyzer | one `%w` at the end, no "failed to", no `err.Error()` compare, UTC test times | works |
 | t-scope | analyzer | no parent `t` in a subtest, no `t.Context()` in cleanup | works |
 | test-names | analyzer | tests are named `Test<Type>_<Method>`, case names hold no `/` | works |
 | test-sections | script | no Arrange/Act/Assert or Given/When/Then comments in tests | works |
