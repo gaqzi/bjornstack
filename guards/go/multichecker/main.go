@@ -6,6 +6,7 @@ import (
 	"golang.org/x/tools/go/analysis/multichecker"
 
 	bbfileheader "example.com/guards/bb-file-header/analyzer"
+	"example.com/guards/bb-suite-require/bbsuiterequire"
 	"example.com/guards/builders-a/builders"
 	chansize "example.com/guards/chan-size/analyzer"
 	cleanupnotdefer "example.com/guards/cleanup-not-defer/analyzer"
@@ -41,6 +42,7 @@ import (
 func analyzers() []*analysis.Analyzer {
 	list := []*analysis.Analyzer{
 		bbfileheader.Analyzer,
+		bbsuiterequire.Analyzer,
 		builders.Analyzer,
 		chansize.Analyzer,
 		cleanupnotdefer.Analyzer,

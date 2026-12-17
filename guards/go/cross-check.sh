@@ -44,9 +44,9 @@ known="$here/known-conflicts.txt"
 findings="$logs/findings.txt"
 : >"$findings"
 
-# The ruleguard rules files import the ruleguard DSL, which golangci-lint
-# resolves from the module being linted; the workspace makes it
-# resolvable from every guard's module. Only golangci-lint uses it.
+# The workspace makes every guard's module resolvable from the others,
+# for the multichecker build and the cross-check. No linter in the
+# golangci config uses it now.
 work="$here/cross-check.work"
 
 status=0

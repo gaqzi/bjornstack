@@ -22,7 +22,7 @@ func analyzerNames(list []*analysis.Analyzer) []string {
 
 func TestAnalyzers_Names(t *testing.T) {
 	want := []string{
-		"bbfileheader", "builders", "casenames", "chansize", "cleanupnotdefer",
+		"bbfileheader", "bbsuiterequire", "builders", "casenames", "chansize", "cleanupnotdefer",
 		"coorddoubles", "coordglobals", "coordlogic", "ctxkeys", "ctxretrofit",
 		"deferclosewritten", "docidentity", "doublenames", "edgecases", "edgeverb",
 		"enumstart", "errattr", "errpointer", "errwrap", "flagnames", "goroutinegroups",
