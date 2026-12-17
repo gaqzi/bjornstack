@@ -6,6 +6,10 @@ Catalog build order 26 (`a-paralleltest-bb` and `a-shuffle`) in
 `test/` directory (black-box tests, bs-o3yj); `shuffle.sh` runs every
 test in random order, twice, under the race detector.
 
+CI only: the shuffle run cannot use the test cache, since it reruns the
+tests (`-race -shuffle=on -count=2`), so it is not part of
+`guards/go/check`.
+
 ## What it enforces
 
 - **test-isolation** (`languages/go.md`, `### Unit tests and

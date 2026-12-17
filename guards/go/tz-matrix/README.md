@@ -5,6 +5,9 @@ b-tz-matrix): a CI step that runs `go test` with the machine's zone set
 to UTC, to `Pacific/Auckland` (UTC+12/+13) and to
 `America/Los_Angeles` (UTC-8/-7).
 
+CI only: tz-matrix cannot use the test cache (Go's test cache ignores
+`TZ`), so it runs with `-count=1` and is not part of `guards/go/check`.
+
 ## Rule enforced
 
 - `strategies/utc-computation.md` (UTC Computation), step 6

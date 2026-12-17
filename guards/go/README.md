@@ -49,6 +49,25 @@ since the larger builds overflow a small `/tmp`. conv-agreed-deviation
 needs `bd` and `jq`. A full `cross-check.sh` takes about an hour on two
 cores.
 
+## Run on a project
+
+From inside a project, run the guards beside `go test`:
+
+```sh
+guards/go/check [package pattern...]   # default ./...
+```
+
+`check` builds the multichecker into `guards/go/bin/guards`, runs
+`go vet -vettool=guards/go/bin/guards` and then
+`golangci-lint run -c guards/go/.golangci.yml`, both over the patterns,
+and exits 0 only when both are clean. `bin/` is git-ignored; `check`
+builds it, and go's build cache makes a rebuild fast when nothing
+changed. To run only the analyzers, build once with `check` and run
+`go vet -vettool=guards/go/bin/guards ./...`.
+
+tz-matrix and paralleltest's shuffle are CI-only: they cannot use the
+test cache, so `check` leaves them out (`check -h`).
+
 ## Guards
 
 Kind: lint is a golangci-lint config, analyzer a go/analysis analyzer
