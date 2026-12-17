@@ -1,5 +1,9 @@
 # one-line-enables
 
+Kind: lint
+Status: works
+Summary: errname, nilerr, errcheck `check-blank`, musttag, embeddedstructfieldcheck, sloglint `static-msg`
+
 Six linters that each need one line or one setting: errname, nilerr,
 errcheck with `check-blank`, musttag, embeddedstructfieldcheck with
 `forbid-mutex`, sloglint with `static-msg` (catalog build order 11, rows
@@ -54,18 +58,21 @@ the `_ =` escape hatch must name errcheck and a reason.
   - a-no-mutex-embed: nothing.
   - a-slog-static-msg: nothing.
 
+<!-- generated:run -->
 ## Run
 
-From this directory:
+Catalog rows: [a-errname](../catalog.md#a-installable-today), [a-nilerr](../catalog.md#a-installable-today), [a-errcheck](../catalog.md#a-installable-today), [a-wire-tags](../catalog.md#a-installable-today), [a-no-mutex-embed](../catalog.md#a-installable-today), [a-slog-static-msg](../catalog.md#a-installable-today)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
+<!-- generated:output-bad -->
 ## Output on bad/
 
-```text
+```
 $ golangci-lint run ./bad/...
 bad/embeddedstructfieldcheck.go:10:2: sync.Mutex should not be embedded (embeddedstructfieldcheck)
 	sync.Mutex
@@ -100,14 +107,292 @@ bad/sloglint.go:15:23: message should be a string literal or a constant (sloglin
 * sloglint: 1
 (exit status 1)
 ```
+<!-- /generated:output-bad -->
 
+<!-- generated:output-good -->
 ## Output on good/
 
-```text
+```
 $ golangci-lint run ./good/...
 0 issues.
 (exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/doc.go
+
+```go
+// Package bad holds the examples for the one-line enables, one file per
+// linter.
+package bad
+```
+
+### bad/embeddedstructfieldcheck.go
+
+```go
+// Rule: embeddedstructfieldcheck forbid-mutex. Catalog a-no-mutex-embed
+// (go.md iface-grow:1108): never embed a sync.Mutex.
+
+package bad
+
+import "sync"
+
+// Cache embeds the mutex, so Lock and Unlock become part of its API.
+type Cache struct {
+	sync.Mutex
+
+	items map[string]string
+}
+```
+
+### bad/errcheck.go
+
+```go
+// Rule: errcheck with check-blank. Catalog a-errcheck (go.md
+// err-check:1230): check every returned error; _ only with a stated
+// reason.
+
+package bad
+
+import "os"
+
+// Clean drops one error silently and blanks another with no reason.
+func Clean(a, b string) {
+	os.Remove(a)
+	_ = os.Remove(b)
+}
+```
+
+### bad/errname.go
+
+```go
+// Rule: errname. Catalog a-errname (go.md err-identity:300): a sentinel
+// is named Err..., an error type ...Error.
+
+package bad
+
+import "errors"
+
+// NotFound is a sentinel without the Err prefix.
+var NotFound = errors.New("not found")
+
+// Invalid is an error type without the Error suffix.
+type Invalid struct{ Field string }
+
+func (e *Invalid) Error() string { return "invalid " + e.Field }
+```
+
+### bad/musttag.go
+
+```go
+// Rule: musttag. Catalog a-wire-tags (go.md wire-tags:469; S:
+// boundary-communication.md explicit-contract): every exported field of
+// a marshalled struct has a tag. Uses encoding/json/v2 (go.md
+// new-stdlib), which needs the functions setting in .golangci.yml.
+
+package bad
+
+import "encoding/json/v2"
+
+// User is marshalled with no field tags.
+type User struct {
+	Name  string
+	Email string
+}
+
+// Encode marshals u.
+func Encode(u User) ([]byte, error) { return json.Marshal(u) }
+```
+
+### bad/nilerr.go
+
+```go
+// Rule: nilerr. Catalog a-nilerr (T: fail-early-and-loud.md
+// silent-default-substitution): never return nil while holding a non-nil
+// error.
+
+package bad
+
+import "os"
+
+// Size hides a stat failure as a zero size.
+func Size(path string) (int64, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0, nil
+	}
+	return fi.Size(), nil
+}
+```
+
+### bad/sloglint.go
+
+```go
+// Rule: sloglint static-msg. Catalog a-slog-static-msg (go.md
+// log-style:1347): a log message is a fixed string; values go in
+// attributes.
+
+package bad
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+)
+
+// Login builds the message from a value.
+func Login(ctx context.Context, log *slog.Logger, user string) {
+	log.InfoContext(ctx, fmt.Sprintf("user %s logged in", user))
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/doc.go
+
+```go
+// Package good holds the examples for the one-line enables, one file per
+// linter.
+package good
+```
+
+### good/embeddedstructfieldcheck.go
+
+```go
+// Rule: embeddedstructfieldcheck forbid-mutex. Catalog a-no-mutex-embed
+// (go.md iface-grow:1108).
+
+package good
+
+import "sync"
+
+// Cache keeps its mutex in a named, unexported field.
+type Cache struct {
+	mu    sync.Mutex
+	items map[string]string
+}
+
+// Get reads one item under the lock.
+func (c *Cache) Get(k string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.items[k]
+}
+```
+
+### good/errcheck.go
+
+```go
+// Rule: errcheck with check-blank. Catalog a-errcheck (go.md
+// err-check:1230).
+
+package good
+
+import (
+	"errors"
+	"os"
+)
+
+// Clean returns the first error and drops the second with a reason.
+func Clean(a, b string) error {
+	if err := os.Remove(a); err != nil {
+		return err
+	}
+	_ = os.Remove(b) //nolint:errcheck // b is a lock file another run may already have removed
+	return nil
+}
+
+// CleanBoth returns both errors.
+func CleanBoth(a, b string) error {
+	return errors.Join(os.Remove(a), os.Remove(b))
+}
+```
+
+### good/errname.go
+
+```go
+// Rule: errname. Catalog a-errname (go.md err-identity:300).
+
+package good
+
+import "errors"
+
+// ErrNotFound reports a missing record.
+var ErrNotFound = errors.New("not found")
+
+// InvalidError reports a field that failed validation.
+type InvalidError struct{ Field string }
+
+func (e *InvalidError) Error() string { return "invalid " + e.Field }
+```
+
+### good/musttag.go
+
+```go
+// Rule: musttag. Catalog a-wire-tags (go.md wire-tags:469; S:
+// boundary-communication.md explicit-contract).
+
+package good
+
+import "encoding/json/v2"
+
+// User is marshalled with every exported field tagged.
+type User struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// Encode marshals u.
+func Encode(u User) ([]byte, error) { return json.Marshal(u) }
+```
+
+### good/nilerr.go
+
+```go
+// Rule: nilerr. Catalog a-nilerr (T: fail-early-and-loud.md
+// silent-default-substitution).
+
+package good
+
+import (
+	"fmt"
+	"os"
+)
+
+// Size returns the stat failure.
+func Size(path string) (int64, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0, fmt.Errorf("size of %s: %w", path, err)
+	}
+	return fi.Size(), nil
+}
+```
+
+### good/sloglint.go
+
+```go
+// Rule: sloglint static-msg. Catalog a-slog-static-msg (go.md
+// log-style:1347).
+
+package good
+
+import (
+	"context"
+	"log/slog"
+)
+
+// Login logs a fixed message with the user as an attribute.
+func Login(ctx context.Context, log *slog.Logger, user string) {
+	log.InfoContext(ctx, "user logged in", slog.String("user", user))
+}
+```
+<!-- /generated:code-good -->
 
 ## Tried / didn't work
 

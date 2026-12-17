@@ -1,5 +1,9 @@
 # test-sections: no Arrange/Act/Assert comments in tests
 
+Kind: script
+Status: works
+Summary: no Arrange/Act/Assert or Given/When/Then comments in tests
+
 Catalog build-order entry 13 (`guards/go/catalog.md`, list b,
 b-test-sections): a grep-style CI check over `_test.go` files.
 
@@ -35,34 +39,154 @@ Files:
     user`), a trailing period (`// Act.`), block comments, and helpers
     outside `_test.go` files (`test/a`).
 
-## Command
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [b-test-sections](../catalog.md#b-implementable-ourselves)
 
 ```sh
-sh check.sh bad
-sh check.sh good
+$ sh check.sh bad
+$ sh check.sh good
 ```
+<!-- /generated:run -->
 
-In CI: `sh guards/go/test-sections/check.sh .` from the module
-root, or copy the script to `script/`.
-
+<!-- generated:output-bad -->
 ## Output on bad/
 
 ```
+$ sh check.sh bad
 bad/total_test.go:13:	// Arrange  <- b-test-sections: no section comments in tests (languages/go.md test-body-sections)
 bad/total_test.go:16:	// Act  <- b-test-sections: no section comments in tests (languages/go.md test-body-sections)
 bad/total_test.go:19:	// Assert  <- b-test-sections: no section comments in tests (languages/go.md test-body-sections)
 bad/total_test.go:26:	// Given: no prices  <- b-test-sections: no section comments in tests (languages/go.md test-body-sections)
 bad/total_test.go:29:	// When/Then  <- b-test-sections: no section comments in tests (languages/go.md test-body-sections)
-exit=1
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
 
+<!-- generated:output-good -->
 ## Output on good/
 
 ```
-exit=0
+$ sh check.sh good
+(exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/total.go
+
+```go
+// Package bad has tests whose comments name test sections, which
+// check.sh flags (b-test-sections, guards/go/catalog.md;
+// languages/go.md test-body-sections).
+package bad
+
+// Total adds the prices.
+func Total(prices []int) int {
+	sum := 0
+	for _, p := range prices {
+		sum += p
+	}
+	return sum
+}
+```
+
+### bad/total_test.go
+
+```go
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/test-sections/bad"
+)
+
+// b-test-sections: Arrange/Act/Assert comments name the sections.
+func TestTotal_TwoPrices(t *testing.T) {
+	// Arrange
+	prices := []int{3, 4}
+
+	// Act
+	got := bad.Total(prices)
+
+	// Assert
+	require.Equal(t, 7, got)
+}
+
+// b-test-sections: Given/When/Then comments, with text after a colon,
+// and a joined "When/Then".
+func TestTotal_Empty(t *testing.T) {
+	// Given: no prices
+	var prices []int
+
+	// When/Then
+	require.Equal(t, 0, bad.Total(prices))
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/total.go
+
+```go
+// Package good has tests that separate setup, action and assertion
+// with blank lines only, which check.sh accepts.
+package good
+
+// Total adds the prices.
+func Total(prices []int) int {
+	sum := 0
+	for _, p := range prices {
+		sum += p
+	}
+	return sum
+}
+```
+
+### good/total_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/test-sections/good"
+)
+
+func TestTotal_TwoPrices(t *testing.T) {
+	prices := []int{3, 4}
+
+	got := good.Total(prices)
+
+	require.Equal(t, 7, got)
+}
+
+func TestTotal_Empty(t *testing.T) {
+	// When the list is empty, Total must not index into it.
+	var prices []int
+
+	got := good.Total(prices)
+
+	require.Equal(t, 0, got)
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+In CI: `sh guards/go/test-sections/check.sh .` from the module
+root, or copy the script to `script/`.
 
 ## False positives and negatives
 

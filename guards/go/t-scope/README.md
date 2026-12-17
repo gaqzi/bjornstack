@@ -1,5 +1,9 @@
 # t-scope
 
+Kind: analyzer
+Status: works
+Summary: no parent `t` in a subtest, no `t.Context()` in cleanup
+
 A go/analysis analyzer for a `*testing.T` used outside the scope it
 belongs to: the parent's `t` inside a subtest, and `t.Context()` inside
 cleanup. Catalog rows `b-parent-t-in-subtest` and
@@ -60,24 +64,214 @@ unless it sits inside `context.WithoutCancel(...)`.
   - b-t-context-in-cleanup: a ctx derived from `t.Context()` and passed
     on; a cleanup registered as a named function.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-parent-t-in-subtest](../catalog.md#b-implementable-ourselves), [b-t-context-in-cleanup](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/t-scope ./bad/...
-go run ./cmd/t-scope ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/t-scope ./cmd/t-scope
+$ bin/t-scope ./bad/...
+$ bin/t-scope ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/t-scope ./bad/...
+./bad/store_test.go:20:20: ctx comes from t.Context(), which is cancelled before cleanup runs: use context.WithoutCancel(ctx) (t-context-cleanup)
+./bad/store_test.go:26:3: is.NoError inside t.Run uses assertions built from the parent's t: a failure is reported against the parent (testify-traps)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/t-scope/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/t-scope/bad/store_test.go:20:20: ctx comes from t.Context(), which is cancelled before cleanup runs: use context.WithoutCancel(ctx) (t-context-cleanup)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/t-scope/bad/store_test.go:26:3: is.NoError inside t.Run uses assertions built from the parent's t: a failure is reported against the parent (testify-traps)
-exit status 3
+$ bin/t-scope ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/store.go
+
+```go
+// Package bad holds a store whose test breaks languages/go.md
+// testify-traps and t-context-cleanup (catalog rows
+// b-parent-t-in-subtest and b-t-context-in-cleanup,
+// guards/go/catalog.md).
+package bad
+
+import (
+	"context"
+	"sync"
+)
+
+// Store holds names in memory.
+type Store struct {
+	mu    sync.Mutex
+	names map[string]bool
+}
+
+// NewStore returns an empty store.
+func NewStore() *Store {
+	return &Store{names: map[string]bool{}}
+}
+
+// Add stores name. It fails if ctx is done.
+func (s *Store) Add(ctx context.Context, name string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.names[name] = true
+	return nil
+}
+
+// Remove deletes name. It fails if ctx is done.
+func (s *Store) Remove(ctx context.Context, name string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.names, name)
+	return nil
+}
 ```
 
-Output on `good/`: nothing, exit code 0.
+### bad/store_test.go
+
+```go
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/t-scope/bad"
+)
+
+// The subtest asserts through is, built from the parent's t, so its
+// failure would be reported against TestStore_Add while the subtest
+// prints PASS. The cleanup removes the name with the test's ctx, which
+// is cancelled by then, so Remove always fails and the error is lost.
+func TestStore_Add(t *testing.T) {
+	is := require.New(t)
+	ctx := t.Context()
+	store := bad.NewStore()
+	t.Cleanup(func() {
+		_ = store.Remove(ctx, "ada")
+	})
+
+	t.Run("a new name is stored", func(t *testing.T) {
+		err := store.Add(t.Context(), "ada")
+
+		is.NoError(err, "expected the name to be stored")
+	})
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/store.go
+
+```go
+// Package good holds a store whose test keeps languages/go.md
+// testify-traps and t-context-cleanup (catalog rows
+// b-parent-t-in-subtest and b-t-context-in-cleanup,
+// guards/go/catalog.md).
+package good
+
+import (
+	"context"
+	"sync"
+)
+
+// Store holds names in memory.
+type Store struct {
+	mu    sync.Mutex
+	names map[string]bool
+}
+
+// NewStore returns an empty store.
+func NewStore() *Store {
+	return &Store{names: map[string]bool{}}
+}
+
+// Add stores name. It fails if ctx is done.
+func (s *Store) Add(ctx context.Context, name string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.names[name] = true
+	return nil
+}
+
+// Remove deletes name. It fails if ctx is done.
+func (s *Store) Remove(ctx context.Context, name string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.names, name)
+	return nil
+}
+```
+
+### good/store_test.go
+
+```go
+package good_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/t-scope/good"
+)
+
+// The subtest asserts with its own t, and the cleanup detaches its ctx
+// from the test's with context.WithoutCancel, so Remove still runs.
+func TestStore_Add(t *testing.T) {
+	ctx := t.Context()
+	store := good.NewStore()
+	t.Cleanup(func() {
+		require.NoError(t, store.Remove(context.WithoutCancel(ctx), "ada"), "expected cleanup to remove the name")
+	})
+
+	t.Run("a new name is stored", func(t *testing.T) {
+		err := store.Add(t.Context(), "ada")
+
+		require.NoError(t, err, "expected the name to be stored")
+	})
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/t-scope/analyzer`.
 

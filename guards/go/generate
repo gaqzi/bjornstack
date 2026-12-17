@@ -1,0 +1,19 @@
+#!/bin/sh
+# generate: regenerate the generated blocks of every guard README, the
+# index README.md and the catalog.md links from the guards' own checks
+# (it runs run-all.sh for the logs).
+#
+# Usage: generate [--check]
+# Exit:  0 when written (or, with --check, nothing differs), 1 when a
+#        file differs under --check or a guard fails its checks, 2 on a
+#        usage, I/O or README parse error.
+
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+# Builds of the larger examples overflow a small /tmp; go's temporary
+# files go under $HOME unless GOTMPDIR is set.
+export GOTMPDIR="${GOTMPDIR:-$HOME/.cache/go-tmp}"
+mkdir -p "$GOTMPDIR"
+
+exec go run -C "$here/genguards" . -dir "$here" "$@"

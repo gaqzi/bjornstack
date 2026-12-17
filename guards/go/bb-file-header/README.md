@@ -1,5 +1,9 @@
 # bb-file-header
 
+Kind: analyzer
+Status: works
+Summary: a black-box test file starts with a header comment, not the package doc
+
 A go/analysis analyzer that reports a black-box test file with no
 header comment, or with a header that touches the `package` clause and
 so becomes the package doc comment. Catalog row `b-bb-file-header`,
@@ -41,27 +45,218 @@ helpers), are not judged.
     why the file is small), since any comment passes; a black-box path
     other than `test/` unless `-pkg` is set.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-bb-file-header](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/bb-file-header ./bad/...
-go run ./cmd/bb-file-header ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/bb-file-header ./cmd/bb-file-header
+$ bin/bb-file-header ./bad/...
+$ bin/bb-file-header ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/bb-file-header ./bad/...
+./bad/test/checkout_test.go:1:1: the header comment is the package doc comment: put a blank line between it and the package clause (bb-file-header)
+./bad/test/refund_test.go:1:1: black-box test file has no header comment saying where its cases went and why it is small (bb-file-header)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/bb-file-header/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/bb-file-header/bad/test/checkout_test.go:1:1: the header comment is the package doc comment: put a blank line between it and the package clause (bb-file-header)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/bb-file-header/bad/test/refund_test.go:1:1: black-box test file has no header comment saying where its cases went and why it is small (bb-file-header)
-exit status 3
+$ bin/bb-file-header ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/cart/cart.go
+
+```go
+// Package cart holds the checkout rules the black-box tests in
+// bad/test drive.
+package cart
+
+// Total sums prices in cents.
+func Total(prices ...int) int {
+	sum := 0
+	for _, p := range prices {
+		sum += p
+	}
+	return sum
+}
 ```
 
-Output on `good/`: nothing, exit code 0. `good/cart/cart_test.go` has
-no header and is not reported, since it is outside `test/`.
+### bad/test/checkout_test.go
+
+```go
+// Rule: languages/go.md bb-file-header, catalog b-bb-file-header. This
+// comment touches the package clause, so Go parses it as the doc
+// comment of package test rather than as a note on this file.
+package test
+
+import (
+	"testing"
+
+	"example.com/guards/bb-file-header/bad/cart"
+)
+
+func TestCheckout_Total(t *testing.T) {
+	got := cart.Total(500, 250)
+
+	if got != 750 {
+		t.Errorf("expected total 750, got %d", got)
+	}
+}
+```
+
+### bad/test/refund_test.go
+
+```go
+package test
+
+import (
+	"testing"
+
+	"example.com/guards/bb-file-header/bad/cart"
+)
+
+// Rule: languages/go.md bb-file-header, catalog b-bb-file-header. This
+// file has no header: a reader cannot tell where the refund cases went
+// or why only one is here.
+func TestRefund_Total(t *testing.T) {
+	got := cart.Total(-500)
+
+	if got != -500 {
+		t.Errorf("expected total -500, got %d", got)
+	}
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/cart/cart.go
+
+```go
+// Package cart holds the checkout rules the black-box tests in
+// good/test drive.
+package cart
+
+// Total sums prices in cents.
+func Total(prices ...int) int {
+	sum := 0
+	for _, p := range prices {
+		sum += p
+	}
+	return sum
+}
+```
+
+### good/cart/cart_test.go
+
+```go
+package cart_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/bb-file-header/good/cart"
+)
+
+// Unit tests are outside the black-box path, so this file needs no
+// header and the analyzer does not look at it.
+func TestTotal(t *testing.T) {
+	got := cart.Total()
+
+	require.Equal(t, 0, got, "expected an empty cart to total 0")
+}
+```
+
+### good/cmd/checkout/main.go
+
+```go
+// Command checkout prints the total, in cents, of the prices given as
+// arguments.
+package main
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+
+	"example.com/guards/bb-file-header/good/cart"
+)
+
+func main() {
+	prices := make([]int, 0, len(os.Args)-1)
+	for _, arg := range os.Args[1:] {
+		price, err := strconv.Atoi(arg)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "checkout: price %q is not a whole number of cents\n", arg)
+			os.Exit(2)
+		}
+		prices = append(prices, price)
+	}
+	if _, err := fmt.Fprintln(os.Stdout, cart.Total(prices...)); err != nil {
+		os.Exit(1)
+	}
+}
+```
+
+### good/test/checkout_test.go
+
+```go
+// The checkout rules (sums, discounts, rounding) are unit tested in
+// package cart. This file keeps only the path through the real entry
+// point, which no unit test can see.
+
+package test_test
+
+import (
+	"os/exec"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestCheckout_Total(t *testing.T) {
+	t.Parallel()
+
+	out, err := exec.CommandContext(t.Context(), "go", "run", "example.com/guards/bb-file-header/good/cmd/checkout", "500", "250").CombinedOutput()
+
+	require.NoError(t, err, "expected checkout to run, output:\n%s", out)
+	require.Equal(t, "750\n", string(out), "expected the total in cents")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/bb-file-header/analyzer`.
+
+`good/cart/cart_test.go` has
+no header and is not reported, since it is outside `test/`.
 
 ## Known false positives and negatives
 

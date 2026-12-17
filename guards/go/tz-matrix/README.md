@@ -1,5 +1,9 @@
 # tz-matrix: run the tests east and west of UTC
 
+Kind: script
+Status: works
+Summary: tests pass with `TZ` set to UTC, east of UTC and west of it
+
 Catalog build-order entry 14 (`guards/go/catalog.md`, list b,
 b-tz-matrix): a CI step that runs `go test` with the machine's zone set
 to UTC, to `Pacific/Auckland` (UTC+12/+13) and to
@@ -45,35 +49,28 @@ Files:
     only what the tests put across midnight; code paths no test runs;
     which packages to run when the matrix is scoped.
 
-## Command
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [b-tz-matrix](../catalog.md#b-implementable-ourselves)
 
 ```sh
-sh check.sh ./bad/...
-sh check.sh ./good/...
+$ sh check.sh ./bad/...
+$ sh check.sh ./good/...
 ```
+<!-- /generated:run -->
 
-In CI, one step running `sh check.sh ./...` from the module root, for
-example in GitHub Actions (not run here):
-
-```yaml
-- name: Tests east and west of UTC (b-tz-matrix)
-  run: sh guards/go/tz-matrix/check.sh ./...
-```
-
-A job matrix over `TZ` does the same with parallel jobs; the script
-keeps it to one step and one place that lists the zones.
-
-## Output on bad/ (go 1.27.5)
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ sh check.sh ./bad/...
 == TZ=UTC
-ok  	example.com/guards/tz-matrix/bad	0.004s
+ok  	example.com/guards/tz-matrix/bad
 == TZ=Pacific/Auckland
---- FAIL: TestDayKey_LateEveningUTC (0.00s)
+--- FAIL: TestDayKey_LateEveningUTC
     daykey_test.go:19: 
-        	Error Trace:	/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/tz-matrix/bad/daykey_test.go:19
+        	Error Trace:	./bad/daykey_test.go:19
         	Error:      	Not equal: 
         	            	expected: "2026-12-15"
         	            	actual  : "2026-12-16"
@@ -86,12 +83,12 @@ ok  	example.com/guards/tz-matrix/bad	0.004s
         	            	+2026-12-16
         	Test:       	TestDayKey_LateEveningUTC
 FAIL
-FAIL	example.com/guards/tz-matrix/bad	0.005s
+FAIL	example.com/guards/tz-matrix/bad
 FAIL
 == TZ=America/Los_Angeles
---- FAIL: TestDayKey_EarlyMorningUTC (0.00s)
+--- FAIL: TestDayKey_EarlyMorningUTC
     daykey_test.go:29: 
-        	Error Trace:	/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/tz-matrix/bad/daykey_test.go:29
+        	Error Trace:	./bad/daykey_test.go:29
         	Error:      	Not equal: 
         	            	expected: "2026-12-16"
         	            	actual  : "2026-12-15"
@@ -104,24 +101,153 @@ FAIL
         	            	+2026-12-15
         	Test:       	TestDayKey_EarlyMorningUTC
 FAIL
-FAIL	example.com/guards/tz-matrix/bad	0.007s
+FAIL	example.com/guards/tz-matrix/bad
 FAIL
 b-tz-matrix: tests fail with TZ set to: Pacific/Auckland America/Los_Angeles (strategies/utc-computation.md run-tests-in-other-zones)
-exit=1
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
 
+<!-- generated:output-good -->
 ## Output on good/
 
 ```
+$ sh check.sh ./good/...
 == TZ=UTC
-ok  	example.com/guards/tz-matrix/good	0.004s
+ok  	example.com/guards/tz-matrix/good
 == TZ=Pacific/Auckland
-ok  	example.com/guards/tz-matrix/good	0.004s
+ok  	example.com/guards/tz-matrix/good
 == TZ=America/Los_Angeles
-ok  	example.com/guards/tz-matrix/good	0.004s
+ok  	example.com/guards/tz-matrix/good
 b-tz-matrix: tests pass in every zone: UTC Pacific/Auckland America/Los_Angeles
-exit=0
+(exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/daykey.go
+
+```go
+// Package bad turns a stored Unix timestamp into a day key in the
+// machine's zone. Its tests pass under TZ=UTC and fail east and west of
+// UTC, which check.sh catches (b-tz-matrix, guards/go/catalog.md;
+// strategies/utc-computation.md run-tests-in-other-zones).
+package bad
+
+import "time"
+
+// DayKey returns the day a Unix timestamp falls on, as YYYY-MM-DD.
+// time.Unix returns the time in the machine's zone, and nothing converts
+// it to UTC before formatting.
+func DayKey(unix int64) string {
+	return time.Unix(unix, 0).Format(time.DateOnly)
+}
+```
+
+### bad/daykey_test.go
+
+```go
+package bad_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/tz-matrix/bad"
+)
+
+// b-tz-matrix: 23:30 UTC is already the next day east of UTC
+// (Pacific/Auckland), so this passes only when the machine runs in UTC.
+func TestDayKey_LateEveningUTC(t *testing.T) {
+	moment := time.Date(2026, 12, 15, 23, 30, 0, 0, time.UTC).Unix()
+
+	got := bad.DayKey(moment)
+
+	require.Equal(t, "2026-12-15", got)
+}
+
+// b-tz-matrix: 00:30 UTC is still the day before west of UTC
+// (America/Los_Angeles), so this passes only when the machine runs in UTC.
+func TestDayKey_EarlyMorningUTC(t *testing.T) {
+	moment := time.Date(2026, 12, 16, 0, 30, 0, 0, time.UTC).Unix()
+
+	got := bad.DayKey(moment)
+
+	require.Equal(t, "2026-12-16", got)
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/daykey.go
+
+```go
+// Package good turns a stored Unix timestamp into a UTC day key. Its
+// tests pass under every machine zone check.sh sets.
+package good
+
+import "time"
+
+// DayKey returns the day a Unix timestamp falls on, as YYYY-MM-DD.
+// The time is converted to UTC before formatting, so the machine's zone
+// does not leak into the key.
+func DayKey(unix int64) string {
+	return time.Unix(unix, 0).UTC().Format(time.DateOnly)
+}
+```
+
+### good/daykey_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/tz-matrix/good"
+)
+
+func TestDayKey_LateEveningUTC(t *testing.T) {
+	moment := time.Date(2026, 12, 15, 23, 30, 0, 0, time.UTC).Unix()
+
+	got := good.DayKey(moment)
+
+	require.Equal(t, "2026-12-15", got)
+}
+
+func TestDayKey_EarlyMorningUTC(t *testing.T) {
+	moment := time.Date(2026, 12, 16, 0, 30, 0, 0, time.UTC).Unix()
+
+	got := good.DayKey(moment)
+
+	require.Equal(t, "2026-12-16", got)
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+Recorded with go 1.27.5.
+
+In CI, one step running `sh check.sh ./...` from the module root, for
+example in GitHub Actions (not run here):
+
+```yaml
+- name: Tests east and west of UTC (b-tz-matrix)
+  run: sh guards/go/tz-matrix/check.sh ./...
+```
+
+A job matrix over `TZ` does the same with parallel jobs; the script
+keeps it to one step and one place that lists the zones.
 
 ## False positives and negatives
 

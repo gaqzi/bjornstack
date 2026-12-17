@@ -1,5 +1,9 @@
 # chan-size
 
+Kind: analyzer
+Status: works
+Summary: a channel buffer is 0 or 1, or carries a comment on its size
+
 A go/analysis analyzer that reports a buffered channel whose size is
 neither 0 nor 1 and carries no comment. Catalog row `b-chan-size`,
 build order 16, in `guards/go/catalog.md`.
@@ -35,24 +39,160 @@ too.
     since any comment passes, even one about something else; sizes
     passed through a helper that wraps `make`, or `reflect.MakeChan`.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-chan-size](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/chan-size ./bad/...
-go run ./cmd/chan-size ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/chan-size ./cmd/chan-size
+$ bin/chan-size ./bad/...
+$ bin/chan-size ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/chan-size ./bad/...
+./bad/pool.go:19:12: channel buffer is not 0 or 1: add a comment on how the size was chosen and what writers do when it is full (chan-size)
+./bad/pool.go:20:12: channel buffer is not 0 or 1: add a comment on how the size was chosen and what writers do when it is full (chan-size)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/chan-size/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/chan-size/bad/pool.go:19:12: channel buffer is not 0 or 1: add a comment on how the size was chosen and what writers do when it is full (chan-size)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/chan-size/bad/pool.go:20:12: channel buffer is not 0 or 1: add a comment on how the size was chosen and what writers do when it is full (chan-size)
-exit status 3
+$ bin/chan-size ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/pool.go
+
+```go
+// Package bad breaks languages/go.md chan-size (catalog row
+// b-chan-size, guards/go/catalog.md): its channels have large
+// buffers and nothing says why, so a slow consumer shows up as a stall
+// under load instead of as backpressure on the first send.
+package bad
+
+// Job is one unit of work.
+type Job struct{ ID int }
+
+// Pool runs jobs on a fixed number of workers.
+type Pool struct {
+	jobs    chan Job
+	results chan int
+}
+
+// NewPool starts n workers.
+func NewPool(n int) *Pool {
+	p := &Pool{
+		jobs:    make(chan Job, 1000),
+		results: make(chan int, n*10),
+	}
+	for range n {
+		go p.work()
+	}
+	return p
+}
+
+func (p *Pool) work() {
+	for job := range p.jobs {
+		p.results <- job.ID
+	}
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/main_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+
+	"go.uber.org/goleak"
+)
+
+// The package starts goroutines, so its tests check that none is left
+// running (languages/go.md tool-guards).
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
 ```
 
-Output on `good/`: nothing, exit code 0.
+### good/pool.go
+
+```go
+// Package good keeps languages/go.md chan-size (catalog row b-chan-size,
+// guards/go/catalog.md): the job channel is unbuffered, so a
+// submitter waits for a free worker, and the one buffered channel says
+// how its size was chosen and what its writers do when it is full.
+package good
+
+import "sync"
+
+// Job is one unit of work.
+type Job struct{ ID int }
+
+// Pool runs jobs on a fixed number of workers.
+type Pool struct {
+	jobs    chan Job
+	results chan int
+	done    chan struct{}
+	wg      sync.WaitGroup
+}
+
+// NewPool starts n workers.
+func NewPool(n int) *Pool {
+	p := &Pool{
+		jobs: make(chan Job),
+		// One slot per worker: a worker sends at most one result before
+		// it takes the next job, so the buffer holds at most n values and
+		// a send blocks only while every worker waits on a slow reader.
+		results: make(chan int, n),
+		done:    make(chan struct{}, 1),
+	}
+	for range n {
+		p.wg.Go(p.work)
+	}
+	return p
+}
+
+func (p *Pool) work() {
+	for job := range p.jobs {
+		p.results <- job.ID
+	}
+}
+
+// Close stops taking jobs and waits for the workers to finish theirs.
+func (p *Pool) Close() {
+	close(p.jobs)
+	p.wg.Wait()
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/chan-size/analyzer`.
 

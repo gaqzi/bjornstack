@@ -1,5 +1,9 @@
 # depguard block
 
+Kind: lint
+Status: works
+Summary: no go-cmp in production, no cmpopts in tests, the new stdlib, black-box tests import no production code
+
 Catalog build order 19 (`a-depguard pack`) in `guards/go/catalog.md`
 on branch `guards/catalog`. Result: **works**. Four depguard rules cover
 the three catalog rows; black-box tests are taken to live in a `test/`
@@ -58,18 +62,23 @@ shared production code. In `good/`:
     (C3) and whether a module with no binary or API may import its
     packages from `test/` (C9), both the owner's to decide.
 
+<!-- generated:run -->
 ## Run
 
-From this directory:
+Catalog rows: [a-no-gocmp-prod](../catalog.md#a-installable-today), [a-new-stdlib](../catalog.md#a-installable-today), [a-bb-no-prod-import](../catalog.md#a-installable-today)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
+$ go test ./good/...
 ```
+<!-- /generated:run -->
 
-### Output on bad/ (exit 1)
+<!-- generated:output-bad -->
+## Output on bad/
 
-```text
+```
+$ golangci-lint run ./bad/...
 bad/cmpopts_in_tests_test.go:11:2: import 'github.com/google/go-cmp/cmp/cmpopts' is not allowed from list 'no-cmpopts-in-tests': compare with require.Equal; errors with require.ErrorIs (go.md test-protobuf, err-equate-errors) (depguard)
 	"github.com/google/go-cmp/cmp/cmpopts"
 	^
@@ -90,13 +99,354 @@ bad/test/order_test.go:9:2: import 'example.com/guards/depguard/bad' is not allo
 	^
 6 issues:
 * depguard: 6
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
 
-### Output on good/ (exit 0)
+<!-- generated:output-good -->
+## Output on good/
 
-```text
+```
+$ golangci-lint run ./good/...
 0 issues.
+(exit status 0)
 ```
+
+```
+$ go test ./good/...
+ok  	example.com/guards/depguard/good
+?   	example.com/guards/depguard/good/billing	[no test files]
+?   	example.com/guards/depguard/good/cmd/order	[no test files]
+ok  	example.com/guards/depguard/good/test
+?   	example.com/guards/depguard/good/test/a	[no test files]
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/cmpopts_in_tests_test.go
+
+```go
+// Breaks a-no-gocmp-prod: a test compares errors with cmpopts (depguard rule no-cmpopts-in-tests).
+// Catalog row a-no-gocmp-prod (guards/go/catalog.md), source go.md test-protobuf, err-equate-errors.
+
+package bad_test
+
+import (
+	"testing"
+
+	"example.com/guards/depguard/bad"
+	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
+)
+
+func TestValidate(t *testing.T) {
+	err := bad.Validate(bad.Order{})
+
+	if diff := cmp.Diff(bad.ErrNoItems, err, cmpopts.EquateErrors()); diff != "" {
+		t.Fatalf("expected no items (-want +got):\n%s", diff)
+	}
+}
+```
+
+### bad/gocmp_in_production.go
+
+```go
+// Breaks a-no-gocmp-prod: production code imports go-cmp (depguard rule no-gocmp-in-production).
+// Catalog row a-no-gocmp-prod (guards/go/catalog.md), source go.md test-protobuf, err-equate-errors.
+
+// Package bad breaks each depguard rule once.
+package bad
+
+import "github.com/google/go-cmp/cmp"
+
+// Order is one customer order.
+type Order struct {
+	ID    string
+	Items []string
+}
+
+// Changed reports whether an order differs from its last saved form.
+func Changed(saved, current Order) bool {
+	return !cmp.Equal(saved, current)
+}
+```
+
+### bad/new_stdlib.go
+
+```go
+// Breaks a-new-stdlib: new code on encoding/json v1, google/uuid, gofrs/uuid (depguard rule new-stdlib).
+// Catalog row a-new-stdlib (guards/go/catalog.md), source go.md new-stdlib, old-forms.
+
+package bad
+
+import (
+	"encoding/json"
+
+	gofrs "github.com/gofrs/uuid/v5"
+	"github.com/google/uuid"
+)
+
+// NewOrder starts an order with a fresh id.
+func NewOrder() Order {
+	return Order{ID: uuid.NewString()}
+}
+
+// NewOrderID is the same through gofrs/uuid.
+func NewOrderID() string {
+	return gofrs.Must(gofrs.NewV7()).String()
+}
+
+// Encode writes an order as JSON.
+func Encode(o Order) ([]byte, error) {
+	return json.Marshal(o)
+}
+```
+
+### bad/test/order_test.go
+
+```go
+// Breaks a-bb-no-prod-import: a black-box test imports the production package (depguard rule black-box-no-production-import).
+// Catalog row a-bb-no-prod-import (guards/go/catalog.md), source go.md bb-package.
+
+package test_test
+
+import (
+	"testing"
+
+	"example.com/guards/depguard/bad"
+)
+
+func TestOrder(t *testing.T) {
+	t.Parallel()
+
+	err := bad.Validate(bad.Order{ID: "o-1", Items: []string{"tea"}})
+
+	if err != nil {
+		t.Fatalf("expected a valid order, got %v", err)
+	}
+}
+```
+
+### bad/validate.go
+
+```go
+package bad
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNoItems is returned for an order with no items.
+var ErrNoItems = errors.New("no items")
+
+// Validate checks that an order can be placed.
+func Validate(o Order) error {
+	if len(o.Items) == 0 {
+		return fmt.Errorf("validate order %q: %w", o.ID, ErrNoItems)
+	}
+	return nil
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/billing/billing.go
+
+```go
+// Package billing is a recorded old form: .bjornstack/conventions.md
+// would record that it stays on encoding/json (v1), so the new-stdlib
+// rule leaves paths under billing/ out (scope check for a-new-stdlib,
+// go.md old-forms).
+package billing
+
+import "encoding/json"
+
+// Invoice is what the billing service sends.
+type Invoice struct {
+	OrderID string `json:"order_id"`
+	Cents   int    `json:"cents"`
+}
+
+// Encode writes an invoice as JSON.
+func Encode(i Invoice) ([]byte, error) {
+	return json.Marshal(i)
+}
+```
+
+### good/cmd/order/main.go
+
+```go
+// Command order validates an order of the items given as arguments.
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"example.com/guards/depguard/good"
+)
+
+func main() {
+	o := good.NewOrder()
+	o.Items = os.Args[1:]
+	if err := good.Validate(o); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if _, err := fmt.Fprintf(os.Stdout, "valid order with %d items\n", len(o.Items)); err != nil {
+		os.Exit(1)
+	}
+}
+```
+
+### good/cmpopts_in_tests_test.go
+
+```go
+// Passes a-no-gocmp-prod: the test compares with require (depguard rule no-cmpopts-in-tests).
+// Catalog row a-no-gocmp-prod (guards/go/catalog.md), source go.md test-protobuf, err-equate-errors.
+
+package good_test
+
+import (
+	"testing"
+
+	"example.com/guards/depguard/good"
+	"github.com/stretchr/testify/require"
+)
+
+func TestValidate(t *testing.T) {
+	err := good.Validate(good.Order{})
+
+	require.ErrorIs(t, err, good.ErrNoItems, "expected no items")
+}
+```
+
+### good/gocmp_in_production.go
+
+```go
+// Passes a-no-gocmp-prod: production code compares with the stdlib (depguard rule no-gocmp-in-production).
+// Catalog row a-no-gocmp-prod (guards/go/catalog.md), source go.md test-protobuf, err-equate-errors.
+
+// Package good is the compliant form of each bad/ file.
+package good
+
+import "slices"
+
+// Order is one customer order.
+type Order struct {
+	ID    string   `json:"id"`
+	Items []string `json:"items"`
+}
+
+// Changed reports whether an order differs from its last saved form.
+func Changed(saved, current Order) bool {
+	return saved.ID != current.ID || !slices.Equal(saved.Items, current.Items)
+}
+```
+
+### good/new_stdlib.go
+
+```go
+// Passes a-new-stdlib: new code on encoding/json/v2 and the stdlib uuid (depguard rule new-stdlib).
+// Catalog row a-new-stdlib (guards/go/catalog.md), source go.md new-stdlib, old-forms.
+
+package good
+
+import (
+	"encoding/json/v2"
+	"uuid"
+)
+
+// NewOrder starts an order with a fresh id.
+func NewOrder() Order {
+	return Order{ID: uuid.New().String()}
+}
+
+// Encode writes an order as JSON.
+func Encode(o Order) ([]byte, error) {
+	return json.Marshal(o)
+}
+```
+
+### good/test/a/order.go
+
+```go
+// Package a builds the inputs black-box tests send to the system.
+package a
+
+// OrderBuilder builds the arguments of an order command.
+type OrderBuilder struct{ items []string }
+
+// Order is an order of one tea.
+func Order() *OrderBuilder { return &OrderBuilder{items: []string{"tea"}} }
+
+func (b *OrderBuilder) WithItems(items ...string) *OrderBuilder {
+	b.items = items
+	return b
+}
+
+func (b *OrderBuilder) Args() []string { return b.items }
+```
+
+### good/test/order_test.go
+
+```go
+// Black-box tests for the order command: they run the real binary and
+// import only the test tree's own helpers (test/a), never the
+// production package. Passes a-bb-no-prod-import (depguard rule
+// black-box-no-production-import), catalog row a-bb-no-prod-import,
+// source go.md bb-package. Rules are unit-tested next to the code.
+
+package test_test
+
+import (
+	"os/exec"
+	"testing"
+
+	"example.com/guards/depguard/good/test/a"
+	"github.com/stretchr/testify/require"
+)
+
+func TestOrder(t *testing.T) {
+	t.Parallel()
+
+	cmd := exec.CommandContext(t.Context(), "go", append([]string{"run", "../cmd/order"}, a.Order().WithItems("tea", "coffee").Args()...)...)
+	out, err := cmd.Output()
+
+	require.NoError(t, err, "expected the order command to succeed")
+	require.Equal(t, "valid order with 2 items\n", string(out), "expected the order to be valid")
+}
+```
+
+### good/validate.go
+
+```go
+package good
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNoItems is returned for an order with no items.
+var ErrNoItems = errors.New("no items")
+
+// Validate checks that an order can be placed. An order with no items
+// fails with ErrNoItems.
+func Validate(o Order) error {
+	if len(o.Items) == 0 {
+		return fmt.Errorf("validate order %q: %w", o.ID, ErrNoItems)
+	}
+	return nil
+}
+```
+<!-- /generated:code-good -->
 
 ## Tried / didn't work
 

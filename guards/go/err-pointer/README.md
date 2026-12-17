@@ -1,5 +1,9 @@
 # err-pointer
 
+Kind: analyzer
+Status: works
+Summary: no `errors.Is` against a fresh pointer; return `error`, not `*XxxError`
+
 A type-aware go/analysis analyzer for two pointer traps with error
 types: `errors.Is` against a fresh pointer, and a function that
 returns `*XxxError` instead of `error`. Catalog rows
@@ -47,24 +51,185 @@ returns `*XxxError` instead of `error`. Catalog rows
     still escape through an exported caller; an exported constructor
     of an error type, taken by nolint.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-err-is-fresh-pointer](../catalog.md#b-implementable-ourselves), [b-err-return-pointer](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/err-pointer ./bad/...
-go run ./cmd/err-pointer ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/err-pointer ./cmd/err-pointer
+$ bin/err-pointer ./bad/...
+$ bin/err-pointer ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/err-pointer ./bad/...
+./bad/store.go:20:42: Get returns *NotFoundError: return it as error, a nil *NotFoundError in an error is not nil (err-identity)
+./bad/store.go:36:24: Is with a fresh *NotFoundError never matches: *NotFoundError has no Is method; use errors.As (err-is-fresh-pointer)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/err-pointer/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/err-pointer/bad/store.go:20:42: Get returns *NotFoundError: return it as error, a nil *NotFoundError in an error is not nil (err-identity)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/err-pointer/bad/store.go:36:24: Is with a fresh *NotFoundError never matches: *NotFoundError has no Is method; use errors.As (err-is-fresh-pointer)
-exit status 3
+$ bin/err-pointer ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/store.go
+
+```go
+// Package bad breaks languages/go.md err-identity and
+// err-is-fresh-pointer (catalog rows b-err-return-pointer and
+// b-err-is-fresh-pointer, guards/go/catalog.md): Get returns its
+// error type as a pointer, so a nil *NotFoundError reaches the caller as
+// a non-nil error, and IsNotFound compares against a fresh pointer that
+// no error ever equals.
+package bad
+
+import "errors"
+
+// NotFoundError says which key was missing.
+type NotFoundError struct{ Key string }
+
+func (e *NotFoundError) Error() string { return "not found: " + e.Key }
+
+// Store holds values by key.
+type Store struct{ values map[string]string }
+
+// Get returns the value for key.
+func (s *Store) Get(key string) (string, *NotFoundError) {
+	v, ok := s.values[key]
+	if !ok {
+		return "", &NotFoundError{Key: key}
+	}
+	return v, nil
+}
+
+// Value returns the value for key as an error-returning call, the way
+// most callers want it.
+func (s *Store) Value(key string) (string, error) {
+	return s.Get(key)
+}
+
+// IsNotFound reports whether err is a NotFoundError.
+func IsNotFound(err error) bool {
+	return errors.Is(err, &NotFoundError{})
+}
+
+// NewStore builds a store over values.
+func NewStore(values map[string]string) *Store {
+	return &Store{values: values}
+}
 ```
 
-Output on `good/`: nothing, exit code 0.
+### bad/store_test.go
+
+```go
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/err-pointer/bad"
+)
+
+// Shows both traps at run time: Value returns a non-nil error for a key
+// that exists, and IsNotFound is false for a real NotFoundError.
+func TestStore_Value(t *testing.T) {
+	_, err := bad.NewStore(map[string]string{"a": "1"}).Value("a")
+
+	require.Error(t, err, "expected the nil *NotFoundError to arrive as a non-nil error")
+	require.False(t, bad.IsNotFound(&bad.NotFoundError{Key: "b"}), "expected the fresh pointer never to match")
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/store.go
+
+```go
+// Package good keeps languages/go.md err-identity and
+// err-is-fresh-pointer (catalog rows b-err-return-pointer and
+// b-err-is-fresh-pointer, guards/go/catalog.md): Get returns its
+// error type as error, and callers match it with errors.As.
+package good
+
+import "errors"
+
+// NotFoundError says which key was missing.
+type NotFoundError struct{ Key string }
+
+func (e *NotFoundError) Error() string { return "not found: " + e.Key }
+
+// Store holds values by key.
+type Store struct{ values map[string]string }
+
+// NewStore builds a store over values.
+func NewStore(values map[string]string) *Store {
+	return &Store{values: values}
+}
+
+// Get returns the value for key, or a *NotFoundError as error.
+func (s *Store) Get(key string) (string, error) {
+	v, ok := s.values[key]
+	if !ok {
+		return "", &NotFoundError{Key: key}
+	}
+	return v, nil
+}
+
+// IsNotFound reports whether err is a NotFoundError.
+func IsNotFound(err error) bool {
+	var target *NotFoundError
+	return errors.As(err, &target)
+}
+```
+
+### good/store_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/err-pointer/good"
+)
+
+func TestStore_Get(t *testing.T) {
+	_, err := good.NewStore(map[string]string{}).Get("b")
+
+	var target *good.NotFoundError
+	require.ErrorAs(t, err, &target, "expected a NotFoundError")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/err-pointer/analyzer`.
 `bad/store_test.go` passes because it pins both traps at run time:

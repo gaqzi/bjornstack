@@ -1,5 +1,9 @@
 # goleak-present: goleak in every package that starts goroutines
 
+Kind: script
+Status: works
+Summary: a package that starts a goroutine runs goleak in its tests
+
 Catalog build-order entry 17 (`guards/go/catalog.md`, list b,
 b-goleak-present, with a-goleak): a CI script over `go list` that fails
 a package whose code starts a goroutine and whose tests never run
@@ -49,59 +53,330 @@ Files:
     the rest unchecked (prefer `VerifyTestMain`); the signal that stops
     a goroutine (c-goroutines-lifetime).
 
-## Command
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [b-goleak-present](../catalog.md#b-implementable-ourselves), [a-goleak](../catalog.md#a-installable-today)
 
 ```sh
-sh check.sh ./bad/...
-sh check.sh ./good/...
-go test -count=1 ./bad/...
-go test -count=1 ./good/...
+$ sh check.sh ./bad/...
+$ sh check.sh ./good/...
+$ go test ./bad/...
+$ go test ./good/...
 ```
+<!-- /generated:run -->
 
-## Output on bad/ (go 1.27.5, goleak v1.3.0)
-
-`sh check.sh ./bad/...`:
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ sh check.sh ./bad/...
 example.com/guards/goleak-present/bad/worker: starts a goroutine (worker.go:15) but no test calls goleak.VerifyTestMain or goleak.VerifyNone (b-goleak-present, languages/go.md tool-guards)
-exit=1
+(exit status 1)
 ```
 
-`go test -count=1 ./bad/...` (a-goleak catching the leak in
-`bad/leaky`; `bad/worker` leaks the same goroutine and passes):
-
 ```
+$ go test ./bad/...
 PASS
 goleak: Errors on successful test run: found unexpected goroutines:
-[Goroutine 22 in state select, with example.com/guards/goleak-present/bad/leaky.(*Worker).run on top of the stack:
+[Goroutine N in state select, with example.com/guards/goleak-present/bad/leaky.(*Worker).run on top of the stack:
 example.com/guards/goleak-present/bad/leaky.(*Worker).run(...)
-	/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/goleak-present/bad/leaky/leaky.go:28
-created by example.com/guards/goleak-present/bad/leaky.Start in goroutine 21
-	/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/goleak-present/bad/leaky/leaky.go:15 +0xd6
+	./bad/leaky/leaky.go:28
+created by example.com/guards/goleak-present/bad/leaky.Start in goroutine N
+	./bad/leaky/leaky.go:15
 ]
-FAIL	example.com/guards/goleak-present/bad/leaky	0.463s
-ok  	example.com/guards/goleak-present/bad/worker	0.004s
+FAIL	example.com/guards/goleak-present/bad/leaky
+ok  	example.com/guards/goleak-present/bad/worker
 FAIL
-exit=1
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
 
+<!-- generated:output-good -->
 ## Output on good/
 
-`sh check.sh ./good/...`:
+```
+$ sh check.sh ./good/...
+(exit status 0)
+```
 
 ```
-exit=0
+$ go test ./good/...
+ok  	example.com/guards/goleak-present/good/pricing
+ok  	example.com/guards/goleak-present/good/worker
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/leaky/leaky.go
+
+```go
+// Package leaky starts a goroutine and its tests run goleak, so check.sh
+// passes it; goleak itself then fails the test run on the leak
+// (a-goleak, guards/go/catalog.md; languages/go.md goroutines).
+package leaky
+
+// Worker sums the numbers sent to it.
+type Worker struct {
+	in    chan int
+	total chan int
+}
+
+// Start starts the summing goroutine. Nothing stops it.
+func Start() *Worker {
+	w := &Worker{in: make(chan int), total: make(chan int)}
+	go w.run()
+	return w
+}
+
+// Add sends n to the goroutine.
+func (w *Worker) Add(n int) { w.in <- n }
+
+// Total returns the sum so far.
+func (w *Worker) Total() int { return <-w.total }
+
+func (w *Worker) run() {
+	sum := 0
+	for {
+		select {
+		case n := <-w.in:
+			sum += n
+		case w.total <- sum:
+		}
+	}
+}
 ```
 
-`go test -count=1 ./good/...`:
+### bad/leaky/leaky_test.go
 
+```go
+package leaky_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"go.uber.org/goleak"
+
+	"example.com/guards/goleak-present/bad/leaky"
+)
+
+// a-goleak: goleak is present, so check.sh passes this package, and
+// VerifyTestMain fails the run because Start's goroutine never exits.
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
+
+func TestWorker_Total(t *testing.T) {
+	w := leaky.Start()
+	w.Add(3)
+	w.Add(4)
+
+	got := w.Total()
+
+	require.Equal(t, 7, got)
+}
 ```
-ok  	example.com/guards/goleak-present/good/pricing	0.006s
-ok  	example.com/guards/goleak-present/good/worker	0.004s
-exit=0
+
+### bad/worker/worker.go
+
+```go
+// Package worker starts a goroutine, but its tests never run goleak, so
+// check.sh flags it (b-goleak-present, guards/go/catalog.md;
+// languages/go.md tool-guards and goroutines).
+package worker
+
+// Worker sums the numbers sent to it.
+type Worker struct {
+	in    chan int
+	total chan int
+}
+
+// Start starts the summing goroutine. Nothing stops it.
+func Start() *Worker {
+	w := &Worker{in: make(chan int), total: make(chan int)}
+	go w.run()
+	return w
+}
+
+// Add sends n to the goroutine.
+func (w *Worker) Add(n int) { w.in <- n }
+
+// Total returns the sum so far.
+func (w *Worker) Total() int { return <-w.total }
+
+func (w *Worker) run() {
+	sum := 0
+	for {
+		select {
+		case n := <-w.in:
+			sum += n
+		case w.total <- sum:
+		}
+	}
+}
 ```
+
+### bad/worker/worker_test.go
+
+```go
+package worker_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/goleak-present/bad/worker"
+)
+
+// b-goleak-present: no goleak.VerifyTestMain or goleak.VerifyNone in
+// this package's tests, so the goroutine Start leaks goes unseen.
+func TestWorker_Total(t *testing.T) {
+	w := worker.Start()
+	w.Add(3)
+	w.Add(4)
+
+	got := w.Total()
+
+	require.Equal(t, 7, got)
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/pricing/pricing.go
+
+```go
+// Package pricing starts no goroutine, so check.sh asks nothing of its
+// tests.
+package pricing
+
+// Total adds the prices.
+func Total(prices []int) int {
+	sum := 0
+	for _, p := range prices {
+		sum += p
+	}
+	return sum
+}
+```
+
+### good/pricing/pricing_test.go
+
+```go
+package pricing_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/goleak-present/good/pricing"
+)
+
+func TestTotal_TwoPrices(t *testing.T) {
+	got := pricing.Total([]int{3, 4})
+
+	require.Equal(t, 7, got)
+}
+```
+
+### good/worker/worker.go
+
+```go
+// Package worker starts a goroutine that Close stops and waits for, and
+// its tests run goleak (languages/go.md goroutines, tool-guards).
+package worker
+
+import "sync"
+
+// Worker sums the numbers sent to it.
+type Worker struct {
+	in    chan int
+	total chan int
+	stop  chan struct{}
+	wg    sync.WaitGroup
+}
+
+// Start starts the summing goroutine; Close stops it.
+func Start() *Worker {
+	w := &Worker{
+		in:    make(chan int),
+		total: make(chan int),
+		stop:  make(chan struct{}),
+	}
+	w.wg.Go(w.run)
+	return w
+}
+
+// Add sends n to the goroutine.
+func (w *Worker) Add(n int) { w.in <- n }
+
+// Total returns the sum so far.
+func (w *Worker) Total() int { return <-w.total }
+
+// Close stops the goroutine and waits for it to exit.
+func (w *Worker) Close() {
+	close(w.stop)
+	w.wg.Wait()
+}
+
+func (w *Worker) run() {
+	sum := 0
+	for {
+		select {
+		case n := <-w.in:
+			sum += n
+		case w.total <- sum:
+		case <-w.stop:
+			return
+		}
+	}
+}
+```
+
+### good/worker/worker_test.go
+
+```go
+package worker_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"go.uber.org/goleak"
+
+	"example.com/guards/goleak-present/good/worker"
+)
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
+
+func TestWorker_Total(t *testing.T) {
+	w := worker.Start()
+	t.Cleanup(w.Close)
+	w.Add(3)
+	w.Add(4)
+
+	got := w.Total()
+
+	require.Equal(t, 7, got)
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+Recorded with go 1.27.5, goleak v1.3.0.
+
+The `go test -count=1 ./bad/...` run shows a-goleak catching the leak in `bad/leaky`; `bad/worker` leaks the same goroutine and passes.
 
 ## False positives and negatives
 

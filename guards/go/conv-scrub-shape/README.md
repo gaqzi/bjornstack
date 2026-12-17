@@ -1,5 +1,9 @@
 # conv-scrub-shape
 
+Kind: analyzer + lint
+Status: works
+Summary: wire input is validated, `scrub*` returns plain errors, G115 at the boundary
+
 The guard that convention **v-scrub-shape** unlocks: a go/analysis
 analyzer that reports wire input fields nothing validates and `scrub*`
 functions that hand a caller an `errors.Join` or a wrapped sentinel,
@@ -85,49 +89,220 @@ or in a `Validate` method; a field not acted on says so with
   - c-scrub-collect: a Join or wrapped sentinel returned through a
     variable or a helper; other places a caller branches on the result.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [c-scrub-validate](../catalog.md#c-not-mechanically-checkable), [c-scrub-collect](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/scrub-shape ./bad/...
-go run ./cmd/scrub-shape ./good/...
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/scrub-shape ./cmd/scrub-shape
+$ bin/scrub-shape ./bad/...
+$ bin/scrub-shape ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
-```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af9cff42238e9da21/guards/go/conv-scrub-shape/bad/scrub.go:25:2: field Qty of wire input orderIn has no validate tag and orderIn.Validate never reads it: tag it, check it in Validate, or mark it validate:"-" (v-scrub-shape)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af9cff42238e9da21/guards/go/conv-scrub-shape/bad/scrub.go:26:2: field Note of wire input orderIn has no validate tag and orderIn.Validate never reads it: tag it, check it in Validate, or mark it validate:"-" (v-scrub-shape)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af9cff42238e9da21/guards/go/conv-scrub-shape/bad/scrub.go:37:19: scrubOrder returns a sentinel wrapped with %w: at the boundary return the package's rejection type (v-scrub-shape)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af9cff42238e9da21/guards/go/conv-scrub-shape/bad/scrub.go:44:19: scrubOrder returns errors.Join: at the boundary return the package's rejection type, which holds the violations as data (v-scrub-shape)
-exit status 3
-```
-
-`golangci-lint run ./bad/...` (golangci-lint 2.16.0, exit 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ bin/scrub-shape ./bad/...
+./bad/scrub.go:25:2: field Qty of wire input orderIn has no validate tag and orderIn.Validate never reads it: tag it, check it in Validate, or mark it validate:"-" (v-scrub-shape)
+./bad/scrub.go:26:2: field Note of wire input orderIn has no validate tag and orderIn.Validate never reads it: tag it, check it in Validate, or mark it validate:"-" (v-scrub-shape)
+./bad/scrub.go:37:19: scrubOrder returns a sentinel wrapped with %w: at the boundary return the package's rejection type (v-scrub-shape)
+./bad/scrub.go:44:19: scrubOrder returns errors.Join: at the boundary return the package's rejection type, which holds the violations as data (v-scrub-shape)
+(exit status 3)
+```
+
+```
+$ golangci-lint run ./bad/...
 bad/scrub.go:46:36: G115: integer overflow conversion int -> int32 (gosec)
 	return Order{ID: in.ID, Qty: int32(in.Qty)}, nil
 	                                  ^
 1 issues:
 * gosec: 1
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-scrub-shape/analyzer
+(exit status 0)
 ```
 
-Output on `good/`: the analyzer prints nothing, exit 0;
-`golangci-lint run ./good/...` prints `0 issues.`, exit 0. Without the
-`exclusions` block, `good/order.go:7:14` (`int32(int(o.Qty) / size)`,
-past the boundary) is reported by G115 as well, so the path scope is
-what keeps it quiet.
+```
+$ bin/scrub-shape ./good/...
+(exit status 0)
+```
+
+```
+$ golangci-lint run ./good/...
+0 issues.
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/scrub.go
+
+```go
+// Package bad breaks v-scrub-shape (guards/go/catalog.md,
+// "Conventions that unlock guards"; rows c-scrub-validate and
+// c-scrub-collect).
+package bad
+
+import (
+	"errors"
+	"fmt"
+)
+
+// Order is the domain value.
+type Order struct {
+	ID  string
+	Qty int32
+}
+
+// ErrNoID is a sentinel for a missing id.
+var ErrNoID = errors.New("missing id")
+
+// orderIn is the wire input. Breaks c-scrub-validate: Qty has no
+// validate tag and Validate never reads it, and Note is neither tagged
+// nor marked validate:"-".
+type orderIn struct {
+	ID   string `json:"id" validate:"required"`
+	Qty  int    `json:"qty"`
+	Note string `json:"note"`
+}
+
+// Validate checks the fields the tags do not.
+func (in orderIn) Validate() []string { return nil }
+
+// scrubOrder breaks c-scrub-collect: it returns a sentinel wrapped with
+// %w and a Join, so a caller branching on the result sees one cause
+// stand for all. It also narrows Qty with no range check (gosec G115).
+func scrubOrder(in orderIn) (Order, error) {
+	if in.ID == "" {
+		return Order{}, fmt.Errorf("order: %w", ErrNoID)
+	}
+	if v := in.Validate(); v != nil {
+		errs := make([]error, 0, len(v))
+		for _, m := range v {
+			errs = append(errs, errors.New(m))
+		}
+		return Order{}, errors.Join(errs...)
+	}
+	return Order{ID: in.ID, Qty: int32(in.Qty)}, nil
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/order.go
+
+```go
+package good
+
+// Batches splits an order into batches of size. Past the boundary, so
+// G115 does not run here: Qty was range-checked in scrubOrder, and
+// size is a positive constant at every call site.
+func Batches(o Order, size int) int32 {
+	return int32(int(o.Qty) / size)
+}
+```
+
+### good/scrub.go
+
+```go
+// Package good follows v-scrub-shape: every wire input field is
+// tagged, read in Validate, or marked validate:"-", and scrubOrder
+// returns the package's rejection type.
+package good
+
+import (
+	"math"
+	"strconv"
+)
+
+// Order is the domain value.
+type Order struct {
+	ID  string
+	Qty int32
+}
+
+// Violation is one failed constraint: field, value and constraint.
+type Violation struct {
+	Field, Value, Constraint string
+}
+
+// RejectionError lists every violation in one record. It comes as
+// *RejectionError.
+type RejectionError struct {
+	Violations []Violation
+}
+
+func (r *RejectionError) Error() string {
+	return "order rejected: " + strconv.Itoa(len(r.Violations)) + " violations"
+}
+
+// orderIn is the wire input. ID is checked by its tag, Qty in
+// Validate, and Note is not acted on.
+type orderIn struct {
+	ID   string `json:"id" validate:"required"`
+	Qty  int    `json:"qty"`
+	Note string `json:"note" validate:"-"`
+}
+
+// Validate checks Qty: positive and within int32.
+func (in orderIn) Validate() []Violation {
+	if in.Qty <= 0 || in.Qty > math.MaxInt32 {
+		return []Violation{{Field: "qty", Value: strconv.Itoa(in.Qty), Constraint: "1..MaxInt32"}}
+	}
+	return nil
+}
+
+// scrubOrder turns the wire input into an Order, or returns a
+// *RejectionError holding every violation.
+func scrubOrder(in orderIn) (Order, error) {
+	var violations []Violation
+	if in.ID == "" {
+		violations = append(violations, Violation{Field: "id", Value: "", Constraint: "required"})
+	}
+	violations = append(violations, in.Validate()...)
+	if len(violations) > 0 {
+		return Order{}, &RejectionError{Violations: violations}
+	}
+	// Validate checked this range already; G115 sees only a check in
+	// the same function, so the conversion repeats it.
+	if in.Qty <= 0 || in.Qty > math.MaxInt32 {
+		return Order{}, &RejectionError{Violations: []Violation{{Field: "qty", Value: strconv.Itoa(in.Qty), Constraint: "1..MaxInt32"}}}
+	}
+	return Order{ID: in.ID, Qty: int32(in.Qty)}, nil
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints
 `ok  	example.com/guards/conv-scrub-shape/analyzer`. Removing the
 `// want` on `Notes` in `analyzer/testdata/src/a/a.go` made it fail with
 "unexpected diagnostic", so the test pins the reports.
+
+On `good/`: the analyzer prints nothing, exit 0;
+`golangci-lint run ./good/...` prints `0 issues.`, exit 0. Without the
+`exclusions` block, `good/order.go:7:14` (`int32(int(o.Qty) / size)`,
+past the boundary) is reported by G115 as well, so the path scope is
+what keeps it quiet.
 
 ## False positives and negatives
 

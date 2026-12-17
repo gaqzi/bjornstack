@@ -1,5 +1,9 @@
 # ruleguard: error wrapping, error text and test times
 
+Kind: analyzer
+Status: works
+Summary: one `%w` at the end, no "failed to", no `err.Error()` compare, UTC test times
+
 Catalog build-order entry 15 (`guards/go/catalog.md`, list b): one
 go/analysis analyzer, `errwrap`, built into the multichecker
 (`guards/go/multichecker`) and runnable alone from `cmd/errwrap`.
@@ -63,36 +67,266 @@ Files:
     `EqualValues`, `Contains` or `strings.Contains`.
   - b-test-time-utc: `time.Unix` (which returns Local) and `t.In(loc)`.
 
-## Command
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [b-errorf-one-w](../catalog.md#b-implementable-ourselves), [b-errorf-w-position](../catalog.md#b-implementable-ourselves), [b-errmsg-no-failed-to](../catalog.md#b-implementable-ourselves), [b-err-text-compare](../catalog.md#b-implementable-ourselves), [b-test-time-utc](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go build -o errwrap ./cmd/errwrap
-./errwrap ./bad/...
-./errwrap ./good/...
+$ go test ./errwrap/...
+$ go build -o bin/errwrap ./cmd/errwrap
+$ bin/errwrap ./bad/...
+$ bin/errwrap ./bad/...
+$ bin/errwrap ./bad/...
+$ bin/errwrap ./bad/...
+$ bin/errwrap ./bad/...
+$ bin/errwrap ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/errwrap ./bad/...
+./bad/settings.go:18:9: b-errorf-one-w: more than one %w in fmt.Errorf; wrap one cause, format the rest with %v (go.md err-wrap-verb)
+./bad/settings.go:25:9: b-errorf-w-position: %w goes at the end of the format, or first for a category sentinel (go.md err-wrap-where)
+./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
+./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+(exit status 3)
 ```
 
-The multichecker runs it too: `go vet -vettool=guards/go/bin/guards ./...`.
-
-## Output on bad/ (go 1.27.5)
-
 ```
-bad/settings.go:18:9: b-errorf-one-w: more than one %w in fmt.Errorf; wrap one cause, format the rest with %v (go.md err-wrap-verb)
-bad/settings.go:25:9: b-errorf-w-position: %w goes at the end of the format, or first for a category sentinel (go.md err-wrap-where)
-bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
-bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
-bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
-bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
-bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
-exit=3
+$ bin/errwrap ./bad/...
+./bad/settings.go:18:9: b-errorf-one-w: more than one %w in fmt.Errorf; wrap one cause, format the rest with %v (go.md err-wrap-verb)
+./bad/settings.go:25:9: b-errorf-w-position: %w goes at the end of the format, or first for a category sentinel (go.md err-wrap-where)
+./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
+./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+(exit status 3)
 ```
 
+```
+$ bin/errwrap ./bad/...
+./bad/settings.go:18:9: b-errorf-one-w: more than one %w in fmt.Errorf; wrap one cause, format the rest with %v (go.md err-wrap-verb)
+./bad/settings.go:25:9: b-errorf-w-position: %w goes at the end of the format, or first for a category sentinel (go.md err-wrap-where)
+./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
+./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+(exit status 3)
+```
+
+```
+$ bin/errwrap ./bad/...
+./bad/settings.go:18:9: b-errorf-one-w: more than one %w in fmt.Errorf; wrap one cause, format the rest with %v (go.md err-wrap-verb)
+./bad/settings.go:25:9: b-errorf-w-position: %w goes at the end of the format, or first for a category sentinel (go.md err-wrap-where)
+./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
+./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+(exit status 3)
+```
+
+```
+$ bin/errwrap ./bad/...
+./bad/settings.go:18:9: b-errorf-one-w: more than one %w in fmt.Errorf; wrap one cause, format the rest with %v (go.md err-wrap-verb)
+./bad/settings.go:25:9: b-errorf-w-position: %w goes at the end of the format, or first for a category sentinel (go.md err-wrap-where)
+./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
+./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
+./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
 ## Output on good/
 
 ```
-exit=0
+$ go test ./errwrap/...
+ok  	example.com/guards/ruleguard/errwrap
+(exit status 0)
 ```
+
+```
+$ bin/errwrap ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/settings.go
+
+```go
+// Package bad holds code the errwrap analyzer flags, one case per rule.
+// Each violation names its rule and its catalog source.
+package bad
+
+import (
+	"errors"
+	"fmt"
+	"os"
+)
+
+var ErrBadHeader = errors.New("bad header")
+
+// LoadBoth wraps two causes.
+// b-errorf-one-w, guards/go/catalog.md; languages/go.md err-wrap-verb.
+func LoadBoth(path string) error {
+	_, errOpen := os.Open(path)
+	_, errStat := os.Stat(path)
+	return fmt.Errorf("load settings %w and %w", errOpen, errStat)
+}
+
+// LoadMiddle puts %w before the text that follows it.
+// b-errorf-w-position, guards/go/catalog.md; languages/go.md err-wrap-where.
+func LoadMiddle(path string) error {
+	_, err := os.Open(path)
+	return fmt.Errorf("load settings: %w, for %s", err, path)
+}
+
+// LoadFailedTo says "failed to" instead of naming the action.
+// b-errmsg-no-failed-to, guards/go/catalog.md; languages/go.md err-wrap-where.
+func LoadFailedTo(path string) error {
+	_, err := os.Open(path)
+	return fmt.Errorf("failed to load settings for %s: %w", path, err)
+}
+
+// ErrUnable says "unable to" in a sentinel.
+// b-errmsg-no-failed-to, guards/go/catalog.md; languages/go.md err-wrap-where.
+var ErrUnable = errors.New("unable to reach the store")
+
+// ParseHeader returns a header error.
+func ParseHeader(raw string) error {
+	if raw == "" {
+		return fmt.Errorf("%w: empty", ErrBadHeader)
+	}
+	return nil
+}
+```
+
+### bad/settings_test.go
+
+```go
+package bad_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/ruleguard/bad"
+)
+
+// b-err-text-compare, guards/go/catalog.md; languages/go.md
+// err-test-identity: compares the error's text.
+func TestParseHeader_Empty(t *testing.T) {
+	err := bad.ParseHeader("")
+
+	require.Equal(t, "bad header: empty", err.Error())
+}
+
+// b-test-time-utc, guards/go/catalog.md; languages/go.md test-time:
+// a zone other than UTC, and time.Local.
+func TestDeadline_Zones(t *testing.T) {
+	stockholm, err := time.LoadLocation("Europe/Stockholm")
+	require.NoError(t, err)
+
+	local := time.Date(2026, 12, 15, 9, 0, 0, 0, time.Local)
+	inZone := time.Date(2026, 12, 15, 9, 0, 0, 0, stockholm)
+
+	require.Equal(t, local.Hour(), inZone.Hour())
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/settings.go
+
+```go
+// Package good holds code the errwrap analyzer passes.
+package good
+
+import (
+	"errors"
+	"fmt"
+	"os"
+)
+
+// ErrBadHeader is returned when a settings header is empty.
+var ErrBadHeader = errors.New("bad header")
+
+// Load wraps one cause, at the end, naming the action.
+func Load(path string) error {
+	_, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("load settings for %s: %w", path, err)
+	}
+	return nil
+}
+
+// ParseHeader puts the category sentinel first, which err-wrap-where
+// allows. An empty header fails with ErrBadHeader.
+func ParseHeader(raw string) error {
+	if raw == "" {
+		return fmt.Errorf("%w: empty", ErrBadHeader)
+	}
+	return nil
+}
+
+// Describe formats a second error with %v, not %w.
+func Describe(first, second error) error {
+	return fmt.Errorf("close store: %v: %w", second, first)
+}
+```
+
+### good/settings_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/ruleguard/good"
+)
+
+func TestParseHeader_Empty(t *testing.T) {
+	err := good.ParseHeader("")
+
+	require.ErrorIs(t, err, good.ErrBadHeader)
+}
+
+func TestDeadline_UTC(t *testing.T) {
+	deadline := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+
+	require.Equal(t, time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), deadline)
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+The multichecker runs it too: `go vet -vettool=guards/go/bin/guards ./...`.
+
+Recorded with go 1.27.5.
 
 ## False positives and negatives
 

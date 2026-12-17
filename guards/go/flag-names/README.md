@@ -1,5 +1,9 @@
 # flag-names: kebab-case flags, defined only in package main
 
+Kind: analyzer
+Status: works
+Summary: flag names are kebab-case; flags are defined only in package main
+
 Catalog build-order entry 24 (`guards/go/catalog.md`, list b,
 b-flag-names and b-flags-in-main): one go/analysis analyzer, run here
 through `singlechecker`.
@@ -45,35 +49,169 @@ Files:
   - b-flags-in-main: the rare library flag coord-globals allows with a
     stated reason, taken by nolint.
 
-## Command
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [b-flag-names](../catalog.md#b-implementable-ourselves), [b-flags-in-main](../catalog.md#b-implementable-ourselves)
 
 ```sh
-sh check.sh ./bad/...
-sh check.sh ./good/...
+$ sh check.sh ./bad/...
+$ sh check.sh ./bad/...
+$ sh check.sh ./good/...
 ```
+<!-- /generated:run -->
 
-## Output on bad/ (go 1.27.5, golang.org/x/tools v0.54.0)
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/flag-names/bad/cmd/serve/main.go:13:25: b-flag-names: flag name "maxRetries" is not kebab-case, such as max-retries (go.md flag-names)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/flag-names/bad/cmd/serve/main.go:15:29: b-flag-names: flag name "request_timeout" is not kebab-case, such as max-retries (go.md flag-names)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/flag-names/bad/cmd/serve/main.go:18:20: b-flag-names: flag name "DryRun" is not kebab-case, such as max-retries (go.md flag-names)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/flag-names/bad/internal/retry/retry.go:8:16: b-flags-in-main: flag.Int defines a global flag outside package main; take the value as an argument (go.md coord-globals)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af444d917743b80cb/guards/go/flag-names/bad/internal/retry/retry.go:12:6: b-flags-in-main: flag.CommandLine used outside package main; take the value as an argument (go.md coord-globals)
+$ sh check.sh ./bad/...
+./bad/cmd/serve/main.go:13:25: b-flag-names: flag name "maxRetries" is not kebab-case, such as max-retries (go.md flag-names)
+./bad/cmd/serve/main.go:15:29: b-flag-names: flag name "request_timeout" is not kebab-case, such as max-retries (go.md flag-names)
+./bad/cmd/serve/main.go:18:20: b-flag-names: flag name "DryRun" is not kebab-case, such as max-retries (go.md flag-names)
+./bad/internal/retry/retry.go:8:16: b-flags-in-main: flag.Int defines a global flag outside package main; take the value as an argument (go.md coord-globals)
+./bad/internal/retry/retry.go:12:6: b-flags-in-main: flag.CommandLine used outside package main; take the value as an argument (go.md coord-globals)
 exit status 3
-exit=1
+(exit status 1)
 ```
+
+```
+$ sh check.sh ./bad/...
+./bad/cmd/serve/main.go:13:25: b-flag-names: flag name "maxRetries" is not kebab-case, such as max-retries (go.md flag-names)
+./bad/cmd/serve/main.go:15:29: b-flag-names: flag name "request_timeout" is not kebab-case, such as max-retries (go.md flag-names)
+./bad/cmd/serve/main.go:18:20: b-flag-names: flag name "DryRun" is not kebab-case, such as max-retries (go.md flag-names)
+./bad/internal/retry/retry.go:8:16: b-flags-in-main: flag.Int defines a global flag outside package main; take the value as an argument (go.md coord-globals)
+./bad/internal/retry/retry.go:12:6: b-flags-in-main: flag.CommandLine used outside package main; take the value as an argument (go.md coord-globals)
+exit status 3
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ sh check.sh ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/cmd/serve/main.go
+
+```go
+// Command serve defines flags whose names are not kebab-case:
+// b-flag-names (guards/go/catalog.md; languages/go.md flag-names).
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"time"
+)
+
+func main() {
+	maxRetries := flag.Int("maxRetries", 3, "retries before giving up")
+	var timeout time.Duration
+	flag.DurationVar(&timeout, "request_timeout", time.Second, "per-request timeout")
+
+	fs := flag.NewFlagSet("migrate", flag.ExitOnError)
+	dryRun := fs.Bool("DryRun", false, "print the plan only")
+
+	flag.Parse()
+	if err := fs.Parse(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	fmt.Println(*maxRetries, timeout, *dryRun)
+}
+```
+
+### bad/internal/retry/retry.go
+
+```go
+// Package retry defines a global flag and reads flag.CommandLine:
+// b-flags-in-main (guards/go/catalog.md; languages/go.md
+// coord-globals).
+package retry
+
+import "flag"
+
+var attempts = flag.Int("retry-attempts", 3, "attempts per call")
+
+// Attempts returns the configured number of attempts.
+func Attempts() int {
+	if !flag.CommandLine.Parsed() {
+		return 1
+	}
+	return *attempts
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/cmd/serve/main.go
+
+```go
+// Command serve defines kebab-case flags in package main and passes the
+// values on as arguments.
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"time"
+
+	"example.com/guards/flag-names/good/internal/retry"
+)
+
+func main() {
+	maxRetries := flag.Int("max-retries", 3, "retries before giving up")
+	var timeout time.Duration
+	flag.DurationVar(&timeout, "request-timeout", time.Second, "per-request timeout")
+
+	fs := flag.NewFlagSet("migrate", flag.ExitOnError)
+	dryRun := fs.Bool("dry-run", false, "print the plan only")
+
+	flag.Parse()
+	if err := fs.Parse(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	if _, err := fmt.Fprintln(os.Stdout, retry.Policy{Attempts: *maxRetries, Timeout: timeout}, *dryRun); err != nil {
+		os.Exit(1)
+	}
+}
+```
+
+### good/internal/retry/retry.go
+
+```go
+// Package retry takes its settings as arguments; it defines no flags.
+package retry
+
+import "time"
+
+// Policy says how often and how long to retry a call.
+type Policy struct {
+	Attempts int
+	Timeout  time.Duration
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `exit status 3` is `singlechecker` reporting findings; `go run` then
 exits 1.
 
-## Output on good/
-
-```
-exit=0
-```
+Recorded with go 1.27.5, golang.org/x/tools v0.54.0.
 
 ## False positives and negatives
 

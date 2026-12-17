@@ -1,5 +1,9 @@
 # conv-pointer-identity
 
+Kind: analyzer + lint
+Status: works
+Summary: an exported error type's `Error()` is on a pointer receiver
+
 The guard that convention **v-pointer-identity** unlocks: a go/analysis
 analyzer that reports an exported error type whose `Error()` is on a
 value receiver, plus two checks golangci-lint already has for the
@@ -65,29 +69,33 @@ returned as a pointer, so the `errors.As` target is always `*T`.
     doc-comments line on "whether it comes as a pointer" says nothing
     new under the convention.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [c-err-pitfalls-facts](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/pointer-identity ./bad/...
-go run ./cmd/pointer-identity ./good/...
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/pointer-identity ./cmd/pointer-identity
+$ bin/pointer-identity ./bad/...
+$ bin/pointer-identity ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
-```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af9cff42238e9da21/guards/go/conv-pointer-identity/bad/store.go:14:6: Error() on value receiver ConflictError: declare it on *ConflictError so the errors.As target is always *ConflictError (v-pointer-identity)
-exit status 3
-```
-
-`golangci-lint run ./bad/...` (golangci-lint 2.16.0, exit 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ bin/pointer-identity ./bad/...
+./bad/store.go:14:6: Error() on value receiver ConflictError: declare it on *ConflictError so the errors.As target is always *ConflictError (v-pointer-identity)
+(exit status 3)
+```
+
+```
+$ golangci-lint run ./bad/...
 bad/store.go:29:9: errorsas: second argument to errors.As must be a non-nil pointer to either a type that implements error, or to any interface type (govet)
 	return errors.As(err, &nf)
 	       ^
@@ -97,21 +105,185 @@ bad/store_test.go:15:2: error-is-as: second argument to require.ErrorAs must be 
 2 issues:
 * govet: 1
 * testifylint: 1
+(exit status 1)
 ```
+
+```
+$ golangci-lint run ./bad/...
+bad/store.go:29:9: errorsas: second argument to errors.As must be a non-nil pointer to either a type that implements error, or to any interface type (govet)
+	return errors.As(err, &nf)
+	       ^
+bad/store_test.go:15:2: error-is-as: second argument to require.ErrorAs must be a non-nil pointer to either a type that implements error, or to any interface type (testifylint)
+	require.ErrorAs(t, bad.Get("a"), &nf, "expected a NotFoundError")
+	^
+2 issues:
+* govet: 1
+* testifylint: 1
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-pointer-identity/analyzer
+(exit status 0)
+```
+
+```
+$ bin/pointer-identity ./good/...
+(exit status 0)
+```
+
+```
+$ golangci-lint run ./good/...
+0 issues.
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/store.go
+
+```go
+// Package bad breaks v-pointer-identity (guards/go/catalog.md,
+// "Conventions that unlock guards"; row c-err-pitfalls-facts,
+// err-as-pointer).
+package bad
+
+import "errors"
+
+// ConflictError reports a write that lost a race. Breaks
+// v-pointer-identity: Error is on a value receiver, so the type is
+// returned as a value and a caller's errors.As target is
+// ConflictError, not *ConflictError. Flagged by pointer-identity.
+type ConflictError struct{ Key string }
+
+func (e ConflictError) Error() string { return "conflict on " + e.Key }
+
+// NotFoundError reports a missing key. It follows the convention.
+type NotFoundError struct{ Key string }
+
+func (e *NotFoundError) Error() string { return "not found: " + e.Key }
+
+// Get returns *NotFoundError for any key.
+func Get(key string) error { return &NotFoundError{Key: key} }
+
+// IsNotFound breaks err-as-pointer: the target is a NotFoundError
+// value, which does not implement error, so errors.As panics. Flagged
+// by go vet's errorsas.
+func IsNotFound(err error) bool {
+	var nf NotFoundError
+	return errors.As(err, &nf)
+}
+```
+
+### bad/store_test.go
+
+```go
+package bad_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-pointer-identity/bad"
+)
+
+// Breaks err-as-pointer in a test: require.ErrorAs into a value.
+// Flagged by testifylint's error-is-as (go vet does not know testify).
+func TestGet(t *testing.T) {
+	var nf bad.NotFoundError
+	require.ErrorAs(t, bad.Get("a"), &nf, "expected a NotFoundError")
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/store.go
+
+```go
+// Package good follows v-pointer-identity: every error type declares
+// Error on a pointer receiver, so the errors.As target is always *T.
+package good
+
+import "errors"
+
+// ConflictError reports a write that lost a race. It comes as
+// *ConflictError.
+type ConflictError struct{ Key string }
+
+func (e *ConflictError) Error() string { return "conflict on " + e.Key }
+
+// NotFoundError reports a missing key. It comes as *NotFoundError.
+type NotFoundError struct{ Key string }
+
+func (e *NotFoundError) Error() string { return "not found: " + e.Key }
+
+// Get returns *NotFoundError for any key.
+func Get(key string) error { return &NotFoundError{Key: key} }
+
+// Put returns *ConflictError for any key.
+func Put(key string) error { return &ConflictError{Key: key} }
+
+// IsNotFound reports whether err holds a *NotFoundError.
+func IsNotFound(err error) bool {
+	var nf *NotFoundError
+	return errors.As(err, &nf)
+}
+```
+
+### good/store_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-pointer-identity/good"
+)
+
+func TestGet(t *testing.T) {
+	var nf *good.NotFoundError
+	require.ErrorAs(t, good.Get("a"), &nf, "expected a *NotFoundError")
+}
+
+func TestPut(t *testing.T) {
+	var ce *good.ConflictError
+	require.ErrorAs(t, good.Put("a"), &ce, "expected a *ConflictError")
+}
+
+func TestIsNotFound(t *testing.T) {
+	require.True(t, good.IsNotFound(good.Get("a")), "expected Get's error to be a not-found")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `errorsas` is in the vet set `go test` runs, so `go test ./bad/...`
 also fails: `FAIL example.com/guards/conv-pointer-identity/bad [build
 failed]`, with the same errorsas line.
 
-Output on `good/`: the analyzer prints nothing, exit 0;
-`golangci-lint run ./good/...` prints `0 issues.`, exit 0;
-`go test -count=1 ./good/...` prints
-`ok  	example.com/guards/conv-pointer-identity/good`.
-
 `go test ./analyzer/...` prints
 `ok  	example.com/guards/conv-pointer-identity/analyzer`. Removing the
 `// want` on `Errno` in `analyzer/testdata/src/a/a.go` made it fail with
 "unexpected diagnostic", so the test pins the reports.
+
+On `good/`: the analyzer prints nothing, exit 0;
+`golangci-lint run ./good/...` prints `0 issues.`, exit 0;
+`go test -count=1 ./good/...` prints
+`ok  	example.com/guards/conv-pointer-identity/good`.
 
 ## False positives and negatives
 

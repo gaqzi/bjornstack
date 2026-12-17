@@ -1,5 +1,9 @@
 # no-test-logic
 
+Kind: analyzer
+Status: works
+Summary: no `if`, `switch` or non-table loop in a test body
+
 A go/analysis analyzer that reports control flow in Go test bodies.
 Catalog row `b-no-test-logic`, build order 12, in
 `guards/go/catalog.md`.
@@ -52,28 +56,232 @@ that `go test` does not run, and non-test files.
     table loop; short circuits and map-index tricks that branch without
     a statement.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-no-test-logic](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/no-test-logic ./bad/...
-go run ./cmd/no-test-logic ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/no-test-logic ./cmd/no-test-logic
+$ bin/no-test-logic ./bad/...
+$ bin/no-test-logic ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/no-test-logic ./bad/...
+./bad/price_test.go:25:4: if in a test body: move it into an assertion function (no-test-logic)
+./bad/price_test.go:26:5: if in a test body: move it into an assertion function (no-test-logic)
+./bad/price_test.go:31:4: if in a test body: move it into an assertion function (no-test-logic)
+./bad/price_test.go:39:2: loop in a test body that does not call t.Run: only the table loop may loop (no-test-logic)
+./bad/price_test.go:41:3: if in a test body: move it into an assertion function (no-test-logic)
+./bad/price_test.go:44:3: switch in a test body: move it into an assertion function (no-test-logic)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/no-test-logic/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/no-test-logic/bad/price_test.go:25:4: if in a test body: move it into an assertion function (no-test-logic)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/no-test-logic/bad/price_test.go:26:5: if in a test body: move it into an assertion function (no-test-logic)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/no-test-logic/bad/price_test.go:31:4: if in a test body: move it into an assertion function (no-test-logic)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/no-test-logic/bad/price_test.go:39:2: loop in a test body that does not call t.Run: only the table loop may loop (no-test-logic)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/no-test-logic/bad/price_test.go:41:3: if in a test body: move it into an assertion function (no-test-logic)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-ac354aefa6cb61250/guards/go/no-test-logic/bad/price_test.go:44:3: switch in a test body: move it into an assertion function (no-test-logic)
-exit status 3
+$ bin/no-test-logic ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/price.go
+
+```go
+// Package bad holds tests that break languages/go.md no-test-logic
+// (catalog row b-no-test-logic, guards/go/catalog.md): their bodies
+// branch and loop, so a case can take a path no other case takes.
+package bad
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNegative is returned for a price below zero.
+var ErrNegative = errors.New("negative price")
+
+// Format renders a price in cents as "12.34".
+func Format(cents int) (string, error) {
+	if cents < 0 {
+		return "", fmt.Errorf("format %d: %w", cents, ErrNegative)
+	}
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100), nil
+}
 ```
 
-Output on `good/`: nothing, exit code 0.
+### bad/price_test.go
+
+```go
+package bad_test
+
+import (
+	"errors"
+	"testing"
+
+	"example.com/guards/no-test-logic/bad"
+)
+
+func TestFormat(t *testing.T) {
+	tests := []struct {
+		name    string
+		cents   int
+		want    string
+		wantErr bool
+	}{
+		{name: "whole and cents", cents: 1234, want: "12.34"},
+		{name: "a negative price", cents: -1, wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := bad.Format(tc.cents)
+
+			if tc.wantErr {
+				if !errors.Is(err, bad.ErrNegative) {
+					t.Fatalf("expected ErrNegative, got %v", err)
+				}
+				return
+			}
+			if got != tc.want {
+				t.Errorf("expected %q, got %q", tc.want, got)
+			}
+		})
+	}
+}
+
+func TestFormat_AllSmallPrices(t *testing.T) {
+	for cents := range 100 {
+		got, err := bad.Format(cents)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case cents < 10 && got[len(got)-2] != '0':
+			t.Errorf("expected a leading zero in %q", got)
+		}
+	}
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/price.go
+
+```go
+// Package good holds tests that keep languages/go.md no-test-logic
+// (catalog row b-no-test-logic, guards/go/catalog.md): the only
+// loop is the table loop that calls t.Run, and every branch lives in
+// an assertion function stored in the case.
+package good
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNegative is returned for a price below zero.
+var ErrNegative = errors.New("negative price")
+
+// Format renders a price in cents as "12.34". A negative price fails
+// with ErrNegative.
+func Format(cents int) (string, error) {
+	if cents < 0 {
+		return "", fmt.Errorf("format %d: %w", cents, ErrNegative)
+	}
+	return fmt.Sprintf("%d.%02d", cents/100, cents%100), nil
+}
+```
+
+### good/price_test.go
+
+```go
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/no-test-logic/good"
+)
+
+func TestFormat(t *testing.T) {
+	tests := []struct {
+		name         string
+		cents        int
+		assertError  func(*testing.T, error)
+		assertResult func(*testing.T, string)
+	}{
+		{
+			name:         "whole and cents",
+			cents:        1234,
+			assertError:  noError,
+			assertResult: equals("12.34"),
+		},
+		{
+			name:         "cents below ten keep a leading zero",
+			cents:        5,
+			assertError:  noError,
+			assertResult: equals("0.05"),
+		},
+		{
+			name:         "a negative price is rejected",
+			cents:        -1,
+			assertError:  isNegative,
+			assertResult: equals(""),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := good.Format(tc.cents)
+
+			tc.assertError(t, err)
+			tc.assertResult(t, got)
+		})
+	}
+}
+
+func noError(t *testing.T, err error) {
+	t.Helper()
+	require.NoError(t, err, "expected no error")
+}
+
+func isNegative(t *testing.T, err error) {
+	t.Helper()
+	require.ErrorIs(t, err, good.ErrNegative, "expected a negative price to be rejected")
+}
+
+func equals(want string) func(*testing.T, string) {
+	return func(t *testing.T, got string) {
+		t.Helper()
+		require.Equal(t, want, got, "expected the formatted price to match")
+	}
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/no-test-logic/analyzer`.
 Removing one `// want` comment from `analyzer/testdata/src/a/a_test.go`

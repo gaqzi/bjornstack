@@ -1,5 +1,9 @@
 # conv-goroutine-groups
 
+Kind: analyzer
+Status: works
+Summary: no bare `go`; every goroutine group is waited for
+
 The guard that convention **v-goroutine-groups** unlocks: a
 go/analysis analyzer that reports every bare `go` statement, and every
 goroutine started on a group that nobody waits for. Convention rank 25
@@ -60,37 +64,234 @@ function or the owning type's `Close` calls.
     `Go`; goroutines in package-level func literals and groups embedded
     in a struct, which the guard does not follow.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-Run from this directory:
+Catalog rows: [c-goroutines-lifetime](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/goroutine-groups ./bad/...
-go run ./cmd/goroutine-groups ./good/...
-go test -count=1 ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/goroutine-groups ./cmd/goroutine-groups
+$ bin/goroutine-groups ./bad/...
+$ bin/goroutine-groups ./good/...
+$ go test ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/goroutine-groups ./bad/...
+./bad/drain.go:25:2: bare go statement: start the goroutine with a sync.WaitGroup or errgroup.Group Go and Wait for it (v-goroutine-groups)
+./bad/drain.go:35:2: goroutine started on wg with no wg.Wait in this function or in its owner's Close (v-goroutine-groups)
+./bad/drain.go:61:2: goroutine started on wg with no wg.Wait in this function or in its owner's Close (v-goroutine-groups)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-goroutine-groups/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af9cff42238e9da21/guards/go/conv-goroutine-groups/bad/drain.go:25:2: bare go statement: start the goroutine with a sync.WaitGroup or errgroup.Group Go and Wait for it (v-goroutine-groups)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af9cff42238e9da21/guards/go/conv-goroutine-groups/bad/drain.go:35:2: goroutine started on wg with no wg.Wait in this function or in its owner's Close (v-goroutine-groups)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-af9cff42238e9da21/guards/go/conv-goroutine-groups/bad/drain.go:61:2: goroutine started on wg with no wg.Wait in this function or in its owner's Close (v-goroutine-groups)
-exit status 3
+$ bin/goroutine-groups ./good/...
+(exit status 0)
 ```
 
-Output on `good/`: nothing, exit code 0. `go test -count=1 ./good/...`
-prints `ok  	example.com/guards/conv-goroutine-groups/good`: `Close`
-returns once the drain loop has exited, and `FetchAll` returns the first
-error after the group has cancelled the other fetch.
+```
+$ go test ./good/...
+ok  	example.com/guards/conv-goroutine-groups/good
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/drain.go
+
+```go
+// Package bad breaks v-goroutine-groups (guards/go/catalog.md,
+// "Conventions that unlock guards"; row c-goroutines-lifetime, the wait
+// half).
+package bad
+
+import (
+	"context"
+	"sync"
+	"time"
+)
+
+// Drainer empties a queue in the background.
+type Drainer struct {
+	queue chan string
+	wg    sync.WaitGroup
+	done  chan struct{}
+}
+
+// NewDrainer starts the drain loop. Breaks v-goroutine-groups: a bare
+// go statement. It follows languages/go.md goroutines, which accepts a
+// done channel the goroutine closes for one goroutine; the convention
+// drops that option, so this compliant code is flagged.
+func NewDrainer(ctx context.Context) *Drainer {
+	d := &Drainer{queue: make(chan string), done: make(chan struct{})}
+	go func() {
+		defer close(d.done)
+		d.drain(ctx)
+	}()
+	return d
+}
+
+// Flush starts a second drain on the group. Breaks v-goroutine-groups:
+// no Wait on d.wg in Flush, and Close does not wait for it.
+func (d *Drainer) Flush(ctx context.Context) {
+	d.wg.Go(func() { d.drain(ctx) })
+}
+
+// Close waits for the drain loop through its done channel only.
+func (d *Drainer) Close() {
+	close(d.queue)
+	<-d.done
+}
+
+func (d *Drainer) drain(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case _, ok := <-d.queue:
+			if !ok {
+				return
+			}
+		}
+	}
+}
+
+// Warm fires a request and forgets it. Breaks v-goroutine-groups: a
+// group with no Wait, so the goroutine outlives the call.
+func Warm(fetch func()) {
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		time.Sleep(time.Millisecond)
+		fetch()
+	})
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/drain.go
+
+```go
+// Package good follows v-goroutine-groups: every goroutine starts from
+// a group, and the starting function or the owner's Close waits for it.
+package good
+
+import (
+	"context"
+	"sync"
+
+	"golang.org/x/sync/errgroup"
+)
+
+// Drainer empties a queue in the background.
+type Drainer struct {
+	queue  chan string
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+}
+
+// NewDrainer starts the drain loop; Close stops it and waits.
+func NewDrainer(ctx context.Context) *Drainer {
+	ctx, cancel := context.WithCancel(ctx)
+	d := &Drainer{queue: make(chan string), cancel: cancel}
+	d.wg.Go(func() { d.drain(ctx) })
+	return d
+}
+
+// Close stops the drain loop and waits for it to exit.
+func (d *Drainer) Close() {
+	d.cancel()
+	d.wg.Wait()
+}
+
+func (d *Drainer) drain(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-d.queue:
+		}
+	}
+}
+
+// FetchAll runs every fetch and returns the first error; the group
+// cancels the others' context on that error.
+func FetchAll(ctx context.Context, fetches []func(context.Context) error) error {
+	g, ctx := errgroup.WithContext(ctx)
+	for _, fetch := range fetches {
+		g.Go(func() error { return fetch(ctx) })
+	}
+	return g.Wait()
+}
+```
+
+### good/drain_test.go
+
+```go
+package good_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-goroutine-groups/good"
+)
+
+func TestDrainer_Close(t *testing.T) {
+	d := good.NewDrainer(t.Context())
+
+	d.Close()
+}
+
+var errFetch = errors.New("fetch failed")
+
+func TestFetchAll(t *testing.T) {
+	fetches := []func(context.Context) error{
+		func(context.Context) error { return errFetch },
+		func(ctx context.Context) error { <-ctx.Done(); return nil },
+	}
+
+	err := good.FetchAll(t.Context(), fetches)
+
+	require.ErrorIs(t, err, errFetch, "expected the first fetch's error, with the second cancelled")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints
 `ok  	example.com/guards/conv-goroutine-groups/analyzer`. Adding
 `l.wg.Wait()` to `Leaky.Close` in `analyzer/testdata/src/a/a.go` made it
 fail with "no diagnostic was reported matching `goroutine started on wg
 with no wg.Wait`", so the test pins the `Close` rule.
+
+`go test -count=1 ./good/...`
+prints `ok  	example.com/guards/conv-goroutine-groups/good`: `Close`
+returns once the drain loop has exited, and `FetchAll` returns the first
+error after the group has cancelled the other fetch.
 
 ## Facts checked by a real run (go 1.27.5, golang.org/x/sync v0.25.0)
 

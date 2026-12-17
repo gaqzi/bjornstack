@@ -1,5 +1,9 @@
 # revive
 
+Kind: lint
+Status: works
+Summary: deep-exit, dot-imports, context-as-argument, context-keys-type, exported
+
 Five revive rules: deep-exit, dot-imports, context-as-argument,
 context-keys-type and exported (doc comments and stutter) (catalog build
 order 7, rows a-deep-exit, a-dot-import, a-ctx-first, a-ctx-key-type,
@@ -52,18 +56,21 @@ a-doc-exported, a-stutter in `guards/go/catalog.md`).
     c-doc-content.
   - a-stutter: nothing.
 
+<!-- generated:run -->
 ## Run
 
-From this directory:
+Catalog rows: [a-deep-exit](../catalog.md#a-installable-today), [a-dot-import](../catalog.md#a-installable-today), [a-ctx-first](../catalog.md#a-installable-today), [a-ctx-key-type](../catalog.md#a-installable-today), [a-doc-exported](../catalog.md#a-installable-today), [a-stutter](../catalog.md#a-installable-today)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
+<!-- generated:output-bad -->
 ## Output on bad/
 
-```text
+```
 $ golangci-lint run ./bad/...
 bad/context_as_argument.go:9:23: context-as-argument: context.Context should be the first parameter of a function (revive)
 func Fetch(id string, ctx context.Context) error {
@@ -87,14 +94,257 @@ type BadMessage struct{}
 * revive: 6
 (exit status 1)
 ```
+<!-- /generated:output-bad -->
 
+<!-- generated:output-good -->
 ## Output on good/
 
-```text
+```
 $ golangci-lint run ./good/...
 0 issues.
 (exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/context_as_argument.go
+
+```go
+// Rule: revive context-as-argument. Catalog a-ctx-first (go.md
+// ctx-per-call:229): ctx is the first parameter.
+
+package bad
+
+import "context"
+
+// Fetch takes ctx second.
+func Fetch(id string, ctx context.Context) error {
+	return ctx.Err()
+}
+```
+
+### bad/context_keys_type.go
+
+```go
+// Rule: revive context-keys-type. Catalog a-ctx-key-type (go.md
+// ctx-scope:246): a ctx value's key is not a built-in type.
+
+package bad
+
+import "context"
+
+// WithUser keys the value with a plain string.
+func WithUser(ctx context.Context, user string) context.Context {
+	return context.WithValue(ctx, "user", user)
+}
+```
+
+### bad/deep_exit.go
+
+```go
+// Rule: revive deep-exit. Catalog a-deep-exit (go.md layout-cmd:162,
+// fail-loud:853): only main ends the program.
+
+package bad
+
+import (
+	"log"
+	"os"
+)
+
+// MustOpen ends the program from library code.
+func MustOpen(path string) *os.File {
+	f, err := os.Open(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return f
+}
+```
+
+### bad/doc.go
+
+```go
+// Package bad holds code each revive rule flags, one file per rule.
+package bad
+```
+
+### bad/dot_imports_test.go
+
+```go
+// Rule: revive dot-imports. Catalog a-dot-import (go.md
+// no-dot-import:1387): no import ., test files included.
+
+package bad_test
+
+import (
+	. "strings"
+	"testing"
+)
+
+func TestUpper(t *testing.T) {
+	t.Parallel()
+	if ToUpper("a") != "A" {
+		t.Fatal("not upper-cased")
+	}
+}
+```
+
+### bad/exported_doc.go
+
+```go
+// Rule: revive exported (doc comment). Catalog a-doc-exported (go.md
+// doc-comments:919; S: say-it-once.md leave-documented-names): every
+// exported name has a doc comment.
+
+package bad
+
+func Undocumented() {}
+```
+
+### bad/exported_stutter.go
+
+```go
+// Rule: revive exported (stutter). Catalog a-stutter (go.md
+// pkg-naming:143; S: domain-first-packaging.md
+// exports-extend-package-name): bad.Message, not bad.BadMessage.
+
+package bad
+
+// BadMessage repeats the package name.
+type BadMessage struct{}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/context_as_argument.go
+
+```go
+// Rule: revive context-as-argument. Catalog a-ctx-first.
+
+package good
+
+import "context"
+
+// Fetch takes ctx first.
+func Fetch(ctx context.Context, _ string) error {
+	return ctx.Err()
+}
+```
+
+### good/context_helper_test.go
+
+```go
+// Rule: revive context-as-argument with allow-types-before. Catalog
+// a-ctx-first: a test helper takes t first, then ctx.
+
+package good_test
+
+import (
+	"context"
+	"testing"
+
+	"example.com/guards/revive/good"
+)
+
+func fetch(t *testing.T, ctx context.Context, id string) {
+	t.Helper()
+	if err := good.Fetch(ctx, id); err != nil {
+		t.Fatalf("fetch %s: %v", id, err)
+	}
+}
+
+func TestFetch(t *testing.T) {
+	t.Parallel()
+	fetch(t, t.Context(), "a")
+}
+```
+
+### good/context_keys_type.go
+
+```go
+// Rule: revive context-keys-type. Catalog a-ctx-key-type.
+
+package good
+
+import "context"
+
+type userKey struct{}
+
+// WithUser keys the value with an unexported type.
+func WithUser(ctx context.Context, user string) context.Context {
+	return context.WithValue(ctx, userKey{}, user)
+}
+```
+
+### good/deep_exit.go
+
+```go
+// Rule: revive deep-exit. Catalog a-deep-exit.
+
+package good
+
+import (
+	"fmt"
+	"os"
+)
+
+// Open returns the failure for main to handle.
+func Open(path string) (*os.File, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	return f, nil
+}
+```
+
+### good/doc.go
+
+```go
+// Package good holds the compliant versions of the code in bad.
+package good
+```
+
+### good/dot_imports_test.go
+
+```go
+// Rule: revive dot-imports. Catalog a-dot-import.
+
+package good_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
+func TestUpper(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, "A", strings.ToUpper("a"), "expected the letter upper-cased")
+}
+```
+
+### good/exported.go
+
+```go
+// Rule: revive exported (doc comment and stutter). Catalog
+// a-doc-exported, a-stutter.
+
+package good
+
+// Documented has a doc comment.
+func Documented() {}
+
+// Message extends the package name instead of repeating it.
+type Message struct{}
+```
+<!-- /generated:code-good -->
 
 ## Tried / didn't work
 

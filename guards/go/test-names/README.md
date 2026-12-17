@@ -1,5 +1,9 @@
 # test-names
 
+Kind: analyzer
+Status: works
+Summary: tests are named `Test<Type>_<Method>`, case names hold no `/`
+
 A go/analysis analyzer that reports an outer test not named
 `Test<Type>_<Method>` and a case name holding `/` or a non-printing
 character. Catalog row `b-test-names`, build order 27, in
@@ -40,25 +44,178 @@ In `_test.go` files only:
     nolint; case names built at run time and `b.Run` names; whether a
     case name is a sentence (c-test-case-names).
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-test-names](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/test-names ./bad/...
-go run ./cmd/test-names ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/test-names ./cmd/test-names
+$ bin/test-names ./bad/...
+$ bin/test-names ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/test-names ./bad/...
+./bad/cart_test.go:35:6: test TestCart_total is not named Test<Type>_<Method> (test-names)
+./bad/cart_test.go:22:10: case name "one item/no discount" holds '/', which splits a -run filter (test-names)
+./bad/cart_test.go:36:8: case name "sum 1+1/2" holds '/', which splits a -run filter (test-names)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/test-names/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/test-names/bad/cart_test.go:35:6: test TestCart_total is not named Test<Type>_<Method> (test-names)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/test-names/bad/cart_test.go:22:10: case name "one item/no discount" holds '/', which splits a -run filter (test-names)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/test-names/bad/cart_test.go:36:8: case name "sum 1+1/2" holds '/', which splits a -run filter (test-names)
-exit status 3
+$ bin/test-names ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/cart.go
+
+```go
+// Package bad breaks languages/go.md test-names (catalog row
+// b-test-names, guards/go/catalog.md) in its test file.
+package bad
+
+// Cart holds line item prices in cents.
+type Cart struct{ Prices []int }
+
+// Total sums the prices.
+func (c Cart) Total() int {
+	sum := 0
+	for _, p := range c.Prices {
+		sum += p
+	}
+	return sum
+}
 ```
 
-Output on `good/`: nothing, exit code 0.
+### bad/cart_test.go
+
+```go
+// Rule: languages/go.md test-names, catalog b-test-names. TestCart_total
+// spells the method in lower case, and two case names hold '/', which
+// -run reads as a nesting level: `-run 'TestTotal/^one_item$'` selects
+// "one item/no discount" as if it were a case named "one item".
+// TestTotal names no type, yet passes: the analyzer cannot tell it
+// from a test of a plain function Total (see README).
+package bad_test
+
+import (
+	"testing"
+
+	"example.com/guards/test-names/bad"
+)
+
+func TestTotal(t *testing.T) {
+	tests := []struct {
+		name   string
+		prices []int
+		want   int
+	}{
+		{name: "empty cart is 0", prices: nil, want: 0},
+		{name: "one item/no discount", prices: []int{500}, want: 500},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := bad.Cart{Prices: tc.prices}.Total()
+
+			if got != tc.want {
+				t.Errorf("expected total %d, got %d", tc.want, got)
+			}
+		})
+	}
+}
+
+func TestCart_total(t *testing.T) {
+	t.Run("sum 1+1/2", func(t *testing.T) {
+		got := bad.Cart{Prices: []int{1, 1}}.Total()
+
+		if got != 2 {
+			t.Errorf("expected total 2, got %d", got)
+		}
+	})
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/cart.go
+
+```go
+// Package good follows languages/go.md test-names (catalog row
+// b-test-names, guards/go/catalog.md) in its test file.
+package good
+
+// Cart holds line item prices in cents.
+type Cart struct{ Prices []int }
+
+// Total sums the prices.
+func (c Cart) Total() int {
+	sum := 0
+	for _, p := range c.Prices {
+		sum += p
+	}
+	return sum
+}
+```
+
+### good/cart_test.go
+
+```go
+// Follows languages/go.md test-names, catalog b-test-names: the outer
+// test is Test<Type>_<Method> and each case name is a sentence with no
+// '/', so `go test -run 'TestCart_Total/one_item'` selects a case.
+package good_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/test-names/good"
+)
+
+func TestCart_Total(t *testing.T) {
+	tests := []struct {
+		name   string
+		prices []int
+		want   int
+	}{
+		{name: "no items sum to zero", prices: nil, want: 0},
+		{name: "one item sums to its price", prices: []int{500}, want: 500},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := good.Cart{Prices: tc.prices}.Total()
+
+			require.Equal(t, tc.want, got, "expected the cart's total")
+		})
+	}
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/test-names/analyzer`.
 

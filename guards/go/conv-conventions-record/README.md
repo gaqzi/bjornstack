@@ -1,5 +1,9 @@
 # conv-conventions-record
 
+Kind: tool
+Status: partial: `b-old-forms-sync` is not built
+Summary: `.bjornstack/conventions.md` entries are well formed and not past review
+
 The guard that convention **v-conventions-record** unlocks: rank 16
 under "Conventions that unlock guards" in `guards/go/catalog.md`
 (branch `guards/catalog-conventions`), catalog row
@@ -77,33 +81,107 @@ outside list items are left alone; a blank line ends an entry.
     review passes); whether `packages` names the real packages, which
     b-old-forms-sync would check and is not built.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-From this directory (`-today` pins the date so the output below
-reproduces; CI leaves it out and gets today in UTC):
+Catalog rows: [c-old-forms-review](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./record/...
-go run ./cmd/conventions-record -today 2026-12-15 bad/.bjornstack/conventions.md
-go run ./cmd/conventions-record -today 2026-12-15 good/.bjornstack/conventions.md
+$ go test ./record/...
+$ go build -o bin/conventions-record ./cmd/conventions-record
+$ bin/conventions-record -today 2026-12-15 bad/.bjornstack/conventions.md
+$ bin/conventions-record -today 2026-12-15 good/.bjornstack/conventions.md
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the command
-exits 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ bin/conventions-record -today 2026-12-15 bad/.bjornstack/conventions.md
 bad/.bjornstack/conventions.md:13: old-form "encoding/json v1" was due for review on 2026-06-01; review it, then move the date or migrate and remove the entry (c-old-forms-review, strategies/recorded-old-forms.md)
 bad/.bjornstack/conventions.md:15: old-form entry has no packages field (c-old-forms-review, strategies/recorded-old-forms.md)
 bad/.bjornstack/conventions.md:15: old-form entry has no review-by field (c-old-forms-review, strategies/recorded-old-forms.md)
 bad/.bjornstack/conventions.md:19: entry does not start with "- old-form: <subject>" or "- exception: <subject>" (c-old-forms-review, strategies/recorded-old-forms.md)
-exit status 1
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./record/...
+ok  	example.com/guards/conv-conventions-record/record
+(exit status 0)
 ```
 
-Output on `good/`: nothing, exit 0.
+```
+$ bin/conventions-record -today 2026-12-15 good/.bjornstack/conventions.md
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/.bjornstack/conventions.md
+
+```md
+# Conventions
+
+Breaks c-old-forms-review (guards/go/catalog.md,
+v-conventions-record): entries without the fixed fields, one past its
+review date, and one in no known kind. Source:
+strategies/recorded-old-forms.md keep-conventions-record and
+review-record-periodically.
+
+- old-form: encoding/json v1
+  packages: internal/billing
+  why: v2 changes wire output
+  trigger: a full pass over the billing API
+  review-by: 2026-06-01
+
+- old-form: github.com/google/uuid
+  why: ids are UUIDv4 in the partner contract
+  trigger: the partner accepts UUIDv7
+
+- layout-cmd: main stays at the root for the single binary
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/.bjornstack/conventions.md
+
+```md
+# Conventions
+
+Passes c-old-forms-review (v-conventions-record): every entry has the
+fixed fields and a review date still ahead.
+
+- old-form: encoding/json v1
+  packages: internal/billing
+  why: v2 changes wire output
+  trigger: a full pass over the billing API
+  review-by: 2027-06-01
+
+- exception: layout-cmd
+  packages: .
+  why: one binary, so main stays at the root
+  trigger: a second binary
+  review-by: 2027-12-01
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./record/...` prints
 `ok  	example.com/guards/conv-conventions-record/record`; the table pins
 each problem's line and text.
+
+`-today` pins the date so the output above reproduces; CI leaves it out and gets today in UTC.
 
 ## Known false positives and negatives
 

@@ -1,5 +1,9 @@
 # conv-identity-documented
 
+Kind: analyzer
+Status: works
+Summary: a function's doc names the error identities it returns
+
 A go/analysis analyzer that reports an exported function returning one
 of its package's error identities without naming it in its doc
 comment. Catalog row `c-doc-content` (its error-identity half),
@@ -62,24 +66,137 @@ A func literal's returns are its own and are not counted.
     earlier variable or from another package, which the guard does not
     see.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-doc-content](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/conv-identity-documented ./bad/...
-go run ./cmd/conv-identity-documented ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/conv-identity-documented ./cmd/conv-identity-documented
+$ bin/conv-identity-documented ./bad/...
+$ bin/conv-identity-documented ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/conv-identity-documented ./bad/...
+./bad/store.go:23:6: Get returns ErrNotFound, but its doc comment does not name it (doc-comments)
+./bad/store.go:31:6: Reserve returns LimitError, but its doc comment does not name it (doc-comments)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-identity-documented/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
-
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-identity-documented/bad/store.go:23:6: Get returns ErrNotFound, but its doc comment does not name it (doc-comments)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-identity-documented/bad/store.go:31:6: Reserve returns LimitError, but its doc comment does not name it (doc-comments)
-exit status 3
+$ bin/conv-identity-documented ./good/...
+(exit status 0)
 ```
+<!-- /generated:output-good -->
 
-Output on `good/`: nothing, exit code 0.
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/store.go
+
+```go
+// Package bad keeps orders and leaves its failures undocumented.
+package bad
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNotFound means no order has the id.
+var ErrNotFound = errors.New("order not found")
+
+// LimitError means the quantity is over the limit.
+type LimitError struct{ Limit int }
+
+func (e *LimitError) Error() string { return fmt.Sprintf("over the limit of %d", e.Limit) }
+
+// Get returns the order with the id.
+//
+// Flagged: doc-comments ("including the error identities a caller may
+// branch on"), catalog row c-doc-content (convention
+// v-identity-documented). A caller cannot tell from the doc that it
+// may branch on the sentinel.
+func Get(id int) (string, error) {
+	if id != 1 {
+		return "", fmt.Errorf("get order %d: %w", id, ErrNotFound)
+	}
+	return "order 1", nil
+}
+
+// Reserve reserves qty of the item.
+func Reserve(item, qty int) error {
+	// Flagged: doc-comments, catalog row c-doc-content. The doc does not
+	// say the failure comes as a pointer to the limit type, the target a
+	// caller passes to errors.As. (This note sits in the body: in the doc
+	// comment, naming the type would document it.)
+	if qty > 10 {
+		return &LimitError{Limit: 10}
+	}
+	return nil
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/store.go
+
+```go
+// Package good keeps orders and documents its failures.
+package good
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrNotFound means no order has the id.
+var ErrNotFound = errors.New("order not found")
+
+// LimitError means the quantity is over the limit.
+type LimitError struct{ Limit int }
+
+func (e *LimitError) Error() string { return fmt.Sprintf("over the limit of %d", e.Limit) }
+
+// Get returns the order with the id, or an error wrapping ErrNotFound
+// when no order has it.
+func Get(id int) (string, error) {
+	if id != 1 {
+		return "", fmt.Errorf("get order %d: %w", id, ErrNotFound)
+	}
+	return "order 1", nil
+}
+
+// Reserve reserves qty of the item. Over the limit it fails with a
+// *LimitError holding the limit.
+func Reserve(_, qty int) error {
+	if qty > 10 {
+		return &LimitError{Limit: 10}
+	}
+	return nil
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints `ok  	example.com/guards/conv-identity-documented/analyzer`.
 

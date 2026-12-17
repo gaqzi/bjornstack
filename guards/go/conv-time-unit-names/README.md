@@ -1,5 +1,9 @@
 # conv-time-unit-names
 
+Kind: analyzer
+Status: works
+Summary: an integer named for a time names its unit
+
 The guard that convention **v-time-unit-names** unlocks: rank 18 under
 "Conventions that unlock guards" in `guards/go/catalog.md`
 (branch `guards/catalog-conventions`), catalog row `c-time-external`.
@@ -72,28 +76,116 @@ does not. Results and local variables are not checked.
     nolint; the whole local-time-with-zone half and the UTC strategy
     steps.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-From this directory:
+Catalog rows: [c-time-external](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/time-unit-names ./bad/...
-go run ./cmd/time-unit-names ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/time-unit-names ./cmd/time-unit-names
+$ bin/time-unit-names ./bad/...
+$ bin/time-unit-names ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/time-unit-names ./bad/...
+./bad/retry.go:8:2: integer field Timeout is named for a time (timeout) but not its unit: use time.Time or time.Duration, or end the name in Nanos, Micros, Millis, Seconds, Minutes, Hours, Days, Unix (c-time-external, languages/go.md time-external)
+./bad/retry.go:9:2: integer field CreatedAt is named for a time (at) but not its unit: use time.Time or time.Duration, or end the name in Nanos, Micros, Millis, Seconds, Minutes, Hours, Days, Unix (c-time-external, languages/go.md time-external)
+./bad/retry.go:10:2: integer field MaxAge is named for a time (age) but not its unit: use time.Time or time.Duration, or end the name in Nanos, Micros, Millis, Seconds, Minutes, Hours, Days, Unix (c-time-external, languages/go.md time-external)
+./bad/retry.go:14:24: integer parameter delay is named for a time (delay) but not its unit: use time.Time or time.Duration, or end the name in Nanos, Micros, Millis, Seconds, Minutes, Hours, Days, Unix (c-time-external, languages/go.md time-external)
+(exit status 3)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-time-unit-names/analyzer
+(exit status 0)
 ```
 
-Output on `bad/` (verbatim, with this directory's absolute path cut to
-keep lines short; exit code 1 from `go run`, the analyzer exits 3):
-
 ```
-bad/retry.go:8:2: integer field Timeout is named for a time (timeout) but not its unit: use time.Time or time.Duration, or end the name in Nanos, Micros, Millis, Seconds, Minutes, Hours, Days, Unix (c-time-external, languages/go.md time-external)
-bad/retry.go:9:2: integer field CreatedAt is named for a time (at) but not its unit: use time.Time or time.Duration, or end the name in Nanos, Micros, Millis, Seconds, Minutes, Hours, Days, Unix (c-time-external, languages/go.md time-external)
-bad/retry.go:10:2: integer field MaxAge is named for a time (age) but not its unit: use time.Time or time.Duration, or end the name in Nanos, Micros, Millis, Seconds, Minutes, Hours, Days, Unix (c-time-external, languages/go.md time-external)
-bad/retry.go:14:24: integer parameter delay is named for a time (delay) but not its unit: use time.Time or time.Duration, or end the name in Nanos, Micros, Millis, Seconds, Minutes, Hours, Days, Unix (c-time-external, languages/go.md time-external)
-exit status 3
+$ bin/time-unit-names ./good/...
+(exit status 0)
 ```
+<!-- /generated:output-good -->
 
-Output on `good/`: nothing, exit 0.
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/retry.go
+
+```go
+// Breaks c-time-external (guards/go/catalog.md, v-time-unit-names):
+// integers named for a time whose unit the reader must guess.
+// Source: languages/go.md time-external.
+package bad
+
+// RetryIn is the wire form of a retry policy.
+type RetryIn struct {
+	Timeout   int   `json:"timeout"`
+	CreatedAt int64 `json:"created_at"`
+	MaxAge    int   `json:"max_age"`
+}
+
+// Schedule waits delay before the next try.
+func Schedule(attempt, delay int) int {
+	return attempt * delay
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/retry.go
+
+```go
+// Package good passes c-time-external (v-time-unit-names): a wire
+// integer names its unit, and inside the program a period is a
+// time.Duration. Source: languages/go.md time-external.
+package good
+
+import "time"
+
+// RetryIn is the wire form of a retry policy.
+type RetryIn struct {
+	TimeoutMillis int   `json:"timeout_millis"`
+	CreatedUnix   int64 `json:"created_unix"`
+	MaxAgeSeconds int   `json:"max_age_seconds"`
+}
+
+// Policy is the retry policy the program computes with.
+type Policy struct {
+	Timeout   time.Duration
+	CreatedAt time.Time
+	MaxAge    time.Duration
+}
+
+// Scrub turns the wire form into the policy.
+func Scrub(in RetryIn) Policy {
+	return Policy{
+		Timeout:   time.Duration(in.TimeoutMillis) * time.Millisecond,
+		CreatedAt: time.Unix(in.CreatedUnix, 0).UTC(),
+		MaxAge:    time.Duration(in.MaxAgeSeconds) * time.Second,
+	}
+}
+
+// Schedule waits delay before the next try.
+func Schedule(attempt int, delay time.Duration) time.Duration {
+	return time.Duration(attempt) * delay
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./analyzer/...` prints
 `ok  	example.com/guards/conv-time-unit-names/analyzer`.

@@ -1,5 +1,9 @@
 # conv-agreed-deviation
 
+Kind: script
+Status: works
+Summary: a deviating nolint names a closed agreement bead (needs bd and jq)
+
 The guard that convention **v-agreed-deviation** unlocks: a CI script
 that fails a deviating nolint with no agreement bead, or one whose bead
 does not exist or is still open. Convention rank 24 in "Conventions
@@ -73,29 +77,128 @@ beads. (`bd init` also writes `AGENTS.md` and `CLAUDE.md` beside
     set once in `LINTERS`; a nolint with no linter list, left to
     a-nolint-reason.
 
-## Commands
+<!-- generated:run -->
+## Run
 
-Run from this directory, with bd and jq on PATH:
+Catalog rows: [c-pbp-review](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-B=$(sh demo-beads.sh)
-LINTERS="enumstart gochecknoglobals" BEADS_DIR=$B sh check.sh bad
-LINTERS="enumstart gochecknoglobals" BEADS_DIR=$B sh check.sh good
-rm -rf "$B"
+$ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh bad
+$ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh good
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim, exit 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh bad
 bad/status.go:12: nolint:enumstart deviates from a rule with no (agreed <bead-id>) in its reason (c-pbp-review)
 bad/status.go:17: nolint:gochecknoglobals names bead demo-pending, which is open: the deviation is not agreed yet (c-pbp-review)
 bad/status.go:20: nolint:gochecknoglobals names bead demo-nosuch, which does not exist (c-pbp-review)
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh good
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/status.go
+
+```go
+// Package bad breaks v-agreed-deviation (guards/go/catalog.md,
+// "Conventions that unlock guards"; row c-pbp-review).
+package bad
+
+import "bytes"
+
+// Status is an order's state.
+type Status int
+
+// Breaks c-pbp-review: a deviation with a reason but no agreement.
+const (
+	Unset Status = iota //nolint:enumstart // zero is the unset state
+	Placed
+)
+
+// Breaks c-pbp-review: the agreement bead is still open.
+var cache = map[string]Status{} //nolint:gochecknoglobals // read-mostly cache (agreed demo-pending)
+
+// Breaks c-pbp-review: the agreement bead does not exist.
+var registry = map[string]string{} //nolint:gochecknoglobals // set once in init (agreed demo-nosuch)
+
+// Render writes s; the errcheck nolint is the rule's own allowed case,
+// not a deviation, so it needs only a reason.
+func Render(s Status) string {
+	var b bytes.Buffer
+	b.WriteString(registry[cache["x"].String()]) //nolint:errcheck // bytes.Buffer.WriteString never fails
+	return b.String()
+}
+
+// String names the status.
+func (s Status) String() string {
+	if s == Placed {
+		return "placed"
+	}
+	return "unset"
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/status.go
+
+```go
+// Package good follows v-agreed-deviation: its one deviation names a
+// closed bead.
+package good
+
+import "bytes"
+
+// Status is an order's state.
+type Status int
+
+// The states an order moves through.
+const (
+	Unset Status = iota //nolint:enumstart // zero is the unset state (agreed demo-agreed)
+	Placed
+)
+
+// Render writes s. errcheck already leaves bytes.Buffer writes alone,
+// so the call needs no nolint.
+func Render(s Status) string {
+	var b bytes.Buffer
+	b.WriteString(s.String())
+	return b.String()
+}
+
+// String names the status.
+func (s Status) String() string {
+	if s == Placed {
+		return "placed"
+	}
+	return "unset"
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `bad/status.go:26`, `//nolint:errcheck // bytes.Buffer.WriteString
 never fails`, is errcheck's allowed case and is not reported.
 
-Output on `good/`: nothing, exit 0. With `BEADS_DIR` set to an empty
+With `BEADS_DIR` set to an empty
 temporary directory the script prints `check.sh: could not read bead
 demo-agreed from /tmp/tmp.hJbV83dM7f` and exits 2.
 

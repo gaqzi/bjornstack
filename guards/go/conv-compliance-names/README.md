@@ -1,5 +1,9 @@
 # conv-compliance-names
 
+Kind: script
+Status: works
+Summary: an interface with two implementations has a `<pkg>test` compliance suite that each runs
+
 A whole-module script that reports an interface needing a compliance
 suite that has none, and an implementation whose package tests never
 run the suite. Catalog row `c-compliance-suite`, unlocked by
@@ -81,23 +85,518 @@ importers.
     in a `_test.go` file; interfaces from outside the module, such as
     `slog.Handler` with `testing/slogtest`.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-compliance-suite](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./...
-./check.sh ./bad/...
-./check.sh ./good/...
+$ go test ./...
+$ ./check.sh ./bad/...
+$ ./check.sh ./good/...
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim; exit code 1 from `check.sh`):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-compliance-names/bad/file/file.go:16:6: file.Repository implements order.Repository, but no test of package file calls ordertest.RepositoryTest (compliance-suite)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a289fac3d0e5bbf15/guards/go/conv-compliance-names/bad/order/order.go:29:6: order.Notifier has 2 implementations (file.Notifier, memory.Notifier) but no ordertest.NotifierTest (compliance-suite)
+$ ./check.sh ./bad/...
+./bad/file/file.go:16:6: file.Repository implements order.Repository, but no test of package file calls ordertest.RepositoryTest (compliance-suite)
+./bad/order/order.go:29:6: order.Notifier has 2 implementations (file.Notifier, memory.Notifier) but no ordertest.NotifierTest (compliance-suite)
 exit status 1
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./...
+ok  	example.com/guards/conv-compliance-names/bad/file
+ok  	example.com/guards/conv-compliance-names/bad/memory
+?   	example.com/guards/conv-compliance-names/bad/order	[no test files]
+?   	example.com/guards/conv-compliance-names/bad/order/ordertest	[no test files]
+?   	example.com/guards/conv-compliance-names/cmd/conv-compliance-names	[no test files]
+ok  	example.com/guards/conv-compliance-names/good/file
+ok  	example.com/guards/conv-compliance-names/good/memory
+?   	example.com/guards/conv-compliance-names/good/order	[no test files]
+?   	example.com/guards/conv-compliance-names/good/order/ordertest	[no test files]
+ok  	example.com/guards/conv-compliance-names/suites
+(exit status 0)
 ```
 
-Output on `good/`: nothing, exit code 0.
+```
+$ ./check.sh ./good/...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/file/file.go
+
+```go
+// Package file keeps orders as JSON files in a directory.
+package file
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"example.com/guards/conv-compliance-names/bad/order"
+)
+
+// Repository keeps each order in <dir>/<id>.json.
+type Repository struct{ Dir string }
+
+// Save stores o, replacing an order with the same ID.
+func (r Repository) Save(o order.Order) error {
+	b, err := json.Marshal(o)
+	if err != nil {
+		return fmt.Errorf("save %s: %v", o.ID, err)
+	}
+	return os.WriteFile(filepath.Join(r.Dir, o.ID+".json"), b, 0o600)
+}
+
+// Get returns the order with the id, or order.ErrNotFound.
+func (r Repository) Get(id string) (order.Order, error) {
+	b, err := os.ReadFile(filepath.Join(r.Dir, id+".json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return order.Order{}, fmt.Errorf("get %s: %w", id, order.ErrNotFound)
+	}
+	if err != nil {
+		return order.Order{}, fmt.Errorf("get %s: %v", id, err)
+	}
+	var o order.Order
+	if err := json.Unmarshal(b, &o); err != nil {
+		return order.Order{}, fmt.Errorf("get %s: %v", id, err)
+	}
+	return o, nil
+}
+
+// Notifier appends a line per order to a file.
+type Notifier struct{ Path string }
+
+// Notify appends o's ID to the file.
+func (n Notifier) Notify(o order.Order) error {
+	f, err := os.OpenFile(n.Path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("notify %s: %v", o.ID, err)
+	}
+	defer f.Close()
+	_, err = fmt.Fprintln(f, o.ID)
+	return err
+}
+```
+
+### bad/file/file_test.go
+
+```go
+package file_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-compliance-names/bad/file"
+	"example.com/guards/conv-compliance-names/bad/order"
+)
+
+// Flagged: compliance-suite ("Each implementation wires its factory in
+// a thin test"), catalog row c-compliance-suite (convention
+// v-compliance-names). This test checks one case by hand instead of
+// running ordertest.RepositoryTest, so file.Repository is never held
+// to the contract memory.Repository passes.
+func TestRepository_Get(t *testing.T) {
+	r := file.Repository{Dir: t.TempDir()}
+	require.NoError(t, r.Save(order.Order{ID: "o1", Total: 250}))
+
+	got, err := r.Get("o1")
+
+	require.NoError(t, err)
+	require.Equal(t, order.Order{ID: "o1", Total: 250}, got, "expected the saved order")
+}
+```
+
+### bad/memory/memory.go
+
+```go
+// Package memory keeps orders in memory.
+package memory
+
+import (
+	"fmt"
+
+	"example.com/guards/conv-compliance-names/bad/order"
+)
+
+// Repository keeps orders in a map. It is not safe for concurrent use.
+type Repository struct{ orders map[string]order.Order }
+
+// NewRepository returns an empty Repository.
+func NewRepository() *Repository { return &Repository{orders: map[string]order.Order{}} }
+
+// Save stores o, replacing an order with the same ID.
+func (r *Repository) Save(o order.Order) error { r.orders[o.ID] = o; return nil }
+
+// Get returns the order with the id, or order.ErrNotFound.
+func (r *Repository) Get(id string) (order.Order, error) {
+	o, ok := r.orders[id]
+	if !ok {
+		return order.Order{}, fmt.Errorf("get %s: %w", id, order.ErrNotFound)
+	}
+	return o, nil
+}
+
+// Notifier records the orders it was told about.
+type Notifier struct{ Sent []string }
+
+// Notify records o's ID.
+func (n *Notifier) Notify(o order.Order) error { n.Sent = append(n.Sent, o.ID); return nil }
+```
+
+### bad/memory/memory_test.go
+
+```go
+package memory_test
+
+import (
+	"testing"
+
+	"example.com/guards/conv-compliance-names/bad/memory"
+	"example.com/guards/conv-compliance-names/bad/order"
+	"example.com/guards/conv-compliance-names/bad/order/ordertest"
+)
+
+func TestRepository(t *testing.T) {
+	ordertest.RepositoryTest(t, func(t *testing.T) order.Repository { return memory.NewRepository() })
+}
+```
+
+### bad/order/order.go
+
+```go
+// Package order places orders.
+package order
+
+import "errors"
+
+// ErrNotFound means no order has the id.
+var ErrNotFound = errors.New("order not found")
+
+// Order is one customer order.
+type Order struct {
+	ID    string
+	Total int
+}
+
+// Repository stores orders. memory and file implement it.
+type Repository interface {
+	// Save stores o, replacing an order with the same ID.
+	Save(o Order) error
+	// Get returns the order with the id, or ErrNotFound.
+	Get(id string) (Order, error)
+}
+
+// Notifier tells the customer about an order. memory and file
+// implement it.
+//
+// Flagged: compliance-suite ("When an interface has two
+// implementations ... write one exported <Interface>Test"), catalog row
+// c-compliance-suite. There is no ordertest.NotifierTest.
+type Notifier interface {
+	// Notify sends a message about o.
+	Notify(o Order) error
+}
+```
+
+### bad/order/ordertest/ordertest.go
+
+```go
+// Package ordertest holds the compliance suites for package order's
+// interfaces.
+package ordertest
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-compliance-names/bad/order"
+)
+
+// RepositoryTest runs the Repository scenarios against a fresh
+// instance from factory in each one.
+func RepositoryTest(t *testing.T, factory func(t *testing.T) order.Repository) {
+	t.Run("Get", func(t *testing.T) {
+		t.Run("a saved order comes back", func(t *testing.T) {
+			r := factory(t)
+			require.NoError(t, r.Save(order.Order{ID: "o1", Total: 250}))
+
+			got, err := r.Get("o1")
+
+			require.NoError(t, err)
+			require.Equal(t, order.Order{ID: "o1", Total: 250}, got, "expected the saved order")
+		})
+		t.Run("an unknown id is ErrNotFound", func(t *testing.T) {
+			_, err := factory(t).Get("nope")
+
+			require.ErrorIs(t, err, order.ErrNotFound)
+		})
+	})
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/file/file.go
+
+```go
+// Package file keeps orders as JSON files in a directory. It formats
+// file-system errors with %v (languages/go.md err-wrap-verb).
+package file
+
+import (
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"example.com/guards/conv-compliance-names/good/order"
+)
+
+// Repository keeps each order in <dir>/<id>.json.
+type Repository struct{ Dir string }
+
+// Save stores o, replacing an order with the same ID.
+func (r Repository) Save(o order.Order) error {
+	b, err := json.Marshal(o)
+	if err != nil {
+		return fmt.Errorf("save %s: %v", o.ID, err)
+	}
+	return os.WriteFile(filepath.Join(r.Dir, o.ID+".json"), b, 0o600)
+}
+
+// Get returns the order with the id, or order.ErrNotFound.
+func (r Repository) Get(id string) (order.Order, error) {
+	b, err := os.ReadFile(filepath.Join(r.Dir, id+".json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return order.Order{}, fmt.Errorf("get %s: %w", id, order.ErrNotFound)
+	}
+	if err != nil {
+		return order.Order{}, fmt.Errorf("get %s: %v", id, err)
+	}
+	var o order.Order
+	if err := json.Unmarshal(b, &o); err != nil {
+		return order.Order{}, fmt.Errorf("get %s: %v", id, err)
+	}
+	return o, nil
+}
+
+// Notifier appends a line per order to a file.
+type Notifier struct{ Path string }
+
+// Notify appends o's ID to the file.
+func (n Notifier) Notify(o order.Order) error {
+	f, err := os.OpenFile(n.Path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("notify %s: %v", o.ID, err)
+	}
+	if _, err := fmt.Fprintln(f, o.ID); err != nil {
+		return errors.Join(fmt.Errorf("notify %s: %v", o.ID, err), f.Close())
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("notify %s: %v", o.ID, err)
+	}
+	return nil
+}
+```
+
+### good/file/file_test.go
+
+```go
+package file_test
+
+import (
+	"testing"
+
+	"example.com/guards/conv-compliance-names/good/file"
+	"example.com/guards/conv-compliance-names/good/order"
+	"example.com/guards/conv-compliance-names/good/order/ordertest"
+)
+
+func TestRepository(t *testing.T) {
+	ordertest.RepositoryTest(t, func(t *testing.T) order.Repository {
+		t.Helper()
+		return file.Repository{Dir: t.TempDir()}
+	})
+}
+
+func TestNotifier(t *testing.T) {
+	ordertest.NotifierTest(t, func(t *testing.T) order.Notifier {
+		t.Helper()
+		return file.Notifier{Path: t.TempDir() + "/sent.txt"}
+	})
+}
+```
+
+### good/memory/memory.go
+
+```go
+// Package memory keeps orders in memory.
+package memory
+
+import (
+	"fmt"
+
+	"example.com/guards/conv-compliance-names/good/order"
+)
+
+// Repository keeps orders in a map. It is not safe for concurrent use.
+type Repository struct{ orders map[string]order.Order }
+
+// NewRepository returns an empty Repository.
+func NewRepository() *Repository { return &Repository{orders: map[string]order.Order{}} }
+
+// Save stores o, replacing an order with the same ID.
+func (r *Repository) Save(o order.Order) error { r.orders[o.ID] = o; return nil }
+
+// Get returns the order with the id, or order.ErrNotFound.
+func (r *Repository) Get(id string) (order.Order, error) {
+	o, ok := r.orders[id]
+	if !ok {
+		return order.Order{}, fmt.Errorf("get %s: %w", id, order.ErrNotFound)
+	}
+	return o, nil
+}
+
+// Notifier records the orders it was told about.
+type Notifier struct{ Sent []string }
+
+// Notify records o's ID.
+func (n *Notifier) Notify(o order.Order) error { n.Sent = append(n.Sent, o.ID); return nil }
+```
+
+### good/memory/memory_test.go
+
+```go
+package memory_test
+
+import (
+	"testing"
+
+	"example.com/guards/conv-compliance-names/good/memory"
+	"example.com/guards/conv-compliance-names/good/order"
+	"example.com/guards/conv-compliance-names/good/order/ordertest"
+)
+
+func TestRepository(t *testing.T) {
+	ordertest.RepositoryTest(t, func(_ *testing.T) order.Repository { return memory.NewRepository() })
+}
+
+func TestNotifier(t *testing.T) {
+	ordertest.NotifierTest(t, func(_ *testing.T) order.Notifier { return &memory.Notifier{} })
+}
+```
+
+### good/order/order.go
+
+```go
+// Package order places orders.
+package order
+
+import "errors"
+
+// ErrNotFound means no order has the id.
+var ErrNotFound = errors.New("order not found")
+
+// Order is one customer order.
+type Order struct {
+	ID    string `json:"id"`
+	Total int    `json:"total"`
+}
+
+// Repository stores orders. memory and file implement it.
+type Repository interface {
+	// Save stores o, replacing an order with the same ID.
+	Save(o Order) error
+	// Get returns the order with the id, or ErrNotFound.
+	Get(id string) (Order, error)
+}
+
+// Notifier tells the customer about an order. memory and file
+// implement it.
+type Notifier interface {
+	// Notify sends a message about o.
+	Notify(o Order) error
+}
+```
+
+### good/order/ordertest/ordertest.go
+
+```go
+// Package ordertest holds the compliance suites for package order's
+// interfaces.
+package ordertest
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-compliance-names/good/order"
+)
+
+// RepositoryTest runs the Repository scenarios against a fresh
+// instance from factory in each one.
+func RepositoryTest(t *testing.T, factory func(t *testing.T) order.Repository) {
+	t.Helper()
+	t.Run("Get", func(t *testing.T) {
+		t.Run("a saved order comes back", func(t *testing.T) {
+			r := factory(t)
+			require.NoError(t, r.Save(order.Order{ID: "o1", Total: 250}))
+
+			got, err := r.Get("o1")
+
+			require.NoError(t, err)
+			require.Equal(t, order.Order{ID: "o1", Total: 250}, got, "expected the saved order")
+		})
+		t.Run("an unknown id is ErrNotFound", func(t *testing.T) {
+			_, err := factory(t).Get("nope")
+
+			require.ErrorIs(t, err, order.ErrNotFound)
+		})
+	})
+}
+
+// NotifierTest runs the Notifier scenarios against a fresh instance
+// from factory in each one.
+func NotifierTest(t *testing.T, factory func(t *testing.T) order.Notifier) {
+	t.Helper()
+	t.Run("Notify", func(t *testing.T) {
+		t.Run("an order is accepted", func(t *testing.T) {
+			err := factory(t).Notify(order.Order{ID: "o1"})
+
+			require.NoError(t, err)
+		})
+	})
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 `go test ./...` prints `ok  	example.com/guards/conv-compliance-names/suites`.
 Emptying the fixture's `test/a/a_test.go` made it fail with an extra

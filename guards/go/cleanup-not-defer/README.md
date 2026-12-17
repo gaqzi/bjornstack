@@ -1,5 +1,9 @@
 # cleanup-not-defer
 
+Kind: analyzer
+Status: works
+Summary: a test helper registers teardown with `t.Cleanup`, not `defer`
+
 A go/analysis analyzer that reports a `defer` in a test setup helper,
 which should register its teardown with `t.Cleanup`. Catalog row
 `b-cleanup-not-defer`, build order 29, in `guards/go/catalog.md`.
@@ -34,28 +38,220 @@ one passed to `t.Cleanup`), except a deferred `Unlock` or `RUnlock`.
     does not judge; a `defer` that is right when the helper returns,
     such as closing a response body it read, taken by nolint.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [b-cleanup-not-defer](../catalog.md#b-implementable-ourselves)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/cleanup-not-defer ./bad/...
-go run ./cmd/cleanup-not-defer ./good/...
+$ go test ./analyzer/...
+$ go build -o bin/cleanup-not-defer ./cmd/cleanup-not-defer
+$ bin/cleanup-not-defer ./bad/...
+$ bin/cleanup-not-defer ./good/...
+$ go test ./bad/...
+$ go test ./good/...
+```
+<!-- /generated:run -->
+
+<!-- generated:output-bad -->
+## Output on bad/
+
+```
+$ bin/cleanup-not-defer ./bad/...
+./bad/greeter_test.go:20:2: defer in test helper startServer runs when the helper returns, before the test uses what it set up: register teardown with t.Cleanup (test-helper)
+(exit status 3)
 ```
 
-Output on `bad/` (verbatim; exit code 1 from `go run`, the analyzer
-exits 3):
+```
+$ go test ./bad/...
+--- FAIL: TestGreeter_ServeHTTP
+    greeter_test.go:28: 
+        	Error Trace:	./bad/greeter_test.go:28
+        	Error:      	Received unexpected error:
+        	            	Get "http://127.0.0.1:PORT/?name=ada": dial tcp 127.0.0.1:PORT: connect: connection refused
+        	Test:       	TestGreeter_ServeHTTP
+        	Messages:   	expected the server to answer
+FAIL
+FAIL	example.com/guards/cleanup-not-defer/bad
+FAIL
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
 
 ```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483e042216e36fd9/guards/go/cleanup-not-defer/bad/greeter_test.go:20:2: defer in test helper startServer runs when the helper returns, before the test uses what it set up: register teardown with t.Cleanup (test-helper)
-exit status 3
+$ go test ./analyzer/...
+ok  	example.com/guards/cleanup-not-defer/analyzer
+(exit status 0)
 ```
 
-Output on `good/`: nothing, exit code 0. In `good/` the code under
+```
+$ bin/cleanup-not-defer ./good/...
+(exit status 0)
+```
+
+```
+$ go test ./good/...
+ok  	example.com/guards/cleanup-not-defer/good
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/greeter.go
+
+```go
+// Package bad serves a greeting; its test helper breaks languages/go.md
+// test-helper (catalog row b-cleanup-not-defer,
+// guards/go/catalog.md).
+package bad
+
+import (
+	"fmt"
+	"net/http"
+)
+
+// Greeter answers every request with a greeting for the name query
+// parameter.
+func Greeter() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, "hello %s", r.URL.Query().Get("name"))
+	})
+}
+```
+
+### bad/greeter_test.go
+
+```go
+// Rule: languages/go.md test-helper, catalog b-cleanup-not-defer.
+// startServer closes the server with defer, so it is closed by the
+// time startServer returns and the test's request is refused.
+package bad_test
+
+import (
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/cleanup-not-defer/bad"
+)
+
+func startServer(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(bad.Greeter())
+	defer srv.Close()
+	return srv.URL
+}
+
+func TestGreeter_ServeHTTP(t *testing.T) {
+	url := startServer(t)
+
+	resp, err := http.Get(url + "/?name=ada")
+	require.NoError(t, err, "expected the server to answer")
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	require.NoError(t, err, "expected to read the body")
+
+	require.Equal(t, "hello ada", string(body), "expected a greeting")
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/greeter.go
+
+```go
+// Package good asks the greeting service for a greeting; its test
+// helper follows languages/go.md test-helper (catalog row
+// b-cleanup-not-defer, guards/go/catalog.md).
+package good
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+)
+
+// Greeting asks the greeting service at baseURL to greet name.
+func Greeting(ctx context.Context, client *http.Client, baseURL, name string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/?name="+url.QueryEscape(name), nil)
+	if err != nil {
+		return "", fmt.Errorf("greet %s: %w", name, err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("greet %s: %w", name, err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err := errors.Join(err, resp.Body.Close()); err != nil {
+		return "", fmt.Errorf("greet %s: %w", name, err)
+	}
+	return string(body), nil
+}
+```
+
+### good/greeter_test.go
+
+```go
+// Follows languages/go.md test-helper, catalog b-cleanup-not-defer:
+// startGreetingService registers the stub service's Close with
+// t.Cleanup, so it runs after the test is done with the service.
+package good_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/cleanup-not-defer/good"
+)
+
+// startGreetingService stubs the greeting service across the boundary
+// (languages/go.md test-http).
+func startGreetingService(t *testing.T) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		//nolint:errcheck // a failed write fails the test's request, which reports it
+		fmt.Fprintf(w, "hello %s", r.URL.Query().Get("name"))
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func TestGreeting(t *testing.T) {
+	url := startGreetingService(t)
+
+	got, err := good.Greeting(t.Context(), http.DefaultClient, url, "ada")
+
+	require.NoError(t, err, "expected the service to answer")
+	require.Equal(t, "hello ada", got, "expected a greeting")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+`go test ./analyzer/...` prints `ok  	example.com/guards/cleanup-not-defer/analyzer`.
+
+In `good/` the code under
 test is a client of a greeting service, and the helper stubs that
 service with `httptest.NewServer` (languages/go.md test-http) and
 registers its `Close` with `t.Cleanup`.
-
-`go test ./analyzer/...` prints `ok  	example.com/guards/cleanup-not-defer/analyzer`.
 
 ## What the flagged code does
 

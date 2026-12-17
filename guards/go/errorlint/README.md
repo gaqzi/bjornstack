@@ -1,5 +1,9 @@
 # errorlint
 
+Kind: lint
+Status: works
+Summary: compare and assert errors with `errors.Is` and `errors.As`
+
 errorlint reports error checks that break once the error is wrapped:
 `==`, a type assertion, a type switch (catalog build order 6, row
 a-errorlint in `guards/go/catalog.md`).
@@ -28,21 +32,21 @@ edge of a unit, and errorf would demand `%w` everywhere.
   - a-errorlint: a sentinel a project's own function documents as
     returned unwrapped, taken by `//nolint:errorlint // <why>`.
 
+<!-- generated:run -->
 ## Run
 
-From this directory:
+Catalog rows: [a-errorlint](../catalog.md#a-installable-today)
 
 ```sh
-golangci-lint run ./bad/...
-golangci-lint run ./good/...
+$ golangci-lint run ./bad/...
+$ golangci-lint run ./good/...
 ```
+<!-- /generated:run -->
 
-`errors.go` in each package holds the shared sentinel and a function
-returning a wrapped error; it is not an example itself.
-
+<!-- generated:output-bad -->
 ## Output on bad/
 
-```text
+```
 $ golangci-lint run ./bad/...
 bad/asserts.go:10:15: type assertion on error will fail on wrapped errors. Use errors.As to check for specific errors (errorlint)
 	if pe, ok := lookup().(*fs.PathError); ok {
@@ -57,14 +61,166 @@ bad/typeswitch.go:10:9: type switch on error will fail on wrapped errors. Use er
 * errorlint: 3
 (exit status 1)
 ```
+<!-- /generated:output-bad -->
 
+<!-- generated:output-good -->
 ## Output on good/
 
-```text
+```
 $ golangci-lint run ./good/...
 0 issues.
 (exit status 0)
 ```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/asserts.go
+
+```go
+// Rule: errorlint asserts (type assertion). Catalog a-errorlint (go.md
+// err-compare:1215): use errors.As, never a type assertion on an error.
+
+package bad
+
+import "io/fs"
+
+// Path misses a *fs.PathError once it is wrapped.
+func Path() string {
+	if pe, ok := lookup().(*fs.PathError); ok {
+		return pe.Path
+	}
+	return ""
+}
+```
+
+### bad/comparison.go
+
+```go
+// Rule: errorlint comparison. Catalog a-errorlint (go.md err-compare:1215;
+// S: failure-identity.md compare-identity-not-text): compare with
+// errors.Is, never ==.
+
+package bad
+
+// Missing misses ErrNotFound once it is wrapped.
+func Missing() bool {
+	return lookup() == ErrNotFound
+}
+```
+
+### bad/errors.go
+
+```go
+// Shared declarations for the examples in this package.
+
+package bad
+
+import (
+	"errors"
+	"io/fs"
+)
+
+// ErrNotFound reports a missing record.
+var ErrNotFound = errors.New("not found")
+
+// lookup stands in for a call that returns a wrapped error.
+func lookup() error { return &fs.PathError{Op: "open", Path: "x", Err: ErrNotFound} }
+```
+
+### bad/typeswitch.go
+
+```go
+// Rule: errorlint asserts (type switch). Catalog a-errorlint (go.md
+// err-compare:1215): use errors.As, never a type switch on an error.
+
+package bad
+
+import "io/fs"
+
+// Kind misses a *fs.PathError once it is wrapped.
+func Kind() string {
+	switch lookup().(type) {
+	case *fs.PathError:
+		return "path"
+	default:
+		return "other"
+	}
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/compare.go
+
+```go
+// Rule: errorlint comparison and asserts. Catalog a-errorlint (go.md
+// err-compare:1215).
+
+// Package good compares and asserts errors the way errorlint wants.
+package good
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+)
+
+// Missing matches ErrNotFound anywhere in the chain.
+func Missing() bool {
+	return errors.Is(lookup(), ErrNotFound)
+}
+
+// Path finds a *fs.PathError anywhere in the chain.
+func Path() string {
+	if pe, ok := errors.AsType[*fs.PathError](lookup()); ok {
+		return pe.Path
+	}
+	return ""
+}
+
+// Kind classifies with errors.AsType instead of a type switch.
+func Kind() string {
+	if _, ok := errors.AsType[*fs.PathError](lookup()); ok {
+		return "path"
+	}
+	return "other"
+}
+
+// AtEdge formats with %v on purpose (go.md err-wrap-verb); errorf: false
+// leaves it alone.
+func AtEdge() error {
+	return fmt.Errorf("load: %v", lookup())
+}
+```
+
+### good/errors.go
+
+```go
+// Shared declarations for the examples in this package.
+
+package good
+
+import (
+	"errors"
+	"io/fs"
+)
+
+// ErrNotFound reports a missing record.
+var ErrNotFound = errors.New("not found")
+
+// lookup stands in for a call that returns a wrapped error.
+func lookup() error { return &fs.PathError{Op: "open", Path: "x", Err: ErrNotFound} }
+```
+<!-- /generated:code-good -->
+
+## Run notes
+
+`errors.go` in each package holds the shared sentinel and a function
+returning a wrapped error; it is not an example itself.
 
 ## Tried / didn't work
 

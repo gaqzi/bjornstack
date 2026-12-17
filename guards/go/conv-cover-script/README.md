@@ -1,5 +1,9 @@
 # conv-cover-script
 
+Kind: script
+Status: works
+Summary: coverage runs only through `script/cover`, with the flags tool-coverage asks for
+
 The guard that convention **v-cover-script** unlocks: rank 13 under
 "Conventions that unlock guards" in `guards/go/catalog.md`
 (branch `guards/catalog-conventions`), catalog row `c-tool-coverage`.
@@ -63,25 +67,150 @@ joins backslash-continued lines, and finds each `go test` command:
     another runner (`gotestsum`), flags in a variable, or files outside
     its list (a `ci/` directory, a `magefile.go`).
 
-## Commands
+<!-- generated:run -->
+## Run
 
-From this directory:
+Catalog rows: [c-tool-coverage](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-./check.sh bad
-./check.sh good
+$ ./check.sh bad
+$ ./check.sh good
 ```
+<!-- /generated:run -->
 
-Output on `bad/` (verbatim, exit 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ ./check.sh bad
 .github/workflows/ci.yml:11: coverage flags outside script/cover; run script/cover instead (c-tool-coverage, languages/go.md tool-coverage)
 Makefile:5: coverage flags outside script/cover; run script/cover instead (c-tool-coverage, languages/go.md tool-coverage)
 script/cover:5: go test without -coverpkg=./...; code only other packages' tests reach shows as uncovered (c-tool-coverage, languages/go.md tool-coverage)
 script/cover:5: go test without -covermode=atomic or -race; parallel tests race on the counters (c-tool-coverage, languages/go.md tool-coverage)
+(exit status 1)
+```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ ./check.sh good
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/.github/workflows/ci.yml
+
+```yml
+# Breaks c-tool-coverage (guards/go/catalog.md, v-cover-script):
+# coverage flags outside script/cover, and no -coverpkg, so code only
+# black-box tests reach shows as uncovered. Source: go.md tool-coverage.
+name: ci
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: go test -race -coverprofile=cover.out ./...
 ```
 
-Output on `good/`: nothing, exit 0.
+### bad/Makefile
+
+```
+# Breaks c-tool-coverage (guards/go/catalog.md, v-cover-script):
+# a second coverage run, split over two lines, outside script/cover.
+# Source: go.md tool-coverage.
+cover:
+	go test -coverpkg=./... \
+		-covermode=atomic -coverprofile=cover.out ./...
+```
+
+### bad/script/cover
+
+```
+#!/bin/sh
+# Breaks c-tool-coverage (guards/go/catalog.md, v-cover-script):
+# the one coverage script lacks -coverpkg=./... and, with no -race,
+# -covermode=atomic. Source: go.md tool-coverage.
+exec go test -cover -coverprofile=cover.out ./...
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/.github/workflows/ci.yml
+
+```yml
+# Passes c-tool-coverage (v-cover-script): coverage only through
+# script/cover; the plain test run takes no coverage flag.
+name: ci
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: go test -race ./...
+      - run: script/cover
+```
+
+### good/price/price.go
+
+```go
+// Package price is reached only by the black-box tests in ../test, so
+// plain -cover reports it at 0% and -coverpkg=./... reports it covered.
+package price
+
+// Gross adds VAT in basis points to a net amount in cents.
+func Gross(netCents, vatBasisPoints int) int {
+	return netCents + netCents*vatBasisPoints/10000
+}
+```
+
+### good/script/cover
+
+```
+#!/bin/sh
+# The one coverage script (v-cover-script): it holds the flags.
+# -coverpkg counts code that only other packages' tests reach, black-box
+# tests among them; -covermode=atomic since the run has no -race.
+exec go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out "${@:-./...}"
+```
+
+### good/test/price_test.go
+
+```go
+// One case, kept small on purpose: the example has no unit tests, and
+// this black-box case is the one script/cover counts towards package
+// price's coverage through -coverpkg.
+
+package test_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/guards/conv-cover-script/good/price"
+)
+
+func TestPrice_Gross(t *testing.T) {
+	t.Parallel()
+
+	got := price.Gross(10000, 2500)
+
+	require.Equal(t, 12500, got, "expected 25% VAT on 100.00 to make 125.00")
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 Why the flag matters, on `good/` (verbatim): plain `-cover` reports
 the black-box-only package as uncovered,

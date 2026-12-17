@@ -1,5 +1,9 @@
 # conv-outside-interface
 
+Kind: analyzer + tool
+Status: works
+Summary: interfaces are consumer-defined unless marked `//bs:implemented-outside`, and marked ones never grow
+
 Guards for the convention **v-outside-interface**: an exported
 interface that is one of iface-consumer's exceptions (the product, a
 run-time choice, an import-cycle break) carries `//bs:implemented-outside`
@@ -89,32 +93,263 @@ skips because they are under `testdata`.
     interface, and a marker removed in the same change that grows the
     interface.
 
-## Commands
+<!-- generated:run -->
+## Run
+
+Catalog rows: [c-iface-consumer](../catalog.md#c-not-mechanically-checkable), [c-iface-grow](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-go test ./analyzer/...
-go run ./cmd/outside-interface ./bad/...
-go run ./cmd/outside-interface ./good/...
-go run ./cmd/ifacegrow -baseline bad/testdata/release -current bad ./...
-go run ./cmd/ifacegrow -baseline good/testdata/release -current good ./...
+$ go test ./analyzer/...
+$ go build -o bin/outside-interface ./cmd/outside-interface
+$ bin/outside-interface ./bad/...
+$ bin/outside-interface ./good/...
+$ go build -o bin/ifacegrow ./cmd/ifacegrow
+$ bin/ifacegrow -baseline bad/testdata/release -current bad ./...
+$ bin/ifacegrow -baseline good/testdata/release -current good ./...
 ```
+<!-- /generated:run -->
 
-Output of `outside-interface` on `bad/` (verbatim; `go run` exits 1,
-the checker exits 3):
-
-```
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-outside-interface/bad/export/export.go:21:6: exported interface Sink is implemented by fileSink in its own package: return the concrete type and let consumers declare the interface, or mark it //bs:implemented-outside (ifaceconsumer)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-outside-interface/bad/export/export.go:37:30: NewFileSink returns interface Sink, which is not marked //bs:implemented-outside: return the concrete type (ifaceconsumer)
-/home/ba/workspace/bjornstack/.claude/worktrees/agent-a483995cfd45d0f98/guards/go/conv-outside-interface/bad/export/export.go:45:2: method Sleep of consumer interface clock is never called through it in this package: drop it from the interface (ifaceconsumer)
-exit status 3
-```
-
-Output of `ifacegrow` on `bad/` (verbatim; exit 1):
+<!-- generated:output-bad -->
+## Output on bad/
 
 ```
+$ bin/outside-interface ./bad/...
+./bad/export/export.go:21:6: exported interface Sink is implemented by fileSink in its own package: return the concrete type and let consumers declare the interface, or mark it //bs:implemented-outside (ifaceconsumer)
+./bad/export/export.go:37:30: NewFileSink returns interface Sink, which is not marked //bs:implemented-outside: return the concrete type (ifaceconsumer)
+./bad/export/export.go:45:2: method Sleep of consumer interface clock is never called through it in this package: drop it from the interface (ifaceconsumer)
+(exit status 3)
+```
+
+```
+$ bin/ifacegrow -baseline bad/testdata/release -current bad ./...
 bad/plugin: interface Exporter gained method Flush; it is marked //bs:implemented-outside, so add a new interface instead (ifacegrow)
-exit status 1
+(exit status 1)
 ```
+<!-- /generated:output-bad -->
+
+<!-- generated:output-good -->
+## Output on good/
+
+```
+$ go test ./analyzer/...
+ok  	example.com/guards/conv-outside-interface/analyzer
+(exit status 0)
+```
+
+```
+$ bin/outside-interface ./good/...
+(exit status 0)
+```
+
+```
+$ bin/ifacegrow -baseline good/testdata/release -current good ./...
+(exit status 0)
+```
+<!-- /generated:output-good -->
+
+<!-- generated:code-bad -->
+## Code: bad/
+
+### bad/export/export.go
+
+```go
+// Package export writes records to files.
+package export
+
+import (
+	"os"
+	"time"
+)
+
+// Record is one exported record.
+type Record struct {
+	ID string
+	At time.Time
+}
+
+// Sink receives records.
+//
+// Rule: languages/go.md iface-consumer; catalog row c-iface-consumer.
+// An exported interface its own package implements, with no
+// //bs:implemented-outside marker: the implementer should return the
+// concrete type.
+type Sink interface {
+	Write(r Record) error
+}
+
+type fileSink struct {
+	f     *os.File
+	clock clock
+}
+
+func (s fileSink) Write(r Record) error {
+	_, err := s.f.WriteString(r.ID + " " + s.clock.Now().Format(time.RFC3339) + "\n")
+	return err
+}
+
+// NewFileSink returns the interface (same rule and row): callers cannot
+// reach methods the concrete type adds later.
+func NewFileSink(f *os.File) Sink {
+	return fileSink{f: f, clock: systemClock{}}
+}
+
+// clock is a consumer interface with a method this package never calls
+// through it (same rule and row): its doubles grow for nothing.
+type clock interface {
+	Now() time.Time
+	Sleep(d time.Duration)
+}
+
+type systemClock struct{}
+
+func (systemClock) Now() time.Time        { return time.Now() }
+func (systemClock) Sleep(d time.Duration) { time.Sleep(d) }
+```
+
+### bad/plugin/plugin.go
+
+```go
+// Package plugin defines what exporters in other modules implement.
+package plugin
+
+import "context"
+
+// Exporter is implemented by exporters in other modules.
+//
+// Rule: languages/go.md iface-grow; catalog row c-iface-grow. Flush is
+// new since the release in testdata/release, so every outside
+// implementer stops compiling.
+//
+//bs:implemented-outside
+type Exporter interface {
+	Export(ctx context.Context, rows [][]string) error
+	Flush(ctx context.Context) error
+}
+```
+
+### bad/testdata/release/plugin/plugin.go
+
+```go
+// Package plugin defines what exporters in other modules implement.
+// This copy is the last release, the baseline for ifacegrow.
+package plugin
+
+import "context"
+
+// Exporter is implemented by exporters in other modules.
+//
+//bs:implemented-outside
+type Exporter interface {
+	Export(ctx context.Context, rows [][]string) error
+}
+```
+<!-- /generated:code-bad -->
+
+<!-- generated:code-good -->
+## Code: good/
+
+### good/clock/clock.go
+
+```go
+// Package clock is the one package that reads the real clock
+// (languages/go.md clock-inject).
+package clock
+
+import "time"
+
+// System reads the machine's clock.
+type System struct{}
+
+// Now returns the current time.
+func (System) Now() time.Time { return time.Now() }
+```
+
+### good/export/export.go
+
+```go
+// Package export writes records to files.
+package export
+
+import (
+	"os"
+	"time"
+
+	"example.com/guards/conv-outside-interface/good/clock"
+)
+
+// Record is one exported record.
+type Record struct {
+	ID string
+	At time.Time
+}
+
+// FileSink writes records to a file.
+type FileSink struct {
+	f     *os.File
+	clock nower
+}
+
+// NewFileSink returns the concrete type, so it can gain methods
+// without breaking anyone.
+func NewFileSink(f *os.File) *FileSink {
+	return &FileSink{f: f, clock: clock.System{}}
+}
+
+// Write writes one record.
+func (s *FileSink) Write(r Record) error {
+	_, err := s.f.WriteString(r.ID + " " + s.clock.Now().Format(time.RFC3339) + "\n")
+	return err
+}
+
+type nower interface {
+	Now() time.Time
+}
+```
+
+### good/plugin/plugin.go
+
+```go
+// Package plugin defines what exporters in other modules implement.
+package plugin
+
+import "context"
+
+// Exporter is implemented by exporters in other modules.
+//
+//bs:implemented-outside
+type Exporter interface {
+	Export(ctx context.Context, rows [][]string) error
+}
+
+// Flusher is an Exporter that buffers. It grows Exporter alongside
+// instead of changing it; callers check for it with a type assertion.
+//
+//bs:implemented-outside
+type Flusher interface {
+	Exporter
+	Flush(ctx context.Context) error
+}
+```
+
+### good/testdata/release/plugin/plugin.go
+
+```go
+// Package plugin defines what exporters in other modules implement.
+// This copy is the last release, the baseline for ifacegrow.
+package plugin
+
+import "context"
+
+// Exporter is implemented by exporters in other modules.
+//
+//bs:implemented-outside
+type Exporter interface {
+	Export(ctx context.Context, rows [][]string) error
+}
+```
+<!-- /generated:code-good -->
+
+## Run notes
 
 On `good/` both print nothing and exit 0. `good/export` returns
 `*FileSink` and keeps `clock` to the one method it calls; `good/plugin`
