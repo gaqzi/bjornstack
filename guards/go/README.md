@@ -84,6 +84,28 @@ changed. To run only the analyzers, build once with `check` and run
 tz-matrix and paralleltest's shuffle are CI-only: they cannot use the
 test cache, so `check` leaves them out (`check -h`).
 
+## Timings
+
+`bench <check|cross-check|run-all>` times a command and prints the
+median of 3 runs. Warm means one earlier run of the same command, with
+no edits since (check's one-line edit aside), has filled the Go build
+cache, the Go test cache and the golangci-lint cache; bench does that
+run first. `check` runs on rogpeppe/go-internal (commit f8a0a97) with
+one line added to `cmd/testscript/main.go` before each timed run. The
+limits hold on a box where `nproc` prints 2.
+
+| Command | Limit | Median of 3 | Runs (s) | Available memory (MB) |
+| --- | --- | --- | --- | --- |
+| `bench check` | 10s | 1.25s | 1.25, 1.26, 1.20 | 1066-1105 |
+| `bench cross-check` | 300s | 207.87s | 207.87, 206.82, 213.80 | 1258-1287 |
+| `bench run-all` | 120s | 106.61s | 106.61, 113.11, 105.73 | 1059-1110 |
+
+Measured 2026-12-17 on a 2-core box that other sessions share, so it
+was not quiet: available memory was 1.1 to 1.3 GB of 3.8 GB, with
+swap in use. The cross-check reports the same findings as before the
+change (same guard, `file:line` and rule id as a cross-check run on
+8801655).
+
 ## Guards
 
 Kind: lint is a golangci-lint config, analyzer a go/analysis analyzer

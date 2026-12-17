@@ -1,0 +1,122 @@
+#!/bin/sh
+# bench: time a guard command warm and print the median of 3 runs.
+#
+# Usage: bench <check|cross-check|run-all>
+#
+# One warm-up run of the same command first, with no edits, fills the
+# Go build, Go test and golangci-lint caches. Then three timed runs.
+# Before every run it prints nproc and the available memory (free -m).
+# The limits (check < 10s, cross-check < 300s, run-all < 120s) get a
+# PASS or FAIL only when nproc prints 2; on any other box the times
+# print with a note and no verdict.
+#
+# check runs on a copy of rogpeppe/go-internal (REAL, default
+# /home/ba/exp-guards/real, commit f8a0a97), copied once to
+# $HOME/exp-guards/s66/bench-real; REAL itself is never modified.
+# Each timed run first appends ONE comment line to
+# cmd/testscript/main.go in the copy (the "one line added" of the
+# story), then times `guards/go/check ./...` there. The warm-up is one
+# `guards/go/check ./...` with no edit.
+#
+# Exit codes of the benched command: check 0 or 1 (it finds things on
+# the real project), cross-check 0, run-all 0. Anything else fails the
+# bench (exit 1). Exit 2 is a usage error.
+
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+
+case ${1:-} in
+check | cross-check | run-all) what=$1 ;;
+*)
+	echo "Usage: bench <check|cross-check|run-all>" >&2
+	exit 2
+	;;
+esac
+
+REAL=${REAL:-/home/ba/exp-guards/real}
+base=$HOME/exp-guards/s66
+export TMPDIR="${TMPDIR:-$HOME/.cache/tmp}"
+export GOTMPDIR="${GOTMPDIR:-$HOME/.cache/go-tmp}"
+mkdir -p "$base" "$TMPDIR" "$GOTMPDIR"
+
+work=$base/bench-real
+if [ "$what" = check ]; then
+	if [ ! -d "$work" ]; then
+		cp -a "$REAL" "$work" || exit 1
+	fi
+	# Start every bench from the unedited file.
+	git -C "$work" checkout -- cmd/testscript/main.go || exit 1
+fi
+
+case $what in
+check) limit=10 ;;
+cross-check) limit=300 ;;
+run-all) limit=120 ;;
+esac
+
+# run_once <n>: run the command (n=0 is the warm-up, which makes no
+# edit); print its wall seconds on stdout, everything else on stderr.
+# Creates $badflag on a wrong exit code (it runs in a subshell).
+run_once() {
+	n=$1
+	cpus=$(nproc)
+	avail=$(free -m | awk '/^Mem:/ {print $7}')
+	echo "run $n: nproc=$cpus available=${avail}MB" >&2
+	case $what in
+	check)
+		if [ "$n" -gt 0 ]; then
+			echo "// bench run $n" >>"$work/cmd/testscript/main.go"
+		fi
+		start=$(date +%s.%N)
+		(cd "$work" && "$here/check" ./...) >"$base/bench-check.$n.log" 2>&1
+		got=$?
+		end=$(date +%s.%N)
+		# 0 clean and 1 findings are runs; 2 is a tool, config or build error.
+		case $got in 0 | 1) ;; *) : >"$badflag" ;; esac
+		;;
+	*)
+		case $what in
+		cross-check) script=cross-check.sh ;;
+		run-all) script=run-all.sh ;;
+		esac
+		logs=$base/bench-$what.$n
+		rm -rf "$logs"
+		mkdir -p "$logs"
+		start=$(date +%s.%N)
+		LOGS=$logs "$here/$script" >"$logs.out" 2>&1
+		got=$?
+		end=$(date +%s.%N)
+		[ "$got" -eq 0 ] || : >"$badflag"
+		;;
+	esac
+	[ ! -e "$badflag" ] || echo "run $n: wrong exit code $got" >&2
+	awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f\n", e - s }'
+}
+
+badflag=$base/bench-bad
+rm -f "$badflag"
+echo "bench $what: warm-up run (not timed)" >&2
+run_once 0 >/dev/null
+
+times=''
+for i in 1 2 3; do
+	t=$(run_once "$i")
+	echo "run $i: ${t}s"
+	times="$times $t"
+done
+
+median=$(printf '%s\n' $times | sort -n | sed -n 2p)
+echo "median of 3: ${median}s"
+echo "nproc: $(nproc)"
+
+if [ "$(nproc)" -ne 2 ]; then
+	echo "note: nproc is not 2, so no limit verdict for $what (limit ${limit}s)"
+elif awk -v m="$median" -v l="$limit" 'BEGIN { exit !(m < l) }'; then
+	echo "PASS: $what median ${median}s < ${limit}s"
+else
+	echo "FAIL: $what median ${median}s >= ${limit}s"
+	: >"$badflag"
+fi
+
+[ ! -e "$badflag" ]
