@@ -57,7 +57,7 @@ type BuildersResult struct {
 
 // Builders exports a test/a package's builders as a fact.
 var Builders = &analysis.Analyzer{
-	Name:       "builders",
+	Name:       "testabuilders",
 	Doc:        "finds test/a builders and exports them as a package fact (v-test-a-builders)",
 	Run:        runBuilders,
 	FactTypes:  []analysis.Fact{new(BuilderSet)},
