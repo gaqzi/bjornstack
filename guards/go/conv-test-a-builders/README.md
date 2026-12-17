@@ -22,7 +22,7 @@ unlock guards", subsection "Conventions already in go.md", entry
 
 ## What each reports
 
-- `builders` (no reports): in a package whose path is `test/a` or ends
+- `testabuilders` (no reports): in a package whose path is `test/a` or ends
   in `/test/a`, a builder is a named type with a `Build()` method that
   takes nothing and returns one named type. It exports
   `builders(OrderBuilder->example.com/.../order.Order,...)` as a

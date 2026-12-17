@@ -46,6 +46,7 @@ use (
 	./golangci-core
 	./goleak-present
 	./mock-test-t
+	./multichecker
 	./no-test-logic
 	./nolint-reason
 	./one-line-enables

@@ -264,8 +264,10 @@ g_conv_test_writes() { analyzer test-writes 'c-test-artifacts'; }
 g_conv_time_unit_names() { analyzer time-unit-names 'is named for a time'; }
 g_conv_xxx_context() { analyzer conv-xxx-context '(ctx-retrofit)'; }
 
+all=false
 if [ "$#" -eq 0 ]; then
-	set -- $(cd "$here" && for d in */; do [ -f "$d/go.mod" ] && echo "${d%/}"; done)
+	all=true
+	set -- $(cd "$here" && for d in */; do [ -f "$d/go.mod" ] && [ -d "$d/good" ] && echo "${d%/}"; done)
 fi
 
 passed=0 failed=0
@@ -287,6 +289,19 @@ for guard in "$@"; do
 		failed=$((failed + 1))
 	fi
 done
+
+# multichecker is not a guard: it combines the analyzers into one binary,
+# and its own tests run only with the full list.
+if $all; then
+	log="$logs/multichecker.test.log"
+	cd "$here/multichecker" || exit 2
+	if GOWORK="$here/cross-check.work" go test ./... >"$log" 2>&1; then
+		echo "ok   multichecker (tests of the combined analyzer binary)"
+	else
+		echo "FAIL multichecker: tests fail, see $log"
+		failed=$((failed + 1))
+	fi
+fi
 
 echo "run-all: $passed passed, $failed failed (logs in $logs)"
 [ "$failed" -eq 0 ]
