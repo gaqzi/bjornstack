@@ -10,5 +10,5 @@ status=0
 echo "== builders analyzer (b-builders-a)"
 go run ./cmd/builders "$@" || status=1
 echo "== golangci-lint forbidigo (b-builders-static-ids)"
-golangci-lint run "$@" || status=1
+golangci-lint run --allow-parallel-runners "$@" || status=1
 exit "$status"
