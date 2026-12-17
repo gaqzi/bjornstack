@@ -29,7 +29,9 @@
         "language-go"
       ],
       "rules": [],
-      "dirs": []
+      "dirs": [
+        "guards/go/"
+      ]
     },
     "language-go": {
       "loads": [
