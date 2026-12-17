@@ -1,0 +1,19 @@
+{
+	"example.com/guards/chan-size/bad": {
+		"chansize": [
+			{
+				"posn": "/root/chan-size/bad/pool.go:19:12",
+				"end": "/root/chan-size/bad/pool.go:19:12",
+				"message": "channel buffer is not 0 or 1: add a comment on how the size was chosen and what writers do when it is full (chan-size)"
+			}
+		],
+		"goroutinegroups": {
+			"error": "analysis failed: internal error"
+		}
+	},
+	"example.com/guards/ctx-keys/bad": {
+		"ctxkeys": {
+			"error": "failed prerequisites: [inspect]"
+		}
+	}
+}

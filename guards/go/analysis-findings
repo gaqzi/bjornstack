@@ -1,0 +1,37 @@
+#!/bin/sh
+# analysis-findings: turn the multichecker's -json output (stdin) into
+# one line per diagnostic and one line per analyzer that failed.
+#
+# Usage: analysis-findings <root> < multichecker.json
+# Out:   "<target> <analyzer>: <path>: <message>" per diagnostic, where
+#        <path> is relative to <root> and <target> is its first
+#        element; "analyzer error: <package> <analyzer>: <error>" per
+#        {"error": ...} entry. Sorted, without duplicates.
+# Exit:  0 when there are no error entries, 1 when there are, 2 on bad
+#        arguments or unreadable input.
+
+set -u
+
+if [ "$#" -ne 1 ]; then
+	echo "usage: analysis-findings <root> < multichecker.json" >&2
+	exit 2
+fi
+root=${1%/}/
+
+out=$(jq -r --arg root "$root" '
+	to_entries[] | .key as $pkg | .value | to_entries[] | .key as $analyzer
+	| (.value | if type == "array" then .[] else empty end
+		| (.posn | ltrimstr($root)) as $posn
+		| "\($posn | split("/")[0]) \($analyzer): \($posn): \(.message | gsub("\n"; " "))"),
+	  (.value | objects | select(has("error"))
+		| "analyzer error: \($pkg) \($analyzer): \(.error | gsub("\n"; " "))")' |
+	sort -u) || {
+	echo "analysis-findings: cannot read the multichecker json" >&2
+	exit 2
+}
+
+[ -z "$out" ] || printf '%s\n' "$out"
+if printf '%s\n' "$out" | grep -q '^analyzer error: '; then
+	exit 1
+fi
+exit 0

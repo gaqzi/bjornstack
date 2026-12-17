@@ -316,6 +316,18 @@ if $all; then
 		echo "FAIL multichecker: tests fail, see $log"
 		failed=$((failed + 1))
 	fi
+	if sh "$here/check-test.sh" >"$logs/check-test.log" 2>&1; then
+		echo "ok   check (exit codes)"
+	else
+		echo "FAIL check: exit-code test fails, see $logs/check-test.log"
+		failed=$((failed + 1))
+	fi
+	if sh "$here/analysis-findings-test.sh" >"$logs/analysis-findings-test.log" 2>&1; then
+		echo "ok   analysis-findings"
+	else
+		echo "FAIL analysis-findings: test fails, see $logs/analysis-findings-test.log"
+		failed=$((failed + 1))
+	fi
 fi
 
 echo "run-all: $passed passed, $failed failed (logs in $logs)"
