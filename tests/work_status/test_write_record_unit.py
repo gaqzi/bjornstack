@@ -1,5 +1,8 @@
 """Rules of the writer as pure functions: validate and render, on literal data."""
 
+import os
+import subprocess
+
 import pytest
 
 from work_status.script_shim import WRITE_RECORD, load_script
@@ -308,6 +311,8 @@ def test_a_session_pid_that_is_not_a_positive_integer_is_refused_naming_it(pid):
         "2026-12-18T14:45",
         "2026-12-18T14:45:00",
         "2026-13-45T00:00:00Z",
+        "2026-12-18T14:45:00+24:00",
+        "2026-12-18T14:45:00+01:60",
         "Human",
     ],
 )
@@ -395,7 +400,8 @@ def test_an_answer_in_of_a_session_id_or_an_absolute_uds_address_is_valid(answer
 
 
 @pytest.mark.parametrize(
-    "answer_in", ["3f2a9c1", "uds:relative/sock", "uds:", "alice", "/tmp/sock", "UDS:/tmp/s"]
+    "answer_in",
+    ["3f2a9c1", "uds:relative/sock", "uds:", "uds:/", "alice", "/tmp/sock", "UDS:/tmp/s"],
 )
 def test_an_answer_in_of_any_other_form_is_refused_naming_it(answer_in):
     got = script.validate(blocked({"answer in": answer_in}))
@@ -746,3 +752,57 @@ def test_only_a_line_starting_asked_colon_space_is_the_asked_line():
     got = script.next_asked(previous, 1)
 
     assert got == "4", "expected the asked: line, not a field value holding it, to count"
+
+
+@pytest.mark.parametrize(
+    "text, want",
+    [
+        ("", ".dispatch/\n"),
+        ("# note\n", ".dispatch/\n"),
+        ("*.log", "\n.dispatch/\n"),
+    ],
+)
+def test_ignore_line_to_append_starts_with_a_newline_only_when_the_text_lacks_one(text, want):
+    got = script.ignore_line_to_append(text)
+
+    assert got == want, "expected only the suffix to append to %r" % text
+
+
+def test_append_ignore_line_adds_the_line_to_the_end_of_the_existing_file(tmp_path):
+    exclude = tmp_path / "info" / "exclude"
+    exclude.parent.mkdir()
+    exclude.write_text("# keep\n")
+
+    script.append_ignore_line(str(exclude))
+
+    assert exclude.read_text() == "# keep\n.dispatch/\n", "expected .dispatch/ appended after the kept line"
+
+
+def test_append_ignore_line_creates_a_missing_file_and_its_directories_with_just_the_line(tmp_path):
+    exclude = tmp_path / "git" / "info" / "exclude"
+
+    script.append_ignore_line(str(exclude))
+
+    assert exclude.read_text() == ".dispatch/\n", "expected the missing file created holding only .dispatch/"
+
+
+def test_append_ignore_line_never_opens_the_file_to_truncate_it(tmp_path, monkeypatch):
+    exclude = tmp_path / "exclude"
+    exclude.write_text("# keep\n")
+    opened = []
+    real_open = open
+
+    def recording_open(path, mode="r", *args, **kwargs):
+        opened.append((os.path.realpath(path), mode))
+        return real_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(script, "open", recording_open, raising=False)
+
+    script.append_ignore_line(str(exclude))
+
+    # append and rewrite leave the same end state, so only the mode shows which ran.
+    truncating = [m for p, m in opened if p == os.path.realpath(exclude) and "w" in m]
+    assert (truncating, exclude.read_text()) == (
+        [],
+        "# keep\n.dispatch/\n",
+    ), "expected the file appended to, never opened for write"

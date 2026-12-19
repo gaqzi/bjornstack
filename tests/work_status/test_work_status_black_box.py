@@ -1,22 +1,6 @@
-"""Black-box: the writer and the listing run as commands against a real git
-repository.
-
-The epic's pair is the first two tests (a story waiting on the owner, a record
-missing its waiting on); the third and the fourth are the story's own third
-scenario (a field of another standing) and the writer's
-rename-over-a-temp-file rule. The feature-ready-to-land test and the
-done-write-missing-a-field test are the done standing's pair. The
-project-from-git cases are the writer's own contract. The landed standing's
-pair is the two tests of a feature with leftovers and one with none; its
-worktree-path, order and refusal cases need real git, so they sit here too.
-The listing across sessions has its pair for the sessions directory (a
-missing directory, a session file that is not JSON), the story's first two
-scenarios, and one test that the listing of a named project reads no session
-file and marks nothing; the formerNames scenario and the rule of liveness are
-rows in test_list_records_unit.py. A stopped chain waiting on a time has its own pair: written and listed with
-the offset kept, and refused without an offset with the record kept. Every
-rule of a field's value is a row in test_write_record_unit.py, not a
-test here.
+"""Black-box contract cases: the writer and the listing run as commands against
+a real git repository. Rules of a field's value and pure rules live as rows in
+test_write_record_unit.py and test_list_records_unit.py.
 """
 
 import json
@@ -60,6 +44,24 @@ def project(tmp_path):
     with open(str(root / ".git" / "info" / "exclude"), "a") as exclude:
         exclude.write(".dispatch/\n")
     return root
+
+
+@pytest.fixture
+def open_project(tmp_path):
+    root = (tmp_path / "open").resolve()
+    root.mkdir()
+    git(root, "init", "-q")
+    return root
+
+
+def exclude_file(root):
+    return root / ".git" / "info" / "exclude"
+
+
+def porcelain(root):
+    return subprocess.run(
+        ["git", "status", "--porcelain"], cwd=str(root), capture_output=True, text=True
+    ).stdout
 
 
 @pytest.fixture
@@ -1109,6 +1111,256 @@ def test_a_session_file_holding_json_that_is_not_an_object_is_skipped_and_the_re
         "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % p,
         [str(sessions / "9999.json")],
     ), "expected the array file skipped, the rest listed, exit 1; got stderr: " + listed.stderr
+
+
+def asked_of(ledger_dir, unit):
+    lines = (ledger_dir / "work-status" / unit).read_text().splitlines()
+    return [l for l in lines if l.startswith("asked: ")]
+
+
+@pytest.mark.parametrize(
+    "earlier,add,want",
+    [
+        (["2"], "1", "asked: 3"),
+        (["3"], None, "asked: 3"),
+        ([], "2", "asked: 2"),
+        ([], None, "asked: 0"),
+    ],
+)
+def test_a_record_counts_every_question_put_since_the_unit_first_had_one(
+    project, ledger, earlier, add, want
+):
+    for count in earlier:
+        setup = write_record(project, ledger, "bs-x.2", WAITING, asked_add=count)
+        assert setup.returncode == 0, "setup: expected exit 0; stderr: %r" % setup.stderr
+
+    written = write_record(project, ledger, "bs-x.2", WAITING, asked_add=add)
+
+    assert (written.returncode, asked_of(ledger, "bs-x.2")) == (0, [want]), (
+        "expected exit 0 and %r; stderr: %r" % (want, written.stderr)
+    )
+
+
+def test_a_restarted_coordinator_counts_on_from_the_record(project, ledger):
+    first = write_record(project, ledger, "bs-x.2", WAITING, asked_add="3")
+    assert first.returncode == 0, "setup: expected exit 0; stderr: %r" % first.stderr
+    restarted = [f.replace("3f2a9c1e", "77aa88bb") for f in WAITING]
+
+    written = write_record(project, ledger, "bs-x.2", restarted, asked_add="1")
+
+    lines = (ledger / "work-status" / "bs-x.2").read_text().splitlines()
+    assert (written.returncode, "session: 77aa88bb" in lines, asked_of(ledger, "bs-x.2")) == (
+        0,
+        True,
+        ["asked: 4"],
+    ), "expected the new session and asked: 4; stderr: %r" % written.stderr
+
+
+def test_an_answered_story_written_working_keeps_the_count_of_questions_put(project, ledger):
+    first = write_record(project, ledger, "bs-x.2", WAITING, asked_add="3")
+    assert first.returncode == 0, "setup: expected exit 0; stderr: %r" % first.stderr
+
+    written = write_record(project, ledger, "bs-x.2", running("review round 2"))
+
+    lines = (ledger / "work-status" / "bs-x.2").read_text().splitlines()
+    assert (written.returncode, "standing: working" in lines, asked_of(ledger, "bs-x.2")) == (
+        0,
+        True,
+        ["asked: 3"],
+    ), "expected exit 0, standing working and asked: 3 kept; stderr: %r" % written.stderr
+
+
+def test_a_caller_cannot_set_the_count_and_the_record_is_kept(project, ledger):
+    first = write_record(project, ledger, "bs-x.2", WAITING, asked_add="3")
+    assert first.returncode == 0, "setup: expected exit 0; stderr: %r" % first.stderr
+    path = ledger / "work-status" / "bs-x.2"
+    before = path.read_bytes()
+
+    refused = write_record(project, ledger, "bs-x.2", WAITING + ["asked=0"])
+
+    assert (
+        refused.returncode,
+        len(refused.stderr.splitlines()),
+        "asked" in refused.stderr,
+        path.read_bytes() == before,
+        asked_of(ledger, "bs-x.2"),
+    ) == (2, 1, True, True, ["asked: 3"]), "expected exit 2, one stderr line naming asked and asked: 3 kept; stderr: %r" % refused.stderr
+
+
+@pytest.mark.parametrize("bad", ["-1", "1.5", "x", ""])
+def test_an_asked_add_that_is_not_a_whole_number_of_zero_or_more_is_refused_and_the_record_is_kept(
+    project, ledger, bad
+):
+    first = write_record(project, ledger, "bs-x.2", WAITING, asked_add="3")
+    assert first.returncode == 0, "setup: expected exit 0; stderr: %r" % first.stderr
+    path = ledger / "work-status" / "bs-x.2"
+    before = path.read_bytes()
+
+    refused = write_record(project, ledger, "bs-x.2", WAITING, asked_add=bad)
+
+    assert (
+        refused.returncode,
+        len(refused.stderr.splitlines()),
+        "asked-add" in refused.stderr,
+        path.read_bytes() == before,
+    ) == (2, 1, True, True), "expected exit 2, one stderr line naming asked-add and the record unchanged for %r; stderr: %r" % (
+        bad,
+        refused.stderr,
+    )
+
+
+def test_an_asked_add_with_no_value_is_refused_naming_it_and_writes_nothing(project, ledger):
+    refused = subprocess.run(
+        [sys.executable, str(WRITE_RECORD), "--asked-add"],
+        cwd=str(project),
+        capture_output=True,
+        text=True,
+    )
+
+    assert (refused.returncode, "asked-add" in refused.stderr, what_sits_in(ledger)) == (
+        2,
+        True,
+        [],
+    ), "expected exit 2, stderr naming asked-add and nothing written; stderr: %r" % refused.stderr
+
+
+def test_a_record_written_after_a_clear_counts_again_from_zero(project, ledger):
+    first = write_record(project, ledger, "bs-x.2", WAITING, asked_add="3")
+    assert first.returncode == 0, "setup: expected exit 0; stderr: %r" % first.stderr
+    cleared = clear_record(project, ledger, "bs-x.2")
+    assert cleared.returncode == 0, "setup: expected exit 0; stderr: %r" % cleared.stderr
+
+    written = write_record(project, ledger, "bs-x.2", WAITING, asked_add="1")
+
+    assert (written.returncode, asked_of(ledger, "bs-x.2")) == (0, ["asked: 1"]), (
+        "expected asked: 1 after a clear; stderr: %r" % written.stderr
+    )
+
+
+def test_a_previous_record_with_no_readable_asked_line_counts_as_zero(project, ledger):
+    path = ledger / "work-status" / "bs-x.2"
+    path.parent.mkdir(parents=True)
+    path.write_text("version: 1\nunit: bs-x.2\nasked: many\n")
+
+    written = write_record(project, ledger, "bs-x.2", WAITING, asked_add="2")
+
+    assert (written.returncode, asked_of(ledger, "bs-x.2")) == (0, ["asked: 2"]), (
+        "expected an unreadable asked to count as 0; stderr: %r" % written.stderr
+    )
+
+
+def test_a_write_refused_for_another_reason_leaves_the_asked_count_as_it_was(project, ledger):
+    first = write_record(project, ledger, "bs-x.2", WAITING, asked_add="3")
+    assert first.returncode == 0, "setup: expected exit 0; stderr: %r" % first.stderr
+    path = ledger / "work-status" / "bs-x.2"
+    before = path.read_bytes()
+    invalid = [f for f in WAITING if not f.startswith("why=")]
+
+    refused = write_record(project, ledger, "bs-x.2", invalid, asked_add="1")
+
+    assert (refused.returncode, path.read_bytes() == before, asked_of(ledger, "bs-x.2")) == (
+        2,
+        True,
+        ["asked: 3"],
+    ), "expected exit 2 and asked: 3 kept; stderr: %r" % refused.stderr
+
+
+def test_a_project_with_no_ignore_line_gets_one_as_the_last_line_before_the_first_record(open_project):
+    ledger_dir = open_project / ".dispatch" / "w-1-fix"
+
+    written = write_record(open_project, ledger_dir, "w-1", WAITING)
+
+    last = exclude_file(open_project).read_text().splitlines()[-1]
+    assert (written.returncode, last, porcelain(open_project)) == (0, ".dispatch/", ""), (
+        "expected exit 0, .dispatch/ last in info/exclude and a clean git status; stderr: %r" % written.stderr
+    )
+
+
+def test_a_project_that_already_ignores_the_path_is_left_with_the_line_once(open_project):
+    exclude_file(open_project).write_text("# keep\n.dispatch/\n")
+    ledger_dir = open_project / ".dispatch" / "w-1-fix"
+
+    written = write_record(open_project, ledger_dir, "w-1", WAITING)
+
+    assert (written.returncode, exclude_file(open_project).read_text()) == (
+        0,
+        "# keep\n.dispatch/\n",
+    ), "expected exit 0 and .dispatch/ once in info/exclude; stderr: %r" % written.stderr
+
+
+def test_a_linked_worktrees_write_adds_the_line_to_the_shared_exclude_file(open_project):
+    linked = linked_worktree(open_project)
+    ledger_dir = linked / ".dispatch" / "w-2-fix"
+
+    written = write_record(linked, ledger_dir, "w-2", WAITING)
+
+    last = exclude_file(open_project).read_text().splitlines()[-1]
+    assert (written.returncode, last) == (
+        0,
+        ".dispatch/",
+    ), "expected .dispatch/ last in the main repo's info/exclude; stderr: %r" % written.stderr
+
+
+def test_an_exclude_file_without_a_trailing_newline_gets_the_line_on_its_own_last_line(open_project):
+    exclude_file(open_project).write_text("*.log")
+    ledger_dir = open_project / ".dispatch" / "w-1-fix"
+
+    written = write_record(open_project, ledger_dir, "w-1", WAITING)
+
+    assert (written.returncode, exclude_file(open_project).read_text()) == (
+        0,
+        "*.log\n.dispatch/\n",
+    ), "expected .dispatch/ on its own last line; stderr: %r" % written.stderr
+
+
+@pytest.mark.parametrize("ignored_by", ["exclude", "gitignore"])
+def test_a_project_that_ignores_the_path_another_way_has_no_line_added(open_project, ignored_by):
+    exclude_file(open_project).write_text(".dispatch\n" if ignored_by == "exclude" else "")
+    if ignored_by == "gitignore":
+        (open_project / ".gitignore").write_text(".dispatch\n")
+    before = exclude_file(open_project).read_text()
+    ledger_dir = open_project / ".dispatch" / "w-1-fix"
+
+    written = write_record(open_project, ledger_dir, "w-1", WAITING)
+
+    assert (written.returncode, exclude_file(open_project).read_text()) == (
+        0,
+        before,
+    ), "expected info/exclude untouched; stderr: %r" % written.stderr
+
+
+def test_a_ledger_outside_dispatch_is_refused_with_at_most_one_ignore_line_added(open_project):
+    ledger_dir = open_project / "other"
+
+    first = write_record(open_project, ledger_dir, "w-1", WAITING)
+    after_first = exclude_file(open_project).read_text().splitlines().count(".dispatch/")
+    second = write_record(open_project, ledger_dir, "w-1", WAITING)
+    after_second = exclude_file(open_project).read_text().splitlines().count(".dispatch/")
+
+    assert (
+        first.returncode,
+        second.returncode,
+        what_sits_in(ledger_dir),
+        after_first <= 1,
+        after_second <= 1,
+        "still not ignored" in first.stderr,
+    ) == (1, 1, [], True, True, True), (
+        "expected exit 1 twice, no record, at most one .dispatch/ line and stderr saying the record is "
+        "still not ignored; stderr: %r" % first.stderr
+    )
+
+
+def test_a_refused_write_leaves_the_exclude_file_as_it_was(open_project):
+    before = exclude_file(open_project).read_text()
+    ledger_dir = open_project / ".dispatch" / "w-1-fix"
+    invalid = [f for f in WAITING if not f.startswith("why=")]
+
+    refused = write_record(open_project, ledger_dir, "w-1", invalid)
+
+    assert (refused.returncode, exclude_file(open_project).read_text()) == (
+        2,
+        before,
+    ), "expected exit 2 and info/exclude untouched; stderr: %r" % refused.stderr
 
 
 def test_a_session_file_with_no_cwd_is_skipped_as_having_no_cwd(tmp_path, sessions, running_pid):

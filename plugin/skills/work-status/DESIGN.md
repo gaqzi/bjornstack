@@ -44,3 +44,8 @@ because readers are shell scripts and the owner ruled out JSON.
   when listing; with no project the listing finds records through the
   working directories of sessions whose pid runs and marks a working or
   blocked record `[stopped]` unless a running session owns it.
+- The writer makes sure `.dispatch/` is git-ignored before its first
+  write, by appending it to `.git/info/exclude` and never to
+  `.gitignore`: records must never be left for a commit to pick up, and
+  `.gitignore` is a tracked file, so editing it would put a change in
+  the project's next commit.

@@ -10,8 +10,7 @@ quoted: "waiting on=human". The writer works out `version`, `unit`,
 previous record's `asked` plus `--asked-add <n>` (a whole number, 0 or
 more; 0 when the option is absent), counting from 0 when there is no
 previous record or its `asked` line is not a whole number of 0 or more;
-a caller cannot set `asked` as a field. This writer
-supports a unit that is working, blocked, done, or landed.
+a caller cannot set `asked` as a field.
 A working record is the common fields and `step`; a blocked record is
 the common fields and `waiting on`, `why`, and, when `waiting on` is
 `human`, `answer in`. `waiting on` is `human` or an ISO 8601 date and
@@ -33,13 +32,20 @@ a whole: a temporary file in that directory is renamed over it.
 Every field is checked before anything is written. A leftover git cannot
 resolve, or a `main at` that is no commit in the project, is refused.
 
+Before its first write the writer makes sure `.dispatch/` is
+git-ignored: when `git check-ignore -q` says the record path is not
+ignored, it appends `.dispatch/` to the project's `info/exclude` (never
+`.gitignore`), run from the ledger dir or its nearest existing ancestor. If the record is still not ignored after that (a ledger dir
+outside `.dispatch/`), the write fails with exit 1 and the record is
+left unwritten.
+
 --clear removes <ledger dir>/work-status/<unit id>. It needs no git, and
 creates nothing when the record or the ledger dir is absent.
 
 Exit 0: the record was written, or (--clear) is no longer there.
 Exit 1: the record could not be written (no git repository, a file
-        error), or (--clear) could not be removed; the previous record
-        is as it was.
+        error, the ignore step failing), or (--clear) could not be
+        removed; the previous record is as it was.
 Exit 2: the input was refused; one stderr line names the field and why;
         the previous record is as it was.
 """
@@ -107,7 +113,7 @@ def check_value(field, value):
     if field == "session pid" and not POSITIVE_INT.match(value):
         return "must be a positive integer"
     if field == "standing" and value not in GROUPS:
-        return "must be working, blocked, done or landed (the standings this writer supports)"
+        return "must be working, blocked, done or landed"
     if field in ("at", "main at") and not GIT_HASH.match(value):
         return "must be 40 or 64 lowercase hex characters"
     if field == "waiting on" and value != "human" and not is_time_with_offset(value):
@@ -204,9 +210,7 @@ def parse_arguments(args):
 
 def project_of(ledger_dir):
     """Return the main checkout's path, from git, run in the nearest existing ancestor."""
-    where = ledger_dir
-    while not os.path.isdir(where):
-        where = os.path.dirname(where)
+    where = nearest_existing(ledger_dir)
     out = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
         cwd=where, capture_output=True, text=True,
@@ -214,6 +218,55 @@ def project_of(ledger_dir):
     if out.returncode != 0:
         raise OSError("no git repository at %s: %s" % (where, out.stderr.strip()))
     return os.path.dirname(out.stdout.strip())
+
+
+def nearest_existing(path):
+    """Return `path` or its nearest existing ancestor."""
+    while not os.path.isdir(path):
+        path = os.path.dirname(path)
+    return path
+
+
+def ignore_line_to_append(text):
+    """Return what to append to `text` so it ends with a `.dispatch/` line, starting with a newline when `text` lacks one."""
+    separator = "\n" if text and not text.endswith("\n") else ""
+    return separator + ".dispatch/\n"
+
+
+def append_ignore_line(exclude_path):
+    """Append `.dispatch/` to the exclude file at `exclude_path`, creating it and its directories when missing; leave it alone when it already has that line."""
+    try:
+        with open(exclude_path) as existing:
+            text = existing.read()
+    except FileNotFoundError:
+        text = ""
+    if ".dispatch/" in text.splitlines():
+        return
+    os.makedirs(os.path.dirname(exclude_path), exist_ok=True)
+    with open(exclude_path, "a") as out:
+        out.write(ignore_line_to_append(text))
+
+
+def ensure_ignored(ledger_dir, unit):
+    """Add `.dispatch/` to the project's info/exclude unless git already ignores the record."""
+    where = nearest_existing(ledger_dir)
+    record = os.path.join(ledger_dir, "work-status", unit)
+    checked = subprocess.run(["git", "check-ignore", "-q", record], cwd=where, capture_output=True, text=True)
+    if checked.returncode == 0:
+        return
+    if checked.returncode != 1:
+        raise OSError("git check-ignore %s failed in %s: %s" % (record, where, checked.stderr.strip()))
+    found = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-path", "info/exclude"],
+        cwd=where, capture_output=True, text=True,
+    )
+    if found.returncode != 0:
+        raise OSError("git rev-parse --git-path info/exclude failed in %s: %s" % (where, found.stderr.strip()))
+    exclude = found.stdout.strip()
+    append_ignore_line(exclude)
+    rechecked = subprocess.run(["git", "check-ignore", "-q", record], cwd=where, capture_output=True, text=True)
+    if rechecked.returncode != 0:
+        raise OSError("%s is still not ignored after appending .dispatch/ to %s" % (record, exclude))
 
 
 def git_in(project, *args):
@@ -341,6 +394,7 @@ def main(argv):
                 previous_text = previous.read()
         except (FileNotFoundError, NotADirectoryError):
             previous_text = None
+        ensure_ignored(ledger_dir, unit)
         record = dict(fields, version="1", unit=unit, project=project, asked=next_asked(previous_text, add))
         replace_record(directory, unit, render(record))
     except OSError as err:

@@ -103,6 +103,10 @@ number of 0 or more, default 0; a caller cannot pass `asked`), and the `leftover
 line names the field. Exit 1: could not write. A refusal or failure
 leaves the previous record as it was.
 
+Before its first write the writer makes sure `.dispatch/` is
+git-ignored, through the project's `.git/info/exclude`, never
+`.gitignore`.
+
 To remove a record, when the unit leaves the coordinator's hands:
 
 ```
