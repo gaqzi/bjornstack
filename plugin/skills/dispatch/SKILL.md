@@ -131,6 +131,15 @@ record. The step is:
 The test-writer, green and arbiter spawns inside an implementer write
 nothing.
 
+When the feature reaches state `ready to land`, load work-status by name
+and write the feature's record done: unit the epic id, title the epic's
+title, standing `done`, state `ready to land`, `mode` as for the blocked
+record, land `feature <epic id>`, branch the feature branch and at the
+head you report ready to land, the head you record in the feature
+ledger. Write it after that ledger line, and handle a writer exit 1 or 2
+as for the blocked record. Rewrite it with the new head when a landing
+rebase changes that head (Land request).
+
 A story added to the chain during the dispatch, one the user's
 request did not name, waits for the user's go before its implementer
 is spawned, even when the user picked the option that created it and
@@ -487,8 +496,8 @@ names the diff to show, `<main head the chain ledger recorded last
 (step 3's head when main moved, else the one recorded when the feature
 branch was made)>..<the branch's head>`, both as commit hashes written
 when the entry is), record the branch's
-head in the feature ledger as the head last reported ready to land, then
-stop and wait. Add no new entry after a land request received since
+head in the feature ledger as the head last reported ready to land, write the feature's done record
+(above), then stop and wait. Add no new entry after a land request received since
 the last continue or start (Land request, below); in every other case
 never add one while one is open, and add one, with the notice, when none
 is open. This is the one rule for the landing entry; Continue and Land
@@ -511,8 +520,9 @@ whichever head the feature ledger recorded last, the reviewed head or
 the head last reported ready to land. Run the fix round on a rebase
 conflict or a failing suite, and ask nothing about it. Once they pass,
 write state `ready to land`, record the rebased head in the feature
-ledger as the head last reported, and reply to that message "ready to
-land at <rebased head>". If the fix round answers `NEEDS_DECISION` or
+ledger as the head last reported, rewrite the feature's done record
+with that head, and reply to that message "ready to land at <rebased
+head>". If the fix round answers `NEEDS_DECISION` or
 `BLOCKED`, or its resume fails, add an entry headed `wf-X` with the
 failure and its output, write state `waiting on the human`, send the
 notice, reply nothing and stop; the request stays pending and main is
@@ -561,6 +571,8 @@ states that holds, not `running` by default, and send the notice when
    main?` is added again: a land request from before this continue
    counts as lost, so the entry is added when none is open, and the
    human answers it again.
+   Rewrite the feature's done record (above) with your own session id
+   and pid.
 4. `waiting on the human`, when no story can run and entries are open.
 5. For any pause state, run Pacing again, which pauses and schedules
    its own wake-up or lets the chain run.

@@ -9,7 +9,8 @@ Reads <P>/.dispatch/*/work-status/* and
 Stdout, one tab-separated line per record: standing, project, unit,
 title, then a detail by standing. Lines are ordered done, blocked,
 working, landed, then by project, then by unit. This listing shows
-blocked records waiting on the human, whose detail says so, and working
+done records, whose detail is `land <land>: <branch> at <at>`, blocked
+records waiting on the human, whose detail says so, and working
 records, whose detail is the step.
 
 Exit 0: every record was listed.
@@ -57,6 +58,8 @@ KNOWN = {
 
 
 def detail(record):
+    if record.get("standing") == "done":
+        return "land %s: %s at %s" % (record["land"], record["branch"], record["at"])
     if record.get("standing") == "working":
         return record["step"]
     if record.get("standing") == "blocked" and record.get("waiting on") == "human":

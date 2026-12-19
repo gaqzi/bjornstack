@@ -7,9 +7,10 @@ Usage: write-record <ledger dir> <unit id> <field>=<value>...
 Fields are passed as one argument each, so a field name with a space is
 quoted: "waiting on=human". The writer works out `version`, `unit`,
 `project` and `asked` itself; the caller passes the rest. This writer
-supports a unit that is working or blocked, waiting on the human. A
-working record is the common fields and `step`; a blocked record is the
-common fields and the waiting fields.
+supports a unit that is working, blocked waiting on the human, or done.
+A working record is the common fields and `step`; a blocked record is
+the common fields and the waiting fields; a done record is the common
+fields and `land`, `branch` and `at` (40 or 64 lowercase hex).
 
 The project is the parent of `git rev-parse --path-format=absolute
 --git-common-dir`, run in the ledger dir or its nearest existing
@@ -35,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 
+GIT_HASH = re.compile(r"([0-9a-f]{40}|[0-9a-f]{64})\Z")
 HEX8 = re.compile(r"[0-9a-f]{8}\Z")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
@@ -43,10 +45,13 @@ POSITIVE_INT = re.compile(r"[1-9][0-9]*\Z")
 COMMON = ["title", "mode", "session", "session pid", "standing", "state"]
 BLOCKED_ON_HUMAN = ["waiting on", "why", "answer in"]
 WORKING = ["step"]
-OTHER_GROUPS = ["land", "branch", "at", "main at", "leftover"]
+DONE = ["land", "branch", "at"]
+GROUPS = {"working": WORKING, "blocked": BLOCKED_ON_HUMAN, "done": DONE}
+OTHER_GROUPS = ["main at", "leftover"]
 RENDER_ORDER = [
     "version", "unit", "title", "mode", "project", "session", "session pid",
-    "standing", "state", "asked", "step", "waiting on", "why", "answer in",
+    "standing", "state", "asked", "land", "branch", "at", "step", "waiting on",
+    "why", "answer in",
 ]
 
 
@@ -62,8 +67,10 @@ def check_value(field, value):
         return "must be 8 hex characters or a UUID"
     if field == "session pid" and not POSITIVE_INT.match(value):
         return "must be a positive integer"
-    if field == "standing" and value not in ("working", "blocked"):
-        return "must be working or blocked (the standings this writer supports)"
+    if field == "standing" and value not in GROUPS:
+        return "must be working, blocked or done (the standings this writer supports)"
+    if field == "at" and not GIT_HASH.match(value):
+        return "must be 40 or 64 lowercase hex characters"
     if field == "waiting on" and value != "human":
         return "must be human (the only wait this writer supports)"
     if field == "answer in" and not (
@@ -77,11 +84,12 @@ def validate(fields):
     """Return a one-line refusal for `fields`, or None when they are valid."""
     if "standing" not in fields:
         return "standing: required and missing"
-    working = fields.get("standing") == "working"
-    allowed = COMMON + (WORKING if working else BLOCKED_ON_HUMAN)
-    kind = "working" if working else "blocked"
+    kind = fields["standing"]
+    if kind not in GROUPS:
+        return "standing: %s, got %r" % (check_value("standing", kind), kind)
+    allowed = COMMON + GROUPS[kind]
     for field in fields:
-        if field in OTHER_GROUPS or field in WORKING + BLOCKED_ON_HUMAN and field not in allowed:
+        if field in OTHER_GROUPS or field in WORKING + BLOCKED_ON_HUMAN + DONE and field not in allowed:
             return "%s: not a field of a %s record" % (field, kind)
         if field not in allowed:
             return "%s: not a field the writer takes" % field

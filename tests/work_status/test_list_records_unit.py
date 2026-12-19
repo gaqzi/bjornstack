@@ -116,6 +116,38 @@ def test_a_working_record_is_one_tab_separated_line_ending_in_its_step():
     )
 
 
+DONE = {
+    "version": "1",
+    "unit": "bs-x",
+    "title": "Refuse a late booking",
+    "mode": "dispatcher",
+    "project": "/tmp/p",
+    "session": "3f2a9c1e",
+    "session pid": "4242",
+    "standing": "done",
+    "state": "ready to land",
+    "asked": "0",
+    "land": "feature bs-x",
+    "branch": "worktree-bs-x-feed",
+    "at": "4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a",
+}
+
+
+def test_a_done_record_is_one_tab_separated_line_ending_in_what_to_land():
+    got = lister.format_line(DONE)
+
+    assert got == (
+        "done\t/tmp/p\tbs-x\tRefuse a late booking\t"
+        "land feature bs-x: worktree-bs-x-feed at 4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a"
+    ), "expected standing, project, unit, title, then land, branch and at"
+
+
+def test_what_the_writer_renders_for_a_done_record_the_listing_parses_back():
+    rendered = writer.render(DONE)
+
+    assert lister.parse_record(rendered) == DONE, "expected render then parse to round-trip a done record"
+
+
 def at(standing, project, unit):
     return {"standing": standing, "project": project, "unit": unit}
 

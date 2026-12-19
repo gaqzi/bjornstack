@@ -1,10 +1,13 @@
-"""Black-box: the writer and the listing run as commands against a real git repository.
+"""Black-box: the writer and the listing run as commands against a real git
+repository.
 
 The epic's pair is the first two tests (a story waiting on the owner, a record
 missing its waiting on); the third and the fourth are the story's own third
-scenario (a field of another standing) and the writer's rename-over-a-temp-file
-rule. The project-from-git cases are the writer's own contract. Every rule of
-a field's value is a row in test_write_record_unit.py, not a test here.
+scenario (a field of another standing) and the writer's
+rename-over-a-temp-file rule. The feature-ready-to-land test and the
+done-write-missing-a-field test are the done standing's pair. The
+project-from-git cases are the writer's own contract. Every rule of a field's
+value is a row in test_write_record_unit.py, not a test here.
 """
 
 import os
@@ -440,3 +443,83 @@ def test_clearing_a_unit_when_no_ledger_exists_exits_0_and_creates_nothing(proje
         0,
         False,
     ), "expected exit 0 and no ledger dir created; stderr: %r" % cleared.stderr
+
+
+HEAD = "4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a"
+
+READY_TO_LAND = [
+    "title=Refuse a late booking",
+    "mode=dispatcher",
+    "session=3f2a9c1e",
+    "session pid=4242",
+    "standing=done",
+    "state=ready to land",
+    "land=feature bs-x",
+    "branch=worktree-bs-x-feed",
+    "at=" + HEAD,
+]
+
+
+def ready_record_text(project):
+    return (
+        "version: 1\n"
+        "unit: bs-x\n"
+        "title: Refuse a late booking\n"
+        "mode: dispatcher\n"
+        "project: %s\n"
+        "session: 3f2a9c1e\n"
+        "session pid: 4242\n"
+        "standing: done\n"
+        "state: ready to land\n"
+        "asked: 0\n"
+        "land: feature bs-x\n"
+        "branch: worktree-bs-x-feed\n"
+        "at: %s\n"
+    ) % (project, HEAD)
+
+
+def test_a_feature_ready_to_land_is_written_done_and_listed_first(project, ledger):
+    write_record(project, ledger, "bs-x.2", WAITING)
+
+    written = write_record(project, ledger, "bs-x", READY_TO_LAND)
+
+    listed = list_records(project, project)
+    record = (ledger / "work-status" / "bs-x").read_text()
+    assert (written.returncode, record, listed.returncode, listed.stdout) == (
+        0,
+        ready_record_text(project),
+        0,
+        "done\t%s\tbs-x\tRefuse a late booking\t"
+        "land feature bs-x: worktree-bs-x-feed at %s\n"
+        "blocked\t%s\tbs-x.2\tRefuse a late booking\t"
+        "waiting on human: 2 questions; answer in 3f2a9c1e\n" % (project, HEAD, project),
+    ), "expected the done record in format order and the done line before bs-x.2's; stderr: %s%s" % (
+        written.stderr,
+        listed.stderr,
+    )
+
+
+@pytest.mark.parametrize("field", ["land", "branch", "at"])
+def test_a_done_write_missing_a_field_is_refused_and_a_working_record_stays_working(
+    project, ledger, field
+):
+    write_record(project, ledger, "bs-x", running("build"))
+    path = ledger / "work-status" / "bs-x"
+    without_field = [f for f in READY_TO_LAND if not f.startswith(field + "=")]
+
+    refused = write_record(project, ledger, "bs-x", without_field)
+
+    assert (
+        refused.returncode,
+        refused.stderr.splitlines()[:1] and refused.stderr.splitlines()[0].startswith("write-record: %s:" % field),
+        len(refused.stderr.splitlines()),
+        "standing: working" in path.read_text().splitlines(),
+    ) == (
+        2,
+        True,
+        1,
+        True,
+    ), "expected exit 2, one stderr line starting with write-record: %s: and the record still reading standing: working; stderr: %r" % (
+        field,
+        refused.stderr,
+    )

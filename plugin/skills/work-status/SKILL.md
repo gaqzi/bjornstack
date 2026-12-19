@@ -44,10 +44,16 @@ Blocked group, waiting on the owner:
 - `why`: one line
 - `answer in`: where the owner's answer goes (accepted forms below)
 
+Done group, a unit ready to land:
+
+- `land`: what to land, one line, such as `feature bs-x`
+- `branch`: the branch to land, one line
+- `at`: the branch head, 40 or 64 lowercase hex characters
+
 A value is one non-empty line with no leading or trailing space. The
 writer refuses a record that lacks a field of its group or carries a
-field of another group. This version of the writer takes the working
-group and the blocked group above.
+field of another group. This version of the writer takes the working,
+blocked and done groups above.
 
 ## Writing
 
@@ -92,8 +98,9 @@ not remove.
 For each project it reads `<project>/.dispatch/*/work-status/*` and
 `<project>/.claude/worktrees/*/.dispatch/*/work-status/*`, and prints
 one tab-separated line per record: standing, project, unit, title, then
-the detail, which for a working record is its `step` and for a blocked
-record is `waiting on human: <why>; answer in <answer in>`. Lines run done, blocked, working, landed, then
+the detail, which for a working record is its `step`, for a blocked
+record is `waiting on human: <why>; answer in <answer in>`, and for a
+done record is `land <land>: <branch> at <at>`. Lines run done, blocked, working, landed, then
 by project and unit. A file it cannot read gets `skipped <path>:
 <reason>` on stderr and exit 1; the rest are listed.
 

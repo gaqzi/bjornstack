@@ -284,8 +284,8 @@ def test_waiting_on_other_than_human_is_refused_naming_it():
     )
 
 
-@pytest.mark.parametrize("standing", ["done", "landed", "junk"])
-def test_a_standing_other_than_working_or_blocked_is_refused_naming_standing(standing):
+@pytest.mark.parametrize("standing", ["landed", "paused", "junk"])
+def test_a_standing_this_writer_does_not_take_is_refused_naming_standing(standing):
     got = script.validate(blocked({"standing": standing}))
 
     assert isinstance(got, str) and got.startswith("standing:"), (
@@ -310,4 +310,115 @@ def test_an_answer_in_of_any_other_form_is_refused_naming_it(answer_in):
 
     assert isinstance(got, str) and got.startswith("answer in:"), (
         "expected a refusal starting with answer in: for %r, got %r" % (answer_in, got)
+    )
+
+
+HEAD = "4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a"
+
+
+def done(overrides=None):
+    fields = {
+        "title": "Refuse a late booking",
+        "mode": "dispatcher",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "done",
+        "state": "ready to land",
+        "land": "feature bs-x",
+        "branch": "worktree-bs-x-feed",
+        "at": HEAD,
+    }
+    fields.update(overrides or {})
+    return fields
+
+
+def test_a_full_done_record_is_valid():
+    assert script.validate(done()) is None, "expected the full done set to be valid"
+
+
+def test_render_puts_land_branch_and_at_after_asked_in_that_order():
+    full = done({"version": "1", "unit": "bs-x", "project": "/tmp/p", "asked": "0"})
+
+    got = script.render(full)
+
+    assert got.endswith(
+        "state: ready to land\nasked: 0\nland: feature bs-x\n"
+        "branch: worktree-bs-x-feed\nat: " + HEAD + "\n"
+    ), "expected land, branch, at after asked in that order, got %r" % got
+
+
+@pytest.mark.parametrize("field", ["title", "mode", "session", "session pid", "state", "land", "branch", "at"])
+def test_a_done_record_missing_a_required_field_is_refused_naming_it(field):
+    fields = done()
+    del fields[field]
+
+    got = script.validate(fields)
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a one-line message starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("step", "build"),
+        ("waiting on", "human"),
+        ("why", "2 questions"),
+        ("answer in", "3f2a9c1e"),
+        ("main at", "b" * 40),
+        ("leftover", "worktree-bs-x-feed on main"),
+    ],
+)
+def test_a_done_record_with_a_field_of_another_group_is_refused_naming_it(field, value):
+    got = script.validate(done({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize("field", ["land", "branch", "at"])
+def test_a_blocked_record_carrying_a_done_field_is_refused_naming_it(field):
+    value = {"land": "feature bs-x", "branch": "worktree-bs-x-feed", "at": HEAD}[field]
+
+    got = script.validate(blocked({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize("hash_", ["a" * 40, "0123456789abcdef" * 4])
+def test_an_at_of_40_or_64_lowercase_hex_is_valid(hash_):
+    assert script.validate(done({"at": hash_})) is None, "expected %r valid" % hash_
+
+
+@pytest.mark.parametrize("hash_", ["a" * 39, "a" * 41, "a" * 63, "a" * 65, "A" * 40, "g" * 40, ""])
+def test_an_at_of_any_other_form_is_refused_naming_at(hash_):
+    got = script.validate(done({"at": hash_}))
+
+    assert isinstance(got, str) and got.startswith("at:"), (
+        "expected a refusal starting with at: for %r, got %r" % (hash_, got)
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("land", ""),
+        ("land", "two\nlines"),
+        ("land", " leading"),
+        ("land", "trailing "),
+        ("branch", ""),
+        ("branch", "two\nlines"),
+        ("branch", " leading"),
+        ("branch", "trailing "),
+    ],
+)
+def test_an_empty_multi_line_or_padded_land_or_branch_is_refused_naming_it(field, value):
+    got = script.validate(done({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r for %r, got %r" % (field + ":", value, got)
     )
