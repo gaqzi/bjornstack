@@ -130,4 +130,17 @@ main in the order given, or `nothing left` when none is. Lines run done, blocked
 by project and unit. A file it cannot read gets `skipped <path>:
 <reason>` on stderr and exit 1; the rest are listed.
 
+With no project, `list-records [--sessions <dir>]` reads the session
+files `<dir>/*.json` (default `~/.claude/sessions`; the file's name is
+its pid) and, under the `cwd` of each whose pid runs, `.dispatch/*/work-status/*`,
+listing each record file once. A working or blocked record ends with
+` [stopped]` unless its session is live: `<dir>/<session pid>.json`
+exists, that pid runs, and the file's `sessionId` or a `formerNames`
+`sessionId` equals the record's `session`. No other record is marked,
+and a listing of named projects reads no session file and marks
+nothing. A missing sessions directory, a session file that is not a
+JSON object, or a record lacking `session` or a numeric `session pid`
+gets `skipped <path>: <reason>` on stderr and exit 1; the rest are
+listed. `--sessions` beside a project is a usage error (exit 2).
+
 The reasoning is in DESIGN.md.

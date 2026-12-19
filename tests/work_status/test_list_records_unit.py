@@ -1,5 +1,7 @@
 """Rules of the listing as pure functions: parse_record and format_line, on literal data."""
 
+import os
+
 import pytest
 
 from work_status.script_shim import LIST_RECORDS, WRITE_RECORD, load_script
@@ -295,14 +297,6 @@ def test_a_landed_record_names_each_leftover_not_on_main_in_order():
     )
 
 
-def test_a_landed_record_with_a_single_leftover_string_names_it():
-    got = lister.format_line(dict(LANDED, leftover="worktree-bs-x.3-retry not on main"))
-
-    assert got == landed_line("1 not on main: worktree-bs-x.3-retry"), (
-        "expected a lone leftover, parsed as a string, treated as a list of one"
-    )
-
-
 def test_a_landed_record_with_every_leftover_on_main_says_nothing_left():
     got = lister.format_line(dict(LANDED, leftover=["worktree-bs-x-feed on main"]))
 
@@ -332,3 +326,195 @@ def test_what_the_writer_renders_for_a_landed_record_with_one_leftover_is_listed
     assert lister.format_line(parsed) == landed_line("1 not on main: worktree-bs-x.3-retry"), (
         "expected the one rendered leftover line to list as one not on main"
     )
+
+
+def session(pid, session_id, former=()):
+    return {
+        "pid": pid,
+        "sessionId": session_id,
+        "cwd": "/tmp/p",
+        "formerNames": [{"sessionId": f} for f in former],
+    }
+
+
+WORKING = {
+    "unit": "bs-x.2",
+    "title": "Refuse a late booking",
+    "project": "/tmp/p",
+    "standing": "working",
+    "state": "running",
+    "step": "review round 2",
+    "session": "3f2a9c1e",
+    "session pid": "5151",
+}
+
+
+def always(pid):
+    return True
+
+
+def never(pid):
+    return False
+
+
+@pytest.mark.parametrize(
+    "sessions,is_running,want",
+    [
+        ({"5151": session(5151, "3f2a9c1e")}, always, True),
+        ({"5151": session(5151, "a1b2c3d4", former=["3f2a9c1e"])}, always, True),
+        ({"5151": session(5151, "a1b2c3d4", former=["00000000"])}, always, False),
+        ({"5151": session(5151, "3f2a9c1e")}, never, False),
+        ({"5252": session(5252, "3f2a9c1e")}, always, False),
+        ({}, always, False),
+    ],
+    ids=[
+        "its session file names it and the process runs",
+        "a former name of the session names it",
+        "the session file names another session and no former name",
+        "the process is not running",
+        "no session file has its pid",
+        "no session files",
+    ],
+)
+def test_a_record_is_live_when_a_running_session_with_its_pid_owns_its_session(
+    sessions, is_running, want
+):
+    assert lister.is_live(WORKING, sessions, is_running) is want, "expected liveness %s" % want
+
+
+def test_is_running_is_asked_about_the_records_pid_as_a_number():
+    def only_the_number_5151(pid):
+        return pid == 5151
+
+    got = lister.is_live(WORKING, {"5151": session(5151, "3f2a9c1e")}, only_the_number_5151)
+
+    assert got is True, "expected the pid 5151 asked as the number, not the string"
+
+
+def test_a_stopped_working_record_ends_with_stopped_after_its_step():
+    got = lister.format_line(WORKING, stopped=True)
+
+    assert got == "working\t/tmp/p\tbs-x.2\tRefuse a late booking\treview round 2 [stopped]", (
+        "expected [stopped] after the step"
+    )
+
+
+def test_a_stopped_blocked_record_ends_with_stopped_after_its_detail():
+    got = lister.format_line(BLOCKED, stopped=True)
+
+    assert got == (
+        "blocked\t/tmp/p\tbs-x.2\tRefuse a late booking\t"
+        "waiting on human: 2 questions; answer in 3f2a9c1e [stopped]"
+    ), "expected [stopped] after the blocked detail"
+
+
+@pytest.mark.parametrize("record", [DONE, LANDED], ids=["done", "landed"])
+def test_a_done_or_landed_record_is_never_marked_stopped(record):
+    assert lister.format_line(record, stopped=True) == lister.format_line(record), (
+        "expected no mark on a %s record" % record["standing"]
+    )
+
+
+def test_a_single_leftover_line_parses_to_a_list_of_one():
+    text = "version: 1\nleftover: worktree-b not on main\n"
+
+    assert lister.parse_record(text) == {
+        "version": "1",
+        "leftover": ["worktree-b not on main"],
+    }, "expected a lone leftover kept as a list"
+
+
+def test_a_repeated_field_other_than_leftover_is_kept_as_a_list():
+    text = "version: 1\nstep: a\nstep: b\n"
+
+    assert lister.parse_record(text) == {
+        "version": "1",
+        "step": ["a", "b"],
+    }, "expected both values of the repeated step kept"
+
+
+@pytest.mark.parametrize("record", [BLOCKED, WORKING, DONE, LANDED], ids=["blocked", "working", "done", "landed"])
+def test_a_complete_record_has_no_refusal(record):
+    assert lister.refusal_of(record) is None, "expected no reason to refuse a %s record" % record["standing"]
+
+
+def without(record, field):
+    return {f: v for f, v in record.items() if f != field}
+
+
+@pytest.mark.parametrize(
+    "record,named",
+    [
+        (without(WORKING, "standing"), "standing"),
+        (without(WORKING, "project"), "project"),
+        (without(WORKING, "unit"), "unit"),
+        (without(WORKING, "title"), "title"),
+        (without(WORKING, "step"), "step"),
+        (without(BLOCKED, "waiting on"), "waiting on"),
+        (without(BLOCKED, "why"), "why"),
+        (without(BLOCKED, "answer in"), "answer in"),
+        (without(DONE, "land"), "land"),
+        (without(DONE, "branch"), "branch"),
+        (without(DONE, "at"), "at"),
+    ],
+    ids=[
+        "no standing", "no project", "no unit", "no title", "working without step",
+        "blocked without waiting on", "blocked without why", "blocked on human without answer in",
+        "done without land", "done without branch", "done without at",
+    ],
+)
+def test_a_record_lacking_a_field_its_detail_needs_is_refused_naming_it(record, named):
+    got = lister.refusal_of(record)
+
+    assert isinstance(got, str) and named in got, "expected a reason naming %r, got %r" % (named, got)
+
+
+def test_a_standing_the_listing_does_not_show_is_refused():
+    got = lister.refusal_of(dict(WORKING, standing="paused"))
+
+    assert isinstance(got, str) and "standing" in got, "expected a reason about the standing, got %r" % (got,)
+
+
+def test_a_blocked_record_waiting_on_a_time_needs_no_answer_in():
+    record = without(dict(BLOCKED, **{"waiting on": "2026-12-18T14:45:00+01:00"}), "answer in")
+
+    assert lister.refusal_of(record) is None, "expected answer in required only when waiting on human"
+
+
+def test_a_record_with_a_session_and_a_numeric_session_pid_has_no_session_refusal():
+    assert lister.session_refusal_of(WORKING) is None, "expected no session refusal"
+
+
+@pytest.mark.parametrize(
+    "record,named",
+    [
+        (without(WORKING, "session"), "session"),
+        (without(WORKING, "session pid"), "session pid"),
+        (dict(WORKING, **{"session pid": "x1"}), "session pid"),
+        (dict(WORKING, **{"session pid": ""}), "session pid"),
+    ],
+    ids=["no session", "no session pid", "session pid not a number", "empty session pid"],
+)
+def test_a_record_lacking_a_session_or_a_numeric_session_pid_is_refused(record, named):
+    got = lister.session_refusal_of(record)
+
+    assert isinstance(got, str) and named in got, "expected a reason naming %r, got %r" % (named, got)
+
+
+@pytest.mark.parametrize("pid", [1, 2**20 + 7], ids=["init, owned by root", "a pid that does not exist"])
+def test_process_runs_asks_about_a_literal_pid(pid):
+    if pid == 1 and os.geteuid() == 0:
+        pytest.skip("as root, kill of pid 1 does not raise PermissionError")
+
+    assert lister.process_runs(pid) is (pid == 1), "expected pid 1 to run and the unused pid not to"
+
+
+def test_process_runs_is_true_for_a_process_owned_by_another_user_when_not_root():
+    if os.geteuid() == 0:
+        pytest.skip("as root, kill of pid 1 does not raise PermissionError")
+
+    assert lister.process_runs(1) is True, "expected PermissionError to mean the pid runs"
+
+
+def test_the_ledger_pattern_is_the_first_pattern():
+    assert lister.LEDGER_PATTERN == lister.PATTERNS[0], "expected the cwd ledger pattern named"

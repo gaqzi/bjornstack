@@ -40,3 +40,7 @@ because readers are shell scripts and the owner ruled out JSON.
   reads the time they were told; the writer only checks that it is ISO
   8601 with an offset and reads no clock. Only a wait on the owner has
   an `answer in`: no session takes an answer to a wait on a time.
+- Whether a session is live is read from its session file and its pid
+  when listing; with no project the listing finds records through the
+  working directories of sessions whose pid runs and marks a working or
+  blocked record `[stopped]` unless a running session owns it.

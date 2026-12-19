@@ -9,12 +9,17 @@ done-write-missing-a-field test are the done standing's pair. The
 project-from-git cases are the writer's own contract. The landed standing's
 pair is the two tests of a feature with leftovers and one with none; its
 worktree-path, order and refusal cases need real git, so they sit here too.
-A stopped chain waiting on a time has its own pair: written and listed with
+The listing across sessions has its pair for the sessions directory (a
+missing directory, a session file that is not JSON), the story's first two
+scenarios, and one test that the listing of a named project reads no session
+file and marks nothing; the formerNames scenario and the rule of liveness are
+rows in test_list_records_unit.py. A stopped chain waiting on a time has its own pair: written and listed with
 the offset kept, and refused without an offset with the record kept. Every
 rule of a field's value is a row in test_write_record_unit.py, not a
 test here.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -812,3 +817,308 @@ def test_a_leftover_git_cannot_resolve_is_refused_and_the_record_is_kept(project
         True,
         True,
     ), "expected exit 2, one stderr line starting write-record: leftover: and the record's bytes unchanged; stderr: %r" % refused.stderr
+
+
+def record_text(project, unit, session, pid, standing, extra):
+    return (
+        "version: 1\n"
+        "unit: %s\n"
+        "title: Refuse a late booking\n"
+        "mode: dispatcher\n"
+        "project: %s\n"
+        "session: %s\n"
+        "session pid: %s\n"
+        "standing: %s\n"
+        "state: x\n"
+        "asked: 0\n"
+    ) % (unit, project, session, pid, standing) + extra
+
+
+def write_text_record(cwd, ledger_name, unit, text):
+    directory = cwd / ".dispatch" / ledger_name / "work-status"
+    directory.mkdir(parents=True)
+    (directory / unit).write_text(text)
+
+
+def write_session(sessions, pid, session_id, cwd):
+    sessions.mkdir(parents=True, exist_ok=True)
+    (sessions / ("%s.json" % pid)).write_text(
+        json.dumps({"pid": pid, "sessionId": session_id, "cwd": str(cwd), "formerNames": []})
+    )
+
+
+def list_across(cwd, sessions, home=None):
+    env = dict(os.environ, HOME=str(home)) if home else None
+    return subprocess.run(
+        [sys.executable, str(LIST_RECORDS), "--sessions", str(sessions)],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+
+
+def skipped_line_for(stderr, path):
+    """[path] when stderr is exactly one line `skipped <path>: <non-empty reason>`, else [stderr]."""
+    lines = stderr.splitlines()
+    prefix = "skipped %s: " % path
+    if len(lines) == 1 and lines[0].startswith(prefix) and lines[0][len(prefix):].strip():
+        return [str(path)]
+    return [stderr]
+
+
+@pytest.fixture
+def sessions(tmp_path):
+    return tmp_path / "sessions"
+
+
+@pytest.fixture
+def running_pid():
+    child = subprocess.Popen(["sleep", "60"])
+    yield child.pid
+    child.kill()
+    child.wait()
+
+
+@pytest.fixture
+def dead_pid():
+    child = subprocess.Popen(["true"])
+    child.wait()
+    return child.pid
+
+
+def test_records_of_two_projects_show_in_one_list_done_first(tmp_path, sessions, running_pid):
+    p = tmp_path / "p"
+    q = tmp_path / "q"
+    worktree = q / ".claude" / "worktrees" / "bs-y-feed"
+    write_session(sessions, os.getpid(), "3f2a9c1e", p)
+    write_session(sessions, running_pid, "8b1d2e44", worktree)
+    write_text_record(
+        p, "bs-x-feed", "bs-x.2",
+        record_text(p, "bs-x.2", "3f2a9c1e", os.getpid(), "blocked",
+                    "waiting on: human\nwhy: 2 questions\nanswer in: 3f2a9c1e\n"),
+    )
+    write_text_record(
+        worktree, "bs-y-feed", "bs-y",
+        record_text(q, "bs-y", "8b1d2e44", running_pid, "done",
+                    "land: feature bs-y\nbranch: worktree-bs-y-feed\nat: 4f1c0d2\n"),
+    )
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (
+        0,
+        "done\t%s\tbs-y\tRefuse a late booking\tland feature bs-y: worktree-bs-y-feed at 4f1c0d2\n"
+        "blocked\t%s\tbs-x.2\tRefuse a late booking\t"
+        "waiting on human: 2 questions; answer in 3f2a9c1e\n" % (q, p),
+        "",
+    ), "expected bs-y done first with project q, then bs-x.2 blocked with project p"
+
+
+def test_a_record_whose_session_has_stopped_is_marked_stopped(
+    tmp_path, sessions, running_pid, dead_pid
+):
+    p = tmp_path / "p"
+    write_session(sessions, running_pid, "3f2a9c1e", p)
+    write_text_record(
+        p, "bs-x-feed", "bs-x.2",
+        record_text(p, "bs-x.2", "c0ffee00", dead_pid, "working", "step: review round 2\n"),
+    )
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout) == (
+        0,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2 [stopped]\n" % p,
+    ), "expected the working record listed once with [stopped] after its step; stderr: " + listed.stderr
+
+
+def test_a_record_under_only_a_dead_sessions_cwd_is_not_listed(tmp_path, sessions, dead_pid):
+    d = tmp_path / "d"
+    write_session(sessions, dead_pid, "c0ffee00", d)
+    write_text_record(
+        d, "bs-x-feed", "bs-x.2",
+        record_text(d, "bs-x.2", "c0ffee00", dead_pid, "working", "step: review round 2\n"),
+    )
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (0, "", ""), (
+        "expected no line: no live session owns the cwd the record sits under"
+    )
+
+
+def test_a_missing_sessions_directory_is_skipped_and_exits_1(tmp_path, sessions):
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, sessions)) == (
+        1,
+        "",
+        [str(sessions)],
+    ), "expected one stderr line `skipped <path>: <reason>` and exit 1; got stderr: " + listed.stderr
+
+
+def test_a_session_file_that_is_not_json_is_skipped_and_the_other_sessions_are_listed(
+    tmp_path, sessions, running_pid
+):
+    p = tmp_path / "p"
+    write_session(sessions, running_pid, "3f2a9c1e", p)
+    (sessions / "9999.json").write_text("not json")
+    write_text_record(
+        p, "bs-x-feed", "bs-x.2",
+        record_text(p, "bs-x.2", "3f2a9c1e", running_pid, "working", "step: review round 2\n"),
+    )
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, sessions / "9999.json")) == (
+        1,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % p,
+        [str(sessions / "9999.json")],
+    ), "expected the bad file skipped on stderr, the rest listed, exit 1; got stderr: " + listed.stderr
+
+
+def test_listing_a_named_project_marks_nothing_and_reads_no_session_file(tmp_path, dead_pid):
+    p = tmp_path / "p"
+    home = tmp_path / "home"
+    (home / ".claude" / "sessions").mkdir(parents=True)
+    (home / ".claude" / "sessions" / "1.json").write_text("not json")
+    write_text_record(
+        p, "bs-x-feed", "bs-x.2",
+        record_text(p, "bs-x.2", "c0ffee00", dead_pid, "working", "step: review round 2\n"),
+    )
+
+    listed = subprocess.run(
+        [sys.executable, str(LIST_RECORDS), str(p)],
+        cwd=str(tmp_path), capture_output=True, text=True, env=dict(os.environ, HOME=str(home)),
+    )
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (
+        0,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % p,
+        "",
+    ), "expected the plain line, no mark, no skipped report"
+
+
+def test_a_record_lacking_its_session_fields_is_skipped_and_the_good_record_is_listed(
+    tmp_path, sessions, running_pid
+):
+    p = tmp_path / "p"
+    write_session(sessions, running_pid, "3f2a9c1e", p)
+    write_text_record(
+        p, "bs-x-feed", "bs-x.2",
+        record_text(p, "bs-x.2", "3f2a9c1e", running_pid, "working", "step: review round 2\n"),
+    )
+    bad = p / ".dispatch" / "bs-x-feed" / "work-status" / "bs-x.3"
+    bad.write_text(
+        "version: 1\nunit: bs-x.3\ntitle: T\nproject: %s\nstanding: working\nstep: s\n" % p
+    )
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, bad)) == (
+        1,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % p,
+        [str(bad)],
+    ), "expected the good record listed, one skipped line for the bad one, exit 1; got stderr: " + listed.stderr
+
+
+def test_with_no_arguments_the_listing_reads_the_sessions_in_the_home_directory(
+    tmp_path, running_pid
+):
+    p = tmp_path / "p"
+    home = tmp_path / "home"
+    write_session(home / ".claude" / "sessions", running_pid, "3f2a9c1e", p)
+    write_text_record(
+        p, "bs-x-feed", "bs-x.2",
+        record_text(p, "bs-x.2", "3f2a9c1e", running_pid, "working", "step: review round 2\n"),
+    )
+
+    listed = subprocess.run(
+        [sys.executable, str(LIST_RECORDS)],
+        cwd=str(tmp_path), capture_output=True, text=True, env=dict(os.environ, HOME=str(home)),
+    )
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (
+        0,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % p,
+        "",
+    ), "expected the record found through ~/.claude/sessions"
+
+
+def test_two_live_sessions_sharing_a_cwd_list_its_record_once(tmp_path, sessions, running_pid):
+    p = tmp_path / "p"
+    write_session(sessions, running_pid, "3f2a9c1e", p)
+    write_session(sessions, os.getpid(), "8b1d2e44", p)
+    write_text_record(
+        p, "bs-x-feed", "bs-x.2",
+        record_text(p, "bs-x.2", "3f2a9c1e", running_pid, "working", "step: review round 2\n"),
+    )
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (
+        0,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % p,
+        "",
+    ), "expected the one record listed once"
+
+
+def test_a_sessions_option_beside_a_project_exits_2_with_a_usage_line(tmp_path, sessions):
+    listed = subprocess.run(
+        [sys.executable, str(LIST_RECORDS), "--sessions", str(sessions), str(tmp_path)],
+        cwd=str(tmp_path), capture_output=True, text=True,
+    )
+
+    assert (listed.returncode, listed.stdout, listed.stderr.startswith("usage: ")) == (
+        2,
+        "",
+        True,
+    ), "expected exit 2, a usage line on stderr and no stdout; got stderr: " + listed.stderr
+
+
+def test_an_unknown_option_exits_2_with_a_usage_line(tmp_path):
+    listed = subprocess.run(
+        [sys.executable, str(LIST_RECORDS), "--bogus"],
+        cwd=str(tmp_path), capture_output=True, text=True,
+    )
+
+    assert (listed.returncode, listed.stdout, listed.stderr.startswith("usage: ")) == (
+        2,
+        "",
+        True,
+    ), "expected exit 2, a usage line on stderr and no stdout; got stderr: " + listed.stderr
+
+
+def test_a_session_file_holding_json_that_is_not_an_object_is_skipped_and_the_rest_are_listed(
+    tmp_path, sessions, running_pid
+):
+    p = tmp_path / "p"
+    write_session(sessions, running_pid, "3f2a9c1e", p)
+    (sessions / "9999.json").write_text("[]")
+    write_text_record(
+        p, "bs-x-feed", "bs-x.2",
+        record_text(p, "bs-x.2", "3f2a9c1e", running_pid, "working", "step: review round 2\n"),
+    )
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, sessions / "9999.json")) == (
+        1,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % p,
+        [str(sessions / "9999.json")],
+    ), "expected the array file skipped, the rest listed, exit 1; got stderr: " + listed.stderr
+
+
+def test_a_session_file_with_no_cwd_is_skipped_as_having_no_cwd(tmp_path, sessions, running_pid):
+    bad = sessions / ("%d.json" % running_pid)
+    sessions.mkdir(parents=True)
+    bad.write_text('{"sessionId": "3f2a9c1e", "formerNames": []}')
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (
+        1,
+        "",
+        "skipped %s: no cwd\n" % bad,
+    ), "expected exactly the no cwd reason for the session file"

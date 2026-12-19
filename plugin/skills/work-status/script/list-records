@@ -2,9 +2,22 @@
 """List the work-status records of one or more projects, one line each.
 
 Usage: list-records <project dir>...
+       list-records [--sessions <dir>]
 
 Reads <P>/.dispatch/*/work-status/* and
 <P>/.claude/worktrees/*/.dispatch/*/work-status/* for each project P.
+
+With no project, reads the session files <dir>/*.json (default
+~/.claude/sessions), whose stem is the session's pid, and
+<cwd>/.dispatch/*/work-status/* under the cwd of each session whose
+pid runs, listing each record file once. A session file whose stem is
+not a number is ignored. A session file with no string `cwd` is
+skipped. A record there lacking `session` or a numeric `session pid` is
+skipped. A working or blocked record ends with ` [stopped]` unless its session is live: <dir>/<session
+pid>.json exists, that pid runs, and the file's sessionId or a
+formerNames sessionId equals the record's `session`. No other record is
+marked, and a listing of named projects marks nothing.
+--sessions is a usage error (exit 2) beside a project.
 
 Stdout, one tab-separated line per record: standing, project, unit,
 title, then a detail by standing. Lines are ordered done, blocked,
@@ -17,19 +30,25 @@ whose detail is the step, and landed records, whose detail is
 or `nothing left` when none is.
 
 Exit 0: every record was listed.
-Exit 1: a file could not be read as a record; stderr says
+Exit 1: a file could not be read as a record, or the sessions
+        directory or a session file could not be read; stderr says
         `skipped <path>: <reason>` and the rest are listed.
+Exit 2: usage error.
 """
 
 import glob
+import json
 import os
+import re
 import sys
 
 STANDING_ORDER = ["done", "blocked", "working", "landed"]
+LEDGER_PATTERN = os.path.join(".dispatch", "*", "work-status", "*")
 PATTERNS = [
-    os.path.join(".dispatch", "*", "work-status", "*"),
+    LEDGER_PATTERN,
     os.path.join(".claude", "worktrees", "*", ".dispatch", "*", "work-status", "*"),
 ]
+PID_TEXT = re.compile("[0-9]+", re.ASCII)
 
 
 def parse_record(text):
@@ -44,7 +63,9 @@ def parse_record(text):
             field, colon, value = line.partition(":")
         if not colon:
             continue
-        if field in fields:
+        if field == "leftover":
+            fields.setdefault(field, []).append(value)
+        elif field in fields:
             if not isinstance(fields[field], list):
                 fields[field] = [fields[field]]
             fields[field].append(value)
@@ -65,26 +86,85 @@ def detail(record):
         return "land %s: %s at %s" % (record["land"], record["branch"], record["at"])
     if record.get("standing") == "landed":
         leftover = record.get("leftover", [])
-        if isinstance(leftover, str):
-            leftover = [leftover]
         unreached = [l[: -len(" not on main")] for l in leftover if l.endswith(" not on main")]
         if not unreached:
             return "nothing left"
         return "%d not on main: %s" % (len(unreached), ", ".join(unreached))
     if record.get("standing") == "working":
         return record["step"]
-    if record.get("standing") == "blocked":
-        if record["waiting on"] == "human":
-            return "waiting on human: %s; answer in %s" % (record["why"], record["answer in"])
-        return "waiting until %s: %s" % (record["waiting on"], record["why"])
-    raise KeyError("standing %s is not one this listing shows" % record.get("standing"))
+    if record["waiting on"] == "human":
+        return "waiting on human: %s; answer in %s" % (record["why"], record["answer in"])
+    return "waiting until %s: %s" % (record["waiting on"], record["why"])
 
 
-def format_line(record):
-    """Return the tab-separated listing line of a parsed record."""
-    return "\t".join(
-        [record["standing"], record["project"], record["unit"], record["title"], detail(record)]
-    )
+def refusal_of(record):
+    """Return why the listing cannot show the record, or None when it can."""
+    standing = record.get("standing")
+    if standing is None:
+        return "missing field standing"
+    if standing not in STANDING_ORDER:
+        return "standing %s is not one this listing shows" % standing
+    needed = ["standing", "project", "unit", "title"]
+    if standing == "done":
+        needed += ["land", "branch", "at"]
+    elif standing == "working":
+        needed += ["step"]
+    elif standing == "blocked":
+        needed += ["waiting on", "why"]
+        if record.get("waiting on") == "human":
+            needed += ["answer in"]
+    for field in needed:
+        if field not in record:
+            return "missing field %s" % field
+    return None
+
+
+def session_refusal_of(record):
+    """Return why the record names no session, or None when it does."""
+    for field in ("session", "session pid"):
+        if field not in record:
+            return "missing field %s" % field
+    if not PID_TEXT.fullmatch(record["session pid"]):
+        return "session pid %r is not a number" % record["session pid"]
+    return None
+
+
+def format_line(record, stopped=False):
+    """Return the tab-separated listing line of a parsed record.
+
+    stopped marks a working or blocked record with ` [stopped]`.
+    """
+    text = detail(record)
+    if stopped and record["standing"] in ("working", "blocked"):
+        text += " [stopped]"
+    fields = [record["standing"], record["project"], record["unit"], record["title"]]
+    return "\t".join(fields + [text])
+
+
+def is_live(record, sessions, is_running):
+    """Return whether a running session owns the record.
+
+    sessions maps a pid string to its parsed session file; is_running
+    takes the pid as a number. The record's session owns it when it is
+    the session's id or one of its former ids.
+    """
+    pid = record["session pid"]
+    session = sessions.get(pid)
+    if session is None:
+        return False
+    owned = [session.get("sessionId")]
+    owned += [former.get("sessionId") for former in session.get("formerNames", [])]
+    return record["session"] in owned and is_running(int(pid))
+
+
+def process_runs(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def sort_key(record):
@@ -98,16 +178,17 @@ def read_paths(paths):
         try:
             with open(path) as handle:
                 record = parse_record(handle.read())
-            if record is None:
-                skipped.append((path, "first line is not version: 1"))
-                continue
-            format_line(record)
         except (OSError, UnicodeDecodeError) as err:
             skipped.append((path, str(err)))
-        except KeyError as err:
-            skipped.append((path, "missing or unsupported field %s" % err))
-        else:
-            records.append(record)
+            continue
+        if record is None:
+            skipped.append((path, "first line is not version: 1"))
+            continue
+        refusal = refusal_of(record)
+        if refusal is not None:
+            skipped.append((path, refusal))
+            continue
+        records.append(record)
     return records, skipped
 
 
@@ -119,17 +200,79 @@ def read_project(project):
     return read_paths(paths)
 
 
-def main(argv):
-    if not argv:
-        print("usage: list-records <project dir>...", file=sys.stderr)
-        return 2
-    records, skipped = [], []
-    for project in argv:
-        found, bad = read_project(project)
-        records += found
+def read_sessions(directory):
+    """Return (sessions, skipped): pid string to parsed file, and (path, reason) pairs."""
+    sessions, skipped = {}, []
+    try:
+        names = sorted(os.listdir(directory))
+    except OSError as err:
+        return sessions, [(directory, str(err))]
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(directory, name)
+        try:
+            with open(path) as handle:
+                session = json.load(handle)
+        except (OSError, ValueError) as err:
+            skipped.append((path, str(err)))
+            continue
+        if not isinstance(session, dict):
+            skipped.append((path, "not a JSON object"))
+            continue
+        sessions[name[: -len(".json")]] = session
+    return sessions, skipped
+
+
+def read_across_sessions(directory):
+    """Return (records with their stopped flag, skipped) for every live session's cwd."""
+    sessions, skipped = read_sessions(directory)
+    paths, seen = [], set()
+    for stem, session in sorted(sessions.items()):
+        if not stem.isdecimal() or not process_runs(int(stem)):
+            continue
+        cwd = session.get("cwd")
+        if not isinstance(cwd, str):
+            skipped.append((os.path.join(directory, stem + ".json"), "no cwd"))
+            continue
+        for path in sorted(glob.glob(os.path.join(cwd, LEDGER_PATTERN))):
+            real = os.path.realpath(path)
+            if real not in seen:
+                seen.add(real)
+                paths.append(path)
+    records = []
+    for path in paths:
+        found, bad = read_paths([path])
         skipped += bad
-    for record in sorted(records, key=sort_key):
-        print(format_line(record))
+        for record in found:
+            refusal = session_refusal_of(record)
+            if refusal is not None:
+                skipped.append((path, refusal))
+            else:
+                records.append((record, not is_live(record, sessions, process_runs)))
+    return records, skipped
+
+
+def main(argv):
+    sessions_dir = os.path.expanduser(os.path.join("~", ".claude", "sessions"))
+    if argv[:1] == ["--sessions"]:
+        if len(argv) != 2:
+            print("usage: list-records [--sessions <dir>]", file=sys.stderr)
+            return 2
+        sessions_dir, argv = argv[1], []
+    if any(arg.startswith("--") for arg in argv):
+        print("usage: list-records <project dir>... | [--sessions <dir>]", file=sys.stderr)
+        return 2
+    if argv:
+        records, skipped = [], []
+        for project in argv:
+            found, bad = read_project(project)
+            records += [(r, False) for r in found]
+            skipped += bad
+    else:
+        records, skipped = read_across_sessions(sessions_dir)
+    for record, stopped in sorted(records, key=lambda pair: sort_key(pair[0])):
+        print(format_line(record, stopped))
     for path, reason in skipped:
         print("skipped %s: %s" % (path, reason), file=sys.stderr)
     return 1 if skipped else 0
