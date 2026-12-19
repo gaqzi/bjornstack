@@ -25,6 +25,19 @@ def blocked(overrides=None):
     return fields
 
 
+def paused(overrides=None):
+    fields = blocked(
+        {
+            "state": "paused until 14:45",
+            "waiting on": "2026-12-18T14:45:00+01:00",
+            "why": "usage pause",
+        }
+    )
+    del fields["answer in"]
+    fields.update(overrides or {})
+    return fields
+
+
 def working(overrides=None):
     fields = {
         "title": "Refuse a late booking",
@@ -87,6 +100,17 @@ def test_render_writes_one_field_per_line_in_order_with_a_trailing_newline():
 
 def test_a_full_working_record_is_valid():
     assert script.validate(working()) is None, "expected the full working set to be valid"
+
+
+def test_render_writes_a_failed_state_and_a_why_holding_a_colon_as_given():
+    got = script.render(blocked({"state": "failed", "why": "failed: wake-up unset"}))
+
+    assert got.splitlines()[-4:] == [
+        "state: failed",
+        "waiting on: human",
+        "why: failed: wake-up unset",
+        "answer in: 3f2a9c1e",
+    ], "expected state: failed and why: failed: wake-up unset written as given"
 
 
 def test_render_puts_step_right_after_asked():
@@ -276,11 +300,79 @@ def test_a_session_pid_that_is_not_a_positive_integer_is_refused_naming_it(pid):
     )
 
 
-def test_waiting_on_other_than_human_is_refused_naming_it():
-    got = script.validate(blocked({"waiting on": "2026-12-19T10:00:00+01:00"}))
+@pytest.mark.parametrize(
+    "waiting_on",
+    [
+        "soon",
+        "2026-12-18",
+        "2026-12-18T14:45",
+        "2026-12-18T14:45:00",
+        "2026-13-45T00:00:00Z",
+        "Human",
+    ],
+)
+def test_waiting_on_that_is_neither_human_nor_a_time_with_an_offset_is_refused_naming_it(waiting_on):
+    got = script.validate(paused({"waiting on": waiting_on}))
 
     assert isinstance(got, str) and got.startswith("waiting on:"), (
-        "expected a refusal starting with waiting on:, got %r" % (got,)
+        "expected a refusal starting with waiting on: for %r, got %r" % (waiting_on, got)
+    )
+
+
+@pytest.mark.parametrize("waiting_on", ["2026-12-18T14:45:00+01:00", "2026-12-18T13:45:00Z"])
+def test_a_blocked_record_waiting_on_a_time_with_an_offset_is_valid(waiting_on):
+    assert script.validate(paused({"waiting on": waiting_on})) is None, (
+        "expected a time wait with no answer in to be valid for %r" % waiting_on
+    )
+
+
+def test_render_keeps_the_time_as_given_and_writes_no_answer_in():
+    full = dict(
+        paused(),
+        version="1",
+        unit="bs-x",
+        project="/tmp/p",
+        asked="0",
+    )
+
+    got = script.render(full)
+
+    assert got.endswith(
+        "state: paused until 14:45\nasked: 0\n"
+        "waiting on: 2026-12-18T14:45:00+01:00\nwhy: usage pause\n"
+    ), "expected the offset kept and no answer in line, got %r" % got
+
+
+def test_a_time_wait_carrying_answer_in_is_refused_naming_answer_in():
+    got = script.validate(paused({"answer in": "3f2a9c1e"}))
+
+    assert isinstance(got, str) and got.startswith("answer in:"), (
+        "expected a refusal starting with answer in:, got %r" % (got,)
+    )
+
+
+def test_a_time_wait_missing_why_is_refused_naming_why():
+    fields = paused()
+    del fields["why"]
+
+    got = script.validate(fields)
+
+    assert isinstance(got, str) and got.startswith("why:"), (
+        "expected a refusal starting with why:, got %r" % (got,)
+    )
+
+
+def test_a_human_wait_missing_answer_in_is_refused_naming_answer_in():
+    got = script.validate(without("answer in"))
+
+    assert isinstance(got, str) and got.startswith("answer in:"), (
+        "expected a refusal starting with answer in:, got %r" % (got,)
+    )
+
+
+def test_a_human_wait_whose_why_holds_a_colon_is_valid():
+    assert script.validate(blocked({"state": "failed", "why": "failed: wake-up unset"})) is None, (
+        "expected why 'failed: wake-up unset' valid"
     )
 
 

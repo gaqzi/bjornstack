@@ -10,7 +10,8 @@ Stdout, one tab-separated line per record: standing, project, unit,
 title, then a detail by standing. Lines are ordered done, blocked,
 working, landed, then by project, then by unit. This listing shows
 done records, whose detail is `land <land>: <branch> at <at>`, blocked
-records waiting on the human, whose detail says so, working records,
+records, whose detail is `waiting on human: <why>; answer in
+<answer in>` or, waiting on a time, `waiting until <time>: <why>`, working records,
 whose detail is the step, and landed records, whose detail is
 `<n> not on main: <a>, <b>` naming each leftover not on main in order,
 or `nothing left` when none is.
@@ -72,8 +73,10 @@ def detail(record):
         return "%d not on main: %s" % (len(unreached), ", ".join(unreached))
     if record.get("standing") == "working":
         return record["step"]
-    if record.get("standing") == "blocked" and record.get("waiting on") == "human":
-        return "waiting on human: %s; answer in %s" % (record["why"], record["answer in"])
+    if record.get("standing") == "blocked":
+        if record["waiting on"] == "human":
+            return "waiting on human: %s; answer in %s" % (record["why"], record["answer in"])
+        return "waiting until %s: %s" % (record["waiting on"], record["why"])
     raise KeyError("standing %s is not one this listing shows" % record.get("standing"))
 
 

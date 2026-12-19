@@ -112,6 +112,11 @@ opening message arrives, where it sends the deferred notice. When the
 writer exits 1 or 2, record it in the chain ledger, say it in the final
 report and go on. A stop before Set up writes no record.
 
+A story with no epic writes no working story record: the feature's
+record below has the story's id as its unit and is the only record of
+that chain. Its parked record, above, is that same file, and counts as
+the feature's `waiting on the human` record below.
+
 Load work-status by name and write a story's record working too:
 standing `working`, state `running`, `mode`, unit and title as for the
 blocked record, and the step below. Write it after the change it shows
@@ -139,6 +144,37 @@ head you report ready to land, the head you record in the feature
 ledger. Write it after that ledger line, and handle a writer exit 1 or 2
 as for the blocked record. Rewrite it with the new head when a landing
 rebase changes that head (Land request).
+
+Load work-status by name and write the feature's record whenever the
+chain's state changes to one of these, after the change it shows is
+stored (the `status` write in a dispatcher, the chain-ledger line in
+the user's own session), with unit the epic id (the story's id for a
+story with no epic), title the epic's title, `mode` as for
+the done record, and a writer exit 1 or 2 handled as for the blocked
+record:
+
+- `paused until <time>`: standing `blocked`, state `paused until <time>`, `<time>` as Pacing writes it for a `PAUSE` (`<date time>` for a `PAUSE_WEEK`),
+  waiting on the reset time, which is pace.sh's `<resets_at>` (epoch
+  seconds) written as `date -d @<resets_at> --iso-8601=seconds`, why
+  `usage pause`; for a `PAUSE_WEEK` the same, with why `weekly usage
+  pause`;
+- `waiting on the human`: standing `blocked`, waiting on `human`, why
+  `<n> questions` with `n` the entries open in `questions.md` (in the
+  user's own session, the questions put to the user and not yet
+  answered, as for a parked story), answer
+  in as for a parked story's record;
+- `failed`: standing `blocked`, state `failed`, waiting on `human`, why
+  `failed: <heading of the reason's entry in questions.md>` (in the user's
+  own session, the reason's one-line heading in the chain ledger), answer in
+  as for a parked story's record;
+- `running`: standing `working`, state `running`, and the step that
+  names what the chain is on: the id of the story in flight, or
+  `feature review round <n>`, `feature fix round <n>` (`n` counting
+  the rounds from 1) or `landing`. Write it at Set up step 1 (the first
+  story's id), at each implementer spawn (that story's id), at each
+  feature review round and feature fix round, at Land the feature
+  step 1, and again each time a pause ends or an answer lets the chain
+  run, with the step it is then on.
 
 A story added to the chain during the dispatch, one the user's
 request did not name, waits for the user's go before its implementer
@@ -1133,7 +1169,9 @@ When a story's review is clean:
    branch: `git merge --ff-only <story branch>`. Main does not move. Once the
    story is merged on the feature branch, clear its record with
    `write-record --clear <chain ledger dir> <story id>` (work-status
-   skill); handle exit 1 or 2 as for the blocked record.
+   skill); handle exit 1 or 2 as for the blocked record. A story with
+   no epic has no story record to clear: its id is the feature's unit,
+   and that record stays.
 3. Read the implementer's ledger, `.dispatch/ledger.md` in the
    story's worktree, with the Read tool and append it to the story
    ledger after your own lines, so close-out and the feature review

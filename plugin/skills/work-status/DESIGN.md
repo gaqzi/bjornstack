@@ -34,3 +34,9 @@ because readers are shell scripts and the owner ruled out JSON.
   has to look at.
 - Process facts (alive, address, last activity) are not written;
   readers take them from Claude Code's session files.
+- A chain that cannot go on waits on the owner or on a time, and the
+  record says which: `waiting on` holds `human`, or the wake-up time. The
+  time keeps the offset it was given, as the owner ruled, so the owner
+  reads the time they were told; the writer only checks that it is ISO
+  8601 with an offset and reads no clock. Only a wait on the owner has
+  an `answer in`: no session takes an answer to a wait on a time.

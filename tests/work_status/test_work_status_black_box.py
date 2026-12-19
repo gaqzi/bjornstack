@@ -9,7 +9,9 @@ done-write-missing-a-field test are the done standing's pair. The
 project-from-git cases are the writer's own contract. The landed standing's
 pair is the two tests of a feature with leftovers and one with none; its
 worktree-path, order and refusal cases need real git, so they sit here too.
-Every rule of a field's value is a row in test_write_record_unit.py, not a
+A stopped chain waiting on a time has its own pair: written and listed with
+the offset kept, and refused without an offset with the record kept. Every
+rule of a field's value is a row in test_write_record_unit.py, not a
 test here.
 """
 
@@ -138,6 +140,83 @@ def test_a_story_waiting_on_the_owner_is_written_blocked_and_listed(project, led
         written.stderr,
         listed.stderr,
     )
+
+
+@pytest.mark.parametrize(
+    "state,why",
+    [
+        ("waiting on the human", "3 questions"),
+        ("failed", "failed: wake-up unset"),
+    ],
+)
+def test_a_story_needing_the_owner_is_written_with_its_state_and_listed_with_its_why(
+    project, ledger, state, why
+):
+    fields = [f for f in WAITING if not f.startswith(("state=", "why="))]
+    fields += ["state=" + state, "why=" + why]
+
+    written = write_record(project, ledger, "bs-x", fields)
+    listed = list_records(project, project)
+
+    record = (ledger / "work-status" / "bs-x").read_text()
+    assert (written.returncode, "state: %s\n" % state in record, listed.returncode, listed.stdout) == (
+        0,
+        True,
+        0,
+        "blocked\t%s\tbs-x\tRefuse a late booking\t"
+        "waiting on human: %s; answer in 3f2a9c1e\n" % (project, why),
+    ), "expected state %r in the record and the listing ending with why %r; stderr: %s%s" % (
+        state,
+        why,
+        written.stderr,
+        listed.stderr,
+    )
+
+
+PAUSED = [
+    "title=Feed",
+    "mode=dispatcher",
+    "session=3f2a9c1e",
+    "session pid=4242",
+    "standing=blocked",
+    "state=paused until 14:45",
+    "why=usage pause",
+]
+
+
+@pytest.mark.parametrize("time", ["2026-12-18T14:45:00+01:00", "2026-12-18T13:45:00Z"])
+def test_a_paused_chain_is_written_waiting_on_its_time_as_given_and_listed(project, ledger, time):
+    written = write_record(project, ledger, "bs-x", PAUSED + ["waiting on=" + time])
+
+    listed = list_records(project, project)
+
+    assert written.returncode == 0, "expected the time wait to be written; stderr: %r" % written.stderr
+    record = (ledger / "work-status" / "bs-x").read_text()
+    assert (written.returncode, "waiting on: %s\n" % time in record, listed.returncode, listed.stdout) == (
+        0,
+        True,
+        0,
+        "blocked\t%s\tbs-x\tFeed\twaiting until %s: usage pause\n" % (project, time),
+    ), "expected the time kept in the record and the listing's one line; stderr: %s%s" % (
+        written.stderr,
+        listed.stderr,
+    )
+
+
+def test_a_time_without_an_offset_is_refused_and_the_record_is_kept(project, ledger):
+    first = write_record(project, ledger, "bs-x", PAUSED + ["waiting on=2026-12-18T14:45:00+01:00"])
+    assert first.returncode == 0, "setup: expected the time wait to be written; stderr: %r" % first.stderr
+    path = ledger / "work-status" / "bs-x"
+    before = path.read_bytes()
+
+    refused = write_record(project, ledger, "bs-x", PAUSED + ["waiting on=2026-12-18T14:45"])
+
+    assert (
+        refused.returncode,
+        len(refused.stderr.splitlines()),
+        "waiting on" in refused.stderr,
+        path.read_bytes() == before,
+    ) == (2, 1, True, True), "expected exit 2, one stderr line naming waiting on and the record unchanged; stderr: %r" % refused.stderr
 
 
 def test_a_blocked_write_without_waiting_on_is_refused_and_the_record_is_kept(project, ledger):

@@ -7,10 +7,13 @@ Usage: write-record <ledger dir> <unit id> <field>=<value>...
 Fields are passed as one argument each, so a field name with a space is
 quoted: "waiting on=human". The writer works out `version`, `unit`,
 `project` and `asked` itself; the caller passes the rest. This writer
-supports a unit that is working, blocked waiting on the human, done, or
-landed.
+supports a unit that is working, blocked, done, or landed.
 A working record is the common fields and `step`; a blocked record is
-the common fields and the waiting fields; a done record is the common
+the common fields and `waiting on`, `why`, and, when `waiting on` is
+`human`, `answer in`. `waiting on` is `human` or an ISO 8601 date and
+time with an offset (`Z` or `+hh:mm`, a real date), kept as given; a
+wait on a time takes no `answer in` and is refused naming it, and any
+other `waiting on` is refused naming `waiting on`. A done record is the common
 fields and `land`, `branch` and `at` (40 or 64 lowercase hex); a landed record is
 the common fields, `main at` (40 or 64 lowercase hex, a commit in the
 project) and any number of `leftover` arguments. A leftover is a branch
@@ -37,6 +40,7 @@ Exit 2: the input was refused; one stderr line names the field and why;
         the previous record is as it was.
 """
 
+import datetime
 import os
 import re
 import subprocess
@@ -49,8 +53,14 @@ UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 POSITIVE_INT = re.compile(r"[1-9][0-9]*\Z")
 
+TIME_WITH_OFFSET = re.compile(
+    r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?"
+    r"(Z|[+-]([0-9]{2}):([0-9]{2}))\Z"
+)
+
 COMMON = ["title", "mode", "session", "session pid", "standing", "state"]
 BLOCKED_ON_HUMAN = ["waiting on", "why", "answer in"]
+BLOCKED_ON_TIME = ["waiting on", "why"]
 WORKING = ["step"]
 DONE = ["land", "branch", "at"]
 LANDED = ["main at"]
@@ -61,6 +71,22 @@ RENDER_ORDER = [
     "standing", "state", "asked", "land", "branch", "at", "step", "waiting on",
     "why", "answer in", "main at",
 ]
+
+
+def is_time_with_offset(value):
+    """Return whether `value` is an ISO 8601 date-time with an offset and a real date."""
+    found = TIME_WITH_OFFSET.match(value)
+    if not found:
+        return False
+    year, month, day, hour, minute, second = (int(n) for n in found.groups()[:6])
+    offset_hours, offset_minutes = found.group(9), found.group(10)
+    if offset_hours is not None and (int(offset_hours) > 23 or int(offset_minutes) > 59):
+        return False
+    try:
+        datetime.datetime(year, month, day, hour, minute, second)
+    except ValueError:
+        return False
+    return True
 
 
 def is_session_id(value):
@@ -79,8 +105,8 @@ def check_value(field, value):
         return "must be working, blocked, done or landed (the standings this writer supports)"
     if field in ("at", "main at") and not GIT_HASH.match(value):
         return "must be 40 or 64 lowercase hex characters"
-    if field == "waiting on" and value != "human":
-        return "must be human (the only wait this writer supports)"
+    if field == "waiting on" and value != "human" and not is_time_with_offset(value):
+        return "must be human or an ISO 8601 date and time with an offset such as 2026-12-18T14:45:00+01:00"
     if field == "answer in" and not (
         is_session_id(value) or (value.startswith("uds:/") and len(value) > 5)
     ):
@@ -95,7 +121,15 @@ def validate(fields):
     kind = fields["standing"]
     if kind not in GROUPS:
         return "standing: %s, got %r" % (check_value("standing", kind), kind)
-    required = COMMON + GROUPS[kind]
+    group = GROUPS[kind]
+    if kind == "blocked" and fields.get("waiting on") != "human":
+        group = BLOCKED_ON_TIME
+        if "waiting on" not in fields:
+            return "waiting on: required and missing"
+        why = check_value("waiting on", fields["waiting on"])
+        if why:
+            return "waiting on: %s, got %r" % (why, fields["waiting on"])
+    required = COMMON + group
     allowed = required + (["leftover"] if kind == "landed" else [])
     for field in fields:
         if field in GROUP_FIELDS and field not in allowed:

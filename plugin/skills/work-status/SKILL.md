@@ -44,6 +44,15 @@ Blocked group, waiting on the owner:
 - `why`: one line
 - `answer in`: where the owner's answer goes (accepted forms below)
 
+Blocked group, waiting on a time:
+
+- `waiting on`: an ISO 8601 date and time with its offset, such as
+  `2026-12-18T14:45:00+01:00` or `2026-12-18T13:45:00Z`; it is kept as
+  given, never converted. A time without an offset is refused.
+- `why`: one line
+
+A time wait has no `answer in`; the writer refuses one.
+
 Done group, a unit ready to land:
 
 - `land`: what to land, one line, such as `feature bs-x`
@@ -112,7 +121,9 @@ For each project it reads `<project>/.dispatch/*/work-status/*` and
 `<project>/.claude/worktrees/*/.dispatch/*/work-status/*`, and prints
 one tab-separated line per record: standing, project, unit, title, then
 the detail, which for a working record is its `step`, for a blocked
-record is `waiting on human: <why>; answer in <answer in>`, for a
+record waiting on the owner is `waiting on human: <why>; answer in
+<answer in>`, for a blocked record waiting on a time is `waiting until
+<time>: <why>`, for a
 done record is `land <land>: <branch> at <at>`, and for a landed record
 is `<n> not on main: <leftover>, <leftover>` naming each leftover not on
 main in the order given, or `nothing left` when none is. Lines run done, blocked, working, landed, then

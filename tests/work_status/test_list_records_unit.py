@@ -1,5 +1,7 @@
 """Rules of the listing as pure functions: parse_record and format_line, on literal data."""
 
+import pytest
+
 from work_status.script_shim import LIST_RECORDS, WRITE_RECORD, load_script
 
 lister = load_script(LIST_RECORDS)
@@ -97,6 +99,80 @@ def test_a_blocked_record_is_one_tab_separated_line():
         "blocked\t/tmp/p\tbs-x.2\tRefuse a late booking\t"
         "waiting on human: 2 questions; answer in 3f2a9c1e"
     ), "expected standing, project, unit, title, then the blocked detail"
+
+
+PAUSED_TEXT = (
+    "version: 1\n"
+    "unit: bs-x\n"
+    "title: Feed\n"
+    "mode: dispatcher\n"
+    "project: /tmp/p\n"
+    "session: 3f2a9c1e\n"
+    "session pid: 4242\n"
+    "standing: blocked\n"
+    "state: paused until 14:45\n"
+    "asked: 0\n"
+    "waiting on: %s\n"
+    "why: usage pause\n"
+)
+
+
+@pytest.mark.parametrize("time", ["2026-12-18T14:45:00+01:00", "2026-12-18T13:45:00Z"])
+def test_a_time_blocked_record_read_from_its_text_ends_waiting_until_the_time_given(time):
+    record = lister.parse_record(PAUSED_TEXT % time)
+
+    got = lister.format_line(record)
+
+    assert got == "blocked\t/tmp/p\tbs-x\tFeed\twaiting until %s: usage pause" % time, (
+        "expected the line to end waiting until the time as written"
+    )
+
+
+@pytest.mark.parametrize(
+    "why,want",
+    [
+        ("3 questions", "waiting on human: 3 questions; answer in 3f2a9c1e"),
+        ("failed: wake-up unset", "waiting on human: failed: wake-up unset; answer in 3f2a9c1e"),
+    ],
+)
+def test_a_human_blocked_record_ends_waiting_on_human_with_its_why(why, want):
+    got = lister.format_line(dict(BLOCKED, why=why))
+
+    assert got == "blocked\t/tmp/p\tbs-x.2\tRefuse a late booking\t" + want, (
+        "expected the human wait detail for why %r" % why
+    )
+
+
+def test_a_failed_record_read_from_its_text_ends_waiting_on_human_with_the_whole_why():
+    text = BLOCKED_TEXT.replace("state: waiting on the human", "state: failed").replace(
+        "why: 2 questions", "why: failed: wake-up unset"
+    )
+
+    got = lister.format_line(lister.parse_record(text))
+
+    assert got == (
+        "blocked\t/tmp/p\tbs-x.2\tRefuse a late booking\t"
+        "waiting on human: failed: wake-up unset; answer in 3f2a9c1e"
+    ), "expected the why split at the first colon only and listed whole"
+
+
+def test_what_the_writer_renders_for_a_time_wait_the_listing_parses_back():
+    paused = {
+        "version": "1",
+        "unit": "bs-x",
+        "title": "Feed",
+        "mode": "dispatcher",
+        "project": "/tmp/p",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "blocked",
+        "state": "paused until 14:45",
+        "asked": "0",
+        "waiting on": "2026-12-18T14:45:00+01:00",
+        "why": "usage pause",
+    }
+
+    assert lister.parse_record(writer.render(paused)) == paused, "expected render then parse to round-trip"
 
 
 def test_a_working_record_is_one_tab_separated_line_ending_in_its_step():
