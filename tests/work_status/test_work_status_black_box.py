@@ -67,9 +67,10 @@ def ledger(project):
     return project / ".dispatch" / "bs-x-feed"
 
 
-def write_record(cwd, ledger_dir, unit, fields):
+def write_record(cwd, ledger_dir, unit, fields, asked_add=None):
+    option = [] if asked_add is None else ["--asked-add", asked_add]
     return subprocess.run(
-        [sys.executable, str(WRITE_RECORD), str(ledger_dir), unit, *fields],
+        [sys.executable, str(WRITE_RECORD), *option, str(ledger_dir), unit, *fields],
         cwd=str(cwd),
         capture_output=True,
         text=True,

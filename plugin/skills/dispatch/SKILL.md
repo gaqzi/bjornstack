@@ -96,6 +96,12 @@ with its packet, so the user answers them in one sitting. The stop is
 not the chain's end; the ledgers stay (see Closing out). The chain
 ledger records the order, each story's status, and the pause state.
 
+Every write of any record by the coordinator, whatever its standing,
+passes `--asked-add <n>`, with `n` the number of questions put to the
+owner for that unit since the coordinator's last write of that record
+(0, or the option omitted, when none), including a done record
+rewritten after a land question.
+
 When a story is parked on a question (a `questions.md` entry under its
 story id in a dispatcher, a message in the user's own session), load
 work-status by name and write that story's record: standing `blocked`,

@@ -31,8 +31,10 @@ Common group, in every record:
 - `session pid`: the writing coordinator's pid, a positive integer
 - `standing`: `working`, `blocked`, `done` or `landed`
 - `state`: the coordinator's own state word, one line
-- `asked`: how many questions were put to the owner; the writer sets
-  `0`
+- `asked`: how many questions were ever put to the owner for this unit;
+  the writer sets it to the previous record's count (`0` when there is
+  no previous record) plus `--asked-add <n>` (`n` is `0` when the option
+  is not given)
 
 Working group:
 
@@ -72,10 +74,8 @@ Landed group, a unit whose work reached main:
   `main at`. A leftover git cannot resolve is refused, naming
   `leftover`.
 
-A value is one non-empty line with no leading or trailing space. The
-writer refuses a record that lacks a field of its group or carries a
-field of another group. This version of the writer takes the working,
-blocked, done and landed groups above.
+A value is one non-empty line with no leading or trailing space. The writer refuses a record that lacks a
+field of its group or carries a field of another group.
 
 ## Writing
 
@@ -93,12 +93,13 @@ id is `sessionId` in `~/.claude/sessions/<pid>.json`.
 Command line of the writer:
 
 ```
-<this skill's dir>/script/write-record <ledger dir> <unit id> <field>=<value>...
+<this skill's dir>/script/write-record [--asked-add <n>] <ledger dir> <unit id> <field>=<value>...
 ```
 
 A field name with a space is one quoted argument, such as
 `"waiting on=human"`. The writer works out `version`, `unit`, `project`
-and `asked`, and the `leftover` lines; pass the rest. Exit 0: written. Exit 2: refused, one stderr
+and `asked` (the previous record's count plus `--asked-add n`, a whole
+number of 0 or more, default 0; a caller cannot pass `asked`), and the `leftover` lines; pass the rest. Exit 0: written. Exit 2: refused, one stderr
 line names the field. Exit 1: could not write. A refusal or failure
 leaves the previous record as it was.
 

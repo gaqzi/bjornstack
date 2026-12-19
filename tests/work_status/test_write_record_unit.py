@@ -673,3 +673,76 @@ def test_a_leftover_line_says_whether_it_is_on_main(on_main, want):
     got = script.leftover_line("worktree-bs-x-feed", on_main)
 
     assert got == want, "expected %r" % want
+
+
+def test_an_asked_add_of_zero_is_the_whole_number_zero():
+    got = script.parse_asked_add("0")
+
+    assert got == (0, None), "expected --asked-add 0 to parse as 0 with no refusal"
+
+
+@pytest.mark.parametrize(
+    "text,want",
+    [
+        ("1", 1),
+        ("2", 2),
+        ("12", 12),
+    ],
+)
+def test_an_asked_add_that_is_a_whole_number_parses_to_it(text, want):
+    got = script.parse_asked_add(text)
+
+    assert got == (want, None), "expected %r to parse as %d" % (text, want)
+
+
+@pytest.mark.parametrize("text", ["-1", "1.5", "x", "", " 1", "1 ", "+1", "1e2", "0x1", "-0"])
+def test_an_asked_add_that_is_not_a_whole_number_of_zero_or_more_is_refused_naming_it(text):
+    number, refusal = script.parse_asked_add(text)
+
+    assert (number, isinstance(refusal, str) and "asked-add" in refusal and "\n" not in refusal) == (
+        None,
+        True,
+    ), "expected a one-line refusal naming asked-add for %r, got %r" % (text, refusal)
+
+
+@pytest.mark.parametrize(
+    "previous,add,want",
+    [
+        ("version: 1\nasked: 2\nstep: x\n", 1, "3"),
+        ("version: 1\nasked: 3\nstep: x\n", 0, "3"),
+        ("version: 1\nasked: 0\nstep: x\n", 2, "2"),
+        ("version: 1\nasked: 9\nstep: x\n", 1, "10"),
+        (None, 2, "2"),
+        (None, 0, "0"),
+    ],
+)
+def test_the_next_asked_is_the_previous_records_asked_plus_the_add(previous, add, want):
+    got = script.next_asked(previous, add)
+
+    assert got == want, "expected asked %s from %r plus %d" % (want, previous, add)
+
+
+@pytest.mark.parametrize(
+    "previous",
+    [
+        "version: 1\nstep: x\n",
+        "",
+        "asked: \n",
+        "asked: many\n",
+        "asked: -1\n",
+        "asked: 1.5\n",
+        "not a record\n",
+    ],
+)
+def test_a_previous_record_with_no_readable_asked_line_counts_as_zero(previous):
+    got = script.next_asked(previous, 2)
+
+    assert got == "2", "expected an unreadable asked in %r to count as 0 plus 2" % previous
+
+
+def test_only_a_line_starting_asked_colon_space_is_the_asked_line():
+    previous = "title: asked: 7\nwhy: asked: 8\nasked: 3\n"
+
+    got = script.next_asked(previous, 1)
+
+    assert got == "4", "expected the asked: line, not a field value holding it, to count"
