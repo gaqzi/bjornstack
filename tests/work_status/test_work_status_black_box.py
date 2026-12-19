@@ -1,0 +1,291 @@
+"""Black-box: the writer and the listing run as commands against a real git repository.
+
+The epic's pair is the first two tests (a story waiting on the owner, a record
+missing its waiting on); the third and the fourth are the story's own third
+scenario (a field of another standing) and the writer's rename-over-a-temp-file
+rule. The project-from-git cases are the writer's own contract. Every rule of
+a field's value is a row in test_write_record_unit.py, not a test here.
+"""
+
+import os
+import subprocess
+import sys
+
+import pytest
+
+from work_status.script_shim import LIST_RECORDS, WRITE_RECORD
+
+pytestmark = pytest.mark.slow
+
+WAITING = [
+    "title=Refuse a late booking",
+    "mode=in-session",
+    "session=3f2a9c1e",
+    "session pid=4242",
+    "standing=blocked",
+    "state=waiting on the human",
+    "waiting on=human",
+    "why=2 questions",
+    "answer in=3f2a9c1e",
+]
+
+
+def git(cwd, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+        cwd=str(cwd),
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = (tmp_path / "p").resolve()
+    root.mkdir()
+    git(root, "init", "-q")
+    with open(str(root / ".git" / "info" / "exclude"), "a") as exclude:
+        exclude.write(".dispatch/\n")
+    return root
+
+
+@pytest.fixture
+def ledger(project):
+    return project / ".dispatch" / "bs-x-feed"
+
+
+def write_record(cwd, ledger_dir, unit, fields):
+    return subprocess.run(
+        [sys.executable, str(WRITE_RECORD), str(ledger_dir), unit, *fields],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+    )
+
+
+def list_records(cwd, *projects):
+    return subprocess.run(
+        [sys.executable, str(LIST_RECORDS), *[str(p) for p in projects]],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+    )
+
+
+def what_sits_in(ledger_dir):
+    directory = ledger_dir / "work-status"
+    return sorted(os.listdir(str(directory))) if directory.exists() else []
+
+
+def waiting_record_text(project):
+    return (
+        "version: 1\n"
+        "unit: bs-x.2\n"
+        "title: Refuse a late booking\n"
+        "mode: in-session\n"
+        "project: %s\n"
+        "session: 3f2a9c1e\n"
+        "session pid: 4242\n"
+        "standing: blocked\n"
+        "state: waiting on the human\n"
+        "asked: 0\n"
+        "waiting on: human\n"
+        "why: 2 questions\n"
+        "answer in: 3f2a9c1e\n"
+    ) % project
+
+
+def test_a_story_waiting_on_the_owner_is_written_blocked_and_listed(project, ledger):
+    written = write_record(project, ledger, "bs-x.2", WAITING)
+
+    listed = list_records(project, project)
+
+    record = (ledger / "work-status" / "bs-x.2").read_text()
+    assert (written.returncode, record, listed.returncode, listed.stdout) == (
+        0,
+        waiting_record_text(project),
+        0,
+        "blocked\t%s\tbs-x.2\tRefuse a late booking\t"
+        "waiting on human: 2 questions; answer in 3f2a9c1e\n" % project,
+    ), "expected the record in format order and the listing's one line; stderr: %s%s" % (
+        written.stderr,
+        listed.stderr,
+    )
+
+
+def test_a_blocked_write_without_waiting_on_is_refused_and_the_record_is_kept(project, ledger):
+    first = [f.replace("2 questions", "1 questions") for f in WAITING]
+    write_record(project, ledger, "bs-x.2", first)
+    path = ledger / "work-status" / "bs-x.2"
+    before = path.read_bytes()
+    without_waiting_on = [f for f in WAITING if not f.startswith("waiting on=")]
+
+    refused = write_record(project, ledger, "bs-x.2", without_waiting_on)
+
+    assert (refused.returncode, "waiting on" in refused.stderr, path.read_bytes() == before) == (
+        2,
+        True,
+        True,
+    ), "expected exit 2, stderr naming waiting on and the record's bytes unchanged; stderr: %r" % refused.stderr
+    assert b"why: 1 questions\n" in path.read_bytes(), "expected the record to still read why: 1 questions"
+
+
+def test_a_blocked_write_with_a_field_of_another_standing_is_refused_and_writes_nothing(
+    project, ledger
+):
+    refused = write_record(project, ledger, "bs-x.2", WAITING + ["branch=worktree-bs-x-feed"])
+
+    assert (
+        refused.returncode,
+        "branch" in refused.stderr,
+        (ledger / "work-status" / "bs-x.2").exists(),
+    ) == (2, True, False), "expected exit 2, stderr naming branch and no record; stderr: %r" % refused.stderr
+
+
+def test_a_write_leaves_no_temp_file_beside_the_record(project, ledger):
+    write_record(project, ledger, "bs-x.2", WAITING)
+
+    assert what_sits_in(ledger) == ["bs-x.2"], "expected only the record in work-status after a write"
+
+
+def test_a_refusal_leaves_no_temp_file_beside_the_record(project, ledger):
+    write_record(project, ledger, "bs-x.2", WAITING)
+
+    write_record(project, ledger, "bs-x.2", WAITING + ["branch=worktree-bs-x-feed"])
+
+    assert what_sits_in(ledger) == ["bs-x.2"], "expected only the record in work-status after a refusal"
+
+
+def linked_worktree(project):
+    git(project, "commit", "-q", "--allow-empty", "-m", "start")
+    linked = project / ".claude" / "worktrees" / "feed"
+    git(project, "worktree", "add", "-q", "-b", "worktree-bs-x-feed", str(linked))
+    return linked
+
+
+def test_the_project_is_the_main_checkout_when_the_ledger_is_in_a_linked_worktree(project):
+    linked = linked_worktree(project)
+    ledger_dir = linked / ".dispatch" / "bs-x-feed"
+    assert not ledger_dir.exists(), "setup: the ledger dir should not exist yet"
+
+    written = write_record(linked, ledger_dir, "bs-x.2", WAITING)
+
+    assert (written.returncode, (ledger_dir / "work-status" / "bs-x.2").read_text()) == (
+        0,
+        waiting_record_text(project),
+    ), "expected project to be the main checkout, not the linked worktree; stderr: %r" % written.stderr
+
+
+def test_the_project_is_the_main_checkout_when_the_ledger_exists_in_a_linked_worktree(project):
+    linked = linked_worktree(project)
+    ledger_dir = linked / ".dispatch" / "bs-x-feed"
+    ledger_dir.mkdir(parents=True)
+
+    written = write_record(linked, ledger_dir, "bs-x.2", WAITING)
+
+    assert (written.returncode, (ledger_dir / "work-status" / "bs-x.2").read_text()) == (
+        0,
+        waiting_record_text(project),
+    ), "expected project to be the main checkout; stderr: %r" % written.stderr
+
+
+def test_the_project_is_worked_out_when_several_levels_of_the_ledger_dir_do_not_exist(project):
+    ledger_dir = project / ".dispatch" / "a" / "b"
+
+    written = write_record(project, ledger_dir, "bs-x.2", WAITING)
+
+    assert (written.returncode, (ledger_dir / "work-status" / "bs-x.2").read_text()) == (
+        0,
+        waiting_record_text(project),
+    ), "expected project from the nearest existing ancestor; stderr: %r" % written.stderr
+
+
+def test_a_record_in_a_linked_worktrees_ledger_is_listed_under_the_project(project):
+    linked = linked_worktree(project)
+    ledger_dir = linked / ".dispatch" / "bs-x-feed"
+    write_record(linked, ledger_dir, "bs-x.2", WAITING)
+
+    listed = list_records(project, project)
+
+    assert (listed.returncode, listed.stdout) == (
+        0,
+        "blocked\t%s\tbs-x.2\tRefuse a late booking\t"
+        "waiting on human: 2 questions; answer in 3f2a9c1e\n" % project,
+    ), "expected the worktree ledger's record listed; stderr: %r" % listed.stderr
+
+
+def make_project(tmp_path, name):
+    root = (tmp_path / name).resolve()
+    root.mkdir()
+    git(root, "init", "-q")
+    return root
+
+
+def test_records_of_several_projects_list_by_project_then_unit(tmp_path):
+    first = make_project(tmp_path, "a")
+    second = make_project(tmp_path, "b")
+    write_record(second, second / ".dispatch" / "l", "bs-x.5", WAITING)
+    write_record(first, first / ".dispatch" / "l", "bs-x.9", WAITING)
+    write_record(first, first / ".dispatch" / "l", "bs-x.1", WAITING)
+
+    listed = list_records(tmp_path, second, first)
+
+    line = "blocked\t%s\t%s\tRefuse a late booking\twaiting on human: 2 questions; answer in 3f2a9c1e\n"
+    assert (listed.returncode, listed.stdout) == (
+        0,
+        line % (first, "bs-x.1") + line % (first, "bs-x.9") + line % (second, "bs-x.5"),
+    ), "expected project a's units in order, then project b; stderr: %r" % listed.stderr
+
+
+def test_a_file_that_is_not_a_record_is_skipped_and_the_rest_are_listed(project, ledger):
+    write_record(project, ledger, "bs-x.2", WAITING)
+    bad = ledger / "work-status" / "bad"
+    bad.write_text("unit: bs-x.3\n")
+
+    listed = list_records(project, project)
+
+    assert (
+        listed.returncode,
+        listed.stdout,
+        listed.stderr.startswith("skipped %s: " % bad),
+    ) == (
+        1,
+        "blocked\t%s\tbs-x.2\tRefuse a late booking\t"
+        "waiting on human: 2 questions; answer in 3f2a9c1e\n" % project,
+        True,
+    ), "expected exit 1, the good record listed and stderr starting skipped <path>: ; stderr: %r" % listed.stderr
+
+
+def test_a_ledger_dir_outside_any_git_repository_gives_exit_1_and_writes_nothing(tmp_path):
+    ledger_dir = tmp_path / "nogit" / "ledger"
+
+    written = write_record(tmp_path, ledger_dir, "bs-x.2", WAITING)
+
+    assert (written.returncode, ledger_dir.exists()) == (
+        1,
+        False,
+    ), "expected exit 1 and no ledger dir; stderr: %r" % written.stderr
+
+
+def test_a_work_status_path_that_is_a_file_gives_exit_1_and_leaves_it_as_it_was(project, ledger):
+    ledger.mkdir(parents=True)
+    blocker = ledger / "work-status"
+    blocker.write_text("not a directory\n")
+
+    written = write_record(project, ledger, "bs-x.2", WAITING)
+
+    assert (written.returncode, blocker.read_text()) == (
+        1,
+        "not a directory\n",
+    ), "expected exit 1 and the file untouched; stderr: %r" % written.stderr
+
+
+def test_a_record_that_cannot_be_replaced_gives_exit_1_and_leaves_no_temp_file(project, ledger):
+    (ledger / "work-status" / "bs-x.2").mkdir(parents=True)
+
+    written = write_record(project, ledger, "bs-x.2", WAITING)
+
+    assert (written.returncode, what_sits_in(ledger)) == (
+        1,
+        ["bs-x.2"],
+    ), "expected exit 1 and no temp file left; stderr: %r" % written.stderr

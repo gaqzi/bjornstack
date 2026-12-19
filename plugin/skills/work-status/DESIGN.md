@@ -1,0 +1,28 @@
+# Work status: design
+
+The owner runs agent work across projects and wants to see where it
+stands without asking a session. A fixed record per unit of work, which
+scripts read, answers that. Records are plain `<field>: <value>` lines
+because readers are shell scripts and the owner ruled out JSON.
+
+- One shared skill holds the format, the writer and the listing, so
+  every coordinator writes the same record. It is loaded only by name,
+  as take-or-ask is.
+- A record is one unit of work, not one per dispatch: two stories of a
+  chain can stand differently.
+- Records sit in the coordinator's own `.dispatch/<name>/work-status/`,
+  so one glob finds every coordinator's records.
+- Fields are grouped by standing and the writer refuses a missing field
+  or one of another group, so a record never accrues unclear fields.
+- The writer works out the project from git, never from its caller. The
+  caller passes the session id and pid, because a coordinator may not
+  yet hold its id from a message.
+- The writer replaces the file whole through a temporary file in the
+  same directory, so a reader never sees half a record. It stamps no
+  time and decides nothing by the time.
+- A refusal (exit 2) is the caller's to fix; a failure (exit 1) is the
+  machine's. Neither touches the previous record.
+- The listing orders done first (it likely unblocks other work), then
+  blocked, working and landed, which is out of mind.
+- Process facts (alive, address, last activity) are not written;
+  readers take them from Claude Code's session files.

@@ -1,0 +1,87 @@
+---
+name: work-status
+description: Keeps the status of work a coordinator runs in a fixed record that scripts can read, and lists those records. Loaded only by name, from a coordinator skill that records a unit of work; never loads on its own and is not for a question the user asks directly.
+---
+
+# Work status
+
+A coordinator keeps one record for each unit of work it runs, so that
+the owner can see where the work stands without asking a session. The
+skill that loaded this one by name is the coordinator. It is the only
+writer of its records, through the writer script below.
+
+## The record
+
+A record is the file `<ledger dir>/work-status/<unit id>`, the ledger
+dir being the coordinator's own `.dispatch/<name>/`. It holds one
+`<field>: <value>` line per field, split at the first `:`, in the order
+below. `version: 1` is the first line. A reader ignores a field it does
+not know and a line without `:`.
+
+Common group, in every record:
+
+- `version`: `1`
+- `unit`: the unit's id, `[A-Za-z0-9][A-Za-z0-9._-]*`
+- `title`: the unit's title, one line
+- `mode`: `dispatcher` or `in-session`
+- `project`: the absolute path of the main checkout; the writer works
+  it out from git
+- `session`: the writing coordinator's session id, 8 hex characters or
+  a UUID
+- `session pid`: the writing coordinator's pid, a positive integer
+- `standing`: `working`, `blocked`, `done` or `landed`
+- `state`: the coordinator's own state word, one line
+- `asked`: how many questions were put to the owner; the writer sets
+  `0`
+
+Blocked group, waiting on the owner:
+
+- `waiting on`: `human`
+- `why`: one line
+- `answer in`: where the owner's answer goes (accepted forms below)
+
+A value is one non-empty line with no leading or trailing space. The
+writer refuses a record that lacks a field of its group or carries a
+field of another group. This version of the writer takes only the
+blocked group above.
+
+## Writing
+
+Every write replaces the whole record. Write it only after the change it
+shows is stored, such as the ledger line or the question entry.
+
+Your session id and pid: the pid is `$PPID` in a Bash call; the session
+id is `sessionId` in `~/.claude/sessions/<pid>.json`.
+
+`answer in` takes one of:
+
+- a session id, 8 hex characters or a UUID;
+- `uds:` followed by an absolute socket path, such as `uds:/tmp/s`.
+
+Command line of the writer:
+
+```
+<this skill's dir>/script/write-record <ledger dir> <unit id> <field>=<value>...
+```
+
+A field name with a space is one quoted argument, such as
+`"waiting on=human"`. The writer works out `version`, `unit`, `project`
+and `asked`; pass the rest. Exit 0: written. Exit 2: refused, one stderr
+line names the field. Exit 1: could not write. A refusal or failure
+leaves the previous record as it was.
+
+## Listing
+
+```
+<this skill's dir>/script/list-records <project dir>...
+```
+
+For each project it reads `<project>/.dispatch/*/work-status/*` and
+`<project>/.claude/worktrees/*/.dispatch/*/work-status/*`, and prints
+one tab-separated line per record: standing, project, unit, title, then
+the detail, which for a blocked record is `waiting on human: <why>;
+answer in <answer in>`. Lines run done, blocked, working, landed, then
+by project and unit. A file it cannot read gets `skipped <path>:
+<reason>` on stderr and exit 1; the rest are listed.
+
+The reasoning is in DESIGN.md.

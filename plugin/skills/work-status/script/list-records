@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""List the work-status records of one or more projects, one line each.
+
+Usage: list-records <project dir>...
+
+Reads <P>/.dispatch/*/work-status/* and
+<P>/.claude/worktrees/*/.dispatch/*/work-status/* for each project P.
+
+Stdout, one tab-separated line per record: standing, project, unit,
+title, then a detail by standing. Lines are ordered done, blocked,
+working, landed, then by project, then by unit. This listing shows
+blocked records waiting on the human.
+
+Exit 0: every record was listed.
+Exit 1: a file could not be read as a record; stderr says
+        `skipped <path>: <reason>` and the rest are listed.
+"""
+
+import glob
+import os
+import sys
+
+STANDING_ORDER = ["done", "blocked", "working", "landed"]
+PATTERNS = [
+    os.path.join(".dispatch", "*", "work-status", "*"),
+    os.path.join(".claude", "worktrees", "*", ".dispatch", "*", "work-status", "*"),
+]
+
+
+def parse_record(text):
+    """Return the record's fields, or None when its first line is not `version: 1`."""
+    lines = text.split("\n")
+    if lines[0] != "version: 1":
+        return None
+    fields = {}
+    for line in lines:
+        field, colon, value = line.partition(": ")
+        if not colon:
+            field, colon, value = line.partition(":")
+        if not colon:
+            continue
+        if field in fields:
+            if not isinstance(fields[field], list):
+                fields[field] = [fields[field]]
+            fields[field].append(value)
+        else:
+            fields[field] = value
+    return {f: v for f, v in fields.items() if f in KNOWN or f == "leftover"}
+
+
+KNOWN = {
+    "version", "unit", "title", "mode", "project", "session", "session pid",
+    "standing", "state", "asked", "step", "waiting on", "why", "answer in",
+    "land", "branch", "at", "main at",
+}
+
+
+def detail(record):
+    if record.get("standing") == "blocked" and record.get("waiting on") == "human":
+        return "waiting on human: %s; answer in %s" % (record["why"], record["answer in"])
+    raise KeyError("standing %s is not one this listing shows" % record.get("standing"))
+
+
+def format_line(record):
+    """Return the tab-separated listing line of a parsed record."""
+    return "\t".join(
+        [record["standing"], record["project"], record["unit"], record["title"], detail(record)]
+    )
+
+
+def sort_key(record):
+    return (STANDING_ORDER.index(record["standing"]), record["project"], record["unit"])
+
+
+def read_project(project):
+    """Return (records, skipped) for one project; skipped is (path, reason) pairs."""
+    records, skipped = [], []
+    for pattern in PATTERNS:
+        for path in sorted(glob.glob(os.path.join(project, pattern))):
+            try:
+                with open(path) as handle:
+                    record = parse_record(handle.read())
+                if record is None:
+                    skipped.append((path, "first line is not version: 1"))
+                    continue
+                format_line(record)
+            except (OSError, UnicodeDecodeError) as err:
+                skipped.append((path, str(err)))
+            except KeyError as err:
+                skipped.append((path, "missing or unsupported field %s" % err))
+            else:
+                records.append(record)
+    return records, skipped
+
+
+def main(argv):
+    if not argv:
+        print("usage: list-records <project dir>...", file=sys.stderr)
+        return 2
+    records, skipped = [], []
+    for project in argv:
+        found, bad = read_project(project)
+        records += found
+        skipped += bad
+    for record in sorted(records, key=sort_key):
+        print(format_line(record))
+    for path, reason in skipped:
+        print("skipped %s: %s" % (path, reason), file=sys.stderr)
+    return 1 if skipped else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

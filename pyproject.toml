@@ -18,4 +18,5 @@ addopts = "-ra --strict-markers -m 'not slow'"
 markers = [
     "slow: over 50 ms alone; deselected by a bare pytest, run by script/test (pytest -m slow)",
     "dispatch_scripts: every test under tests/dispatch_scripts/",
+    "work_status: every test under tests/work_status/",
 ]

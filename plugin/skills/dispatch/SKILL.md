@@ -96,6 +96,22 @@ with its packet, so the user answers them in one sitting. The stop is
 not the chain's end; the ledgers stay (see Closing out). The chain
 ledger records the order, each story's status, and the pause state.
 
+When a story is parked on a question (a `questions.md` entry under its
+story id in a dispatcher, a message in the user's own session), load
+work-status by name and write that story's record: standing `blocked`,
+state `waiting on the human`, waiting on `human`, why `<n> questions`
+with `n` the story's open questions (`1 questions` for one), `mode`
+`dispatcher` or `in-session`, unit the story id and title the story
+title. Its answer in is the recorded address of the human's session (see
+Notice) in a dispatcher, as it arrived, and the session's own id in the
+user's own session. Write it after the `questions.md` entry it shows in a dispatcher, after
+the chain-ledger line that records the story as parked in the user's own
+session, not at the message to the user. A
+dispatcher with no recorded address yet writes the record when the
+opening message arrives, where it sends the deferred notice. When the
+writer exits 1 or 2, record it in the chain ledger, say it in the final
+report and go on. A stop before Set up writes no record.
+
 A story added to the chain during the dispatch, one the user's
 request did not name, waits for the user's go before its implementer
 is spawned, even when the user picked the option that created it and
@@ -394,7 +410,9 @@ that write sends no notice.
 If the opening message has not arrived, there is no address yet, so
 send nothing and go on. When it arrives after such a write, a
 readiness refusal's included, and `questions` is above 0, send the
-notice with the current count once `status` holds `session:`. Send nothing
+notice with the current count once `status` holds `session:`. At that
+step also write the blocked records of its parked stories (work-status,
+see Chains), with the opening message's `from` as answer in. Send nothing
 else to that session unasked: no landing, pause line, spawn, agent
 status or command output; a change to `state` or `story` that leaves
 `questions` as it was sends nothing. A reply to a request of

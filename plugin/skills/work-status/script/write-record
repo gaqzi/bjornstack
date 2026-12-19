@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Write the work-status record of one unit of work.
+
+Usage: write-record <ledger dir> <unit id> <field>=<value>...
+
+Fields are passed as one argument each, so a field name with a space is
+quoted: "waiting on=human". The writer works out `version`, `unit`,
+`project` and `asked` itself; the caller passes the rest. This writer
+supports a unit that is blocked, waiting on the human.
+
+The project is the parent of `git rev-parse --path-format=absolute
+--git-common-dir`, run in the ledger dir or its nearest existing
+ancestor. The record is <ledger dir>/work-status/<unit id>, replaced as
+a whole: a temporary file in that directory is renamed over it.
+
+Every field is checked before anything is written.
+
+Exit 0: the record was written.
+Exit 1: the record could not be written (no git repository, a file
+        error); the previous record is as it was.
+Exit 2: the input was refused; one stderr line names the field and why;
+        the previous record is as it was.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HEX8 = re.compile(r"[0-9a-f]{8}\Z")
+UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
+UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+POSITIVE_INT = re.compile(r"[1-9][0-9]*\Z")
+
+COMMON = ["title", "mode", "session", "session pid", "standing", "state"]
+BLOCKED_ON_HUMAN = ["waiting on", "why", "answer in"]
+OTHER_GROUPS = ["step", "land", "branch", "at", "main at", "leftover"]
+RENDER_ORDER = [
+    "version", "unit", "title", "mode", "project", "session", "session pid",
+    "standing", "state", "asked", "waiting on", "why", "answer in",
+]
+
+
+def is_session_id(value):
+    return bool(HEX8.match(value) or UUID.match(value))
+
+
+def check_value(field, value):
+    """Return why `value` is not valid for `field`, or None."""
+    if field == "mode" and value not in ("dispatcher", "in-session"):
+        return "must be dispatcher or in-session"
+    if field == "session" and not is_session_id(value):
+        return "must be 8 hex characters or a UUID"
+    if field == "session pid" and not POSITIVE_INT.match(value):
+        return "must be a positive integer"
+    if field == "standing" and value != "blocked":
+        return "must be blocked (the only standing this writer supports)"
+    if field == "waiting on" and value != "human":
+        return "must be human (the only wait this writer supports)"
+    if field == "answer in" and not (
+        is_session_id(value) or (value.startswith("uds:/") and len(value) > 5)
+    ):
+        return "must be a session id or uds:<absolute socket path>"
+    return None
+
+
+def validate(fields):
+    """Return a one-line refusal for `fields`, or None when they are valid."""
+    allowed = COMMON + BLOCKED_ON_HUMAN
+    for field in fields:
+        if field in OTHER_GROUPS:
+            return "%s: not a field of a blocked record" % field
+        if field not in allowed:
+            return "%s: not a field the writer takes" % field
+    for field in allowed:
+        if field not in fields:
+            return "%s: required and missing" % field
+    for field in allowed:
+        value = fields[field]
+        if value == "" or "\n" in value or value != value.strip():
+            return "%s: must be one non-empty line with no leading or trailing space" % field
+        why = check_value(field, value)
+        if why:
+            return "%s: %s, got %r" % (field, why, value)
+    return None
+
+
+def render(record):
+    """Return the record text: one `<field>: <value>` line per field, in order."""
+    return "".join("%s: %s\n" % (f, record[f]) for f in RENDER_ORDER if f in record)
+
+
+def parse_arguments(args):
+    """Return (fields, refusal) from `<field>=<value>` arguments."""
+    fields = {}
+    for arg in args:
+        field, equals, value = arg.partition("=")
+        if not equals:
+            return None, "%s: expected <field>=<value>" % arg
+        if field in fields:
+            return None, "%s: given more than once" % field
+        fields[field] = value
+    return fields, None
+
+
+def project_of(ledger_dir):
+    """Return the main checkout's path, from git, run in the nearest existing ancestor."""
+    where = ledger_dir
+    while not os.path.isdir(where):
+        where = os.path.dirname(where)
+    out = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=where, capture_output=True, text=True,
+    )
+    if out.returncode != 0:
+        raise OSError("no git repository at %s: %s" % (where, out.stderr.strip()))
+    return os.path.dirname(out.stdout.strip())
+
+
+def replace_record(directory, unit, text):
+    """Write `text` to a temporary file in `directory` and rename it over the record."""
+    os.makedirs(directory, exist_ok=True)
+    handle, temp = tempfile.mkstemp(prefix=".tmp-", dir=directory)
+    try:
+        with os.fdopen(handle, "w") as out:
+            out.write(text)
+        os.replace(temp, os.path.join(directory, unit))
+    except BaseException:
+        if os.path.exists(temp):
+            os.unlink(temp)
+        raise
+
+
+def main(argv):
+    if len(argv) < 3:
+        print("usage: write-record <ledger dir> <unit id> <field>=<value>...", file=sys.stderr)
+        return 2
+    ledger_dir, unit = os.path.abspath(argv[0]), argv[1]
+    fields, refusal = parse_arguments(argv[2:])
+    if refusal is None and not UNIT.match(unit):
+        refusal = "unit: must match [A-Za-z0-9][A-Za-z0-9._-]*, got %r" % unit
+    if refusal is None:
+        refusal = validate(fields)
+    if refusal:
+        print("write-record: " + refusal, file=sys.stderr)
+        return 2
+    try:
+        project = project_of(ledger_dir)
+        record = dict(fields, version="1", unit=unit, project=project, asked="0")
+        replace_record(os.path.join(ledger_dir, "work-status"), unit, render(record))
+    except OSError as err:
+        print("write-record: could not write %s in %s: %s" % (unit, ledger_dir, err), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

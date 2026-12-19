@@ -1,0 +1,231 @@
+"""Rules of the writer as pure functions: validate and render, on literal data."""
+
+import pytest
+
+from work_status.script_shim import WRITE_RECORD, load_script
+
+script = load_script(WRITE_RECORD)
+
+UUID = "123e4567-e89b-12d3-a456-426614174000"
+
+
+def blocked(overrides=None):
+    fields = {
+        "title": "Refuse a late booking",
+        "mode": "in-session",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "blocked",
+        "state": "waiting on the human",
+        "waiting on": "human",
+        "why": "2 questions",
+        "answer in": "3f2a9c1e",
+    }
+    fields.update(overrides or {})
+    return fields
+
+
+def without(field):
+    fields = blocked()
+    del fields[field]
+    return fields
+
+
+def test_a_full_blocked_record_is_valid():
+    assert script.validate(blocked()) is None, "expected the full blocked set to be valid"
+
+
+def test_render_writes_one_field_per_line_in_order_with_a_trailing_newline():
+    full = {
+        "version": "1",
+        "unit": "bs-x.2",
+        "title": "Refuse a late booking",
+        "mode": "in-session",
+        "project": "/tmp/p",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "blocked",
+        "state": "waiting on the human",
+        "asked": "0",
+        "waiting on": "human",
+        "why": "2 questions",
+        "answer in": "3f2a9c1e",
+    }
+
+    got = script.render(full)
+
+    assert got == (
+        "version: 1\n"
+        "unit: bs-x.2\n"
+        "title: Refuse a late booking\n"
+        "mode: in-session\n"
+        "project: /tmp/p\n"
+        "session: 3f2a9c1e\n"
+        "session pid: 4242\n"
+        "standing: blocked\n"
+        "state: waiting on the human\n"
+        "asked: 0\n"
+        "waiting on: human\n"
+        "why: 2 questions\n"
+        "answer in: 3f2a9c1e\n"
+    ), "expected render to give one '<field>: <value>' line per field, in order"
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "title",
+        "mode",
+        "session",
+        "session pid",
+        "standing",
+        "state",
+        "waiting on",
+        "why",
+        "answer in",
+    ],
+)
+def test_a_missing_required_field_is_refused_naming_it(field):
+    got = script.validate(without(field))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a one-line message starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("branch", "worktree-bs-x-feed"),
+        ("land", "the feed"),
+        ("at", "a" * 40),
+        ("step", "build"),
+        ("main at", "b" * 40),
+        ("leftover", "worktree-bs-x-feed on main"),
+    ],
+)
+def test_a_field_of_another_group_is_refused_naming_it(field, value):
+    got = script.validate(blocked({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r, got %r" % (field + ":", got)
+    )
+
+
+def test_an_unknown_field_is_refused_naming_it():
+    got = script.validate(blocked({"colour": "red"}))
+
+    assert isinstance(got, str) and got.startswith("colour:"), (
+        "expected a refusal starting with colour:, got %r" % (got,)
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("project", "/tmp/elsewhere"),
+        ("unit", "bs-y.9"),
+        ("version", "2"),
+        ("asked", "5"),
+    ],
+)
+def test_a_field_the_writer_works_out_itself_is_refused_naming_it(field, value):
+    got = script.validate(blocked({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("title", ""),
+        ("why", ""),
+        ("state", "two\nlines"),
+        ("title", "two\nlines"),
+        ("why", " leading"),
+        ("why", "trailing "),
+        ("state", " leading"),
+    ],
+)
+def test_an_empty_multi_line_or_padded_value_is_refused_naming_the_field(field, value):
+    got = script.validate(blocked({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r for value %r, got %r" % (field + ":", value, got)
+    )
+
+
+@pytest.mark.parametrize("mode", ["dispatcher", "in-session"])
+def test_both_modes_are_valid(mode):
+    assert script.validate(blocked({"mode": mode})) is None, "expected mode %r valid" % mode
+
+
+@pytest.mark.parametrize("mode", ["session", "Dispatcher", "other"])
+def test_a_mode_outside_the_two_is_refused_naming_mode(mode):
+    got = script.validate(blocked({"mode": mode}))
+
+    assert isinstance(got, str) and got.startswith("mode:"), "expected a refusal starting with mode:, got %r" % (got,)
+
+
+@pytest.mark.parametrize("session", ["3f2a9c1e", UUID, "abcdef01"])
+def test_a_session_of_eight_hex_or_a_uuid_is_valid(session):
+    assert script.validate(blocked({"session": session})) is None, "expected %r valid" % session
+
+
+@pytest.mark.parametrize(
+    "session", ["3f2a9c1", "3f2a9c1ee", "3f2a9c1g", "123e4567-e89b-12d3-a456-42661417400", "alice"]
+)
+def test_a_session_that_is_neither_eight_hex_nor_a_uuid_is_refused_naming_session(session):
+    got = script.validate(blocked({"session": session}))
+
+    assert isinstance(got, str) and got.startswith("session:"), (
+        "expected a refusal starting with session: for %r, got %r" % (session, got)
+    )
+
+
+@pytest.mark.parametrize("pid", ["0", "-1", "4.2", "abc", "04242x"])
+def test_a_session_pid_that_is_not_a_positive_integer_is_refused_naming_it(pid):
+    got = script.validate(blocked({"session pid": pid}))
+
+    assert isinstance(got, str) and got.startswith("session pid:"), (
+        "expected a refusal starting with session pid: for %r, got %r" % (pid, got)
+    )
+
+
+def test_waiting_on_other_than_human_is_refused_naming_it():
+    got = script.validate(blocked({"waiting on": "2026-12-19T10:00:00+01:00"}))
+
+    assert isinstance(got, str) and got.startswith("waiting on:"), (
+        "expected a refusal starting with waiting on:, got %r" % (got,)
+    )
+
+
+@pytest.mark.parametrize("standing", ["working", "done", "landed", "asleep"])
+def test_a_standing_other_than_blocked_is_refused_naming_standing(standing):
+    got = script.validate(blocked({"standing": standing}))
+
+    assert isinstance(got, str) and got.startswith("standing:"), (
+        "expected a refusal starting with standing: for %r, got %r" % (standing, got)
+    )
+
+
+@pytest.mark.parametrize(
+    "answer_in", ["3f2a9c1e", UUID, "uds:/tmp/claude/sock", "uds:/a"]
+)
+def test_an_answer_in_of_a_session_id_or_an_absolute_uds_address_is_valid(answer_in):
+    assert script.validate(blocked({"answer in": answer_in})) is None, (
+        "expected %r valid" % answer_in
+    )
+
+
+@pytest.mark.parametrize(
+    "answer_in", ["3f2a9c1", "uds:relative/sock", "uds:", "alice", "/tmp/sock", "UDS:/tmp/s"]
+)
+def test_an_answer_in_of_any_other_form_is_refused_naming_it(answer_in):
+    got = script.validate(blocked({"answer in": answer_in}))
+
+    assert isinstance(got, str) and got.startswith("answer in:"), (
+        "expected a refusal starting with answer in: for %r, got %r" % (answer_in, got)
+    )
