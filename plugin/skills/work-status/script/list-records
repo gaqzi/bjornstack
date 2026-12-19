@@ -91,25 +91,32 @@ def sort_key(record):
     return (STANDING_ORDER.index(record["standing"]), record["project"], record["unit"])
 
 
+def read_paths(paths):
+    """Return (records, skipped) for the given files; skipped is (path, reason) pairs."""
+    records, skipped = [], []
+    for path in paths:
+        try:
+            with open(path) as handle:
+                record = parse_record(handle.read())
+            if record is None:
+                skipped.append((path, "first line is not version: 1"))
+                continue
+            format_line(record)
+        except (OSError, UnicodeDecodeError) as err:
+            skipped.append((path, str(err)))
+        except KeyError as err:
+            skipped.append((path, "missing or unsupported field %s" % err))
+        else:
+            records.append(record)
+    return records, skipped
+
+
 def read_project(project):
     """Return (records, skipped) for one project; skipped is (path, reason) pairs."""
-    records, skipped = [], []
+    paths = []
     for pattern in PATTERNS:
-        for path in sorted(glob.glob(os.path.join(project, pattern))):
-            try:
-                with open(path) as handle:
-                    record = parse_record(handle.read())
-                if record is None:
-                    skipped.append((path, "first line is not version: 1"))
-                    continue
-                format_line(record)
-            except (OSError, UnicodeDecodeError) as err:
-                skipped.append((path, str(err)))
-            except KeyError as err:
-                skipped.append((path, "missing or unsupported field %s" % err))
-            else:
-                records.append(record)
-    return records, skipped
+        paths += sorted(glob.glob(os.path.join(project, pattern)))
+    return read_paths(paths)
 
 
 def main(argv):
