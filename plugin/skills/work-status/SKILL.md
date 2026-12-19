@@ -34,6 +34,10 @@ Common group, in every record:
 - `asked`: how many questions were put to the owner; the writer sets
   `0`
 
+Working group:
+
+- `step`: what the unit is doing, one line
+
 Blocked group, waiting on the owner:
 
 - `waiting on`: `human`
@@ -42,8 +46,8 @@ Blocked group, waiting on the owner:
 
 A value is one non-empty line with no leading or trailing space. The
 writer refuses a record that lacks a field of its group or carries a
-field of another group. This version of the writer takes only the
-blocked group above.
+field of another group. This version of the writer takes the working
+group and the blocked group above.
 
 ## Writing
 
@@ -70,6 +74,15 @@ and `asked`; pass the rest. Exit 0: written. Exit 2: refused, one stderr
 line names the field. Exit 1: could not write. A refusal or failure
 leaves the previous record as it was.
 
+To remove a record, when the unit leaves the coordinator's hands:
+
+```
+<this skill's dir>/script/write-record --clear <ledger dir> <unit id>
+```
+
+Exit 0: removed, or there was no record. Exit 2: refused. Exit 1: could
+not remove.
+
 ## Listing
 
 ```
@@ -79,8 +92,8 @@ leaves the previous record as it was.
 For each project it reads `<project>/.dispatch/*/work-status/*` and
 `<project>/.claude/worktrees/*/.dispatch/*/work-status/*`, and prints
 one tab-separated line per record: standing, project, unit, title, then
-the detail, which for a blocked record is `waiting on human: <why>;
-answer in <answer in>`. Lines run done, blocked, working, landed, then
+the detail, which for a working record is its `step` and for a blocked
+record is `waiting on human: <why>; answer in <answer in>`. Lines run done, blocked, working, landed, then
 by project and unit. A file it cannot read gets `skipped <path>:
 <reason>` on stderr and exit 1; the rest are listed.
 

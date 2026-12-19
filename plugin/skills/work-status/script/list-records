@@ -9,7 +9,8 @@ Reads <P>/.dispatch/*/work-status/* and
 Stdout, one tab-separated line per record: standing, project, unit,
 title, then a detail by standing. Lines are ordered done, blocked,
 working, landed, then by project, then by unit. This listing shows
-blocked records waiting on the human.
+blocked records waiting on the human, whose detail says so, and working
+records, whose detail is the step.
 
 Exit 0: every record was listed.
 Exit 1: a file could not be read as a record; stderr says
@@ -56,6 +57,8 @@ KNOWN = {
 
 
 def detail(record):
+    if record.get("standing") == "working":
+        return record["step"]
     if record.get("standing") == "blocked" and record.get("waiting on") == "human":
         return "waiting on human: %s; answer in %s" % (record["why"], record["answer in"])
     raise KeyError("standing %s is not one this listing shows" % record.get("standing"))

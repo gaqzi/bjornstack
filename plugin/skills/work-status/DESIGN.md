@@ -22,6 +22,9 @@ because readers are shell scripts and the owner ruled out JSON.
   time and decides nothing by the time.
 - A refusal (exit 2) is the caller's to fix; a failure (exit 1) is the
   machine's. Neither touches the previous record.
+- A coordinator clears a record when the unit leaves its hands because
+  another record carries the work, so the listing never shows the same
+  work twice, under two unit ids.
 - The listing orders done first (it likely unblocks other work), then
   blocked, working and landed, which is out of mind.
 - Process facts (alive, address, last activity) are not written;

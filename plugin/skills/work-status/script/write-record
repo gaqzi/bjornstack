@@ -2,11 +2,14 @@
 """Write the work-status record of one unit of work.
 
 Usage: write-record <ledger dir> <unit id> <field>=<value>...
+       write-record --clear <ledger dir> <unit id>
 
 Fields are passed as one argument each, so a field name with a space is
 quoted: "waiting on=human". The writer works out `version`, `unit`,
 `project` and `asked` itself; the caller passes the rest. This writer
-supports a unit that is blocked, waiting on the human.
+supports a unit that is working or blocked, waiting on the human. A
+working record is the common fields and `step`; a blocked record is the
+common fields and the waiting fields.
 
 The project is the parent of `git rev-parse --path-format=absolute
 --git-common-dir`, run in the ledger dir or its nearest existing
@@ -15,9 +18,13 @@ a whole: a temporary file in that directory is renamed over it.
 
 Every field is checked before anything is written.
 
-Exit 0: the record was written.
+--clear removes <ledger dir>/work-status/<unit id>. It needs no git, and
+creates nothing when the record or the ledger dir is absent.
+
+Exit 0: the record was written, or (--clear) is no longer there.
 Exit 1: the record could not be written (no git repository, a file
-        error); the previous record is as it was.
+        error), or (--clear) could not be removed; the previous record
+        is as it was.
 Exit 2: the input was refused; one stderr line names the field and why;
         the previous record is as it was.
 """
@@ -35,10 +42,11 @@ POSITIVE_INT = re.compile(r"[1-9][0-9]*\Z")
 
 COMMON = ["title", "mode", "session", "session pid", "standing", "state"]
 BLOCKED_ON_HUMAN = ["waiting on", "why", "answer in"]
-OTHER_GROUPS = ["step", "land", "branch", "at", "main at", "leftover"]
+WORKING = ["step"]
+OTHER_GROUPS = ["land", "branch", "at", "main at", "leftover"]
 RENDER_ORDER = [
     "version", "unit", "title", "mode", "project", "session", "session pid",
-    "standing", "state", "asked", "waiting on", "why", "answer in",
+    "standing", "state", "asked", "step", "waiting on", "why", "answer in",
 ]
 
 
@@ -54,8 +62,8 @@ def check_value(field, value):
         return "must be 8 hex characters or a UUID"
     if field == "session pid" and not POSITIVE_INT.match(value):
         return "must be a positive integer"
-    if field == "standing" and value != "blocked":
-        return "must be blocked (the only standing this writer supports)"
+    if field == "standing" and value not in ("working", "blocked"):
+        return "must be working or blocked (the standings this writer supports)"
     if field == "waiting on" and value != "human":
         return "must be human (the only wait this writer supports)"
     if field == "answer in" and not (
@@ -67,10 +75,14 @@ def check_value(field, value):
 
 def validate(fields):
     """Return a one-line refusal for `fields`, or None when they are valid."""
-    allowed = COMMON + BLOCKED_ON_HUMAN
+    if "standing" not in fields:
+        return "standing: required and missing"
+    working = fields.get("standing") == "working"
+    allowed = COMMON + (WORKING if working else BLOCKED_ON_HUMAN)
+    kind = "working" if working else "blocked"
     for field in fields:
-        if field in OTHER_GROUPS:
-            return "%s: not a field of a blocked record" % field
+        if field in OTHER_GROUPS or field in WORKING + BLOCKED_ON_HUMAN and field not in allowed:
+            return "%s: not a field of a %s record" % (field, kind)
         if field not in allowed:
             return "%s: not a field the writer takes" % field
     for field in allowed:
@@ -132,7 +144,28 @@ def replace_record(directory, unit, text):
         raise
 
 
+def clear(argv):
+    """Remove the record named by `<ledger dir> <unit id>`; return the exit code."""
+    if len(argv) != 2:
+        print("usage: write-record --clear <ledger dir> <unit id>", file=sys.stderr)
+        return 2
+    ledger_dir, unit = os.path.abspath(argv[0]), argv[1]
+    if not UNIT.match(unit):
+        print("write-record: unit: must match [A-Za-z0-9][A-Za-z0-9._-]*, got %r" % unit, file=sys.stderr)
+        return 2
+    try:
+        os.unlink(os.path.join(ledger_dir, "work-status", unit))
+    except (FileNotFoundError, NotADirectoryError):
+        pass
+    except OSError as err:
+        print("write-record: could not remove %s in %s: %s" % (unit, ledger_dir, err), file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv):
+    if argv and argv[0] == "--clear":
+        return clear(argv[1:])
     if len(argv) < 3:
         print("usage: write-record <ledger dir> <unit id> <field>=<value>...", file=sys.stderr)
         return 2

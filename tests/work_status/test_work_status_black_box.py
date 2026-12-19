@@ -72,6 +72,27 @@ def list_records(cwd, *projects):
     )
 
 
+def clear_record(cwd, ledger_dir, unit):
+    return subprocess.run(
+        [sys.executable, str(WRITE_RECORD), "--clear", str(ledger_dir), unit],
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+    )
+
+
+def running(step):
+    return [
+        "title=Refuse a late booking",
+        "mode=in-session",
+        "session=3f2a9c1e",
+        "session pid=4242",
+        "standing=working",
+        "state=running",
+        "step=" + step,
+    ]
+
+
 def what_sits_in(ledger_dir):
     directory = ledger_dir / "work-status"
     return sorted(os.listdir(str(directory))) if directory.exists() else []
@@ -128,6 +149,24 @@ def test_a_blocked_write_without_waiting_on_is_refused_and_the_record_is_kept(pr
         True,
     ), "expected exit 2, stderr naming waiting on and the record's bytes unchanged; stderr: %r" % refused.stderr
     assert b"why: 1 questions\n" in path.read_bytes(), "expected the record to still read why: 1 questions"
+
+
+def test_a_blocked_write_without_waiting_on_leaves_a_working_record_working(project, ledger):
+    working = write_record(project, ledger, "bs-x.2", running("build"))
+    path = ledger / "work-status" / "bs-x.2"
+    assert (working.returncode, "standing: working" in path.read_text().splitlines()) == (
+        0,
+        True,
+    ), "setup: expected the working write to exit 0 and the record to read standing: working; stderr: %r" % working.stderr
+    blocked_without_waiting_on = [f for f in WAITING if not f.startswith("waiting on=")]
+
+    refused = write_record(project, ledger, "bs-x.2", blocked_without_waiting_on)
+
+    assert (refused.returncode, "waiting on" in refused.stderr, "standing: working" in path.read_text().splitlines()) == (
+        2,
+        True,
+        True,
+    ), "expected exit 2, stderr naming the field \"waiting on\" and the record still reading standing: working; stderr: %r" % refused.stderr
 
 
 def test_a_blocked_write_with_a_field_of_another_standing_is_refused_and_writes_nothing(
@@ -289,3 +328,115 @@ def test_a_record_that_cannot_be_replaced_gives_exit_1_and_leaves_no_temp_file(p
         1,
         ["bs-x.2"],
     ), "expected exit 1 and no temp file left; stderr: %r" % written.stderr
+
+
+def test_a_story_under_review_is_written_working_with_its_step_and_listed(project, ledger):
+    written = write_record(project, ledger, "bs-x.2", running("review round 2"))
+
+    listed = list_records(project, project)
+
+    lines = (ledger / "work-status" / "bs-x.2").read_text().splitlines()
+    assert (written.returncode, "standing: working" in lines, "step: review round 2" in lines) == (
+        0,
+        True,
+        True,
+    ), "expected exit 0 and the record reading standing: working and the step; stderr: %r" % written.stderr
+    assert (listed.returncode, listed.stdout) == (
+        0,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % project,
+    ), "expected a working line ending in the step; stderr: %r" % listed.stderr
+
+
+def test_an_answered_story_written_working_drops_its_waiting_fields(project, ledger):
+    blocked = write_record(project, ledger, "bs-x.2", WAITING)
+    assert (blocked.returncode, "standing: blocked" in (ledger / "work-status" / "bs-x.2").read_text().splitlines()) == (
+        0,
+        True,
+    ), "setup: expected the blocked write to exit 0 and the record to read standing: blocked; stderr: %r" % blocked.stderr
+
+    written = write_record(project, ledger, "bs-x.2", running("fix round 1"))
+
+    lines = (ledger / "work-status" / "bs-x.2").read_text().splitlines()
+    kept = [l for l in lines if l.split(":")[0] in ("waiting on", "why", "answer in")]
+    assert (written.returncode, "standing: working" in lines, "step: fix round 1" in lines, kept) == (
+        0,
+        True,
+        True,
+        [],
+    ), "expected the record to read working with its step and no waiting on, why or answer in; stderr: %r" % written.stderr
+
+
+def test_a_merged_storys_record_is_cleared_and_no_longer_listed(project, ledger):
+    working = write_record(project, ledger, "bs-x.2", running("review round 2"))
+    assert (working.returncode, "standing: working" in (ledger / "work-status" / "bs-x.2").read_text().splitlines()) == (
+        0,
+        True,
+    ), "setup: expected the working write to exit 0 and the record to read standing: working; stderr: %r" % working.stderr
+
+    cleared = clear_record(project, ledger, "bs-x.2")
+
+    listed = list_records(project, project)
+    assert (cleared.returncode, (ledger / "work-status" / "bs-x.2").exists(), listed.stdout) == (
+        0,
+        False,
+        "",
+    ), "expected exit 0, the record gone and no listed line; stderr: %r%r" % (cleared.stderr, listed.stderr)
+
+
+def test_clearing_a_unit_with_no_record_exits_0_and_leaves_the_other_records(project, ledger):
+    write_record(project, ledger, "bs-x.3", running("build"))
+    other = ledger / "work-status" / "bs-x.3"
+    before = other.read_bytes()
+
+    cleared = clear_record(project, ledger, "bs-x.2")
+
+    assert (cleared.returncode, what_sits_in(ledger), other.read_bytes() == before) == (
+        0,
+        ["bs-x.3"],
+        True,
+    ), "expected exit 0 and the other record untouched, bytes included; stderr: %r" % cleared.stderr
+
+
+def test_clearing_with_an_invalid_unit_id_exits_2_and_removes_nothing(project, ledger):
+    write_record(project, ledger, "bs-x.3", running("build"))
+    target = ledger / "x"
+    target.write_text("keep\n")
+
+    refused = [clear_record(project, ledger, unit) for unit in ("../x", "-x", "bs x")]
+
+    assert (
+        [r.returncode for r in refused],
+        what_sits_in(ledger),
+        target.read_text(),
+    ) == (
+        [2, 2, 2],
+        ["bs-x.3"],
+        "keep\n",
+    ), "expected exit 2 for each invalid unit id, the record and the traversal target kept; stderr: %r" % [
+        r.stderr for r in refused
+    ]
+
+
+def test_clearing_without_a_unit_id_exits_2_and_removes_nothing(project, ledger):
+    write_record(project, ledger, "bs-x.3", running("build"))
+
+    refused = subprocess.run(
+        [sys.executable, str(WRITE_RECORD), "--clear", str(ledger)],
+        cwd=str(project),
+        capture_output=True,
+        text=True,
+    )
+
+    assert (refused.returncode, what_sits_in(ledger)) == (
+        2,
+        ["bs-x.3"],
+    ), "expected exit 2 and the record kept; stderr: %r" % refused.stderr
+
+
+def test_clearing_a_unit_when_no_ledger_exists_exits_0_and_creates_nothing(project, ledger):
+    cleared = clear_record(project, ledger, "bs-x.2")
+
+    assert (cleared.returncode, ledger.exists()) == (
+        0,
+        False,
+    ), "expected exit 0 and no ledger dir created; stderr: %r" % cleared.stderr

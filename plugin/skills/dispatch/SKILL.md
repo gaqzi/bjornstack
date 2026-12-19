@@ -112,6 +112,25 @@ opening message arrives, where it sends the deferred notice. When the
 writer exits 1 or 2, record it in the chain ledger, say it in the final
 report and go on. A stop before Set up writes no record.
 
+Load work-status by name and write a story's record working too:
+standing `working`, state `running`, `mode`, unit and title as for the
+blocked record, and the step below. Write it after the change it shows
+is stored, the story-ledger line that records the spawn or resume when
+dispatch writes one, and handle a writer exit 1 or 2 as for the blocked
+record. The step is:
+
+- `build` at each implementer spawn;
+- `review round <n>` at each spec reviewer spawn, `n` counting that
+  story's review rounds from 1;
+- `fix round <n>` at each fix round's resume or fresh implementer, `n`
+  counting that story's fix rounds from 1;
+- when an answer lets a parked story run again, the step it re-enters:
+  `build` when its implementer resumes or is spawned again, else the
+  review or fix round the chain ledger records it in.
+
+The test-writer, green and arbiter spawns inside an implementer write
+nothing.
+
 A story added to the chain during the dispatch, one the user's
 request did not name, waits for the user's go before its implementer
 is spawned, even when the user picked the option that created it and
@@ -1092,7 +1111,10 @@ When a story's review is clean:
    second landing failure records the feature branch's head again as the
    newer base.
 2. In the feature branch's worktree, fast-forward merge the story's
-   branch: `git merge --ff-only <story branch>`. Main does not move.
+   branch: `git merge --ff-only <story branch>`. Main does not move. Once the
+   story is merged on the feature branch, clear its record with
+   `write-record --clear <chain ledger dir> <story id>` (work-status
+   skill); handle exit 1 or 2 as for the blocked record.
 3. Read the implementer's ledger, `.dispatch/ledger.md` in the
    story's worktree, with the Read tool and append it to the story
    ledger after your own lines, so close-out and the feature review

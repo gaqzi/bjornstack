@@ -99,6 +99,23 @@ def test_a_blocked_record_is_one_tab_separated_line():
     ), "expected standing, project, unit, title, then the blocked detail"
 
 
+def test_a_working_record_is_one_tab_separated_line_ending_in_its_step():
+    working = {
+        "unit": "bs-x.2",
+        "title": "Refuse a late booking",
+        "project": "/tmp/p",
+        "standing": "working",
+        "state": "running",
+        "step": "review round 2",
+    }
+
+    got = lister.format_line(working)
+
+    assert got == "working\t/tmp/p\tbs-x.2\tRefuse a late booking\treview round 2", (
+        "expected standing, project, unit, title, then the step"
+    )
+
+
 def at(standing, project, unit):
     return {"standing": standing, "project": project, "unit": unit}
 

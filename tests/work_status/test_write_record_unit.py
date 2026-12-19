@@ -25,6 +25,20 @@ def blocked(overrides=None):
     return fields
 
 
+def working(overrides=None):
+    fields = {
+        "title": "Refuse a late booking",
+        "mode": "in-session",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "working",
+        "state": "running",
+        "step": "review round 2",
+    }
+    fields.update(overrides or {})
+    return fields
+
+
 def without(field):
     fields = blocked()
     del fields[field]
@@ -69,6 +83,74 @@ def test_render_writes_one_field_per_line_in_order_with_a_trailing_newline():
         "why: 2 questions\n"
         "answer in: 3f2a9c1e\n"
     ), "expected render to give one '<field>: <value>' line per field, in order"
+
+
+def test_a_full_working_record_is_valid():
+    assert script.validate(working()) is None, "expected the full working set to be valid"
+
+
+def test_render_puts_step_right_after_asked():
+    full = {
+        "version": "1",
+        "unit": "bs-x.2",
+        "title": "Refuse a late booking",
+        "mode": "in-session",
+        "project": "/tmp/p",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "working",
+        "state": "running",
+        "asked": "0",
+        "step": "review round 2",
+    }
+
+    got = script.render(full)
+
+    assert got.endswith("state: running\nasked: 0\nstep: review round 2\n"), (
+        "expected step on the line right after asked, got %r" % got
+    )
+
+
+@pytest.mark.parametrize("field", ["title", "mode", "session", "session pid", "standing", "state", "step"])
+def test_a_working_record_missing_a_required_field_is_refused_naming_it(field):
+    fields = working()
+    del fields[field]
+
+    got = script.validate(fields)
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a one-line message starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("waiting on", "human"),
+        ("why", "2 questions"),
+        ("answer in", "3f2a9c1e"),
+        ("branch", "worktree-bs-x-feed"),
+        ("land", "the feed"),
+        ("at", "a" * 40),
+        ("main at", "b" * 40),
+        ("leftover", "worktree-bs-x-feed on main"),
+    ],
+)
+def test_a_working_record_with_a_field_of_another_group_is_refused_naming_it(field, value):
+    got = script.validate(working({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize("step", ["", "two\nlines", " leading", "trailing "])
+def test_an_empty_multi_line_or_padded_step_is_refused_naming_step(step):
+    got = script.validate(working({"step": step}))
+
+    assert isinstance(got, str) and got.startswith("step:"), (
+        "expected a refusal starting with step: for %r, got %r" % (step, got)
+    )
 
 
 @pytest.mark.parametrize(
@@ -202,8 +284,8 @@ def test_waiting_on_other_than_human_is_refused_naming_it():
     )
 
 
-@pytest.mark.parametrize("standing", ["working", "done", "landed", "asleep"])
-def test_a_standing_other_than_blocked_is_refused_naming_standing(standing):
+@pytest.mark.parametrize("standing", ["done", "landed", "junk"])
+def test_a_standing_other_than_working_or_blocked_is_refused_naming_standing(standing):
     got = script.validate(blocked({"standing": standing}))
 
     assert isinstance(got, str) and got.startswith("standing:"), (
