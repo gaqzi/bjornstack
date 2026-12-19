@@ -284,7 +284,7 @@ def test_waiting_on_other_than_human_is_refused_naming_it():
     )
 
 
-@pytest.mark.parametrize("standing", ["landed", "paused", "junk"])
+@pytest.mark.parametrize("standing", ["paused", "junk"])
 def test_a_standing_this_writer_does_not_take_is_refused_naming_standing(standing):
     got = script.validate(blocked({"standing": standing}))
 
@@ -422,3 +422,162 @@ def test_an_empty_multi_line_or_padded_land_or_branch_is_refused_naming_it(field
     assert isinstance(got, str) and got.startswith(field + ":"), (
         "expected a refusal starting with %r for %r, got %r" % (field + ":", value, got)
     )
+
+
+MAIN_AT = "9e8d7c6b5a49382716059483726150493827160a"
+
+
+def landed(overrides=None):
+    fields = {
+        "title": "Refuse a late booking",
+        "mode": "dispatcher",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "landed",
+        "state": "landed",
+        "main at": MAIN_AT,
+        "leftover": ["worktree-bs-x-feed", "/tmp/p/.claude/worktrees/retry"],
+    }
+    fields.update(overrides or {})
+    return fields
+
+
+def test_a_full_landed_record_is_valid():
+    assert script.validate(landed()) is None, "expected the full landed set to be valid"
+
+
+def test_a_landed_record_with_no_leftover_is_valid():
+    fields = landed()
+    del fields["leftover"]
+
+    assert script.validate(fields) is None, "expected a landed record without leftover to be valid"
+
+
+def test_a_landed_record_with_an_empty_leftover_list_is_valid():
+    assert script.validate(landed({"leftover": []})) is None, "expected an empty leftover list to be valid"
+
+
+def test_render_puts_main_at_after_asked_then_one_leftover_line_each_in_order():
+    full = landed(
+        {
+            "version": "1",
+            "unit": "bs-x",
+            "project": "/tmp/p",
+            "asked": "0",
+            "leftover": ["worktree-b not on main", "worktree-a on main"],
+        }
+    )
+
+    got = script.render(full)
+
+    assert got.endswith(
+        "state: landed\nasked: 0\nmain at: " + MAIN_AT + "\n"
+        "leftover: worktree-b not on main\nleftover: worktree-a on main\n"
+    ), "expected main at after asked, then the leftover lines in the order given, got %r" % got
+
+
+def test_render_writes_no_leftover_line_for_an_empty_list():
+    full = landed({"version": "1", "unit": "bs-x", "project": "/tmp/p", "asked": "0", "leftover": []})
+
+    got = script.render(full)
+
+    assert got.endswith("asked: 0\nmain at: " + MAIN_AT + "\n"), "expected no leftover line, got %r" % got
+
+
+@pytest.mark.parametrize("field", ["title", "mode", "session", "session pid", "state", "main at"])
+def test_a_landed_record_missing_a_required_field_is_refused_naming_it(field):
+    fields = landed()
+    del fields[field]
+
+    got = script.validate(fields)
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a one-line message starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize("hash_", ["a" * 40, "0123456789abcdef" * 4])
+def test_a_main_at_of_40_or_64_lowercase_hex_is_valid(hash_):
+    assert script.validate(landed({"main at": hash_})) is None, "expected %r valid" % hash_
+
+
+@pytest.mark.parametrize("hash_", ["a" * 39, "a" * 41, "a" * 63, "a" * 65, "A" * 40, "g" * 40, ""])
+def test_a_main_at_of_any_other_form_is_refused_naming_main_at(hash_):
+    got = script.validate(landed({"main at": hash_}))
+
+    assert isinstance(got, str) and got.startswith("main at:"), (
+        "expected a refusal starting with main at: for %r, got %r" % (hash_, got)
+    )
+
+
+@pytest.mark.parametrize("maker", [working, blocked, done])
+@pytest.mark.parametrize(
+    "field,value", [("main at", MAIN_AT), ("leftover", ["worktree-bs-x-feed"])]
+)
+def test_a_record_of_another_standing_carrying_a_landed_field_is_refused_naming_it(maker, field, value):
+    got = script.validate(maker({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("step", "build"),
+        ("land", "feature bs-x"),
+        ("branch", "worktree-bs-x-feed"),
+        ("at", HEAD),
+        ("waiting on", "human"),
+        ("why", "2 questions"),
+        ("answer in", "3f2a9c1e"),
+    ],
+)
+def test_a_landed_record_with_a_field_of_another_group_is_refused_naming_it(field, value):
+    got = script.validate(landed({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ":"), (
+        "expected a refusal starting with %r, got %r" % (field + ":", got)
+    )
+
+
+@pytest.mark.parametrize("leftover", ["", "two\nlines", " leading", "trailing "])
+def test_an_empty_multi_line_or_padded_leftover_is_refused_naming_leftover(leftover):
+    got = script.validate(landed({"leftover": ["worktree-bs-x-feed", leftover]}))
+
+    assert isinstance(got, str) and got.startswith("leftover:"), (
+        "expected a refusal starting with leftover: for %r, got %r" % (leftover, got)
+    )
+
+
+def test_a_repeated_leftover_argument_is_collected_in_order():
+    got = script.parse_arguments(["standing=landed", "leftover=b", "leftover=a"])
+
+    assert got == ({"standing": "landed", "leftover": ["b", "a"]}, None), (
+        "expected leftover collected into a list in the order given"
+    )
+
+
+def test_a_single_leftover_argument_is_a_list_of_one():
+    got = script.parse_arguments(["leftover=a"])
+
+    assert got == ({"leftover": ["a"]}, None), "expected a one-item list"
+
+
+def test_any_other_field_given_twice_is_still_refused():
+    fields, refusal = script.parse_arguments(["title=a", "title=b"])
+
+    assert (fields, isinstance(refusal, str) and refusal.startswith("title:")) == (None, True), (
+        "expected a refusal naming title, got %r" % (refusal,)
+    )
+
+
+@pytest.mark.parametrize(
+    "on_main,want",
+    [(True, "worktree-bs-x-feed on main"), (False, "worktree-bs-x-feed not on main")],
+)
+def test_a_leftover_line_says_whether_it_is_on_main(on_main, want):
+    got = script.leftover_line("worktree-bs-x-feed", on_main)
+
+    assert got == want, "expected %r" % want

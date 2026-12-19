@@ -172,3 +172,87 @@ def test_records_order_by_standing_then_project_then_unit():
         at("working", "/p1", "u1"),
         at("landed", "/p1", "u1"),
     ], "expected done, blocked, working, landed, then by project, then by unit"
+
+
+LANDED = {
+    "version": "1",
+    "unit": "bs-x",
+    "title": "Refuse a late booking",
+    "mode": "dispatcher",
+    "project": "/tmp/p",
+    "session": "3f2a9c1e",
+    "session pid": "4242",
+    "standing": "landed",
+    "state": "landed",
+    "asked": "0",
+    "main at": "9e8d7c6b5a49382716059483726150493827160a",
+    "leftover": ["worktree-bs-x-feed on main", "worktree-bs-x.3-retry not on main"],
+}
+
+
+def landed_line(detail):
+    return "landed\t/tmp/p\tbs-x\tRefuse a late booking\t" + detail
+
+
+def test_a_landed_record_names_its_leftovers_not_on_main():
+    got = lister.format_line(LANDED)
+
+    assert got == landed_line("1 not on main: worktree-bs-x.3-retry"), (
+        "expected the count and the name of the leftover not on main"
+    )
+
+
+def test_a_landed_record_names_each_leftover_not_on_main_in_order():
+    record = dict(
+        LANDED,
+        leftover=[
+            "worktree-b not on main",
+            "worktree-c on main",
+            "/tmp/p/.claude/worktrees/a not on main",
+        ],
+    )
+
+    got = lister.format_line(record)
+
+    assert got == landed_line("2 not on main: worktree-b, /tmp/p/.claude/worktrees/a"), (
+        "expected both names not on main in the order given, none on main"
+    )
+
+
+def test_a_landed_record_with_a_single_leftover_string_names_it():
+    got = lister.format_line(dict(LANDED, leftover="worktree-bs-x.3-retry not on main"))
+
+    assert got == landed_line("1 not on main: worktree-bs-x.3-retry"), (
+        "expected a lone leftover, parsed as a string, treated as a list of one"
+    )
+
+
+def test_a_landed_record_with_every_leftover_on_main_says_nothing_left():
+    got = lister.format_line(dict(LANDED, leftover=["worktree-bs-x-feed on main"]))
+
+    assert got == landed_line("nothing left"), "expected nothing left when none is not on main"
+
+
+def test_a_landed_record_with_no_leftover_says_nothing_left():
+    record = dict(LANDED)
+    del record["leftover"]
+
+    got = lister.format_line(record)
+
+    assert got == landed_line("nothing left"), "expected nothing left without a leftover field"
+
+
+def test_what_the_writer_renders_for_a_landed_record_the_listing_parses_back():
+    rendered = writer.render(LANDED)
+
+    assert lister.parse_record(rendered) == LANDED, "expected render then parse to round-trip a landed record"
+
+
+def test_what_the_writer_renders_for_a_landed_record_with_one_leftover_is_listed():
+    record = dict(LANDED, leftover=["worktree-bs-x.3-retry not on main"])
+
+    parsed = lister.parse_record(writer.render(record))
+
+    assert lister.format_line(parsed) == landed_line("1 not on main: worktree-bs-x.3-retry"), (
+        "expected the one rendered leftover line to list as one not on main"
+    )

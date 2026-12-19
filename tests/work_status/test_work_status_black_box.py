@@ -6,8 +6,11 @@ missing its waiting on); the third and the fourth are the story's own third
 scenario (a field of another standing) and the writer's
 rename-over-a-temp-file rule. The feature-ready-to-land test and the
 done-write-missing-a-field test are the done standing's pair. The
-project-from-git cases are the writer's own contract. Every rule of a field's
-value is a row in test_write_record_unit.py, not a test here.
+project-from-git cases are the writer's own contract. The landed standing's
+pair is the two tests of a feature with leftovers and one with none; its
+worktree-path, order and refusal cases need real git, so they sit here too.
+Every rule of a field's value is a row in test_write_record_unit.py, not a
+test here.
 """
 
 import os
@@ -484,7 +487,7 @@ def test_a_feature_ready_to_land_is_written_done_and_listed_first(project, ledge
     written = write_record(project, ledger, "bs-x", READY_TO_LAND)
 
     listed = list_records(project, project)
-    record = (ledger / "work-status" / "bs-x").read_text()
+    record = text_of(ledger / "work-status" / "bs-x")
     assert (written.returncode, record, listed.returncode, listed.stdout) == (
         0,
         ready_record_text(project),
@@ -523,3 +526,210 @@ def test_a_done_write_missing_a_field_is_refused_and_a_working_record_stays_work
         field,
         refused.stderr,
     )
+
+
+LANDED = [
+    "title=Refuse a late booking",
+    "mode=dispatcher",
+    "session=3f2a9c1e",
+    "session pid=4242",
+    "standing=landed",
+    "state=landed",
+]
+
+
+def git_out(cwd, *args):
+    return subprocess.run(
+        ["git", *args], cwd=str(cwd), check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def landed_repo(project):
+    """Main is at M; feed is merged into it; retry holds a commit main lacks."""
+    git(project, "commit", "-q", "--allow-empty", "-m", "start")
+    git(project, "checkout", "-q", "-b", "worktree-bs-x-feed")
+    git(project, "commit", "-q", "--allow-empty", "-m", "feed")
+    git(project, "checkout", "-q", "-")
+    git(project, "merge", "-q", "--no-ff", "-m", "merge feed", "worktree-bs-x-feed")
+    main_at = git_out(project, "rev-parse", "HEAD")
+    git(project, "checkout", "-q", "-b", "worktree-bs-x.3-retry")
+    git(project, "commit", "-q", "--allow-empty", "-m", "retry")
+    git(project, "checkout", "-q", "-")
+    git(project, "branch", "-q", "worktree-bs-x.4-more", "worktree-bs-x.3-retry")
+    return main_at
+
+
+def text_of(path):
+    return path.read_text() if path.exists() else "<no record>"
+
+
+def landed_record_text(project, main_at, leftovers):
+    return (
+        "version: 1\n"
+        "unit: bs-x\n"
+        "title: Refuse a late booking\n"
+        "mode: dispatcher\n"
+        "project: %s\n"
+        "session: 3f2a9c1e\n"
+        "session pid: 4242\n"
+        "standing: landed\n"
+        "state: landed\n"
+        "asked: 0\n"
+        "main at: %s\n"
+    ) % (project, main_at) + "".join("leftover: %s\n" % l for l in leftovers)
+
+
+def test_a_landed_feature_lists_its_leftovers_with_whether_they_reached_main(project, ledger):
+    main_at = landed_repo(project)
+    write_record(project, ledger, "bs-x.2", running("review round 2"))
+
+    written = write_record(
+        project,
+        ledger,
+        "bs-x",
+        LANDED + ["main at=" + main_at, "leftover=worktree-bs-x-feed", "leftover=worktree-bs-x.3-retry"],
+    )
+
+    listed = list_records(project, project)
+    record = text_of(ledger / "work-status" / "bs-x")
+    assert (written.returncode, record, listed.returncode, listed.stdout) == (
+        0,
+        landed_record_text(
+            project, main_at, ["worktree-bs-x-feed on main", "worktree-bs-x.3-retry not on main"]
+        ),
+        0,
+        "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n"
+        "landed\t%s\tbs-x\tRefuse a late booking\t1 not on main: worktree-bs-x.3-retry\n"
+        % (project, project),
+    ), "expected the landed record with classified leftover lines and its line last; stderr: %s%s" % (
+        written.stderr,
+        listed.stderr,
+    )
+
+
+def test_a_landed_feature_with_nothing_left_says_so(project, ledger):
+    main_at = landed_repo(project)
+
+    written = write_record(project, ledger, "bs-x", LANDED + ["main at=" + main_at])
+
+    listed = list_records(project, project)
+    record = text_of(ledger / "work-status" / "bs-x")
+    assert (written.returncode, record, listed.returncode, listed.stdout) == (
+        0,
+        landed_record_text(project, main_at, []),
+        0,
+        "landed\t%s\tbs-x\tRefuse a late booking\tnothing left\n" % project,
+    ), "expected no leftover line and the detail nothing left; stderr: %s%s" % (
+        written.stderr,
+        listed.stderr,
+    )
+
+
+def test_a_leftover_that_is_a_worktree_path_is_on_main_when_its_commit_is_an_ancestor_of_main_at(
+    project, ledger, tmp_path
+):
+    main_at = landed_repo(project)
+    reached = tmp_path / "reached"
+    unreached = tmp_path / "unreached"
+    git(project, "worktree", "add", "-q", "--detach", str(reached), "worktree-bs-x-feed")
+    git(project, "worktree", "add", "-q", "--detach", str(unreached), "worktree-bs-x.3-retry")
+
+    written = write_record(
+        project,
+        ledger,
+        "bs-x",
+        LANDED + ["main at=" + main_at, "leftover=" + str(reached), "leftover=" + str(unreached)],
+    )
+
+    listed = list_records(project, project)
+    record = text_of(ledger / "work-status" / "bs-x")
+    assert (written.returncode, record, listed.stdout) == (
+        0,
+        landed_record_text(
+            project, main_at, ["%s on main" % reached, "%s not on main" % unreached]
+        ),
+        "landed\t%s\tbs-x\tRefuse a late booking\t1 not on main: %s\n" % (project, unreached),
+    ), "expected the path at an ancestor on main and the other not on main; stderr: %s%s" % (
+        written.stderr,
+        listed.stderr,
+    )
+
+
+def test_a_leftover_equal_to_main_at_is_on_main_whether_a_branch_or_the_main_checkout(project, ledger):
+    main_at = landed_repo(project)
+    main_branch = git_out(project, "rev-parse", "--abbrev-ref", "HEAD")
+
+    written = write_record(
+        project,
+        ledger,
+        "bs-x",
+        LANDED + ["main at=" + main_at, "leftover=" + main_branch, "leftover=" + str(project)],
+    )
+
+    listed = list_records(project, project)
+    record = text_of(ledger / "work-status" / "bs-x")
+    assert (written.returncode, record, listed.stdout) == (
+        0,
+        landed_record_text(
+            project, main_at, ["%s on main" % main_branch, "%s on main" % project]
+        ),
+        "landed\t%s\tbs-x\tRefuse a late booking\tnothing left\n" % project,
+    ), "expected leftovers whose commit equals main at to be on main; stderr: %s%s" % (
+        written.stderr,
+        listed.stderr,
+    )
+
+
+def test_leftovers_keep_the_order_they_were_given_in_the_record_and_the_listing(project, ledger):
+    main_at = landed_repo(project)
+
+    written = write_record(
+        project,
+        ledger,
+        "bs-x",
+        LANDED + ["main at=" + main_at, "leftover=worktree-bs-x.4-more", "leftover=worktree-bs-x.3-retry"],
+    )
+
+    listed = list_records(project, project)
+    record = text_of(ledger / "work-status" / "bs-x")
+    assert (written.returncode, record, listed.stdout) == (
+        0,
+        landed_record_text(
+            project,
+            main_at,
+            ["worktree-bs-x.4-more not on main", "worktree-bs-x.3-retry not on main"],
+        ),
+        "landed\t%s\tbs-x\tRefuse a late booking\t"
+        "2 not on main: worktree-bs-x.4-more, worktree-bs-x.3-retry\n" % project,
+    ), "expected both leftovers in the given order, not sorted; stderr: %s%s" % (
+        written.stderr,
+        listed.stderr,
+    )
+
+
+@pytest.mark.parametrize("leftover", ["worktree-no-such-branch", "/nonexistent/not-a-worktree", "/usr"])
+def test_a_leftover_git_cannot_resolve_is_refused_and_the_record_is_kept(project, ledger, leftover):
+    main_at = landed_repo(project)
+    first = write_record(project, ledger, "bs-x", LANDED + ["main at=" + main_at, "leftover=worktree-bs-x-feed"])
+    assert first.returncode == 0, "setup: expected the landed write to exit 0; stderr: %r" % first.stderr
+    path = ledger / "work-status" / "bs-x"
+    before = path.read_bytes()
+
+    refused = write_record(
+        project,
+        ledger,
+        "bs-x",
+        LANDED + ["main at=" + main_at, "leftover=worktree-bs-x-feed", "leftover=" + leftover],
+    )
+
+    assert (
+        refused.returncode,
+        len(refused.stderr.splitlines()),
+        refused.stderr.startswith("write-record: leftover:"),
+        path.read_bytes() == before,
+    ) == (
+        2,
+        1,
+        True,
+        True,
+    ), "expected exit 2, one stderr line starting write-record: leftover: and the record's bytes unchanged; stderr: %r" % refused.stderr

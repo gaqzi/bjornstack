@@ -10,8 +10,10 @@ Stdout, one tab-separated line per record: standing, project, unit,
 title, then a detail by standing. Lines are ordered done, blocked,
 working, landed, then by project, then by unit. This listing shows
 done records, whose detail is `land <land>: <branch> at <at>`, blocked
-records waiting on the human, whose detail says so, and working
-records, whose detail is the step.
+records waiting on the human, whose detail says so, working records,
+whose detail is the step, and landed records, whose detail is
+`<n> not on main: <a>, <b>` naming each leftover not on main in order,
+or `nothing left` when none is.
 
 Exit 0: every record was listed.
 Exit 1: a file could not be read as a record; stderr says
@@ -60,6 +62,14 @@ KNOWN = {
 def detail(record):
     if record.get("standing") == "done":
         return "land %s: %s at %s" % (record["land"], record["branch"], record["at"])
+    if record.get("standing") == "landed":
+        leftover = record.get("leftover", [])
+        if isinstance(leftover, str):
+            leftover = [leftover]
+        unreached = [l[: -len(" not on main")] for l in leftover if l.endswith(" not on main")]
+        if not unreached:
+            return "nothing left"
+        return "%d not on main: %s" % (len(unreached), ", ".join(unreached))
     if record.get("standing") == "working":
         return record["step"]
     if record.get("standing") == "blocked" and record.get("waiting on") == "human":

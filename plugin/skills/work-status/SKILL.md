@@ -50,10 +50,23 @@ Done group, a unit ready to land:
 - `branch`: the branch to land, one line
 - `at`: the branch head, 40 or 64 lowercase hex characters
 
+Landed group, a unit whose work reached main:
+
+- `main at`: main's commit after landing, 40 or 64 lowercase hex
+  characters; it must be a commit in the project
+- `leftover`: one line for each worktree or branch still there, `<path
+  or branch> on main` or `<path or branch> not on main`; none when
+  nothing is left. You pass `leftover=<it>` once for each, in the order
+  to keep; a value starting with `/` is a worktree path, any other is a
+  branch name. The writer works out whether it is on main: a worktree's
+  checked-out commit, or a branch's tip, is an ancestor of or equal to
+  `main at`. A leftover git cannot resolve is refused, naming
+  `leftover`.
+
 A value is one non-empty line with no leading or trailing space. The
 writer refuses a record that lacks a field of its group or carries a
 field of another group. This version of the writer takes the working,
-blocked and done groups above.
+blocked, done and landed groups above.
 
 ## Writing
 
@@ -76,7 +89,7 @@ Command line of the writer:
 
 A field name with a space is one quoted argument, such as
 `"waiting on=human"`. The writer works out `version`, `unit`, `project`
-and `asked`; pass the rest. Exit 0: written. Exit 2: refused, one stderr
+and `asked`, and the `leftover` lines; pass the rest. Exit 0: written. Exit 2: refused, one stderr
 line names the field. Exit 1: could not write. A refusal or failure
 leaves the previous record as it was.
 
@@ -99,8 +112,10 @@ For each project it reads `<project>/.dispatch/*/work-status/*` and
 `<project>/.claude/worktrees/*/.dispatch/*/work-status/*`, and prints
 one tab-separated line per record: standing, project, unit, title, then
 the detail, which for a working record is its `step`, for a blocked
-record is `waiting on human: <why>; answer in <answer in>`, and for a
-done record is `land <land>: <branch> at <at>`. Lines run done, blocked, working, landed, then
+record is `waiting on human: <why>; answer in <answer in>`, for a
+done record is `land <land>: <branch> at <at>`, and for a landed record
+is `<n> not on main: <leftover>, <leftover>` naming each leftover not on
+main in the order given, or `nothing left` when none is. Lines run done, blocked, working, landed, then
 by project and unit. A file it cannot read gets `skipped <path>:
 <reason>` on stderr and exit 1; the rest are listed.
 

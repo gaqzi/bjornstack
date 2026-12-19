@@ -537,8 +537,15 @@ main has fast-forwarded to the rebased branch, which the suite passed in
 step 3. First check that main's head is `<head>` and contains the head
 last reported ready to land, when the feature ledger records one; if
 not, reply that it does not match and change nothing. Then write state
-`landed`, run Land the feature steps 7-9
-with `<head>` as main's new head, skipping step 6, then close out, which
+`landed`, run Land the feature steps 7-8
+with `<head>` as main's new head, skipping step 6, then write the
+feature's record landed: load work-status by name; unit, title and
+`mode` as for the done record, standing `landed`, state `landed`, `main
+at` `<head>`, and one `leftover` for each worktree (its absolute path)
+and each branch the dispatch made that still exists, in the order made,
+none when none is left. Write it after the ledger line that records the
+landing, and handle a writer exit 1 or 2 as for the blocked record. Then
+run step 9, close out, which
 ends with the cleanup line for the feature worktree; the final report is
 your reply to that message.
 
@@ -564,8 +571,8 @@ states that holds, not `running` by default, and send the notice when
    brief, spawn nothing, and stop.
 2. `landed`, when main already contains the head last reported ready to
    land (the dispatcher died before "main landed"): add no entry, run
-   Main landed's steps 7-9 and close-out as Main landed says, with
-   main's head as `<head>`.
+   Main landed's steps 7-8, its landed record and close-out as Main
+   landed says, with main's head as `<head>`.
 3. `ready to land`, when the feature branch's head is the head last
    reported ready to land. Land stories says whether `Land wf-X on
    main?` is added again: a land request from before this continue
@@ -1516,13 +1523,15 @@ feature has not reached main, delete everything in it except
 `ledger.md`, trimmed to the feature branch, its worktree, the
 recorded main head and the cleanup lines not yet run, so the dispatch
 that continues the epic finds them. Once the feature has reached
-main, the final report alone carries the cleanup lines.
+main, the final report alone carries the cleanup lines. Keep the
+directory's `work-status/` whether or not the feature reached main:
+it holds the feature's record, which the owner reads.
 
 **Leave the feature worktree to the coordinator (a dispatcher's).** A
 dispatcher in its feature worktree, made or adopted, whose feature has
 reached main does this last. An old-style dispatcher working from the
 project root cleans up in Land the feature step 8 and does nothing
-here. It runs once the ledger directory is deleted, and before the final
+here. It runs once the ledger directory is cleared out, `work-status/` apart, and before the final
 report is written and sent, since the report lists the line this step
 writes. The dispatcher removes nothing: the script refuses the worktree
 it runs from, and the dispatcher stands in that worktree. It writes

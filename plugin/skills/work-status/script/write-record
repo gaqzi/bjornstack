@@ -7,17 +7,24 @@ Usage: write-record <ledger dir> <unit id> <field>=<value>...
 Fields are passed as one argument each, so a field name with a space is
 quoted: "waiting on=human". The writer works out `version`, `unit`,
 `project` and `asked` itself; the caller passes the rest. This writer
-supports a unit that is working, blocked waiting on the human, or done.
+supports a unit that is working, blocked waiting on the human, done, or
+landed.
 A working record is the common fields and `step`; a blocked record is
 the common fields and the waiting fields; a done record is the common
-fields and `land`, `branch` and `at` (40 or 64 lowercase hex).
+fields and `land`, `branch` and `at` (40 or 64 lowercase hex); a landed record is
+the common fields, `main at` (40 or 64 lowercase hex, a commit in the
+project) and any number of `leftover` arguments. A leftover is a branch
+name or an absolute worktree path; the record keeps each as
+`leftover: <it> on main` or `leftover: <it> not on main`, in the order
+given, by whether its commit is an ancestor of `main at`.
 
 The project is the parent of `git rev-parse --path-format=absolute
 --git-common-dir`, run in the ledger dir or its nearest existing
 ancestor. The record is <ledger dir>/work-status/<unit id>, replaced as
 a whole: a temporary file in that directory is renamed over it.
 
-Every field is checked before anything is written.
+Every field is checked before anything is written. A leftover git cannot
+resolve, or a `main at` that is no commit in the project, is refused.
 
 --clear removes <ledger dir>/work-status/<unit id>. It needs no git, and
 creates nothing when the record or the ledger dir is absent.
@@ -46,12 +53,13 @@ COMMON = ["title", "mode", "session", "session pid", "standing", "state"]
 BLOCKED_ON_HUMAN = ["waiting on", "why", "answer in"]
 WORKING = ["step"]
 DONE = ["land", "branch", "at"]
-GROUPS = {"working": WORKING, "blocked": BLOCKED_ON_HUMAN, "done": DONE}
-OTHER_GROUPS = ["main at", "leftover"]
+LANDED = ["main at"]
+GROUPS = {"working": WORKING, "blocked": BLOCKED_ON_HUMAN, "done": DONE, "landed": LANDED}
+GROUP_FIELDS = WORKING + BLOCKED_ON_HUMAN + DONE + LANDED + ["leftover"]
 RENDER_ORDER = [
     "version", "unit", "title", "mode", "project", "session", "session pid",
     "standing", "state", "asked", "land", "branch", "at", "step", "waiting on",
-    "why", "answer in",
+    "why", "answer in", "main at",
 ]
 
 
@@ -68,8 +76,8 @@ def check_value(field, value):
     if field == "session pid" and not POSITIVE_INT.match(value):
         return "must be a positive integer"
     if field == "standing" and value not in GROUPS:
-        return "must be working, blocked or done (the standings this writer supports)"
-    if field == "at" and not GIT_HASH.match(value):
+        return "must be working, blocked, done or landed (the standings this writer supports)"
+    if field in ("at", "main at") and not GIT_HASH.match(value):
         return "must be 40 or 64 lowercase hex characters"
     if field == "waiting on" and value != "human":
         return "must be human (the only wait this writer supports)"
@@ -87,28 +95,38 @@ def validate(fields):
     kind = fields["standing"]
     if kind not in GROUPS:
         return "standing: %s, got %r" % (check_value("standing", kind), kind)
-    allowed = COMMON + GROUPS[kind]
+    required = COMMON + GROUPS[kind]
+    allowed = required + (["leftover"] if kind == "landed" else [])
     for field in fields:
-        if field in OTHER_GROUPS or field in WORKING + BLOCKED_ON_HUMAN + DONE and field not in allowed:
+        if field in GROUP_FIELDS and field not in allowed:
             return "%s: not a field of a %s record" % (field, kind)
         if field not in allowed:
             return "%s: not a field the writer takes" % field
-    for field in allowed:
+    for field in required:
         if field not in fields:
             return "%s: required and missing" % field
-    for field in allowed:
+    for field in required:
         value = fields[field]
         if value == "" or "\n" in value or value != value.strip():
             return "%s: must be one non-empty line with no leading or trailing space" % field
         why = check_value(field, value)
         if why:
             return "%s: %s, got %r" % (field, why, value)
+    for value in fields.get("leftover", []):
+        if value == "" or "\n" in value or value != value.strip():
+            return "leftover: must be one non-empty line with no leading or trailing space, got %r" % value
     return None
+
+
+def leftover_line(leftover, on_main):
+    """Return the record value of a classified leftover."""
+    return "%s %s" % (leftover, "on main" if on_main else "not on main")
 
 
 def render(record):
     """Return the record text: one `<field>: <value>` line per field, in order."""
-    return "".join("%s: %s\n" % (f, record[f]) for f in RENDER_ORDER if f in record)
+    lines = "".join("%s: %s\n" % (f, record[f]) for f in RENDER_ORDER if f in record)
+    return lines + "".join("leftover: %s\n" % l for l in record.get("leftover", []))
 
 
 def parse_arguments(args):
@@ -118,6 +136,9 @@ def parse_arguments(args):
         field, equals, value = arg.partition("=")
         if not equals:
             return None, "%s: expected <field>=<value>" % arg
+        if field == "leftover":
+            fields.setdefault(field, []).append(value)
+            continue
         if field in fields:
             return None, "%s: given more than once" % field
         fields[field] = value
@@ -136,6 +157,56 @@ def project_of(ledger_dir):
     if out.returncode != 0:
         raise OSError("no git repository at %s: %s" % (where, out.stderr.strip()))
     return os.path.dirname(out.stdout.strip())
+
+
+def git_in(project, *args):
+    """Return the finished git command run in `project`."""
+    return subprocess.run(["git", *args], cwd=project, capture_output=True, text=True)
+
+
+def commit_of(project, name):
+    """Return the commit sha of branch `name`, or None when there is none."""
+    out = git_in(project, "rev-parse", "--verify", "--quiet", "refs/heads/%s^{commit}" % name)
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def worktree_head(project, path):
+    """Return the HEAD sha of the existing worktree at `path`, or None when there is none."""
+    out = git_in(project, "worktree", "list", "--porcelain")
+    if out.returncode != 0:
+        raise OSError("git worktree list failed in %s: %s" % (project, out.stderr.strip()))
+    if not os.path.isdir(path):
+        return None
+    wanted = os.path.realpath(path)
+    for block in out.stdout.split("\n\n"):
+        lines = block.strip().split("\n")
+        listed = [l[len("worktree "):] for l in lines if l.startswith("worktree ")]
+        heads = [l[len("HEAD "):] for l in lines if l.startswith("HEAD ")]
+        if listed and heads and os.path.realpath(listed[0]) == wanted:
+            return heads[0]
+    return None
+
+
+def is_ancestor(project, sha, main_at):
+    """Return whether commit `sha` is an ancestor of `main_at`."""
+    out = git_in(project, "merge-base", "--is-ancestor", sha, main_at)
+    if out.returncode > 1:
+        raise OSError("git merge-base --is-ancestor %s %s failed: %s" % (sha, main_at, out.stderr.strip()))
+    return out.returncode == 0
+
+
+def classify_leftovers(project, leftovers, main_at):
+    """Return (classified leftovers, refusal): each leftover with whether it is on main."""
+    classified = []
+    for leftover in leftovers:
+        if leftover.startswith("/"):
+            sha = worktree_head(project, leftover)
+        else:
+            sha = commit_of(project, leftover)
+        if sha is None:
+            return None, "leftover: git cannot resolve %r to a commit in %s" % (leftover, project)
+        classified.append(leftover_line(leftover, is_ancestor(project, sha, main_at)))
+    return classified, None
 
 
 def replace_record(directory, unit, text):
@@ -188,6 +259,15 @@ def main(argv):
         return 2
     try:
         project = project_of(ledger_dir)
+        if fields["standing"] == "landed":
+            main_at = fields["main at"]
+            if git_in(project, "cat-file", "-e", main_at + "^{commit}").returncode != 0:
+                print("write-record: main at: %s is not a commit in %s" % (main_at, project), file=sys.stderr)
+                return 2
+            fields["leftover"], refusal = classify_leftovers(project, fields.get("leftover", []), main_at)
+            if refusal:
+                print("write-record: " + refusal, file=sys.stderr)
+                return 2
         record = dict(fields, version="1", unit=unit, project=project, asked="0")
         replace_record(os.path.join(ledger_dir, "work-status"), unit, render(record))
     except OSError as err:

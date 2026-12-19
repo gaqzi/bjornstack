@@ -27,5 +27,10 @@ because readers are shell scripts and the owner ruled out JSON.
   work twice, under two unit ids.
 - The listing orders done first (it likely unblocks other work), then
   blocked, working and landed, which is out of mind.
+- The writer works out whether each leftover of a landed record is on
+  main from git, so a coordinator never states it, and refuses a
+  leftover git cannot resolve rather than recording a guess. The
+  listing names only leftovers not on main: those are what the owner
+  has to look at.
 - Process facts (alive, address, last activity) are not written;
   readers take them from Claude Code's session files.
