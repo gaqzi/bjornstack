@@ -1,7 +1,7 @@
 {
   "name": "bjornstack",
   "description": "Engineering judgment as code: the bjornstack tenets and strategies, and the story-definition, dispatch, go-red, go-green, go-review and take-or-ask skills.",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "author": {
     "name": "gaqzi"
   }
