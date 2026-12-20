@@ -1,30 +1,24 @@
 #!/bin/sh
-# Install the toolchain pinned in .tool-versions through asdf (adding
-# each missing plugin first), then the python dev dependencies with uv,
-# failing rather than rewriting uv.lock. Last, it makes the eval home's
-# live/ folder ($BJORNSTACK_EVALS_HOME, default
-# ~/workspace/bjornstack-evals), logs claude in and has Claude Code trust
-# live/, asking the owner only for what is missing. It builds no eval arm.
-# It needs asdf and jq installed first.
+# Run inside the Nix flake's dev shell, which pins python, go, uv and jq:
+# outside it, re-run itself through `nix develop -c`. Inside it, install
+# the python dev dependencies with uv, failing rather than rewriting
+# uv.lock. Last, it makes the eval home's live/ folder
+# ($BJORNSTACK_EVALS_HOME, default ~/workspace/bjornstack-evals), logs
+# claude in and has Claude Code trust live/, asking the owner only for
+# what is missing. It builds no eval arm.
+# It needs nix with flakes installed first.
 # Safe to rerun. Run it from anywhere; it works from the repo root.
 set -e
 cd "$(dirname "$0")/.."
 
-command -v asdf >/dev/null || {
-	echo "bootstrap: asdf not found; install it (https://asdf-vm.com)" >&2
+command -v nix >/dev/null || {
+	echo "bootstrap: nix not found; install it from https://nixos.org/download and enable flakes" >&2
 	exit 1
 }
 
-command -v jq >/dev/null || {
-	echo "bootstrap: jq not found; install it (https://jqlang.github.io/jq/)" >&2
-	exit 1
-}
+# IN_NIX_SHELL is set by any nix shell; only this flake sets FLAKE_DEV_SHELL.
+[ "${FLAKE_DEV_SHELL:-}" = bjornstack ] || exec nix develop -c script/bootstrap
 
-# Add each plugin named in .tool-versions that asdf does not have yet.
-for plugin in $(cut -d' ' -f1 .tool-versions); do
-	asdf plugin list | grep -qx "$plugin" || asdf plugin add "$plugin"
-done
-asdf install
 uv sync --locked
 
 # The eval harness needs a claude login and a trusted live/ folder.

@@ -1,18 +1,19 @@
 """script/bootstrap, black-box: the real script, run by subprocess in a tmp tree.
 
 script/bootstrap finds the repo root from its own path, so each case copies
-the real script (keeping its executable bit) and the real inputs.sh next to a
-.tool-versions, and runs it as an executable from an unrelated directory.
-asdf, uv and claude are stubs on PATH; a stub holds state in files the case
+the real script (keeping its executable bit) and the real inputs.sh, and runs
+it as an executable from an unrelated directory. nix, uv and claude are stubs
+on PATH, and FLAKE_DEV_SHELL is bjornstack unless the case is outside the
+flake shell (the re-run and no-nix cases); a stub holds state in files the case
 sets up and fails any call the case did not set up (decision bs-jsqm). No
 real claude, login or trust prompt ever runs. The stub claude simulates the
 owner: `claude auth login` logs in, and `claude` with no arguments writes the
 case's trust config, each only when the case says the prompt takes.
 
 Every case is one run compared as one value, an Outcome. The default case is
-a fresh machine: no plugins, no login, no trust, so both prompts run. Other
+a fresh machine: no login, no trust, so both prompts run. Other
 cases override only what differs. The file is small because there is no lower
-layer: the script is a thin coordinator over four tools. The "no eval arm"
+layer: the script is a thin coordinator over three tools. The "no eval arm"
 scenario is the default case's calls and repo_tree (setup.sh never runs, no
 tmp/evals), so it has no case of its own.
 """
@@ -29,29 +30,24 @@ pytestmark = pytest.mark.slow
 
 REPO = Path(__file__).resolve().parents[2]
 HARNESS = "evals/story-definition/harness"
-TOOL_VERSIONS = "golang 1.27.5\npython 3.9.6\nuv 0.11.20\n"
 EVALS_REL = "workspace/bjornstack-evals"
 STATUS = "claude auth status key=unset token=unset"
 LOGIN = "claude auth login"
-ADD_PLUGINS = (
-    "asdf plugin add golang",
-    "asdf plugin add python",
-    "asdf plugin add uv",
+INSTALL = ("uv sync --locked",)
+NIX_NOT_FOUND = (
+    "bootstrap: nix not found; install it from https://nixos.org/download"
+    " and enable flakes\n"
 )
-INSTALL = ("asdf install", "uv sync --locked")
 REPO_TREE = (
-    ".tool-versions",
     f"{HARNESS}/inputs.sh",
     f"{HARNESS}/setup.sh",
     "script/bootstrap",
 )
 
-ASDF = """#!/bin/sh
+NIX = """#!/bin/sh
 case "$*" in
-"plugin list") cat @STATE@/plugins ;;
-"plugin add "*) echo "asdf $*" >> @LOG@; echo "$3" >> @STATE@/plugins ;;
-"install") echo "asdf install" >> @LOG@ ;;
-*) echo "asdf stub: unexpected call: $*" >&2; exit 99 ;;
+"develop -c script/bootstrap") echo "nix $* cwd=$(pwd -P)" >> @LOG@ ;;
+*) echo "nix stub: unexpected call: $*" >&2; exit 99 ;;
 esac
 """
 
@@ -120,9 +116,7 @@ def outcome(tmp_path, home, **overrides):
     fresh = Outcome(
         failed=False,
         named=(),
-        calls=ADD_PLUGINS
-        + INSTALL
-        + (STATUS, LOGIN, STATUS, f"claude cwd={live}"),
+        calls=INSTALL + (STATUS, LOGIN, STATUS, f"claude cwd={live}"),
         home=home,
         repo_tree=REPO_TREE,
     )
@@ -143,25 +137,28 @@ def lay_out(tmp_path):
     (root / "script").mkdir()
     shutil.copy2(REPO / "script" / "bootstrap", root / "script" / "bootstrap")
     shutil.copy2(REPO / HARNESS / "inputs.sh", harness / "inputs.sh")
-    (root / ".tool-versions").write_text(TOOL_VERSIONS)
     return root
 
 
-def lay_out_stubs(tmp_path, log, state):
+def lay_out_stubs(tmp_path, log, state, nix):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name, text in (("asdf", ASDF), ("uv", UV), ("claude", CLAUDE)):
+    for name, text in (("uv", UV), ("claude", CLAUDE)):
         write_exec(bin_dir / name, text, log, state)
+    if nix:
+        write_exec(bin_dir / "nix", NIX, log, state)
     return bin_dir
 
 
-def lay_out_tools_without_jq(tmp_path):
-    """A directory of the system tools the script and stubs use, and no jq."""
+def lay_out_tools_without_nix(tmp_path):
+    """A directory holding only dirname, and no nix.
+
+    The script exits at its nix check, before any stub runs; it needs
+    dirname to find its own path, and /bin/sh comes from the shebang.
+    """
     tools = tmp_path / "tools"
     tools.mkdir()
-    for name in ("sh", "env", "dirname", "cut", "grep", "mkdir", "cat", "touch", "pwd"):
-        found = shutil.which(name)
-        (tools / name).symlink_to(found)
+    (tools / "dirname").symlink_to(shutil.which("dirname"))
     return tools
 
 
@@ -173,14 +170,14 @@ def write_exec(path, text, log, state):
 def run_bootstrap(
     tmp_path,
     *,
-    plugins=(),
     logged_in=False,
     login_takes=True,
     trusted_dir=None,
     trust_takes=True,
     login_aborts=False,
     trust_aborts=False,
-    jq=True,
+    nix=True,
+    flake_dev_shell="bjornstack",
     live_exists=False,
     evals_home=EVALS_REL,
     env=None,
@@ -191,7 +188,6 @@ def run_bootstrap(
     log, state = tmp_path / "calls.log", tmp_path / "state"
     state.mkdir()
     log.write_text("")
-    (state / "plugins").write_text("".join(f"{p}\n" for p in plugins))
     if logged_in:
         (state / "logged_in").write_text("")
     if login_aborts:
@@ -209,19 +205,28 @@ def run_bootstrap(
         (home / ".claude.json").write_text(trust_json(home / trusted_dir))
     root = lay_out(tmp_path)
     write_exec(root / HARNESS / "setup.sh", SETUP, log, state)
-    bin_dir = lay_out_stubs(tmp_path, log, state)
+    bin_dir = lay_out_stubs(tmp_path, log, state, nix)
     (tmp_path / "elsewhere").mkdir()
     base = {
         k: v
         for k, v in os.environ.items()
         if k
-        not in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CONFIG_DIR")
+        not in (
+            "ANTHROPIC_API_KEY",
+            "CLAUDE_CODE_OAUTH_TOKEN",
+            "CLAUDE_CONFIG_DIR",
+            "IN_NIX_SHELL",
+            "FLAKE_DEV_SHELL",
+        )
         and not k.startswith("BJORNSTACK_")
     }
     run_env = {
         **base,
         "HOME": str(home),
-        "PATH": f"{bin_dir}:{os.environ['PATH'] if jq else lay_out_tools_without_jq(tmp_path)}",
+        "PATH": f"{bin_dir}:{os.environ['PATH'] if nix else lay_out_tools_without_nix(tmp_path)}",
+        # Any nix shell sets IN_NIX_SHELL; only this flake sets FLAKE_DEV_SHELL.
+        "IN_NIX_SHELL": "impure",
+        **({"FLAKE_DEV_SHELL": flake_dev_shell} if flake_dev_shell else {}),
         **(env or {}),
     }
     before = snapshot(home)
@@ -242,7 +247,7 @@ def observed(done, calls, after, root):
     last = lines[-1] if lines else ""
     return Outcome(
         failed=done.returncode != 0,
-        named=tuple(w for w in ("login", "trust", "jq") if w in last),
+        named=tuple(w for w in ("login", "trust") if w in last),
         calls=calls,
         home=after,
         repo_tree=tuple(
@@ -285,7 +290,7 @@ def test_with_only_login_missing_it_prompts_login_and_not_trust(tmp_path):
     assert got == outcome(
         tmp_path,
         home={**LIVE_DIRS, ".claude.json": trust_json(live)},
-        calls=ADD_PLUGINS + INSTALL + (STATUS, LOGIN, STATUS),
+        calls=INSTALL + (STATUS, LOGIN, STATUS),
     )
 
 
@@ -297,7 +302,7 @@ def test_with_only_trust_missing_it_prompts_in_the_live_folder_and_not_login(tmp
     assert got == outcome(
         tmp_path,
         home=fresh_home(live),
-        calls=ADD_PLUGINS + INSTALL + (STATUS, f"claude cwd={live}"),
+        calls=INSTALL + (STATUS, f"claude cwd={live}"),
     )
 
 
@@ -316,7 +321,7 @@ def test_trust_inherited_from_a_trusted_parent_counts_as_trusted(tmp_path):
 
     assert got == outcome(
         tmp_path,
-        home=parent_only, calls=ADD_PLUGINS + INSTALL + (STATUS,)
+        home=parent_only, calls=INSTALL + (STATUS,)
     )
 
 
@@ -325,7 +330,6 @@ def test_with_everything_in_place_it_prompts_nothing_and_changes_no_file_under_h
 ):
     before, done, calls, after, root = run_bootstrap(
         tmp_path,
-        plugins=("golang", "python", "uv"),
         logged_in=True,
         live_exists=True,
         trusted_dir=f"{EVALS_REL}/live",
@@ -336,20 +340,6 @@ def test_with_everything_in_place_it_prompts_nothing_and_changes_no_file_under_h
     assert observed(done, calls, after, root) == outcome(
         tmp_path,
         home=before, calls=INSTALL + (STATUS,)
-    )
-
-
-def test_it_adds_only_the_asdf_plugins_that_are_missing(tmp_path):
-    live = live_of(tmp_path)
-
-    got = bootstrap(tmp_path, plugins=("golang", "python"))
-
-    assert got == outcome(
-        tmp_path,
-        home=fresh_home(live),
-        calls=("asdf plugin add uv",)
-        + INSTALL
-        + (STATUS, LOGIN, STATUS, f"claude cwd={live}"),
     )
 
 
@@ -365,7 +355,7 @@ def test_a_login_that_did_not_take_exits_non_zero_naming_login(tmp_path):
         tmp_path,
         failed=True,
         named=("login",),
-        calls=ADD_PLUGINS + INSTALL + (STATUS, LOGIN, STATUS),
+        calls=INSTALL + (STATUS, LOGIN, STATUS),
         home={
             **LIVE_DIRS,
             ".claude.json": trust_json(live_of(tmp_path)),
@@ -382,7 +372,7 @@ def test_a_trust_that_did_not_take_exits_non_zero_naming_trust(tmp_path):
         tmp_path,
         failed=True,
         named=("trust",),
-        calls=ADD_PLUGINS + INSTALL + (STATUS, f"claude cwd={live}"),
+        calls=INSTALL + (STATUS, f"claude cwd={live}"),
         home=LIVE_DIRS,
     )
 
@@ -402,7 +392,7 @@ def test_bjornstack_evals_home_moves_the_live_folder_and_its_trust(tmp_path):
             **dirs("custom", "custom/evals", "custom/evals/live"),
             ".claude.json": trust_json(live),
         },
-        calls=ADD_PLUGINS + INSTALL + (STATUS, LOGIN, STATUS, f"claude cwd={live}"),
+        calls=INSTALL + (STATUS, LOGIN, STATUS, f"claude cwd={live}"),
     )
 
 
@@ -446,7 +436,7 @@ def test_a_login_prompt_that_exits_non_zero_still_exits_non_zero_naming_login(tm
         tmp_path,
         failed=True,
         named=("login",),
-        calls=ADD_PLUGINS + INSTALL + (STATUS, LOGIN),
+        calls=INSTALL + (STATUS, LOGIN),
         home={**LIVE_DIRS, ".claude.json": trust_json(live_of(tmp_path))},
     )
 
@@ -460,15 +450,32 @@ def test_a_trust_prompt_that_exits_non_zero_still_exits_non_zero_naming_trust(tm
         tmp_path,
         failed=True,
         named=("trust",),
-        calls=ADD_PLUGINS + INSTALL + (STATUS, f"claude cwd={live}"),
+        calls=INSTALL + (STATUS, f"claude cwd={live}"),
         home=LIVE_DIRS,
     )
 
 
-def test_a_machine_without_jq_fails_naming_jq_before_any_claude_call(tmp_path):
-    got = bootstrap(tmp_path, jq=False)
+def test_a_machine_without_nix_exits_1_saying_how_to_install_it(tmp_path):
+    _, done, calls, after, root = run_bootstrap(tmp_path, nix=False, flake_dev_shell=None)
 
-    claude_calls = tuple(c for c in got.calls if c.startswith("claude"))
-    assert replace(got, calls=claude_calls) == outcome(
-        tmp_path, failed=True, named=("jq",), calls=(), home={}
+    got = observed(done, calls, after, root)
+
+    assert (got, done.returncode, done.stderr) == (
+        outcome(tmp_path, failed=True, calls=(), home={}),
+        1,
+        NIX_NOT_FOUND,
+    )
+
+
+@pytest.mark.parametrize("flake_dev_shell", [None, "other"])
+def test_outside_the_flake_shell_it_reruns_itself_through_nix_develop(
+    tmp_path, flake_dev_shell
+):
+    got = bootstrap(tmp_path, flake_dev_shell=flake_dev_shell)
+
+    root = tmp_path.resolve() / "repo"
+    assert got == outcome(
+        tmp_path,
+        calls=(f"nix develop -c script/bootstrap cwd={root}",),
+        home={},
     )

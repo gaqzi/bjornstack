@@ -198,6 +198,14 @@ A project that uses the method keeps its records about the project in
 a `.bjornstack/` directory; see
 [Project records](docs/WORKFLOW.md#project-records).
 
+## Development setup
+
+Install [Nix](https://nixos.org/download) with flakes enabled, enable
+[direnv](https://direnv.net) so the flake's shell loads when you enter
+the repo, then run `script/bootstrap`. The flake pins Python, Go, uv and
+jq; bootstrap installs the Python dev dependencies and sets up the eval
+folder and its Claude login.
+
 <!--
 ## Planned guards (Go)
 
