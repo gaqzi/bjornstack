@@ -806,3 +806,72 @@ def test_append_ignore_line_never_opens_the_file_to_truncate_it(tmp_path, monkey
         [],
         "# keep\n.dispatch/\n",
     ), "expected the file appended to, never opened for write"
+
+
+CONTROL_SENTENCE = "must be one non-empty line with no control character, no leading or trailing space"
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("title", "a\tb"),
+        ("title", "a\rb"),
+        ("title", "a\x85b"),
+        ("title", "a\x7fb"),
+        ("title", "a\x9fb"),
+        ("title", "a\x1bb"),
+        ("title", "a\u2028b"),
+        ("title", "a\u2029b"),
+        ("why", "a\tb"),
+        ("state", "a\x00b"),
+    ],
+)
+def test_a_value_with_a_control_character_is_refused_naming_the_field(field, value):
+    got = script.validate(blocked({field: value}))
+
+    assert isinstance(got, str) and got.startswith(field + ": " + CONTROL_SENTENCE), (
+        "expected a refusal %r for %r, got %r" % (field + ": " + CONTROL_SENTENCE, value, got)
+    )
+
+
+def test_a_step_with_a_tab_is_refused_naming_step():
+    got = script.validate(working({"step": "a\tb"}))
+
+    assert isinstance(got, str) and got.startswith("step: " + CONTROL_SENTENCE), (
+        "expected a refusal for a step with a tab, got %r" % got
+    )
+
+
+@pytest.mark.parametrize("field", ["land", "branch"])
+def test_a_land_or_branch_with_a_tab_is_refused_naming_it(field):
+    got = script.validate(done({field: "a\tb"}))
+
+    assert isinstance(got, str) and got.startswith(field + ": " + CONTROL_SENTENCE), (
+        "expected a refusal for %s with a tab, got %r" % (field, got)
+    )
+
+
+def test_an_answer_in_with_a_tab_is_refused_naming_answer_in():
+    got = script.validate(blocked({"answer in": "3f2a9c1e\tx"}))
+
+    assert isinstance(got, str) and got.startswith("answer in: " + CONTROL_SENTENCE), (
+        "expected a refusal for an answer in with a tab, got %r" % got
+    )
+
+
+@pytest.mark.parametrize("leftover", ["a\rb", "a\u2028b"])
+def test_a_leftover_with_a_control_character_is_refused_naming_leftover(leftover):
+    got = script.validate(landed({"leftover": ["worktree-bs-x-feed", leftover]}))
+
+    assert isinstance(got, str) and got.startswith("leftover: " + CONTROL_SENTENCE), (
+        "expected a refusal for leftover %r, got %r" % (leftover, got)
+    )
+
+
+@pytest.mark.parametrize("unit", ["bs-x\t", "bs-x\x7f", "bs\x85x", "bs-x\u2028"])
+def test_a_unit_id_with_a_control_character_is_refused_with_exit_2_naming_unit(unit, tmp_path, capsys):
+    got = script.main([str(tmp_path / "ledger"), unit, "standing=working"])
+
+    assert (got, capsys.readouterr().err.startswith("write-record: unit:")) == (2, True), (
+        "expected exit 2 and a refusal naming unit for %r" % unit
+    )

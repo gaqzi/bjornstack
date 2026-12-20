@@ -74,7 +74,9 @@ Landed group, a unit whose work reached main:
   `main at`. A leftover git cannot resolve is refused, naming
   `leftover`.
 
-A value is one non-empty line with no leading or trailing space. The writer refuses a record that lacks a
+A value is one non-empty line with no control character (a tab, a
+carriage return and the other control characters are refused) and no
+leading or trailing space. The writer refuses a record that lacks a
 field of its group or carries a field of another group.
 
 ## Writing
@@ -96,8 +98,11 @@ Command line of the writer:
 <this skill's dir>/script/write-record [--asked-add <n>] <ledger dir> <unit id> <field>=<value>...
 ```
 
-A field name with a space is one quoted argument, such as
-`"waiting on=human"`. The writer works out `version`, `unit`, `project`
+Single-quote every `<field>=<value>` argument, writing an embedded `'`
+as `'\''`: a bead title or heading can hold `$(...)`, backticks or
+`$var`, which a double-quoted argument would expand in the caller's
+shell. A field name with a space stays inside the quotes, such as
+`'waiting on=human'`. The writer works out `version`, `unit`, `project`
 and `asked` (the previous record's count plus `--asked-add n`, a whole
 number of 0 or more, default 0; a caller cannot pass `asked`), and the `leftover` lines; pass the rest. Exit 0: written. Exit 2: refused, one stderr
 line names the field. Exit 1: could not write. A refusal or failure
@@ -131,7 +136,8 @@ record waiting on the owner is `waiting on human: <why>; answer in
 <time>: <why>`, for a
 done record is `land <land>: <branch> at <at>`, and for a landed record
 is `<n> not on main: <leftover>, <leftover>` naming each leftover not on
-main in the order given, or `nothing left` when none is. Lines run done, blocked, working, landed, then
+main in the order given, or `nothing left` when none is. A control
+character in a value shows as a visible `\xNN` escape. Lines run done, blocked, working, landed, then
 by project and unit. A file it cannot read gets `skipped <path>:
 <reason>` on stderr and exit 1; the rest are listed.
 

@@ -118,6 +118,10 @@ opening message arrives, where it sends the deferred notice. When the
 writer exits 1 or 2, record it in the chain ledger, say it in the final
 report and go on. A stop before Set up writes no record.
 
+Build each write-record command with every `<field>=<value>` argument
+single-quoted, an embedded `'` written `'\''`, as work-status says:
+story titles and headings can hold `$(...)`, backticks or `$var`.
+
 A story with no epic writes no working story record: the feature's
 record below has the story's id as its unit and is the only record of
 that chain. Its parked record, above, is that same file, and counts as
