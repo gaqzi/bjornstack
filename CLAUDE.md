@@ -80,6 +80,27 @@ best on a small model. Models change; the roles don't.
 
 Load the /commit-style skill before writing any commit message. One change per commit, tests land with it; structural changes (refactors that leave behaviour unchanged) in their own commits, except a refactor of code that is not pushed and has not landed on the main branch, which is squashed into the commit that wrote it. Fix unpushed commits with --fixup; autosquash before they leave the branch; never rewrite pushed commits unless the project's instructions allow rewriting pushed branches. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
 
+## RELEASING
+
+Change the plugin version only with `script/bump major|minor|patch`,
+once per session during "land the plane", before main is pushed, and
+only when a change calls for it (bs-v7zm). Whoever lands a change on
+main names its level, or no bump, in their report; the bump takes the
+highest level that any change landed on main since the last bump calls
+for.
+
+No bump when the change touches nothing an installed plugin loads or
+runs: plugin/, tenets/, strategies/ and languages/, except DESIGN.md
+files and evals/ folders. So a change to only tests, evals, DESIGN.md,
+docs/, CLAUDE.md or the top-level script/ needs none. Otherwise, by
+semver:
+
+- patch: a bug fix, refactor or wording change that adds nothing and
+  breaks nothing;
+- minor: a new skill, agent, hook, script, option or rule;
+- major: a change that breaks what worked before; below 1.0, bump
+  minor instead.
+
 <!-- workflow:project-setup -->
 ## BEADS WITH DECISIONS
 
