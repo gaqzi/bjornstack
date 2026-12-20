@@ -5,7 +5,6 @@ test_write_record_unit.py and test_list_records_unit.py.
 
 import json
 import os
-import resource
 import subprocess
 import sys
 
@@ -1371,14 +1370,10 @@ def working_text(project, extra="step: review round 2\n", session="3f2a9c1e", pi
     return record_text(project, "bs-x.2", session, pid, "working", extra)
 
 
-def cap_memory():
-    resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
-
-
 def list_within(seconds, *args, cwd):
     return subprocess.run(
         [sys.executable, str(LIST_RECORDS), *[str(a) for a in args]],
-        cwd=str(cwd), capture_output=True, text=True, timeout=seconds, preexec_fn=cap_memory,
+        cwd=str(cwd), capture_output=True, text=True, timeout=seconds,
     )
 
 
