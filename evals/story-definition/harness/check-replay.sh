@@ -1688,7 +1688,7 @@ SPEC_TEXT=$'spec first line\nsecond line <ol><li>a</li></ol>'
 FILES_PLAIN="plugin-commit.txt replay.jsonl replayed-from.txt transcript.jsonl workdir"
 FILES_CLASH="clashes.jsonl plugin-commit.txt replay.jsonl replayed-from.txt transcript.jsonl workdir"
 other_run() { mkdir -p "$EV/runs/$1"; recorded_start "$EV/runs/$1/transcript.jsonl"; }   # other_run <name>: the first message of a run of R's spec; the caller adds turns and answers, then sets RF back to $R
-settled() { local d; d="$EV/corpus/$(printf '%s' "$SPEC_TEXT" | shasum -a 256 | cut -d' ' -f1)"; mkdir -p "$d"; printf '%s\n' "$1" >> "$d/settled.jsonl"; }   # settled <json line>
+settled() { local d; d="$EV/corpus/$(printf '%s' "$SPEC_TEXT" | sha256sum | cut -d' ' -f1)"; mkdir -p "$d"; printf '%s\n' "$1" >> "$d/settled.jsonl"; }   # settled <json line>
 # L is a live run of the spec: its owner answered "the archive" to T_SKIP.
 # P is a replay of L: its first answer is a copy of L's (logged replayed), its
 # second the owner's, "every 15 minutes", to T_WHEN.
@@ -1745,6 +1745,7 @@ check "another spec's answer is not offered to the matcher" "[]" \
 fresh
 clashing_run
 settled "{\"keep\":\"$P1S\",\"drop\":[\"$C_LAS\"]}"
+check "the settled folder is named by the sha256 hex of the spec text" "d5fe179120a7608cba907166584e8e5a9e51aa9175aa37bdc31576710c025b4c" "$(ls "$EV/corpus")"
 reply 1 "$T1"; reply 2 "$T_DONE"
 answer "Which folders" true "null=$P1S"; answer "Nothing more" false
 start cc; finish

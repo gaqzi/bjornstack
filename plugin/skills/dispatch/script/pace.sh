@@ -22,17 +22,11 @@ now=$(date +%s)
 
 if [ "$threshold" -ge 100 ]; then echo "OFF threshold"; exit 0; fi
 if [ ! -f "$file" ]; then echo "OFF missing"; exit 0; fi
-case "$(uname)" in
-  Darwin) mtime=$(stat -f %m "$file") ;;
-  *) mtime=$(stat -c %Y "$file") ;;
-esac
+mtime=$(stat -c %Y "$file")
 if [ $((now - mtime)) -gt 18000 ]; then echo "OFF stale"; exit 0; fi
 
 fmt() { # epoch -> local time
-  case "$(uname)" in
-    Darwin) date -r "$1" +"$2" ;;
-    *) date -d "@$1" +"$2" ;;
-  esac
+  date -d "@$1" +"$2"
 }
 
 week=$(jq -r '.seven_day.used_percentage // empty' "$file")

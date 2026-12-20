@@ -26,7 +26,7 @@
 #                                   and read exactly P: an exit inside $(...)
 #                                   leaves only the subshell, and a second
 #                                   resolve could see a swapped link.
-#   link_count <file>               the file's hard-link count (macOS or Linux)
+#   link_count <file>               the file's hard-link count
 
 resolve_file() {
   local P="$1" D
@@ -69,7 +69,7 @@ live_trusted() {
 }
 
 link_count() {
-  stat -f %l "$1" 2>/dev/null || stat -c %h "$1"
+  stat -c %h "$1"
 }
 
 check_under() {

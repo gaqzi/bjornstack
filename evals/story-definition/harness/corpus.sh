@@ -116,7 +116,7 @@ if [ -n "$TARGET_DIR" ] && [ -r "$TARGET_DIR/replayed-from.txt" ]; then
   fi
 fi
 
-SETTLED_DIR="$E/corpus/$(printf '%s' "$SPEC" | shasum -a 256 | cut -d' ' -f1)"
+SETTLED_DIR="$E/corpus/$(printf '%s' "$SPEC" | sha256sum | cut -d' ' -f1)"
 # load_settled: sets SETTLED (the lines of settled.jsonl) and EFFECTIVE (the corpus less what they drop).
 load_settled() {
   SETTLED='[]'

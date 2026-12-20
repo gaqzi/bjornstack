@@ -156,7 +156,8 @@ guards are language-specific.
 
 ## Installation
 
-Install the Claude Code plugin from this repo:
+The plugin's scripts need GNU coreutils, bash, git, python3 and jq on
+`PATH`. Install the Claude Code plugin from this repo:
 
 ```bash
 claude plugin marketplace add gaqzi/bjornstack

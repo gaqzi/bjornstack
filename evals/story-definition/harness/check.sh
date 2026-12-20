@@ -379,6 +379,9 @@ refused() { # refused <description> <run name prefix> <run.sh args...>
   LIVE=untrusted run "$n" "$@"
   check "$d is refused: exit 2, no claude call, no run directory" "2 0 no" \
     "$? $(grep -c . "$T/stub.log") $([ -e "$T/evals/runs/$n" ] && echo yes || echo no)"
+  if [ -n "${REFUSAL_MSG:-}" ]; then
+    check "$d is refused with the message '$REFUSAL_MSG'" "1" "$(grep -c -- "$REFUSAL_MSG" "$T/$n.out")"
+  fi
 }
 mkdir -p "$T/outside-dir" "$T/repo/evals/other"
 echo "outside" > "$T/outside.txt"
@@ -420,8 +423,8 @@ check "the swapped run's prompt.txt holds the checked prompt" "/bjornstack:story
 # A file with more than one hard link is refused: its content can change through the other name.
 ln "$SD/prompt.txt" "$SD/prompt-hard.txt"
 ln "$SD/standin.txt" "$SD/standin-hard.txt"
-refused "--prompt with a hard-linked file" "hard-bad" --prompt "$SD/prompt-hard.txt"
-refused "--stand-in with a hard-linked file" "hard-bad" --prompt "$SD/prompt.txt" --stand-in "$SD/standin-hard.txt"
+REFUSAL_MSG="has 2 hard links" refused "--prompt with a hard-linked file" "hard-bad" --prompt "$SD/prompt-hard.txt"
+REFUSAL_MSG="has 2 hard links" refused "--stand-in with a hard-linked file" "hard-bad" --prompt "$SD/prompt.txt" --stand-in "$SD/standin-hard.txt"
 
 # Usage errors.
 run u1 --stand-in "$SD/standin.txt"; check "--stand-in without --prompt exits 2" "2" "$?"

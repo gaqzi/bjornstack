@@ -58,7 +58,7 @@ usage=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
 usage_reset=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
 week=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
 if [ -n "$usage" ]; then
-  if date -r 0 >/dev/null 2>&1; then at=$(date -r "$usage_reset" +%H%M); else at=$(date -d "@$usage_reset" +%H%M); fi
+  at=$(date -d "@$usage_reset" +%H%M)
   block="usage:${usage%.*}% reset:$at"
   if [ -n "$week" ] && [ "${week%.*}" -ge 80 ]; then block="$block week:${week%.*}%"; fi
   parts+=("[$block]")

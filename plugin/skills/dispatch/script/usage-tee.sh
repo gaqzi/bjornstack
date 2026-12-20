@@ -16,6 +16,6 @@ fi
 used=$(printf '%s' "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
 reset=$(printf '%s' "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
 if [ -n "$used" ]; then
-  case "$(uname)" in Darwin) at=$(date -r "$reset" +%H%M) ;; *) at=$(date -d "@$reset" +%H%M) ;; esac
+  at=$(date -d "@$reset" +%H%M)
   printf '[usage:%s%% reset:%s]' "${used%.*}" "$at"
 fi
