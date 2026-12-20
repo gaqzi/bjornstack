@@ -20,6 +20,7 @@ anything in a shell expression, because the fake answers only `git ` lines.
 
 import os
 import signal
+import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -117,14 +118,41 @@ def run_script(git, rebase_script_main, capfd, monkeypatch):
     return run
 
 
+class AnnouncesFirstPass:
+    """Delegates to the capture and drops a marker once `passed probe a` is written."""
+
+    def __init__(self, capture, marker):
+        self._capture = capture
+        self._marker = marker
+
+    def write(self, text):
+        written = self._capture.write(text)
+        if "passed probe a" in text:
+            self._marker.touch()
+        return written
+
+    def __getattr__(self, name):
+        return getattr(self._capture, name)
+
+
 @pytest.fixture
-def run_interrupted(git, rebase_script_main, capfd, monkeypatch):
+def run_interrupted(git, rebase_script_main, capfd, monkeypatch, tmp_path):
     def run(root, sig):
         before = git.must(root, "rev-parse", "HEAD")
-        command = f"if test -e b.txt; then kill -{sig.name[3:]} {os.getpid()}; exec sleep 30; fi"
+        marker = tmp_path / "first-pass-echoed"
+        wait_for_echo = (
+            f"n=0; while ! test -e {marker} && test $n -lt 1000; "
+            "do sleep 0.01; n=$((n+1)); done"
+        )
+        command = (
+            f"if test -e b.txt; then {wait_for_echo}; "
+            f"kill -{sig.name[3:]} {os.getpid()}; exec sleep 30; fi"
+        )
         monkeypatch.chdir(root)
-        with pytest.raises(SystemExit) as stopped:
-            rebase_script_main(["main", command])
+        with monkeypatch.context() as patch:
+            patch.setattr(sys, "stdout", AnnouncesFirstPass(sys.stdout, marker))
+            with pytest.raises(SystemExit) as stopped:
+                rebase_script_main(["main", command])
         return observe(git, root, before, stopped.value.code, capfd.readouterr(), ())
 
     return run
