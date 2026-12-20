@@ -456,17 +456,26 @@ def without(record, field):
         (without(DONE, "land"), "land"),
         (without(DONE, "branch"), "branch"),
         (without(DONE, "at"), "at"),
+        (dict(WORKING, step=["a", "b"]), "step"),
+        (dict(WORKING, title=["a", "b"]), "title"),
     ],
     ids=[
         "no standing", "no project", "no unit", "no title", "working without step",
         "blocked without waiting on", "blocked without why", "blocked on human without answer in",
         "done without land", "done without branch", "done without at",
+        "step given twice", "title given twice",
     ],
 )
 def test_a_record_lacking_a_field_its_detail_needs_is_refused_naming_it(record, named):
     got = lister.refusal_of(record)
 
     assert isinstance(got, str) and named in got, "expected a reason naming %r, got %r" % (named, got)
+
+
+def test_a_repeated_field_is_refused_as_given_more_than_once():
+    got = lister.refusal_of(dict(WORKING, step=["a", "b"]))
+
+    assert got == "step given more than once", "expected the repeated field named"
 
 
 def test_a_standing_the_listing_does_not_show_is_refused():
@@ -501,6 +510,72 @@ def test_a_record_lacking_a_session_or_a_numeric_session_pid_is_refused(record, 
     assert isinstance(got, str) and named in got, "expected a reason naming %r, got %r" % (named, got)
 
 
+@pytest.mark.parametrize(
+    "text,want",
+    [
+        ("plain text", "plain text"),
+        ("x\x1b]0;OWNED\x07", "x\\x1b]0;OWNED\\x07"),
+        ("a\tb\rc\nd", "a\\x09b\\x0dc\\x0ad"),
+        ("del\x7f", "del\\x7f"),
+        ("c1\x85\x9f", "c1\\x85\\x9f"),
+        ("sep\u2028\u2029", "sep\\u2028\\u2029"),
+        ("caf\u00e9 \u2713", "caf\u00e9 \u2713"),
+    ],
+    ids=["plain", "escape and bell", "tab return newline", "delete", "C1", "line and paragraph separator", "printable non-ASCII"],
+)
+def test_visible_replaces_control_characters_with_an_escape_and_keeps_the_rest(text, want):
+    assert lister.visible(text) == want, "expected control characters shown as escapes"
+
+
+def test_a_line_shows_no_raw_control_character_in_any_field():
+    record = dict(
+        WORKING,
+        title="t\x1b[2J",
+        project="/p\x07",
+        unit="u\r1",
+        step="s\u2028x",
+    )
+
+    got = lister.format_line(record)
+
+    assert got == "working\t/p\\x07\tu\\x0d1\tt\\x1b[2J\ts\\u2028x", (
+        "expected every printed value escaped and still five tab-separated fields"
+    )
+
+
+def test_a_landed_leftover_name_is_shown_escaped():
+    got = lister.format_line(dict(LANDED, leftover=["wt\x1b not on main"]))
+
+    assert got == landed_line("1 not on main: wt\\x1b"), "expected the leftover name escaped"
+
+
+def test_a_blocked_detail_shows_why_and_answer_in_escaped():
+    record = dict(BLOCKED, why="w\r", **{"answer in": "uds:/tmp/a\x1b"})
+
+    got = lister.format_line(record)
+
+    assert got.endswith("waiting on human: w\\x0d; answer in uds:/tmp/a\\x1b"), (
+        "expected why and answer in escaped"
+    )
+
+
+@pytest.mark.parametrize(
+    "field, want",
+    [
+        ("land", "land fe\\x1b]0;OWNED\\x07: worktree-bs-x-feed at 4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a"),
+        ("branch", "land feature bs-x: wt\\x1b]0;OWNED\\x07 at 4f1c0d2a9b8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a"),
+        ("at", "land feature bs-x: worktree-bs-x-feed at 4f1\\x1b]0;OWNED\\x07"),
+    ],
+    ids=["land", "branch", "at"],
+)
+def test_a_done_detail_shows_land_branch_and_at_escaped(field, want):
+    value = {"land": "fe\x1b]0;OWNED\x07", "branch": "wt\x1b]0;OWNED\x07", "at": "4f1\x1b]0;OWNED\x07"}[field]
+
+    got = lister.format_line(dict(DONE, **{field: value}))
+
+    assert got.endswith(want), "expected the %s escaped in the done detail" % field
+
+
 @pytest.mark.parametrize("pid", [1, 2**20 + 7], ids=["init, owned by root", "a pid that does not exist"])
 def test_process_runs_asks_about_a_literal_pid(pid):
     if pid == 1 and os.geteuid() == 0:
@@ -514,6 +589,10 @@ def test_process_runs_is_true_for_a_process_owned_by_another_user_when_not_root(
         pytest.skip("as root, kill of pid 1 does not raise PermissionError")
 
     assert lister.process_runs(1) is True, "expected PermissionError to mean the pid runs"
+
+
+def test_a_pid_too_large_for_the_system_does_not_run():
+    assert lister.process_runs(99999999999999999999) is False, "expected OverflowError to mean not running"
 
 
 def test_the_ledger_pattern_is_the_first_pattern():

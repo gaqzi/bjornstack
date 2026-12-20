@@ -11,9 +11,10 @@ With no project, reads the session files <dir>/*.json (default
 ~/.claude/sessions), whose stem is the session's pid, and
 <cwd>/.dispatch/*/work-status/* under the cwd of each session whose
 pid runs, listing each record file once. A session file whose stem is
-not a number is ignored. A session file with no string `cwd` is
-skipped. A record there lacking `session` or a numeric `session pid` is
-skipped. A working or blocked record ends with ` [stopped]` unless its session is live: <dir>/<session
+not a positive ASCII number is ignored. A session file with no string
+`cwd`, or whose `formerNames` is not a list of objects, is skipped. A
+record there lacking `session` or a numeric `session pid` is skipped. A working or blocked
+record ends with ` [stopped]` unless its session is live: <dir>/<session
 pid>.json exists, that pid runs, and the file's sessionId or a
 formerNames sessionId equals the record's `session`. No other record is
 marked, and a listing of named projects marks nothing.
@@ -29,6 +30,13 @@ whose detail is the step, and landed records, whose detail is
 `<n> not on main: <a>, <b>` naming each leftover not on main in order,
 or `nothing left` when none is.
 
+Every value printed, and every path and reason on stderr, shows a
+control character (C0, DEL, C1) as `\\xNN` and U+2028 or U+2029 as
+`\\u2028` or `\\u2029`. Records are split into lines on `\\n` only. A
+record file that is not a regular file (a symlink is not), or is over
+64 KiB, is skipped. A record that gives a field it shows more than once
+is skipped.
+
 Exit 0: every record was listed.
 Exit 1: a file could not be read as a record, or the sessions
         directory or a session file could not be read; stderr says
@@ -40,6 +48,7 @@ import glob
 import json
 import os
 import re
+import stat
 import sys
 
 STANDING_ORDER = ["done", "blocked", "working", "landed"]
@@ -48,7 +57,18 @@ PATTERNS = [
     LEDGER_PATTERN,
     os.path.join(".claude", "worktrees", "*", ".dispatch", "*", "work-status", "*"),
 ]
+MAX_RECORD_BYTES = 64 * 1024
+UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
 PID_TEXT = re.compile("[0-9]+", re.ASCII)
+SESSION_STEM = re.compile("[1-9][0-9]*", re.ASCII)
+
+
+def visible(text):
+    """Return text with control characters and U+2028/9 shown as escapes."""
+    return UNSAFE.sub(
+        lambda m: "\\x%02x" % ord(m.group()) if ord(m.group()) < 0x100 else "\\u%04x" % ord(m.group()),
+        text,
+    )
 
 
 def parse_record(text):
@@ -83,18 +103,18 @@ KNOWN = {
 
 def detail(record):
     if record.get("standing") == "done":
-        return "land %s: %s at %s" % (record["land"], record["branch"], record["at"])
+        return "land %s: %s at %s" % (visible(record["land"]), visible(record["branch"]), visible(record["at"]))
     if record.get("standing") == "landed":
         leftover = record.get("leftover", [])
         unreached = [l[: -len(" not on main")] for l in leftover if l.endswith(" not on main")]
         if not unreached:
             return "nothing left"
-        return "%d not on main: %s" % (len(unreached), ", ".join(unreached))
+        return "%d not on main: %s" % (len(unreached), visible(", ".join(unreached)))
     if record.get("standing") == "working":
-        return record["step"]
+        return visible(record["step"])
     if record["waiting on"] == "human":
-        return "waiting on human: %s; answer in %s" % (record["why"], record["answer in"])
-    return "waiting until %s: %s" % (record["waiting on"], record["why"])
+        return "waiting on human: %s; answer in %s" % (visible(record["why"]), visible(record["answer in"]))
+    return "waiting until %s: %s" % (visible(record["waiting on"]), visible(record["why"]))
 
 
 def refusal_of(record):
@@ -116,6 +136,8 @@ def refusal_of(record):
     for field in needed:
         if field not in record:
             return "missing field %s" % field
+        if isinstance(record[field], list):
+            return "%s given more than once" % field
     return None
 
 
@@ -124,6 +146,8 @@ def session_refusal_of(record):
     for field in ("session", "session pid"):
         if field not in record:
             return "missing field %s" % field
+        if isinstance(record[field], list):
+            return "%s given more than once" % field
     if not PID_TEXT.fullmatch(record["session pid"]):
         return "session pid %r is not a number" % record["session pid"]
     return None
@@ -138,7 +162,7 @@ def format_line(record, stopped=False):
     if stopped and record["standing"] in ("working", "blocked"):
         text += " [stopped]"
     fields = [record["standing"], record["project"], record["unit"], record["title"]]
-    return "\t".join(fields + [text])
+    return "\t".join([visible(field) for field in fields] + [text])
 
 
 def is_live(record, sessions, is_running):
@@ -164,6 +188,8 @@ def process_runs(pid):
         return False
     except PermissionError:
         return True
+    except OverflowError:
+        return False
     return True
 
 
@@ -171,13 +197,26 @@ def sort_key(record):
     return (STANDING_ORDER.index(record["standing"]), record["project"], record["unit"])
 
 
+def read_record_text(path):
+    """Return the text of a regular file of at most MAX_RECORD_BYTES, else raise OSError."""
+    info = os.lstat(path)
+    if not stat.S_ISREG(info.st_mode):
+        raise OSError("not a regular file")
+    if info.st_size > MAX_RECORD_BYTES:
+        raise OSError("larger than %d bytes" % MAX_RECORD_BYTES)
+    with open(path, newline="") as handle:
+        text = handle.read(MAX_RECORD_BYTES + 1)
+    if len(text) > MAX_RECORD_BYTES:
+        raise OSError("larger than %d bytes" % MAX_RECORD_BYTES)
+    return text
+
+
 def read_paths(paths):
     """Return (records, skipped) for the given files; skipped is (path, reason) pairs."""
     records, skipped = [], []
     for path in paths:
         try:
-            with open(path) as handle:
-                record = parse_record(handle.read())
+            record = parse_record(read_record_text(path))
         except (OSError, UnicodeDecodeError) as err:
             skipped.append((path, str(err)))
             continue
@@ -196,7 +235,7 @@ def read_project(project):
     """Return (records, skipped) for one project; skipped is (path, reason) pairs."""
     paths = []
     for pattern in PATTERNS:
-        paths += sorted(glob.glob(os.path.join(project, pattern)))
+        paths += sorted(glob.glob(os.path.join(glob.escape(project), pattern)))
     return read_paths(paths)
 
 
@@ -220,6 +259,10 @@ def read_sessions(directory):
         if not isinstance(session, dict):
             skipped.append((path, "not a JSON object"))
             continue
+        former = session.get("formerNames", [])
+        if not isinstance(former, list) or not all(isinstance(f, dict) for f in former):
+            skipped.append((path, "formerNames is not a list of objects"))
+            continue
         sessions[name[: -len(".json")]] = session
     return sessions, skipped
 
@@ -229,13 +272,13 @@ def read_across_sessions(directory):
     sessions, skipped = read_sessions(directory)
     paths, seen = [], set()
     for stem, session in sorted(sessions.items()):
-        if not stem.isdecimal() or not process_runs(int(stem)):
+        if not SESSION_STEM.fullmatch(stem) or not process_runs(int(stem)):
             continue
         cwd = session.get("cwd")
         if not isinstance(cwd, str):
             skipped.append((os.path.join(directory, stem + ".json"), "no cwd"))
             continue
-        for path in sorted(glob.glob(os.path.join(cwd, LEDGER_PATTERN))):
+        for path in sorted(glob.glob(os.path.join(glob.escape(cwd), LEDGER_PATTERN))):
             real = os.path.realpath(path)
             if real not in seen:
                 seen.add(real)
@@ -274,7 +317,7 @@ def main(argv):
     for record, stopped in sorted(records, key=lambda pair: sort_key(pair[0])):
         print(format_line(record, stopped))
     for path, reason in skipped:
-        print("skipped %s: %s" % (path, reason), file=sys.stderr)
+        print("skipped %s: %s" % (visible(path), visible(reason)), file=sys.stderr)
     return 1 if skipped else 0
 
 

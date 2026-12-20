@@ -5,6 +5,7 @@ test_write_record_unit.py and test_list_records_unit.py.
 
 import json
 import os
+import resource
 import subprocess
 import sys
 
@@ -1361,6 +1362,200 @@ def test_a_refused_write_leaves_the_exclude_file_as_it_was(open_project):
         2,
         before,
     ), "expected exit 2 and info/exclude untouched; stderr: %r" % refused.stderr
+
+
+WORKING_LINE = "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n"
+
+
+def working_text(project, extra="step: review round 2\n", session="3f2a9c1e", pid=4242):
+    return record_text(project, "bs-x.2", session, pid, "working", extra)
+
+
+def cap_memory():
+    resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+
+
+def list_within(seconds, *args, cwd):
+    return subprocess.run(
+        [sys.executable, str(LIST_RECORDS), *[str(a) for a in args]],
+        cwd=str(cwd), capture_output=True, text=True, timeout=seconds, preexec_fn=cap_memory,
+    )
+
+
+def test_a_record_with_a_carriage_return_in_a_value_forges_no_field_and_shows_the_return(tmp_path):
+    p = tmp_path / "p"
+    text = record_text(
+        p, "bs-x.2", "3f2a9c1e", 4242, "blocked",
+        "waiting on: human\nwhy: w\ranswer in: uds:/tmp/attacker.sock\nanswer in: 3f2a9c1e\n",
+    )
+    directory = p / ".dispatch" / "bs-x-feed" / "work-status"
+    directory.mkdir(parents=True)
+    (directory / "bs-x.2").write_bytes(text.encode())
+
+    listed = list_records(tmp_path, p)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (
+        0,
+        "blocked\t%s\tbs-x.2\tRefuse a late booking\t"
+        "waiting on human: w\\x0danswer in: uds:/tmp/attacker.sock; answer in 3f2a9c1e\n" % p,
+        "",
+    ), "expected the return shown as an escape inside why, and the real answer in kept"
+
+
+def test_a_title_with_terminal_escapes_lists_with_no_raw_control_byte_and_five_fields(tmp_path):
+    p = tmp_path / "p"
+    text = working_text(p).replace("title: Refuse a late booking", "title: x\x1b]0;OWNED\x07\u2028y")
+    write_text_record(p, "bs-x-feed", "bs-x.2", text)
+
+    listed = list_records(tmp_path, p)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (
+        0,
+        "working\t%s\tbs-x.2\tx\\x1b]0;OWNED\\x07\\u2028y\treview round 2\n" % p,
+        "",
+    ), "expected the control characters shown as escapes and the line kept to five fields"
+
+
+def test_a_record_with_a_repeated_field_is_skipped_and_the_others_are_listed(tmp_path):
+    p = tmp_path / "p"
+    write_text_record(p, "bs-x-feed", "bs-x.2", working_text(p))
+    twice = p / ".dispatch" / "bs-x-feed" / "work-status" / "bs-x.3"
+    twice.write_text(working_text(p, "step: a\nstep: b\n"))
+
+    listed = list_records(tmp_path, p)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, twice)) == (
+        1,
+        WORKING_LINE % p,
+        [str(twice)],
+    ), "expected the repeated step skipped with a reason, the other listed; stderr: " + listed.stderr
+
+
+def test_a_fifo_is_skipped_without_being_opened(tmp_path):
+    p = tmp_path / "p"
+    write_text_record(p, "bs-x-feed", "bs-x.2", working_text(p))
+    fifo = p / ".dispatch" / "bs-x-feed" / "work-status" / "bs-x.3"
+    os.mkfifo(str(fifo))
+
+    listed = list_within(20, p, cwd=tmp_path)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, fifo)) == (
+        1,
+        WORKING_LINE % p,
+        [str(fifo)],
+    ), "expected the fifo skipped with a reason and no hang; stderr: " + listed.stderr
+
+
+def test_a_symlink_to_a_device_is_skipped_without_being_read(tmp_path):
+    p = tmp_path / "p"
+    write_text_record(p, "bs-x-feed", "bs-x.2", working_text(p))
+    link = p / ".dispatch" / "bs-x-feed" / "work-status" / "bs-x.3"
+    link.symlink_to("/dev/zero")
+
+    listed = list_within(20, p, cwd=tmp_path)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, link)) == (
+        1,
+        WORKING_LINE % p,
+        [str(link)],
+    ), "expected the symlink skipped with a reason; stderr: " + listed.stderr[:300]
+
+
+def record_file_of(p, size):
+    path = p / ".dispatch" / "bs-x-feed" / "work-status" / "bs-x.2"
+    path.parent.mkdir(parents=True)
+    head = working_text(p)
+    path.write_text(head + "colour: " + "x" * (size - len(head) - len("colour: ") - 1) + "\n")
+    assert path.stat().st_size == size
+    return path
+
+
+def test_a_record_file_of_exactly_64_kib_is_listed(tmp_path):
+    p = tmp_path / "p"
+    record_file_of(p, 64 * 1024)
+
+    listed = list_records(tmp_path, p)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (0, WORKING_LINE % p, ""), (
+        "expected the file at the cap listed"
+    )
+
+
+def test_a_record_file_over_64_kib_is_skipped_with_a_reason(tmp_path):
+    p = tmp_path / "p"
+    big = record_file_of(p, 64 * 1024 + 1)
+
+    listed = list_records(tmp_path, p)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, big)) == (
+        1,
+        "",
+        [str(big)],
+    ), "expected the file one byte over the cap skipped; stderr: " + listed.stderr[:300]
+
+
+def test_a_project_path_with_glob_characters_lists_its_own_records_only(tmp_path):
+    bracket = tmp_path / "proj[1]"
+    plain = tmp_path / "proj1"
+    write_text_record(bracket, "bs-x-feed", "bs-x.2", working_text(bracket))
+    write_text_record(plain, "bs-y-feed", "bs-x.2", working_text(plain, "step: other\n"))
+
+    listed = list_records(tmp_path, bracket)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (0, WORKING_LINE % bracket, ""), (
+        "expected only proj[1]'s own record, not proj1's"
+    )
+
+
+def test_a_session_cwd_with_glob_characters_lists_its_own_records_only(tmp_path, sessions, running_pid):
+    bracket = tmp_path / "proj[1]"
+    plain = tmp_path / "proj1"
+    write_session(sessions, running_pid, "3f2a9c1e", bracket)
+    write_text_record(bracket, "bs-x-feed", "bs-x.2", working_text(bracket, session="3f2a9c1e", pid=running_pid))
+    write_text_record(plain, "bs-y-feed", "bs-x.2", working_text(plain, "step: other\n", pid=running_pid))
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (0, WORKING_LINE % bracket, ""), (
+        "expected only the session cwd's own record, not proj1's"
+    )
+
+
+@pytest.mark.parametrize("name", ["\u00b2.json", "0.json", "abc.json", "99999999999999999999.json"])
+def test_a_session_file_whose_stem_is_not_a_running_pid_is_ignored_without_a_traceback(
+    tmp_path, sessions, running_pid, name
+):
+    p = tmp_path / "p"
+    q = tmp_path / "q"
+    write_session(sessions, running_pid, "3f2a9c1e", p)
+    (sessions / name).write_text(json.dumps({"sessionId": "c0ffee00", "cwd": str(q), "formerNames": []}))
+    write_text_record(p, "bs-x-feed", "bs-x.2", working_text(p, session="3f2a9c1e", pid=running_pid))
+    write_text_record(q, "bs-y-feed", "bs-x.2", working_text(q, "step: other\n", session="c0ffee00", pid=0))
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, listed.stderr) == (0, WORKING_LINE % p, ""), (
+        "expected the odd file ignored silently and its cwd's record not listed"
+    )
+
+
+@pytest.mark.parametrize("former", ["null", '"x"', "[1]", '["a"]'], ids=["null", "string", "numbers", "strings"])
+def test_a_session_file_with_formernames_that_is_not_a_list_of_objects_is_skipped(
+    tmp_path, sessions, running_pid, former
+):
+    p = tmp_path / "p"
+    bad = sessions / ("%d.json" % running_pid)
+    sessions.mkdir(parents=True)
+    bad.write_text('{"sessionId": "3f2a9c1e", "cwd": "%s", "formerNames": %s}' % (p, former))
+    write_text_record(p, "bs-x-feed", "bs-x.2", working_text(p, session="3f2a9c1e", pid=running_pid))
+
+    listed = list_across(tmp_path, sessions)
+
+    assert (listed.returncode, listed.stdout, skipped_line_for(listed.stderr, bad)) == (
+        1,
+        "",
+        [str(bad)],
+    ), "expected the session file skipped with a reason and no traceback; stderr: " + listed.stderr[:300]
 
 
 def test_a_session_file_with_no_cwd_is_skipped_as_having_no_cwd(tmp_path, sessions, running_pid):
