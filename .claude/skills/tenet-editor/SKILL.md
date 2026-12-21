@@ -271,7 +271,8 @@ steps still serve the updated definition and WHY. Flag any that don't. Also
 check cross-references: grep sibling tenets for `**[This Tenet]**` —
 if the definition or WHY changed, the explanation text in those cross-references
 may need updating. After approval, update the file in place and update any
-stale cross-reference explanations in sibling tenets.
+stale cross-reference explanations in sibling tenets, and, if the name
+changed, do step 2's last paragraph.
 
 ### Extract
 
@@ -552,6 +553,11 @@ the kebab-case version of the tenet name (e.g., "Fail Early and Loud" →
 `fail-early-and-loud.md`).
 
 When writing multiple tenets at once, write all files in parallel.
+
+Add each new tenet's file name, without `.md`, to the `tenets` list in
+`script/guidance.d/steps.json`; for a renamed tenet, replace its old
+name there. Then run `script/guidance` and commit the copies it writes
+with the tenet.
 
 ### 3. Update cross-references
 
