@@ -186,9 +186,8 @@ func TestRun_NormalisesCommandsAndOutput(t *testing.T) {
 	alpha := newGuard("alpha", func(g *guard) {
 		g.checks = []check{{
 			kind: "bad",
-			cmd:  "BEADS_DIR=/var/tmp/demo-4821/.beads @LOGS@/bin/check @GUARD@/bad",
-			out: "using /var/tmp/demo-4821/.beads\n" +
-				"@GUARD@/bad/x.go:3: found it\n" +
+			cmd:  "@LOGS@/bin/check @GUARD@/bad",
+			out: "@GUARD@/bad/x.go:3: found it\n" +
 				"goroutine 12 [running]:\n" +
 				"main.run(0xc000012345)\n" +
 				"\t@GUARD@/bad/x.go:12 +0x1d\n" +
@@ -206,8 +205,7 @@ func TestRun_NormalisesCommandsAndOutput(t *testing.T) {
 		"## Output on bad/\n" +
 		"\n" +
 		"```\n" +
-		"$ BEADS_DIR=$BEADS_DIR bin/check ./bad\n" +
-		"using $BEADS_DIR\n" +
+		"$ bin/check ./bad\n" +
 		"./bad/x.go:3: found it\n" +
 		"goroutine N [running]:\n" +
 		"main.run(0xADDR)\n" +
@@ -224,7 +222,7 @@ func TestRun_NormalisesCommandsAndOutput(t *testing.T) {
 	r := generate(dir)
 
 	equal(t, 0, r.code, "expected generate to exit 0; it printed: "+r.output())
-	equal(t, want, block(t, read(t, dir, "alpha/README.md"), "output-bad"), "expected the guard dir, bin dir, beads dir, timings, offsets, goroutine id and shuffle seed normalised and trailing whitespace dropped")
+	equal(t, want, block(t, read(t, dir, "alpha/README.md"), "output-bad"), "expected the guard dir, bin dir, timings, offsets, goroutine id and shuffle seed normalised and trailing whitespace dropped")
 }
 
 func TestRun_RunBlockLinksEachRuleIdToItsCatalogList(t *testing.T) {

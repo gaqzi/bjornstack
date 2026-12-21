@@ -9,7 +9,6 @@ import (
 )
 
 var (
-	beadsWord = regexp.MustCompile(`(?:^|\s)BEADS_DIR=(\S+)`)
 	// "ok  \tpkg\t0.012s", "FAIL\tpkg\t0.003s" and "(cached)".
 	packageTiming = regexp.MustCompile(`(?m)^(ok  \t[^\t\n]+|FAIL\t[^\t\n]+)\t(?:\d+\.\d+s|\(cached\))`)
 	testTiming    = regexp.MustCompile(`(?m)^(\s*--- FAIL: \S+) \(\d+\.\d+s\)`)
@@ -33,14 +32,13 @@ var (
 type normaliser []func(string) string
 
 // newNormaliser builds the rule list for one guard: its absolute
-// directory, the bin directory of the logs, the demo beads directory
-// named by a BEADS_DIR= word of its commands, then the go test
-// timings and the other run-to-run numbers. machinePaths are the Go
-// root and module cache of this machine, written $GOROOT and
-// $GOMODCACHE right after the guard directory. After the demo beads
-// directory come the guards directory, written .., and the home
-// directory, written $HOME where it ends at a path boundary.
-func newNormaliser(guardDir, binDir string, commands []string, machinePaths goPaths, home string) normaliser {
+// directory, the bin directory of the logs, then the go test timings
+// and the other run-to-run numbers. machinePaths are the Go root and
+// module cache of this machine, written $GOROOT and $GOMODCACHE right
+// after the guard directory. After them come the guards directory,
+// written .., and the home directory, written $HOME where it ends at a
+// path boundary.
+func newNormaliser(guardDir, binDir string, machinePaths goPaths, home string) normaliser {
 	rules := normaliser{
 		replacing(guardDir, "."),
 		replacing(binDir, "bin"),
@@ -50,12 +48,6 @@ func newNormaliser(guardDir, binDir string, commands []string, machinePaths goPa
 	}
 	if machinePaths.modCache != "" {
 		rules = append(rules, replacing(machinePaths.modCache, "$GOMODCACHE"))
-	}
-	for _, cmd := range commands {
-		if m := beadsWord.FindStringSubmatch(cmd); m != nil {
-			rules = append(rules, replacing(m[1], "$BEADS_DIR"))
-			break
-		}
 	}
 	rules = append(rules, replacing(filepath.Dir(guardDir), ".."))
 	if home != "" {
@@ -158,11 +150,7 @@ func (n normaliser) apply(s string) string {
 // directory afterwards, since the README would then name this machine.
 func normaliseChecks(name string, checks []check, guardDir, binDir string, machinePaths goPaths, home string) ([]check, error) {
 	home = usableHome(home)
-	commands := make([]string, len(checks))
-	for i, c := range checks {
-		commands[i] = c.cmd
-	}
-	n := newNormaliser(guardDir, binDir, commands, machinePaths, home)
+	n := newNormaliser(guardDir, binDir, machinePaths, home)
 	out := make([]check, len(checks))
 	for i, c := range checks {
 		c.cmd = n.apply(c.cmd)
