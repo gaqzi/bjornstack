@@ -9,9 +9,10 @@
 #   (`bin/bs-guards-go -json`; the analyzer's name is the checker)
 # - gofmt -l and go vet, as checker "baseline"
 # - go test in three time zones (tz-matrix) and once under -race
-#   -shuffle=on -count=2 (shuffle); conv-bb-real-infra's good/test/orders
-#   starts Postgres through Docker, so its tests are not run, as its
-#   README says
+#   -shuffle=on -count=2 (shuffle)
+#   conv-bb-real-infra's good/ holds only the module good/testdata/shop,
+#   which starts Postgres through Docker and keeps testcontainers out of
+#   this module; go ignores it, so its ./good/... matches no package.
 # These are findings of the target "all", since they do not name a guard.
 #
 # Run per target, each in the target's directory over ./good/...:
@@ -145,11 +146,16 @@ conv() {
 	fi
 }
 
-# A good/ with no Go code (conv-conventions-record holds only a
-# conventions file) gets only the conv checks.
+# A good/ with no Go package of this module (conv-conventions-record
+# holds only a conventions file; conv-bb-real-infra's code is the
+# module good/testdata/shop, which go ignores) gets only the conv checks.
 gotargets=''
 for target in "$@"; do
-	[ -n "$(find "$here/$target/good" -name '*.go')" ] && gotargets="$gotargets $target"
+	if listed=$(cd "$here/$target" && GOWORK=off go list ./good/... 2>"$logs/$target.go-list.log"); then
+		[ -n "$listed" ] && gotargets="$gotargets $target"
+	else
+		echo "$target baseline: go list failed, see $logs/$target.go-list.log" >>"$findings"
+	fi
 done
 
 # golangci-lint, two targets at a time, then classified in order.
@@ -206,8 +212,8 @@ if [ -n "$patterns" ]; then
 	# shellcheck disable=SC2086
 	whole baseline "go vet fails" go vet $patterns
 
-	# Tests: every good/ package, but conv-bb-real-infra's good/test/orders.
-	pkgs=$(cd "$here" && GOWORK=off go list $patterns 2>"$logs/all.go-list.log" | grep -vx 'github.com/gaqzi/bjornstack/guards/go/conv-bb-real-infra/good/test/orders')
+	# Tests: every good/ package.
+	pkgs=$(cd "$here" && GOWORK=off go list $patterns 2>"$logs/all.go-list.log")
 	if [ -z "$pkgs" ]; then
 		echo "all baseline: go list found no packages, see $logs/all.go-list.log" >>"$findings"
 	else

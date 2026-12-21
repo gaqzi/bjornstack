@@ -29,8 +29,9 @@ to run only those: `./run-all.sh chan-size forbidigo`.
   finding whose line carries `//nolint:<analyzer>` or a bare `//nolint`);
 - `gofmt -l` and `go vet` (checker `baseline`);
 - `go test` in three time zones (tz-matrix) and once under
-  `-race -shuffle=on -count=2` (shuffle), except conv-bb-real-infra's
-  `good/test/orders`, which needs Docker.
+  `-race -shuffle=on -count=2` (shuffle). conv-bb-real-infra's example
+  needs Docker and is its own module (`good/testdata/shop`), so it is not
+  in the run.
 
 These report as the target `all`. Per target it runs:
 
@@ -218,7 +219,7 @@ protocols can shrink to what the guards do not cover.
 | Guard | Kind | Status | Summary | Rule and source | Catalog rows |
 |---|---|---|---|---|---|
 | [conv-agreed-deviation](conv-agreed-deviation/README.md) | tool | works | a deviating nolint names an agreement entry in .bjornstack/conventions.md | `tenets/practicality-beats-purity.md` self-approved-deviation § Practicality Beats Purity. | [c-pbp-review](catalog.md#c-not-mechanically-checkable) |
-| [conv-bb-real-infra](conv-bb-real-infra/README.md) | tool + lint | partial: the TestMain half fits only services whose black-box tests need infrastructure; `good/test/orders` needs Docker and is only vetted | black-box tests start real infrastructure in TestMain, never an in-memory fake | `languages/go.md` tool-bb-infra § Tooling; `languages/go.md` bb-infra § Pattern mappings > Black-box tests. | [c-bb-infra-real](catalog.md#c-not-mechanically-checkable) |
+| [conv-bb-real-infra](conv-bb-real-infra/README.md) | tool + lint | partial: the TestMain half fits only services whose black-box tests need infrastructure; `good/testdata/shop/test/orders` needs Docker and is only vetted | black-box tests start real infrastructure in TestMain, never an in-memory fake | `languages/go.md` tool-bb-infra § Tooling; `languages/go.md` bb-infra § Pattern mappings > Black-box tests. | [c-bb-infra-real](catalog.md#c-not-mechanically-checkable) |
 | [conv-compliance-names](conv-compliance-names/README.md) | script | works | an interface with two implementations has a `<pkg>test` compliance suite that each runs | `languages/go.md` compliance-suite § Pattern mappings > Compliance suites; `strategies/compliance-test-suites.md` (all steps) § Compliance Test Suites. | [c-compliance-suite](catalog.md#c-not-mechanically-checkable) |
 | [conv-conventions-record](conv-conventions-record/README.md) | tool | partial: `b-old-forms-sync` is not built | `.bjornstack/conventions.md` entries are well formed and not past review | `strategies/recorded-old-forms.md` review-record-periodically § Recorded Old Forms. | [c-old-forms-review](catalog.md#c-not-mechanically-checkable) |
 | [conv-cover-script](conv-cover-script/README.md) | script | works | coverage runs only through `script/cover`, with the flags tool-coverage asks for | `languages/go.md` tool-coverage § Tooling. | [c-tool-coverage](catalog.md#c-not-mechanically-checkable) |

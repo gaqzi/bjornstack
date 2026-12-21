@@ -89,6 +89,18 @@ contains() {
 	esac
 }
 
+# lacks <name> <text> <needle>: pass when <text> does not hold <needle>.
+lacks() {
+	case $2 in
+	*"$3"*)
+		echo "FAIL $1: want output to lack: $3"
+		echo "$2" | tail -n 15
+		status=1
+		;;
+	*) echo "ok $1" ;;
+	esac
+}
+
 clean=$(project clean <<'GO'
 // Package tiny is a throwaway package.
 package tiny
@@ -183,5 +195,13 @@ scenario "installed: a vet finding exits 1" 1 "$i_finding" "$tool" GOWORK=off GO
 has_line "installed: the finding is chan-size's line with its position" "$out" "$finding_line"
 scenario "installed: golangci-lint missing from PATH exits 2" 2 "$i_nolint" "env PATH=\"\$NOLINT\" go tool bs-guards-go check ./..." GOWORK=off GOPROXY=off GOFLAGS=-mod=mod CGO_ENABLED=0 GOTOOLCHAIN=local "NOLINT=$nolint"
 contains "installed: the missing golangci-lint is named on stderr" "$err" "golangci-lint"
+
+# The install adds only what the tool needs: the example module that
+# conv-bb-real-infra ships must not put its test dependencies into the
+# module graph of a project that installs the tool.
+scenario "installed: go list -m all succeeds" 0 "$i_clean" 'go list -m all' GOWORK=off GOPROXY=off GOFLAGS=-mod=mod
+lacks "installed: the module graph has no testcontainers" "$out" "testcontainers"
+lacks "installed: the module graph has no moby" "$out" "moby"
+lacks "installed: the module graph has no otel" "$out" "otel"
 
 exit "$status"
