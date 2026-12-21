@@ -114,3 +114,6 @@ emerge, but the constraint stands on its own: don't ship what you can't see.
   so they're cheap to revert. DFB ensures you know when to revert. Together
   they form a delivery loop: small change → verify signals → ship → repeat.
   Neither is sufficient alone.
+- **Simple Over Easy** (tension): Simple Over Easy removes parts that
+  give nothing new; DFB keeps the signal that shows a change failing.
+  The only signal for a failure stays; when unsure, DFB wins.

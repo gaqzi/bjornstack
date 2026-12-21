@@ -150,3 +150,6 @@ they encode assumptions from too few cases and warp under real variation.
   each system writes the specific events, table and loop it needs; a
   shared bus is extracted only after about three have been written by
   hand.
+- **Simple Over Easy** (complementary): Simple Over Easy asks that
+  parts sharing a lesson be folded into one; EA says the fold is earned
+  once about three cases show what varies.

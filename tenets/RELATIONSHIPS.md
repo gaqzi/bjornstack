@@ -26,6 +26,8 @@ graph TD
     DfR <-->|complementary| NSF
     DfR <-->|complementary| CoC
     DfR <-->|tension| EA
+    SOvE["Simple Over Easy"] <-->|tension| DFB
+    SOvE <-->|complementary| EA
 ```
 
 ## Architectural and delivery families
@@ -37,7 +39,7 @@ approximate — the cross-references are authoritative, not this diagram.
         ARCHITECTURAL                 DELIVERY
  ┌─────────────────────────┰─────────────────────────────┐
  │                         ┃                             │
- │  SII  ·  CoC  ·  NSF    ┃   MMMSS  ·  DFB  ·  PBP     │
+ │  SII  ·  CoC  ·  NSF    ┃   MMMSS · DFB · PBP · SOvE  │
  │         DfR             ┃                             │
  │              BYN ·······╂······ HTD                   │
  │                    EA ··╂·· CBC                       │
