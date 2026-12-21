@@ -154,3 +154,28 @@ logging proxy set through `ANTHROPIC_BASE_URL` (bs-2pob).
 | Run | Cited | Required missed | Outside the key |
 |-----|-------|-----------------|-----------------|
 | 1 | every required id | none | none |
+
+## Runs of go-review with the fold and removal flags, 2026-12-21
+
+The protocol gained three steps, and its change and key a case of each
+(bs-rsvm.2); a change to a run's input needs 3 fresh runs (bs-smkf).
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: 8cdd69c (grader at 31ff7a0; protocol, change file
+  and key as at 8cdd69c). The key's additions are approved under the
+  owner's unattended grant of 2026-12-21; the owner has not read them.
+- Answers: `tmp/evals/protocols/2026-12-21/go-review-<n>.json`.
+- Cost: $0.015 for the 3 runs; 20 to 41 seconds each.
+- Verdict: go-review passes 3 of 3, with no bare id in any answer. Each
+  run cites the three added ids,
+  `parameterized-test-structure#individual-tests-for-few`,
+  `prune-and-fold#outcome-before-removing` and
+  `testing#push-tests-down`.
+
+### go-review: 3 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |
+| 2 | every required id | none | none |
+| 3 | every required id | none | none |
