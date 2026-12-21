@@ -1,6 +1,7 @@
 // Breaks c-test-artifacts (guards/go/catalog.md, v-test-writes):
-// the tests write files to the repository and to an ad-hoc /tmp path,
-// not under t.TempDir() or t.ArtifactDir().
+// the tests write files to the repository, to an ad-hoc /tmp path, and
+// through a helper that returns a relative path on one branch, not
+// under t.TempDir() or t.ArtifactDir().
 // Source: languages/go.md test-artifacts.
 package bad_test
 
@@ -28,4 +29,17 @@ func TestRender_KeepsRunsUnderTmp(t *testing.T) {
 
 	require.NoError(t, err, "expected to create the page file")
 	require.NoError(t, f.Close(), "expected to close the page file")
+}
+
+func logPath(t *testing.T, scoped bool) string {
+	t.Helper()
+
+	if scoped {
+		return filepath.Join(t.TempDir(), "log.jsonl")
+	}
+	return "log.jsonl"
+}
+
+func TestRender_WritesThroughAHelperWithAnUnscopedBranch(t *testing.T) {
+	require.NoError(t, os.WriteFile(logPath(t, true), bad.Render(12500), 0o600), "expected to write the page")
 }

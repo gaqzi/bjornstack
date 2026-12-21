@@ -43,9 +43,19 @@ scoped when it is:
   `F`, `TB`);
 - `filepath.Join` or `path.Join` whose first argument is scoped;
 - a string concatenation that starts with a scoped value;
-- a variable whose every assignment in the package's test files is
-  scoped (so a captured `dir` in a `t.Run` closure passes, and one
-  reassigned to `"testdata"` does not).
+- a variable, struct or suite field, helper parameter or helper result
+  that comes only from scoped values: every assignment in the package's
+  test files is scoped (a composite-literal key counts as one), every
+  call site passes a scoped argument, every `return` is scoped. So a
+  captured `dir` in a `t.Run` closure, `s.dir = s.T().TempDir()` in
+  `SetupSuite`, `writeFile(t, path, text)` called only with temp paths
+  and `logPath(t)` pass, and one reassigned, called or returned with
+  `"testdata"` does not. A helper with no call site, one used as a
+  value, and a method of an interface its receiver type implements (an
+  interface the package names or takes as a parameter type) leave their
+  parameters unscoped; the type's other methods are followed. Fields
+  declared outside the test files are not followed. A table case's
+  field is a field: a table whose every entry is scoped passes.
 
 A line with `//nolint:testwrites` is skipped, for a golden helper's
 `-update` write (the catalog's allowed case); golangci-lint's own nolint
@@ -74,9 +84,9 @@ handling does the same when the analyzer runs as a plugin.
   - c-test-artifacts: which of the two directories a file belongs in;
     other writers (`os.Mkdir`, `os.CreateTemp("", ...)`, `os.Rename`,
     `exec.Command`) and writes by production code a test calls; paths
-    reached through parameters, struct or suite fields (C12), table
-    cases or after `t.Chdir(t.TempDir())`, which are reported and take
-    nolint when scoped.
+    reached through `filepath.Dir` of a scoped path or after
+    `t.Chdir(t.TempDir())`, which are reported and take nolint when
+    scoped.
 
 <!-- generated:run -->
 ## Run
@@ -96,9 +106,10 @@ $ bin/test-writes ./good/...
 
 ```
 $ bin/test-writes ./bad/...
-./bad/render_test.go:20:21: os.WriteFile in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
-./bad/render_test.go:25:21: os.MkdirAll in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
-./bad/render_test.go:27:12: os.Create in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
+./bad/render_test.go:21:21: os.WriteFile in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
+./bad/render_test.go:26:21: os.MkdirAll in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
+./bad/render_test.go:28:12: os.Create in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
+./bad/render_test.go:44:21: os.WriteFile in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)
 (exit status 3)
 ```
 <!-- /generated:output-bad -->
@@ -139,8 +150,9 @@ func Render(totalCents int) []byte {
 
 ```go
 // Breaks c-test-artifacts (guards/go/catalog.md, v-test-writes):
-// the tests write files to the repository and to an ad-hoc /tmp path,
-// not under t.TempDir() or t.ArtifactDir().
+// the tests write files to the repository, to an ad-hoc /tmp path, and
+// through a helper that returns a relative path on one branch, not
+// under t.TempDir() or t.ArtifactDir().
 // Source: languages/go.md test-artifacts.
 package bad_test
 
@@ -169,6 +181,19 @@ func TestRender_KeepsRunsUnderTmp(t *testing.T) {
 	require.NoError(t, err, "expected to create the page file")
 	require.NoError(t, f.Close(), "expected to close the page file")
 }
+
+func logPath(t *testing.T, scoped bool) string {
+	t.Helper()
+
+	if scoped {
+		return filepath.Join(t.TempDir(), "log.jsonl")
+	}
+	return "log.jsonl"
+}
+
+func TestRender_WritesThroughAHelperWithAnUnscopedBranch(t *testing.T) {
+	require.NoError(t, os.WriteFile(logPath(t, true), bad.Render(12500), 0o600), "expected to write the page")
+}
 ```
 <!-- /generated:code-bad -->
 
@@ -194,7 +219,8 @@ func Render(totalCents int) []byte {
 
 ```go
 // Passes c-test-artifacts (v-test-writes): the page for a person goes in
-// t.ArtifactDir(), scratch files in t.TempDir().
+// t.ArtifactDir(), scratch files in t.TempDir(), also through a helper
+// that returns a path under it.
 // Source: languages/go.md test-artifacts.
 package good_test
 
@@ -222,6 +248,16 @@ func TestRender_RoundTripsThroughAFile(t *testing.T) {
 
 	require.NoError(t, err, "expected to read the page back")
 	require.Equal(t, "<p>total 125.00</p>\n", string(got), "expected the page to survive the round trip")
+}
+
+func logPath(t *testing.T) string {
+	t.Helper()
+
+	return filepath.Join(t.TempDir(), "log.jsonl")
+}
+
+func TestRender_WritesThroughAScopedHelper(t *testing.T) {
+	require.NoError(t, os.WriteFile(logPath(t), good.Render(12500), 0o600), "expected to write the page")
 }
 ```
 <!-- /generated:code-good -->
@@ -264,9 +300,10 @@ on its text:
 
 - False positive: a relative path after `t.Chdir(t.TempDir())` (11 in
   the sample). Following `t.Chdir` would remove these.
-- False positive: a path passed to a helper as a parameter, or held in
-  a struct field, a table case or a slice; provenance is followed only
-  through local variables, `Join` and `+`.
+- False positive: a path held in a slice, or built by `filepath.Dir` of
+  a scoped path (`os.MkdirAll(filepath.Dir(full), ...)`); provenance is
+  followed through variables, struct, suite and table-case fields,
+  helper parameters and results, `Join` and `+`.
 - False negative: other writers (`os.Mkdir`, `os.CreateTemp("", ...)`,
   `os.MkdirTemp`, `os.Rename`, `os.Symlink`, `io/ioutil.WriteFile`,
   `exec.Command` that writes) are not checked; the catalog lists four.

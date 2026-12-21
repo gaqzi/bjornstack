@@ -1,5 +1,6 @@
 // Passes c-test-artifacts (v-test-writes): the page for a person goes in
-// t.ArtifactDir(), scratch files in t.TempDir().
+// t.ArtifactDir(), scratch files in t.TempDir(), also through a helper
+// that returns a path under it.
 // Source: languages/go.md test-artifacts.
 package good_test
 
@@ -27,4 +28,14 @@ func TestRender_RoundTripsThroughAFile(t *testing.T) {
 
 	require.NoError(t, err, "expected to read the page back")
 	require.Equal(t, "<p>total 125.00</p>\n", string(got), "expected the page to survive the round trip")
+}
+
+func logPath(t *testing.T) string {
+	t.Helper()
+
+	return filepath.Join(t.TempDir(), "log.jsonl")
+}
+
+func TestRender_WritesThroughAScopedHelper(t *testing.T) {
+	require.NoError(t, os.WriteFile(logPath(t), good.Render(12500), 0o600), "expected to write the page")
 }

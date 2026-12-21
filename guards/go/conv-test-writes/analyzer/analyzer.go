@@ -77,45 +77,17 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// scopedVars returns the variables in files whose every assignment is
-// a scoped path, found by iterating until no variable changes.
+// scopedVars returns the objects in files whose every source is a
+// scoped path, found by iterating until no object changes, so an
+// object fed only by itself stays unscoped. An object with no source
+// is never scoped. The objects are variables, struct fields declared
+// in a test file, parameters of functions declared in a test file
+// (sources are the call sites' arguments; a function used as a value, or
+// a method that an interface the package uses declares and its receiver
+// implements, has an unfollowable source), and such functions
+// themselves with one result (sources are the returned expressions).
 func scopedVars(pass *analysis.Pass, files []*ast.File) map[types.Object]bool {
-	assigned := map[types.Object][]ast.Expr{}
-	record := func(id *ast.Ident, value ast.Expr) {
-		obj := pass.TypesInfo.ObjectOf(id)
-		if v, ok := obj.(*types.Var); ok && !v.IsField() {
-			assigned[obj] = append(assigned[obj], value)
-		}
-	}
-	for _, file := range files {
-		ast.Inspect(file, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.AssignStmt:
-				if len(n.Lhs) != len(n.Rhs) {
-					for _, lhs := range n.Lhs {
-						if id, ok := lhs.(*ast.Ident); ok {
-							record(id, nil)
-						}
-					}
-					return true
-				}
-				for i, lhs := range n.Lhs {
-					if id, ok := lhs.(*ast.Ident); ok {
-						record(id, n.Rhs[i])
-					}
-				}
-			case *ast.ValueSpec:
-				for i, id := range n.Names {
-					var value ast.Expr
-					if i < len(n.Values) {
-						value = n.Values[i]
-					}
-					record(id, value)
-				}
-			}
-			return true
-		})
-	}
+	assigned := collectSources(pass, files)
 	scoped := map[types.Object]bool{}
 	for changed := true; changed; {
 		changed = false
@@ -139,13 +111,270 @@ func scopedVars(pass *analysis.Pass, files []*ast.File) map[types.Object]bool {
 	return scoped
 }
 
+// sourceSet records, per object, the expressions that supply its value;
+// a nil expression is a source the analyzer cannot follow.
+type sourceSet struct {
+	pass     *analysis.Pass
+	sources  map[types.Object][]ast.Expr
+	testFunc map[*types.Func]bool
+}
+
+func (s sourceSet) add(obj types.Object, value ast.Expr) {
+	s.sources[obj] = append(s.sources[obj], value)
+}
+
+// addVar records a source for a variable that is not a field.
+func (s sourceSet) addVar(id *ast.Ident, value ast.Expr) {
+	if v, ok := s.pass.TypesInfo.ObjectOf(id).(*types.Var); ok && !v.IsField() {
+		s.add(v, value)
+	}
+}
+
+// addField records a source for a struct field declared in a test file.
+func (s sourceSet) addField(obj types.Object, value ast.Expr) {
+	v, ok := obj.(*types.Var)
+	if !ok || !v.IsField() || !strings.HasSuffix(s.pass.Fset.File(v.Pos()).Name(), "_test.go") {
+		return
+	}
+	s.add(v, value)
+}
+
+// addAssign records the sources of an assignment's left-hand sides.
+func (s sourceSet) addAssign(n *ast.AssignStmt) {
+	for i, lhs := range n.Lhs {
+		var value ast.Expr
+		if len(n.Lhs) == len(n.Rhs) {
+			value = n.Rhs[i]
+		}
+		switch l := ast.Unparen(lhs).(type) {
+		case *ast.Ident:
+			s.addVar(l, value)
+		case *ast.SelectorExpr:
+			s.addField(s.pass.TypesInfo.ObjectOf(l.Sel), value)
+		}
+	}
+}
+
+// addLiteral records the field values of a struct literal.
+func (s sourceSet) addLiteral(n *ast.CompositeLit) {
+	t := s.pass.TypesInfo.TypeOf(n)
+	if t == nil {
+		return
+	}
+	if p, ok := t.Underlying().(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	st, ok := t.Underlying().(*types.Struct)
+	if !ok {
+		return
+	}
+	for i, elt := range n.Elts {
+		if kv, ok := elt.(*ast.KeyValueExpr); ok {
+			if key, ok := kv.Key.(*ast.Ident); ok {
+				s.addField(s.pass.TypesInfo.ObjectOf(key), kv.Value)
+			}
+		} else if i < st.NumFields() {
+			s.addField(st.Field(i), elt)
+		}
+	}
+}
+
+// addCall records a call's arguments as sources of the parameters of a
+// test-file function it calls.
+func (s sourceSet) addCall(n *ast.CallExpr) {
+	fn := calledFunc(s.pass, n.Fun)
+	if fn == nil || !s.testFunc[fn.Origin()] {
+		return
+	}
+	sig := fn.Type().(*types.Signature)
+	params := sig.Params()
+	unfollowable := n.Ellipsis.IsValid()
+	if _, ok := s.pass.TypesInfo.TypeOf(n.Fun).(*types.Signature); ok && len(n.Args) == 1 {
+		_, unfollowable = s.pass.TypesInfo.TypeOf(n.Args[0]).(*types.Tuple)
+	}
+	if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok {
+		if selection := s.pass.TypesInfo.Selections[sel]; selection != nil && selection.Kind() == types.MethodExpr {
+			unfollowable = true
+		}
+	}
+	for i := range params.Len() {
+		var value ast.Expr
+		if !unfollowable && !(sig.Variadic() && i == params.Len()-1) && i < len(n.Args) {
+			value = n.Args[i]
+		}
+		s.add(params.At(i), value)
+	}
+}
+
+// addFunc records the returned expressions of a one-result function as
+// sources of the function, not looking into function literals.
+func (s sourceSet) addFunc(fn *types.Func, decl *ast.FuncDecl) {
+	if fn.Type().(*types.Signature).Results().Len() != 1 {
+		return
+	}
+	ast.Inspect(decl.Body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.ReturnStmt:
+			var value ast.Expr
+			if len(n.Results) == 1 {
+				value = n.Results[0]
+			}
+			s.add(fn, value)
+		}
+		return true
+	})
+}
+
+// collectSources gathers the sources of every variable, field,
+// parameter and function result in files.
+func collectSources(pass *analysis.Pass, files []*ast.File) map[types.Object][]ast.Expr {
+	s := sourceSet{pass: pass, sources: map[types.Object][]ast.Expr{}, testFunc: map[*types.Func]bool{}}
+	decls := map[*types.Func]*ast.FuncDecl{}
+	for _, file := range files {
+		for _, d := range file.Decls {
+			if decl, ok := d.(*ast.FuncDecl); ok {
+				if fn, ok := pass.TypesInfo.Defs[decl.Name].(*types.Func); ok {
+					s.testFunc[fn] = true
+					decls[fn] = decl
+				}
+			}
+		}
+	}
+	for fn, decl := range decls {
+		if decl.Body != nil {
+			s.addFunc(fn, decl)
+		}
+	}
+	ifaces := interfacesInPlay(pass)
+	for fn := range decls {
+		if implementsInterfaceMethod(fn, ifaces) {
+			params := fn.Type().(*types.Signature).Params()
+			for i := range params.Len() {
+				s.add(params.At(i), nil)
+			}
+		}
+	}
+	callees := map[*ast.Ident]bool{}
+	for _, file := range files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.AssignStmt:
+				s.addAssign(n)
+			case *ast.ValueSpec:
+				for i, id := range n.Names {
+					var value ast.Expr
+					if i < len(n.Values) {
+						value = n.Values[i]
+					}
+					s.addVar(id, value)
+				}
+			case *ast.CompositeLit:
+				s.addLiteral(n)
+			case *ast.CallExpr:
+				s.addCall(n)
+				switch f := ast.Unparen(n.Fun).(type) {
+				case *ast.Ident:
+					callees[f] = true
+				case *ast.SelectorExpr:
+					callees[f.Sel] = true
+				}
+			case *ast.Ident:
+				// A function used as a value can be called with
+				// anything, so its parameters are unfollowable.
+				if fn, ok := pass.TypesInfo.Uses[n].(*types.Func); ok && s.testFunc[fn.Origin()] && !callees[n] {
+					params := fn.Type().(*types.Signature).Params()
+					for i := range params.Len() {
+						s.add(params.At(i), nil)
+					}
+				}
+			}
+			return true
+		})
+	}
+	return s.sources
+}
+
+// interfacesInPlay returns the interface types with at least one method
+// that the package mentions or declares, or that a called function
+// takes as a parameter, each once.
+func interfacesInPlay(pass *analysis.Pass) []*types.Interface {
+	var found []*types.Interface
+	add := func(t types.Type) {
+		if t == nil {
+			return
+		}
+		iface, ok := t.Underlying().(*types.Interface)
+		if !ok || iface.NumMethods() == 0 {
+			return
+		}
+		for _, f := range found {
+			if types.Identical(f, iface) {
+				return
+			}
+		}
+		found = append(found, iface)
+	}
+	for _, tv := range pass.TypesInfo.Types {
+		add(tv.Type)
+		// A callee's parameter types: a value passed to a function
+		// that takes an interface is converted to it.
+		if sig, ok := tv.Type.(*types.Signature); ok {
+			params := sig.Params()
+			for i := range params.Len() {
+				pt := params.At(i).Type()
+				if sl, ok := pt.(*types.Slice); ok && sig.Variadic() && i == params.Len()-1 {
+					pt = sl.Elem()
+				}
+				add(pt)
+			}
+		}
+	}
+	scope := pass.Pkg.Scope()
+	for _, name := range scope.Names() {
+		if tn, ok := scope.Lookup(name).(*types.TypeName); ok {
+			add(tn.Type())
+		}
+	}
+	return found
+}
+
+// implementsInterfaceMethod reports whether fn is a method named by
+// one of ifaces whose receiver type, or a pointer to it, implements
+// that interface.
+func implementsInterfaceMethod(fn *types.Func, ifaces []*types.Interface) bool {
+	recv := fn.Type().(*types.Signature).Recv()
+	if recv == nil {
+		return false
+	}
+	t := recv.Type()
+	if p, ok := t.(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	for _, iface := range ifaces {
+		if !types.Implements(t, iface) && !types.Implements(types.NewPointer(t), iface) {
+			continue
+		}
+		for i := range iface.NumMethods() {
+			if iface.Method(i).Name() == fn.Name() {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // isScoped reports whether expr is t.TempDir(), t.ArtifactDir(), a
-// variable holding one, filepath.Join or path.Join whose first argument
-// is one, or a string concatenation that starts with one.
+// variable or struct field holding one, a call of a test-file function
+// whose every return is one, filepath.Join or path.Join whose first
+// argument is one, or a string concatenation that starts with one.
 func isScoped(pass *analysis.Pass, scoped map[types.Object]bool, expr ast.Expr) bool {
 	switch e := ast.Unparen(expr).(type) {
 	case *ast.Ident:
 		return scoped[pass.TypesInfo.ObjectOf(e)]
+	case *ast.SelectorExpr:
+		return scoped[pass.TypesInfo.ObjectOf(e.Sel)]
 	case *ast.BinaryExpr:
 		return e.Op == token.ADD && isScoped(pass, scoped, e.X)
 	case *ast.CallExpr:
@@ -154,6 +383,9 @@ func isScoped(pass *analysis.Pass, scoped map[types.Object]bool, expr ast.Expr) 
 		}
 		if isJoin(pass, e.Fun) && len(e.Args) > 0 {
 			return isScoped(pass, scoped, e.Args[0])
+		}
+		if fn := calledFunc(pass, e.Fun); fn != nil {
+			return scoped[fn.Origin()]
 		}
 	}
 	return false

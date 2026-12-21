@@ -147,17 +147,6 @@ were fixed in the code; they are listed at the end.
 - Proposed: both skip an interface with an unexported method, which no
   other package can implement.
 
-## C12: conv-test-writes cannot follow t.TempDir through a suite field
-
-- Guards: conv-test-writes against bb-suite-require.
-- bb-suite-require's suite sets `s.dir = s.T().TempDir()` in
-  `SetupSuite` and writes under `s.dir`. conv-test-writes traces a path
-  to `t.TempDir()` only within one function, so it reports the write.
-  The finding is a false positive.
-- Findings: `bb-suite-require/good/store_test.go`.
-- Proposed: conv-test-writes accepts a path built from a suite field
-  that `SetupSuite` or `SetupTest` assigns from `TempDir()`.
-
 ## C13: conv-role-directives wants %v only in a //bs:edge package
 
 - Guards: conv-role-directives' edgeverb check against errorlint,

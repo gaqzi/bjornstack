@@ -95,7 +95,8 @@ func TestWorkingDirectory(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(wd, "x"), nil, 0o600) // want `os.WriteFile in a test writes`
 }
 
-// A helper's parameter carries no provenance, so the write is reported.
+// A helper with no call site leaves its parameter unscoped, so the write
+// is reported.
 func writeTo(dir string) {
 	_ = os.WriteFile(filepath.Join(dir, "x"), nil, 0o600) // want `os.WriteFile in a test writes`
 }
