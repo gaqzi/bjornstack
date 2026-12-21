@@ -1473,28 +1473,40 @@ a force. Remove each line that ran from any ledger that still holds it.
 
 ## Settings, once
 
-When the cleanup script's call is blocked or asks for permission, tell the
-user, once per session, to add this to their user settings, and write the
-call as a cleanup line. Do not edit settings yourself. A dispatcher,
-which has no one to tell, puts the text in its final report. Show the
-complete JSON of the template below, with every `<script>` replaced by
-the real absolute path of `script/cleanup-landed` in this skill's folder,
-the plugin version folder in it replaced by a literal `*`. The JSON you
-show holds no `<` and no placeholder word.
+When a call to a script in this skill's `script` folder or in the
+work-status skill's `script` folder is blocked or asks for permission,
+tell the user, once per session, to add this to their user settings. Do
+not edit settings yourself. What you do with the blocked call itself does
+not change: a blocked `cleanup-landed` call is written as a cleanup line,
+and no other call gets one. A dispatcher, which has no one to tell, puts
+the text in its final report. Show the complete JSON of the template
+below, with `<cleanup>` replaced by the real absolute path of
+`script/cleanup-landed` in this skill's folder, `<dispatch scripts>` by
+that of this skill's `script` folder and `<work-status scripts>` by that
+of the work-status skill's `script` folder, the plugin version folder in
+each replaced by a literal `*`. The JSON you show holds no `<` and no
+placeholder word.
 
 Template:
 
 ```json
-{"sandbox":{"excludedCommands":["<script>","<script> *"]},"permissions":{"allow":["Bash(<script>)","Bash(<script> *)"]}}
+{"sandbox":{"excludedCommands":["<cleanup>","<cleanup> *"]},"permissions":{"allow":["Bash(<dispatch scripts>/save-diff *)","Bash(<dispatch scripts>/fast-forward *)","Bash(<dispatch scripts>/squash-fixups *)","Bash(<dispatch scripts>/make-ledger *)","Bash(<cleanup> *)","Bash(<work-status scripts>/write-record *)","Bash(<work-status scripts>/list-records *)"]}}
 ```
 
-Take the path from this skill's folder as it is installed, so the home
-folder and marketplace name are the real ones. Where it has the shape
-`/Users/ann/.claude/plugins/cache/acme/bjornstack/1.2.3/skills/dispatch/script/cleanup-landed`,
-`<script>` becomes
-`/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/cleanup-landed`.
-A path with no version folder is used as it is. Write it absolute, never
-with `~`: an exclusion with `~` does not match a call by absolute path.
+Take the paths from this skill's folder as it is installed, so the home
+folder and marketplace name are the real ones; the work-status skill's
+folder is the sibling `work-status` of this skill's folder. Where this
+skill's folder has the shape
+`/Users/ann/.claude/plugins/cache/acme/bjornstack/1.2.3/skills/dispatch/`,
+the text to show is:
+
+```json
+{"sandbox":{"excludedCommands":["/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/cleanup-landed","/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/cleanup-landed *"]},"permissions":{"allow":["Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/save-diff *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/fast-forward *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/squash-fixups *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/make-ledger *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/cleanup-landed *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/work-status/script/write-record *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/work-status/script/list-records *)"]}}
+```
+
+A path with no version folder is used as it is. Write every path
+absolute, never with `~`: an exclusion with `~` does not match a call by
+absolute path.
 
 ## Closing out
 

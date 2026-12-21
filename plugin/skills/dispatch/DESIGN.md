@@ -982,8 +982,17 @@ A dispatcher runs the script itself; a coordinator in the user's session
 never retries it outside the sandbox through a prompt. A blocked or
 prompted call is a cleanup line, and the Settings, once section tells the
 user the entries, as rex-review's does: `{"sandbox":{"excludedCommands":
-["<script>","<script> *"]},"permissions":{"allow":["Bash(<script>)",
-"Bash(<script> *)"]}}`, with the real path filled in when shown. An
+["<cleanup>","<cleanup> *"]},"permissions":{"allow":["Bash(<dispatch
+scripts>/save-diff *)", ...]}}`, with the real paths filled in when
+shown. The allow list has one entry per helper that takes no shell
+command, by name: save-diff, fast-forward, squash-fixups, make-ledger,
+cleanup-landed, write-record and list-records. A new helper needs its
+own line. rebase-and-exec-per-commit has none and still prompts,
+because it runs a command; usage-tee.sh and pace.sh are not called
+bare. It is shown when a call to any script in the two script folders
+is blocked or prompts. A blocked cleanup-landed call is
+still written as a cleanup line, and a blocked call to any other script
+there is not. An
 excluded command matches only when nothing is chained to it, so every
 call is bare. Once the settings are in, the call runs outside the sandbox
 from its first try; until then the script's probe writes nothing and
