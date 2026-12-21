@@ -18,9 +18,14 @@ a-ctx-not-stored in `guards/go/catalog.md`).
   the first parameter of each call and is never stored in a struct,
   except a value built inside one call to fit an interface that cannot
   take a ctx. `good/containedctx.go` shows that exception with
-  `//nolint:containedctx // <why>`; nolintlint (as on
+  `//nolint:containedctx // <why> (agreed <name>)`; nolintlint (as on
   `guards/nolint-reason`) is enabled so the escape hatch must name the
-  linter and a reason.
+  linter and a reason. The adapter's nolint also needs an agreement:
+  another person agrees to it, the project records it in
+  `.bjornstack/conventions.md` as `- deviation: <name>` (here
+  `ctx-adapter`), and the nolint's reason names it. The check in
+  [conv-agreed-deviation](../conv-agreed-deviation/README.md) fails a
+  nolint without one.
 
 ## Protocol handoff
 
@@ -37,7 +42,7 @@ a-ctx-not-stored in `guards/go/catalog.md`).
   - a-test-ctx: a `_test.go` helper with no `t` in scope that returns
     `context.Background()`.
   - a-ctx-not-stored: whether a stored ctx is the one allowed per-call
-    adapter, taken by nolint.
+    adapter, taken by a nolint that names a recorded agreement.
 
 <!-- generated:run -->
 ## Run
@@ -192,6 +197,21 @@ func Fetch(ctx context.Context) error { return ctx.Err() }
 <!-- generated:code-good -->
 ## Code: good/
 
+### good/.bjornstack/conventions.md
+
+```md
+# Conventions
+
+Passes c-pbp-review (v-agreed-deviation): the deviation that
+containedctx.go's nolint names is recorded here.
+
+- deviation: ctx-adapter
+  packages: .
+  why: io.Reader takes no ctx, so the adapter holds it for one call
+  trigger: a way to stop io.Copy on ctx that stores no ctx
+  review-by: 2099-01-01
+```
+
 ### good/containedctx.go
 
 ```go
@@ -215,7 +235,7 @@ func (c *Client) Get(ctx context.Context) error { return ctx.Err() }
 // ctxReader is the one allowed case: a value built inside one call to fit
 // an io.Reader, which cannot take a ctx, and never outliving the call.
 type ctxReader struct {
-	ctx context.Context //nolint:containedctx // per-call adapter for io.Reader (go.md ctx-per-call)
+	ctx context.Context //nolint:containedctx // per-call adapter for io.Reader (agreed ctx-adapter)
 	r   io.Reader
 }
 
@@ -290,4 +310,4 @@ func Fetch(ctx context.Context) error { return ctx.Err() }
   catalog's a-no-os-chdir row, which is part of the forbidigo pack built
   on another branch; they are not enabled here.
 - containedctx has no settings; the per-call adapter exception takes a
-  nolint comment each time.
+  nolint comment each time, and each nolint an agreement.

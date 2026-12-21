@@ -18,7 +18,7 @@ func (c *Client) Get(ctx context.Context) error { return ctx.Err() }
 // ctxReader is the one allowed case: a value built inside one call to fit
 // an io.Reader, which cannot take a ctx, and never outliving the call.
 type ctxReader struct {
-	ctx context.Context //nolint:containedctx // per-call adapter for io.Reader (go.md ctx-per-call)
+	ctx context.Context //nolint:containedctx // per-call adapter for io.Reader (agreed ctx-adapter)
 	r   io.Reader
 }
 
