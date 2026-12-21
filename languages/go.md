@@ -86,11 +86,16 @@ Rows: B 51; D 51, 115, 116; E 5, 11, 13, 14, 15, 21, 26, 27, 30, 32,
 34, 39, 47, 54, 60, 61, 63; G 9, 49, 64, 114, 144, 200, 239.
 
 **tool-coverage.** Plain `-cover` measures a package through its own
-tests only. Code that only tests in other packages exercise, black-box
-tests among them, needs `-coverpkg=./...`, or it shows as uncovered.
-A coverage run of parallel tests without `-race` passes
-`-covermode=atomic`.
-Source: T `references/coverage.md:35-43`.
+tests only. Code that only tests in other packages exercise needs
+`-coverpkg=./...`, or it shows as uncovered. That flag counts only
+code run in the test's own process. For code that black-box tests
+reach through the built binary (bb-package), build the binary with
+`go build -cover`, have the test give it a `GOCOVERDIR` of its own,
+since `go test` sets another, and let it exit normally; then convert
+its data with `go tool covdata textfmt` and append that, without its
+`mode:` line, to the profile. A coverage run of parallel tests without
+`-race` passes `-covermode=atomic`.
+Source: T `references/coverage.md:35-43`; owner, bs-n8et.93.
 Differs: T also asks for `-covermode=atomic` with `-race`, which
 already sets it.
 Rows: G 37, 38.

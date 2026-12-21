@@ -91,7 +91,7 @@ row. Drop rows have "-".
 | <a id="row-34"></a>34 | T `SKILL.md:298-300` | Go 1.27: a `stdversion` failure means bump the `go` directive or stop using the API, never silence it | adapt | Kept conditional until bs-f3o.2.7 checks the Go 1.27 release notes, as bjornstack.md row 60a | [tool-stdversion](#rule-tool-stdversion) | Tooling | tool: `stdversion` vet check (named by T `SKILL.md:300`) |
 | <a id="row-35"></a>35 | T `SKILL.md:328-346`; eval 9; ES `go-test-quality/SKILL.md:138` | Fuzz functions that take untrusted input, seeded with `f.Add`, asserting properties | keep | Finds inputs no table case thought of | [test-fuzz](#rule-test-fuzz) | Pattern mappings | judgment |
 | <a id="row-36"></a>36 | T `SKILL.md:354-358`; `references/coverage.md:3`, `:46` | Coverage is a gap finder, not a target | drop | Language-neutral advice; its home is bs-1ep | [dropped](#drop-36) | — | - |
-| <a id="row-37"></a>37 | T `references/coverage.md:43` | Coverage is per package unless `-coverpkg` is passed | keep | Go pitfall; tests in another package, black-box tests included, report nothing for the package without it | [tool-coverage](#rule-tool-coverage) | Tooling | guard candidate |
+| <a id="row-37"></a>37 | T `references/coverage.md:43` | Coverage is per package unless `-coverpkg` is passed | keep | Go pitfall; tests in another package report nothing for the package without it | [tool-coverage](#rule-tool-coverage) | Tooling | guard candidate |
 | <a id="row-38"></a>38 | T `references/coverage.md:35-39` | `-covermode=atomic` with `-race` or `t.Parallel()` | adapt | `-race` already makes `atomic` the default; only a parallel run without `-race` needs the flag | [tool-coverage](#rule-tool-coverage) | Tooling | guard candidate |
 | <a id="row-39"></a>39 | T `references/coverage.md:45` | Exclude generated code before setting a coverage threshold | drop | No coverage threshold exists in the stack | [dropped](#drop-39) | — | - |
 | <a id="row-40"></a>40 | T `references/integration-testing.md:11-41` | docker-compose fixture for the service's own infrastructure | already ours | bjornstack.md row 7 (tool-bb-infra) | [tool-bb-infra](bjornstack.md#rule-tool-bb-infra) | Tooling | judgment |
@@ -334,11 +334,14 @@ Source: T `d68d80a` `SKILL.md:60`, `:419`, eval 14.2; read 2026-11-16.
 
 <a id="rule-tool-coverage"></a>**tool-coverage.** A plain `-cover`
 measures a package through its own tests, `foo_test` files in its
-directory included. Code exercised only by tests in other packages,
-black-box tests among them, needs `-coverpkg=./...`, or it reports
-nothing. A coverage run of `t.Parallel()` tests without `-race` passes
-`-covermode=atomic`; `-race` already sets it.
-Source: T `d68d80a` `references/coverage.md:35-43`; read 2026-11-16.
+directory included. Code exercised only by tests in other packages
+needs `-coverpkg=./...`, or it reports nothing. Code that black-box
+tests reach through a built binary needs the binary's own coverage
+data instead (go.md tool-coverage). A coverage run of `t.Parallel()`
+tests without `-race` passes `-covermode=atomic`; `-race` already sets
+it.
+Source: T `d68d80a` `references/coverage.md:35-43`; read 2026-11-16;
+owner, bs-n8et.93.
 Differs: T asks for `-covermode=atomic` with `-race` as well.
 ↩ rows [37](#row-37), [38](#row-38)
 
