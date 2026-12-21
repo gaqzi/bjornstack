@@ -21,13 +21,23 @@ Work only in the worktree the implementer names in your prompt, by absolute path
 Read the brief and the layer you were given. Read the existing tests
 to find the conventions, the factories, and the default state the suite
 already has. Then write the tests this layer needs, following go-red's
-steps when the story changes Go code, and nothing more: a black-box
-scenario is one black-box test within go.md proto-bb-budget, a rule is
-its table, and each test shows only what differs from the default
-state. The two that stay black-box for a boundary are the happy path
-and the unhappy path proto-bb-budget picks; a further scenario for that
-boundary is a row in the unit-test table for the rule it exercises,
-unless proto-bb-budget allows it a third black-box test.
+steps when the story changes Go code, and nothing more: a rule is its
+table, and each test shows only what differs from the default state.
+
+For the black-box budget, take the first that fits:
+
+1. The brief's Black-box line reads none: write no black-box test.
+2. The test enters through a web page: the budget is
+   testing__web-ui#list-interactions through
+   testing__web-ui#story-adds-interaction, in
+   `${CLAUDE_PLUGIN_ROOT}/strategies/testing__web-ui.md`. Read them.
+   They decide which of the brief's cases run in the browser.
+3. Otherwise: a black-box scenario is one black-box test within go.md
+   proto-bb-budget. The two that stay black-box for a boundary are the
+   happy path and the unhappy path proto-bb-budget picks; a further
+   scenario for that boundary is a row in the unit-test table for the
+   rule it exercises, unless proto-bb-budget allows it a third
+   black-box test.
 
 Run them. They must fail, and they must fail because the behaviour is
 missing, not because the test is broken. A compile error in the test or
