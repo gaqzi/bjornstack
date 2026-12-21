@@ -36,8 +36,8 @@ type scope int
 
 const (
 	// testCode is a function that takes a *testing.T, B or F: a test, a
-	// subtest, an assertion function or a helper. It asserts with
-	// require.
+	// subtest, an assertion function or a helper; or a func literal
+	// passed straight to testing's Cleanup. It asserts with require.
 	testCode scope = iota
 	// doubleCode is a func literal inside test code that takes no
 	// *testing.T, or a method of a type in a test file: the code under
@@ -79,20 +79,39 @@ func declScope(pass *analysis.Pass, fn *ast.FuncDecl) (scope, bool) {
 }
 
 func check(pass *analysis.Pass, body *ast.BlockStmt, s scope) {
+	cleanups := map[*ast.FuncLit]bool{}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			inner := doubleCode
-			if takesTesting(pass, n.Type) {
+			if cleanups[n] || takesTesting(pass, n.Type) {
 				inner = testCode
 			}
 			check(pass, n.Body, inner)
 			return false
 		case *ast.CallExpr:
+			markCleanupFuncs(pass, n, cleanups)
 			report(pass, n, s)
 		}
 		return true
 	})
+}
+
+// markCleanupFuncs records the func literals written directly as
+// arguments of a testing Cleanup call: they run on the test's own
+// goroutine when it ends, so they are test code even though they take
+// no *testing.T. Cleanup on other types, such as a pool, is not
+// testing's.
+func markCleanupFuncs(pass *analysis.Pass, call *ast.CallExpr, cleanups map[*ast.FuncLit]bool) {
+	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
+	if !ok || fn.Name() != "Cleanup" || fn.Pkg() == nil || fn.Pkg().Path() != "testing" {
+		return
+	}
+	for _, arg := range call.Args {
+		if lit, ok := arg.(*ast.FuncLit); ok {
+			cleanups[lit] = true
+		}
+	}
 }
 
 func report(pass *analysis.Pass, call *ast.CallExpr, s scope) {

@@ -55,20 +55,6 @@ were fixed in the code; they are listed at the end.
   bb-package does not settle; the owner decides whether that is allowed
   or whether black-box builders belong in a separate package.
 
-## C4: require-in-tests reports `require` inside `t.Cleanup`
-
-- Guards: require-in-tests against t-scope.
-- t-scope's `good/store_test.go` asserts with `require.NoError` inside a
-  `t.Cleanup` function. require-in-tests treats every function literal
-  without a `*testing.T` parameter as code that is not the test's own,
-  such as a double, and reports `require` there. A cleanup function
-  runs on the test's goroutine, where `FailNow` is allowed, so the
-  finding is a false positive.
-- Findings: `t-scope/good/store_test.go`.
-- Proposed: in require-in-tests, treat a function literal passed to
-  `Cleanup` on a `*testing.T`, `*testing.B` or `testing.TB` as test
-  code.
-
 ## C6: conv-bb-real-infra wants testcontainers in every black-box package
 
 - Guards: conv-bb-real-infra against every guard whose `good/test/`

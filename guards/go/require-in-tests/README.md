@@ -29,11 +29,15 @@ Only in `_test.go` files. Each function body is one of two kinds:
 
 - **Test code**: a function or func literal with a `*testing.T`, `B` or
   `F` parameter: a test, a `t.Run` callback, an assertion function in a
-  table, a helper. A call into `github.com/stretchr/testify/assert`
-  (functions, or methods of `assert.New(t)`) is reported.
+  table, a helper. A func literal passed straight to `Cleanup` on a
+  testing value (`*testing.T`, `B`, `F` or `testing.TB`) is test code
+  too, since a cleanup runs on the test's goroutine. A call into
+  `github.com/stretchr/testify/assert` (functions, or methods of
+  `assert.New(t)`) is reported.
 - **Not the test's own code**: a func literal inside test code with no
   testing parameter (an inline double, a `go func()`, a
-  `require.Eventually` condition, an `EventuallyWithT` callback), or a
+  `require.Eventually` condition, an `EventuallyWithT` callback; not a
+  cleanup, above, though a `go func()` inside a cleanup is), or a
   method declared in a test file (a struct double). A call into
   `github.com/stretchr/testify/require`, or `Fatal`, `Fatalf`,
   `FailNow` on a `testing` type, is reported, unless its first
@@ -83,9 +87,10 @@ $ bin/require-in-tests ./good/...
 
 ```
 $ bin/require-in-tests ./bad/...
-./bad/signup_test.go:18:3: require.Equal outside the test's own code (a double, goroutine or Eventually condition): report with assert or t.Errorf (coord-doubles)
-./bad/signup_test.go:24:2: assert.NoError in test code: use require, or //nolint with the reason the failures are collected (test-require)
-./bad/signup_test.go:25:2: assert.Equal in test code: use require, or //nolint with the reason the failures are collected (test-require)
+./bad/signup_test.go:20:3: require.Equal outside the test's own code (a double, goroutine or Eventually condition): report with assert or t.Errorf (coord-doubles)
+./bad/signup_test.go:28:4: require.NoError outside the test's own code (a double, goroutine or Eventually condition): report with assert or t.Errorf (coord-doubles)
+./bad/signup_test.go:32:2: assert.NoError in test code: use require, or //nolint with the reason the failures are collected (test-require)
+./bad/signup_test.go:33:2: assert.Equal in test code: use require, or //nolint with the reason the failures are collected (test-require)
 (exit status 3)
 ```
 <!-- /generated:output-bad -->
@@ -150,7 +155,9 @@ import (
 
 // The test asserts with assert, so a failed check runs on into the
 // next line; the double asserts with require, which calls t.FailNow
-// and would end the wrong goroutine if Signup called save on one.
+// and would end the wrong goroutine if Signup called save on one. A
+// cleanup also starts a goroutine that asserts with require, which
+// would end the wrong goroutine too.
 func TestSignup(t *testing.T) {
 	save := func(_ context.Context, email string) error {
 		require.Equal(t, "ada@example.com", email, "expected the email to be saved")
@@ -158,6 +165,12 @@ func TestSignup(t *testing.T) {
 	}
 
 	got, err := bad.Signup(t.Context(), save, "ada@example.com")
+
+	t.Cleanup(func() {
+		go func() {
+			require.NoError(t, err, "expected no error from the cleanup goroutine")
+		}()
+	})
 
 	assert.NoError(t, err, "expected no error")
 	assert.Equal(t, "welcome ada@example.com", got, "expected a welcome")
@@ -212,7 +225,7 @@ import (
 var errUnexpectedCall = errors.New("unexpected call")
 
 // The double reports with assert and returns an error the test file
-// declares; the test body asserts with require.
+// declares; the test body and its cleanup assert with require.
 func TestSignup(t *testing.T) {
 	save := func(_ context.Context, email string) error {
 		if !assert.Equal(t, "ada@example.com", email, "expected the email to be saved") {
@@ -222,6 +235,10 @@ func TestSignup(t *testing.T) {
 	}
 
 	got, err := good.Signup(t.Context(), save, "ada@example.com")
+
+	t.Cleanup(func() {
+		require.NotEmpty(t, got, "expected the welcome to still be set at cleanup")
+	})
 
 	require.NoError(t, err, "expected no error")
 	require.Equal(t, "welcome ada@example.com", got, "expected a welcome")

@@ -24,7 +24,7 @@ func TestAssertMethodInBody(t *testing.T) {
 
 func TestAssertInSubtest(t *testing.T) {
 	t.Run("a case", func(t *testing.T) {
-		assert.NoError(t, nil) // want `assert.NoError in test code: use require`
+		assert.NoError(t, nil) // want `assert.NoError in test code: use require, or //nolint with the reason the failures are collected \(test-require\)`
 	})
 }
 
@@ -35,7 +35,7 @@ func TestRequireInBodyPasses(t *testing.T) {
 
 func noError(t *testing.T, err error) {
 	t.Helper()
-	assert.NoError(t, err) // want `assert.NoError in test code: use require`
+	assert.NoError(t, err) // want `assert.NoError in test code: use require, or //nolint with the reason the failures are collected \(test-require\)`
 }
 
 func TestRequireInDouble(t *testing.T) {
@@ -70,14 +70,14 @@ func TestRequireInGoroutine(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		require.NoError(t, nil) // want `require.NoError outside the test's own code`
+		require.NoError(t, nil) // want `require.NoError outside the test's own code \(a double, goroutine or Eventually condition\): report with assert or t.Errorf \(coord-doubles\)`
 	}()
 	<-done
 }
 
 func TestRequireInEventuallyCondition(t *testing.T) {
 	require.Eventually(t, func() bool {
-		require.NoError(t, nil) // want `require.NoError outside the test's own code`
+		require.NoError(t, nil) // want `require.NoError outside the test's own code \(a double, goroutine or Eventually condition\): report with assert or t.Errorf \(coord-doubles\)`
 		return true
 	}, time.Second, time.Millisecond)
 }
@@ -86,7 +86,7 @@ func TestEventuallyWithTCollects(t *testing.T) {
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		assert.Equal(c, 1, 1)
 		require.NoError(c, nil)
-		require.NoError(t, nil) // want `require.NoError outside the test's own code`
+		require.NoError(t, nil) // want `require.NoError outside the test's own code \(a double, goroutine or Eventually condition\): report with assert or t.Errorf \(coord-doubles\)`
 	}, time.Second, time.Millisecond)
 }
 
@@ -116,6 +116,56 @@ func (s *suiteLike) T() *testing.T { return s.t }
 func (s *suiteLike) TestSuiteMethod() {
 	require.NoError(s.T(), nil)
 	assert.NoError(s.T(), nil)
+}
+
+func TestCleanupOnTIsTestCode(t *testing.T) {
+	t.Cleanup(func() {
+		require.NoError(t, nil)
+	})
+}
+
+func BenchmarkCleanupOnBIsTestCode(b *testing.B) {
+	b.Cleanup(func() {
+		require.NoError(b, nil)
+	})
+}
+
+func FuzzCleanupOnFIsTestCode(f *testing.F) {
+	f.Cleanup(func() {
+		require.NoError(f, nil)
+	})
+}
+
+func TestCleanupOnTBIsTestCode(t *testing.T) {
+	register := func(tb testing.TB) {
+		tb.Cleanup(func() {
+			require.NoError(tb, nil)
+		})
+	}
+
+	register(t)
+}
+
+func TestAssertInCleanup(t *testing.T) {
+	t.Cleanup(func() {
+		assert.NoError(t, nil) // want `assert.NoError in test code: use require, or //nolint with the reason the failures are collected \(test-require\)`
+	})
+}
+
+func TestRequireInGoroutineInCleanup(t *testing.T) {
+	t.Cleanup(func() {
+		go func() {
+			require.NoError(t, nil) // want `require.NoError outside the test's own code \(a double, goroutine or Eventually condition\): report with assert or t.Errorf \(coord-doubles\)`
+		}()
+	})
+}
+
+func TestCleanupOnOtherTypeIsNotTestCode(t *testing.T) {
+	pool := &Pool{}
+
+	pool.Cleanup(func() {
+		t.Fatal("leak") // want `t.Fatal outside the test's own code \(a double, goroutine or Eventually condition\): report with assert or t.Errorf \(coord-doubles\)`
+	})
 }
 
 func TestMain(m *testing.M) {
