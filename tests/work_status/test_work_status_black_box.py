@@ -69,13 +69,15 @@ def ledger(project):
     return project / ".dispatch" / "bs-x-feed"
 
 
-def write_record(cwd, ledger_dir, unit, fields, asked_add=None):
+def write_record(cwd, ledger_dir, unit, fields, asked_add=None, sessions=None, home=None):
     option = [] if asked_add is None else ["--asked-add", asked_add]
+    sessions_option = [] if sessions is None else ["--sessions", str(sessions)]
     return subprocess.run(
-        [sys.executable, str(WRITE_RECORD), *option, str(ledger_dir), unit, *fields],
+        [sys.executable, str(WRITE_RECORD), *option, *sessions_option, str(ledger_dir), unit, *fields],
         cwd=str(cwd),
         capture_output=True,
         text=True,
+        env=None if home is None else dict(os.environ, HOME=str(home)),
     )
 
 
@@ -1565,3 +1567,190 @@ def test_a_session_file_with_no_cwd_is_skipped_as_having_no_cwd(tmp_path, sessio
         "",
         "skipped %s: no cwd\n" % bad,
     ), "expected exactly the no cwd reason for the session file"
+
+
+WITHOUT_SESSION = [f for f in running("build") if not f.startswith("session")]
+BLOCKED_WITHOUT_SESSION = [
+    "title=Refuse a late booking",
+    "mode=in-session",
+    "standing=blocked",
+    "state=waiting on the human",
+    "waiting on=human",
+    "why=1 questions",
+]
+
+
+def test_the_session_fields_are_filled_from_the_calling_session(project, ledger, sessions):
+    write_session(sessions, os.getpid(), "0123abcd", project)
+
+    written = write_record(project, ledger, "bs-1", WITHOUT_SESSION, sessions=sessions)
+
+    lines = (ledger / "work-status" / "bs-1").read_text().splitlines()
+    assert (written.returncode, "session: 0123abcd" in lines, "session pid: %d" % os.getpid() in lines) == (
+        0,
+        True,
+        True,
+    ), "expected exit 0 and the record to read session: 0123abcd and session pid: %d; stderr: %r" % (
+        os.getpid(),
+        written.stderr,
+    )
+
+
+def test_a_write_with_no_session_file_for_any_parent_is_refused_and_the_record_is_kept(
+    project, ledger, sessions
+):
+    sessions.mkdir()
+    first = write_record(project, ledger, "bs-1", running("build"), sessions=sessions)
+    path = ledger / "work-status" / "bs-1"
+    before = path.read_bytes()
+    assert (first.returncode, b"session: 3f2a9c1e\n" in before) == (
+        0,
+        True,
+    ), "setup: expected a working record written; stderr: %r" % first.stderr
+
+    refused = write_record(project, ledger, "bs-1", WITHOUT_SESSION, sessions=sessions)
+
+    message = "session: no session file in %s for any parent process" % sessions
+    assert (
+        refused.returncode,
+        refused.stderr,
+        path.read_bytes() == before,
+    ) == (2, message + "\n", True), "expected exit 2, stderr exactly %r and the record unchanged; stderr: %r" % (
+        message,
+        refused.stderr,
+    )
+
+
+def test_an_in_session_record_waiting_on_the_human_answers_in_the_calling_session(
+    project, ledger, sessions
+):
+    write_session(sessions, os.getpid(), "0123abcd", project)
+
+    written = write_record(project, ledger, "bs-1", BLOCKED_WITHOUT_SESSION, sessions=sessions)
+
+    lines = (ledger / "work-status" / "bs-1").read_text().splitlines()
+    assert (written.returncode, "answer in: 0123abcd" in lines) == (
+        0,
+        True,
+    ), "expected exit 0 and the record to read answer in: 0123abcd; stderr: %r" % written.stderr
+
+
+def test_a_dispatcher_record_waiting_on_the_human_without_answer_in_is_still_refused_naming_it(
+    project, ledger, sessions
+):
+    write_session(sessions, os.getpid(), "0123abcd", project)
+    fields = [f.replace("mode=in-session", "mode=dispatcher") for f in BLOCKED_WITHOUT_SESSION]
+
+    refused = write_record(project, ledger, "bs-1", fields, sessions=sessions)
+
+    assert (refused.returncode, "answer in" in refused.stderr, what_sits_in(ledger)) == (
+        2,
+        True,
+        [],
+    ), "expected exit 2, stderr naming answer in and nothing written; stderr: %r" % refused.stderr
+
+
+@pytest.mark.parametrize("given", ["session=3f2a9c1e", "session pid=4242"])
+def test_one_session_field_without_the_other_is_refused_and_writes_nothing(
+    project, ledger, sessions, given
+):
+    write_session(sessions, os.getpid(), "0123abcd", project)
+
+    refused = write_record(project, ledger, "bs-1", WITHOUT_SESSION + [given], sessions=sessions)
+
+    message = "session: give session and session pid together or neither"
+    assert (
+        refused.returncode,
+        refused.stderr,
+        what_sits_in(ledger),
+    ) == (2, message + "\n", []), "expected exit 2, stderr exactly %r and nothing written; stderr: %r" % (
+        message,
+        refused.stderr,
+    )
+
+
+@pytest.mark.parametrize("content", ["[1, 2]", "{}", '{"sessionId": 7}', "not json"])
+def test_a_session_file_with_no_session_id_is_refused_naming_the_file(
+    project, ledger, sessions, content
+):
+    sessions.mkdir()
+    file = sessions / ("%d.json" % os.getpid())
+    file.write_text(content)
+
+    refused = write_record(project, ledger, "bs-1", WITHOUT_SESSION, sessions=sessions)
+
+    message = "session: %s has no sessionId" % file
+    assert (
+        refused.returncode,
+        refused.stderr,
+        what_sits_in(ledger),
+    ) == (2, message + "\n", []), "expected exit 2, stderr exactly %r and nothing written; stderr: %r" % (
+        message,
+        refused.stderr,
+    )
+
+
+def test_both_session_fields_given_skip_the_lookup(project, ledger, tmp_path):
+    missing = tmp_path / "no-such-sessions-dir"
+
+    written = write_record(project, ledger, "bs-1", running("build"), sessions=missing)
+
+    lines = (ledger / "work-status" / "bs-1").read_text().splitlines()
+    assert (written.returncode, "session: 3f2a9c1e" in lines, "session pid: 4242" in lines) == (
+        0,
+        True,
+        True,
+    ), "expected exit 0 with the given session fields kept and no lookup; stderr: %r" % written.stderr
+
+
+def test_a_write_with_no_sessions_option_finds_the_session_file_in_the_home_directory(
+    project, ledger, tmp_path
+):
+    home = tmp_path / "home"
+    write_session(home / ".claude" / "sessions", os.getpid(), "0123abcd", project)
+
+    written = write_record(project, ledger, "bs-1", WITHOUT_SESSION, home=home)
+
+    lines = (ledger / "work-status" / "bs-1").read_text().splitlines()
+    assert (written.returncode, "session: 0123abcd" in lines, "session pid: %d" % os.getpid() in lines) == (
+        0,
+        True,
+        True,
+    ), "expected the session found through ~/.claude/sessions; stderr: %r" % written.stderr
+
+
+def test_a_write_with_too_few_arguments_exits_2_with_the_full_usage_line(project):
+    refused = subprocess.run(
+        [sys.executable, str(WRITE_RECORD)], cwd=str(project), capture_output=True, text=True
+    )
+
+    usage = (
+        "usage: write-record [--asked-add <n>] [--sessions <dir>] "
+        "<ledger dir> <unit id> <field>=<value>...\n"
+    )
+    assert (refused.returncode, refused.stderr) == (
+        2,
+        usage,
+    ), "expected exit 2 and exactly the usage line; stderr: %r" % refused.stderr
+
+
+def test_the_session_is_found_when_the_session_process_is_a_grandparent(project, ledger, sessions):
+    write_session(sessions, os.getpid(), "0123abcd", project)
+
+    written = subprocess.run(
+        [
+            "sh", "-c", '%s "$@"; exit $?' % "\"$0\"",
+            sys.executable, str(WRITE_RECORD), "--sessions", str(sessions),
+            str(ledger), "bs-1", *WITHOUT_SESSION,
+        ],
+        cwd=str(project),
+        capture_output=True,
+        text=True,
+    )
+
+    lines = (ledger / "work-status" / "bs-1").read_text().splitlines()
+    assert (written.returncode, "session: 0123abcd" in lines, "session pid: %d" % os.getpid() in lines) == (
+        0,
+        True,
+        True,
+    ), "expected the session two levels up found; stderr: %r" % written.stderr

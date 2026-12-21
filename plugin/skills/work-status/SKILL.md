@@ -27,8 +27,9 @@ Common group, in every record:
 - `project`: the absolute path of the main checkout; the writer works
   it out from git
 - `session`: the writing coordinator's session id, 8 hex characters or
-  a UUID
-- `session pid`: the writing coordinator's pid, a positive integer
+  a UUID; the writer fills it
+- `session pid`: the writing coordinator's pid, a positive integer; the
+  writer fills it
 - `standing`: `working`, `blocked`, `done` or `landed`
 - `state`: the coordinator's own state word, one line
 - `asked`: how many questions were ever put to the owner for this unit;
@@ -44,7 +45,9 @@ Blocked group, waiting on the owner:
 
 - `waiting on`: `human`
 - `why`: one line
-- `answer in`: where the owner's answer goes (accepted forms below)
+- `answer in`: where the owner's answer goes (accepted forms below); the
+  writer fills it for an `in-session` record, and the caller passes it
+  for a `dispatcher` record
 
 Blocked group, waiting on a time:
 
@@ -84,10 +87,11 @@ field of its group or carries a field of another group.
 Every write replaces the whole record. Write it only after the change it
 shows is stored, such as the ledger line or the question entry.
 
-Your session id and pid: the pid is `$PPID` in a Bash call; the session
-id is `sessionId` in `~/.claude/sessions/<pid>.json`.
-
-`answer in` takes one of:
+The writer fills `session` and `session pid` from the calling session,
+and `answer in` for an `in-session` record waiting on the human, so the
+caller passes none of them. Passing `session` and `session pid` is
+allowed only together (exit 2 otherwise). A `dispatcher` record waiting
+on the human still needs the caller's `answer in`, which takes one of:
 
 - a session id, 8 hex characters or a UUID;
 - `uds:` followed by an absolute socket path, such as `uds:/tmp/s`.
@@ -95,8 +99,10 @@ id is `sessionId` in `~/.claude/sessions/<pid>.json`.
 Command line of the writer:
 
 ```
-<this skill's dir>/script/write-record [--asked-add <n>] <ledger dir> <unit id> <field>=<value>...
+<this skill's dir>/script/write-record [--asked-add <n>] [--sessions <dir>] <ledger dir> <unit id> <field>=<value>...
 ```
+
+`--sessions` names the sessions directory (default `~/.claude/sessions`).
 
 Single-quote every `<field>=<value>` argument, writing an embedded `'`
 as `'\''`: a bead title or heading can hold `$(...)`, backticks or
@@ -105,7 +111,8 @@ shell. A field name with a space stays inside the quotes, such as
 `'waiting on=human'`. The writer works out `version`, `unit`, `project`
 and `asked` (the previous record's count plus `--asked-add n`, a whole
 number of 0 or more, default 0; a caller cannot pass `asked`), and the `leftover` lines; pass the rest. Exit 0: written. Exit 2: refused, one stderr
-line names the field. Exit 1: could not write. A refusal or failure
+line names the field; it also covers no session file for any parent
+process, or a session file with no `sessionId`. Exit 1: could not write. A refusal or failure
 leaves the previous record as it was.
 
 Before its first write the writer makes sure `.dispatch/` is

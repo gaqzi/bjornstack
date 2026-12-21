@@ -109,8 +109,8 @@ state `waiting on the human`, waiting on `human`, why `<n> questions`
 with `n` the story's open questions (`1 questions` for one), `mode`
 `dispatcher` or `in-session`, unit the story id and title the story
 title. Its answer in is the recorded address of the human's session (see
-Notice) in a dispatcher, as it arrived, and the session's own id in the
-user's own session. Write it after the `questions.md` entry it shows in a dispatcher, after
+Notice) in a dispatcher, as it arrived; in the user's own session the writer fills
+it and the caller passes none. Write it after the `questions.md` entry it shows in a dispatcher, after
 the chain-ledger line that records the story as parked in the user's own
 session, not at the message to the user. A
 dispatcher with no recorded address yet writes the record when the
@@ -624,8 +624,7 @@ states that holds, not `running` by default, and send the notice when
    main?` is added again: a land request from before this continue
    counts as lost, so the entry is added when none is open, and the
    human answers it again.
-   Rewrite the feature's done record (above) with your own session id
-   and pid.
+   Rewrite the feature's done record (above).
 4. `waiting on the human`, when no story can run and entries are open.
 5. For any pause state, run Pacing again, which pauses and schedules
    its own wake-up or lets the chain run.

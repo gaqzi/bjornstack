@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the work-status record of one unit of work.
 
-Usage: write-record [--asked-add <n>] <ledger dir> <unit id> <field>=<value>...
+Usage: write-record [--asked-add <n>] [--sessions <dir>] <ledger dir> <unit id> <field>=<value>...
        write-record --clear <ledger dir> <unit id>
 
 Fields are passed as one argument each, so every <field>=<value> argument
@@ -28,6 +28,20 @@ project) and any number of `leftover` arguments. A leftover is a branch
 name or an absolute worktree path; the record keeps each as
 `leftover: <it> on main` or `leftover: <it> not on main`, in the order
 given, by whether its commit is an ancestor of `main at`.
+
+`session` and `session pid` are given together or neither (otherwise the
+write is refused with exit 2: `session: give session and session pid
+together or neither`). With neither, the writer looks the calling session
+up: from its parent process it walks up the parent pids (`ps -o ppid= -p
+<pid>`, stopping before pid 1 or at a repeat) to the first pid with a
+`<sessions dir>/<pid>.json`, the sessions dir being `--sessions <dir>`
+(default ~/.claude/sessions), and takes that pid as `session pid` and the
+file's string `sessionId` as `session`. No such file is refused with exit
+2 (`session: no session file in <dir> for any parent process`), as is a
+file that is no JSON object with a string `sessionId` (`session: <file>
+has no sessionId`). A looked-up id also fills `answer in` of a blocked
+`in-session` record waiting on `human` that gives none. Both given skip
+the lookup.
 
 The project is the parent of `git rev-parse --path-format=absolute
 --git-common-dir`, run in the ledger dir or its nearest existing
@@ -56,6 +70,7 @@ Exit 2: the input was refused; one stderr line names the field and why;
 """
 
 import datetime
+import json
 import os
 import re
 import subprocess
@@ -206,6 +221,63 @@ def render(record):
     """Return the record text: one `<field>: <value>` line per field, in order."""
     lines = "".join("%s: %s\n" % (f, record[f]) for f in RENDER_ORDER if f in record)
     return lines + "".join("leftover: %s\n" % l for l in record.get("leftover", []))
+
+
+def parent_pid(pid):
+    """Return the parent pid of `pid` from `ps`, or None when ps cannot say."""
+    out = subprocess.run(["ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True)
+    text = out.stdout.strip()
+    return int(text) if out.returncode == 0 and text.isdigit() else None
+
+
+def find_session_pid(start_pid, sessions_dir, parent_of=parent_pid):
+    """Return the first pid from `start_pid` up its parents, stopping before pid 1, that has `<sessions_dir>/<pid>.json`, or None."""
+    seen = set()
+    pid = start_pid
+    while pid is not None and pid > 1 and pid not in seen:
+        if os.path.isfile(os.path.join(sessions_dir, "%d.json" % pid)):
+            return pid
+        seen.add(pid)
+        pid = parent_of(pid)
+    return None
+
+
+def read_session_id(path):
+    """Return the string `sessionId` of the JSON object in the file at `path`, or None."""
+    try:
+        with open(path) as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    if isinstance(data, dict) and isinstance(data.get("sessionId"), str):
+        return data["sessionId"]
+    return None
+
+
+def fill_session_fields(fields, sessions_dir, start_pid, parent_of=parent_pid):
+    """Fill `session`, `session pid` and, where it applies, `answer in` into `fields`; return a refusal or None."""
+    given = [f for f in ("session", "session pid") if f in fields]
+    if len(given) == 1:
+        return "session: give session and session pid together or neither"
+    if given:
+        return None
+    pid = find_session_pid(start_pid, sessions_dir, parent_of)
+    if pid is None:
+        return "session: no session file in %s for any parent process" % sessions_dir
+    path = os.path.join(sessions_dir, "%d.json" % pid)
+    session_id = read_session_id(path)
+    if session_id is None:
+        return "session: %s has no sessionId" % path
+    fields["session"] = session_id
+    fields["session pid"] = str(pid)
+    if (
+        fields.get("standing") == "blocked"
+        and fields.get("mode") == "in-session"
+        and fields.get("waiting on") == "human"
+        and "answer in" not in fields
+    ):
+        fields["answer in"] = session_id
+    return None
 
 
 def parse_arguments(args):
@@ -372,22 +444,32 @@ def main(argv):
     if argv and argv[0] == "--clear":
         return clear(argv[1:])
     add = 0
-    if argv and argv[0] == "--asked-add":
+    sessions_dir = os.path.expanduser("~/.claude/sessions")
+    while argv and argv[0] in ("--asked-add", "--sessions"):
+        option = argv[0][2:]
         if len(argv) < 2:
-            print("write-record: asked-add: needs a value", file=sys.stderr)
+            print("write-record: %s: needs a value" % option, file=sys.stderr)
             return 2
-        add, refusal = parse_asked_add(argv[1])
-        if refusal:
-            print("write-record: " + refusal, file=sys.stderr)
-            return 2
+        if option == "sessions":
+            sessions_dir = os.path.abspath(os.path.expanduser(argv[1]))
+        else:
+            add, refusal = parse_asked_add(argv[1])
+            if refusal:
+                print("write-record: " + refusal, file=sys.stderr)
+                return 2
         argv = argv[2:]
     if len(argv) < 3:
-        print("usage: write-record [--asked-add <n>] <ledger dir> <unit id> <field>=<value>...", file=sys.stderr)
+        print("usage: write-record [--asked-add <n>] [--sessions <dir>] <ledger dir> <unit id> <field>=<value>...", file=sys.stderr)
         return 2
     ledger_dir, unit = os.path.abspath(argv[0]), argv[1]
     fields, refusal = parse_arguments(argv[2:])
     if refusal is None and not UNIT.match(unit):
         refusal = "unit: must match [A-Za-z0-9][A-Za-z0-9._-]*, got %r" % unit
+    if refusal is None:
+        refusal = fill_session_fields(fields, sessions_dir, os.getppid())
+        if refusal:
+            print(refusal, file=sys.stderr)
+            return 2
     if refusal is None:
         refusal = validate(fields)
     if refusal:

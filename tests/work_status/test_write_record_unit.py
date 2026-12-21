@@ -1,5 +1,6 @@
 """Rules of the writer as pure functions: validate and render, on literal data."""
 
+import json
 import os
 import subprocess
 
@@ -875,3 +876,177 @@ def test_a_unit_id_with_a_control_character_is_refused_with_exit_2_naming_unit(u
     assert (got, capsys.readouterr().err.startswith("write-record: unit:")) == (2, True), (
         "expected exit 2 and a refusal naming unit for %r" % unit
     )
+
+
+def session_file(directory, pid, content=None):
+    path = directory / ("%d.json" % pid)
+    path.write_text(json.dumps({"sessionId": "sid-%d" % pid}) if content is None else content)
+    return path
+
+
+def parents(mapping):
+    return lambda pid: mapping.get(pid)
+
+
+def test_find_session_pid_returns_the_first_pid_walking_up_that_has_a_file(tmp_path):
+    session_file(tmp_path, 300)
+    session_file(tmp_path, 200)
+
+    got = script.find_session_pid(500, str(tmp_path), parents({500: 400, 400: 300, 300: 200, 200: 100}))
+
+    assert got == 300, "expected the nearest ancestor with a session file, got %r" % got
+
+
+def test_find_session_pid_counts_the_start_pid_itself(tmp_path):
+    session_file(tmp_path, 500)
+    session_file(tmp_path, 400)
+
+    got = script.find_session_pid(500, str(tmp_path), parents({500: 400}))
+
+    assert got == 500, "expected the start pid to win, got %r" % got
+
+
+def test_find_session_pid_stops_before_pid_1_and_never_takes_its_file(tmp_path):
+    session_file(tmp_path, 1)
+
+    got = script.find_session_pid(500, str(tmp_path), parents({500: 400, 400: 1}))
+
+    assert got is None, "expected None as 1.json is never taken, got %r" % got
+
+
+def test_find_session_pid_stops_on_a_cycle(tmp_path):
+    got = script.find_session_pid(500, str(tmp_path), parents({500: 400, 400: 500}))
+
+    assert got is None, "expected None on a parent cycle, got %r" % got
+
+
+def test_find_session_pid_stops_when_the_parent_is_unknown(tmp_path):
+    session_file(tmp_path, 100)
+
+    got = script.find_session_pid(500, str(tmp_path), parents({500: 400}))
+
+    assert got is None, "expected None when parent_of returns None, got %r" % got
+
+
+def test_find_session_pid_is_none_when_no_pid_has_a_file(tmp_path):
+    got = script.find_session_pid(500, str(tmp_path), parents({500: 400, 400: 300, 300: 1}))
+
+    assert got is None, "expected None with no session file, got %r" % got
+
+
+def test_read_session_id_returns_the_string_session_id(tmp_path):
+    path = session_file(tmp_path, 7, '{"sessionId": "abc", "other": 1}')
+
+    assert script.read_session_id(str(path)) == "abc", "expected the sessionId string"
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["[1, 2]", '"abc"', "{}", '{"sessionId": 5}', '{"sessionId": null}', "not json", ""],
+)
+def test_read_session_id_is_none_for_a_file_without_a_string_session_id(content, tmp_path):
+    path = session_file(tmp_path, 7, content)
+
+    assert script.read_session_id(str(path)) is None, "expected None for content %r" % content
+
+
+def test_read_session_id_is_none_for_an_unreadable_file(tmp_path):
+    assert script.read_session_id(str(tmp_path / "missing.json")) is None, "expected None for a missing file"
+
+
+def in_session_blocked_fields():
+    fields = blocked()
+    for name in ("session", "session pid", "answer in"):
+        del fields[name]
+    return fields
+
+
+def test_fill_session_fields_fills_session_and_pid_as_strings_when_neither_is_given(tmp_path):
+    session_file(tmp_path, 300, '{"sessionId": "abc"}')
+    fields = working()
+    del fields["session"], fields["session pid"]
+
+    got = script.fill_session_fields(fields, str(tmp_path), 500, parents({500: 300}))
+
+    assert (got, fields) == (None, working({"session": "abc", "session pid": "300"})), (
+        "expected session and session pid filled as strings, got %r %r" % (got, fields)
+    )
+
+
+@pytest.mark.parametrize("given", ["session", "session pid"])
+def test_fill_session_fields_refuses_one_of_the_pair_alone(given, tmp_path):
+    fields = {given: "x", "standing": "working"}
+
+    got = script.fill_session_fields(fields, str(tmp_path), 500, parents({}))
+
+    assert got == "session: give session and session pid together or neither", "expected the pair refusal, got %r" % got
+
+
+def test_fill_session_fields_leaves_both_given_untouched_and_looks_nothing_up(tmp_path):
+    fields = working()
+
+    def no_lookup(pid):
+        raise AssertionError("parent_of must not be called")
+
+    got = script.fill_session_fields(fields, str(tmp_path / "absent"), 500, no_lookup)
+
+    assert (got, fields) == (None, working()), "expected fields untouched with no lookup, got %r %r" % (got, fields)
+
+
+def test_fill_session_fields_refuses_naming_the_directory_when_no_file_is_found(tmp_path):
+    fields = working()
+    del fields["session"], fields["session pid"]
+
+    got = script.fill_session_fields(fields, str(tmp_path), 500, parents({500: 400}))
+
+    assert got == "session: no session file in %s for any parent process" % tmp_path, (
+        "expected a refusal naming the sessions dir, got %r" % got
+    )
+
+
+def test_fill_session_fields_refuses_naming_the_file_when_it_has_no_session_id(tmp_path):
+    path = session_file(tmp_path, 300, "{}")
+    fields = in_session_blocked_fields()
+
+    got = script.fill_session_fields(fields, str(tmp_path), 500, parents({500: 300}))
+
+    assert got == "session: %s has no sessionId" % path, "expected a refusal naming the file, got %r" % got
+
+
+def test_fill_session_fields_fills_answer_in_for_a_blocked_in_session_wait_on_the_human(tmp_path):
+    session_file(tmp_path, 300, '{"sessionId": "abc"}')
+    fields = in_session_blocked_fields()
+
+    script.fill_session_fields(fields, str(tmp_path), 500, parents({500: 300}))
+
+    assert fields == blocked({"session": "abc", "session pid": "300", "answer in": "abc"}), (
+        "expected answer in to be the session id, got %r" % fields
+    )
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"mode": "dispatcher"},
+        {"waiting on": "2026-12-18T14:45:00+01:00"},
+        {"standing": "working"},
+    ],
+)
+def test_fill_session_fields_leaves_answer_in_out_where_it_does_not_apply(overrides, tmp_path):
+    session_file(tmp_path, 300, '{"sessionId": "abc"}')
+    fields = in_session_blocked_fields()
+    fields.update(overrides)
+
+    script.fill_session_fields(fields, str(tmp_path), 500, parents({500: 300}))
+
+    assert "answer in" not in fields, "expected no answer in for %r, got %r" % (overrides, fields)
+
+
+def test_fill_session_fields_keeps_an_answer_in_that_was_given(tmp_path):
+    session_file(tmp_path, 300, '{"sessionId": "abc"}')
+    fields = in_session_blocked_fields()
+    fields["answer in"] = "other"
+
+    script.fill_session_fields(fields, str(tmp_path), 500, parents({500: 300}))
+
+    assert fields["answer in"] == "other", "expected the given answer in kept, got %r" % fields
