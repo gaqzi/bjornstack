@@ -1275,20 +1275,25 @@ in the human's session after the human's yes.
    commit-style, with the main head the chain ledger recorded as the
    base. A conflict is aborted as commit-style's "To stop" says, so
    the branch is back at the head step 1 checked, and goes to step 4.
-   Then run the test command on every commit:
-   `<this skill's dir>/script/rebase-and-exec-per-commit <recorded main head> '<test command>'`;
+   Then run the test command on every commit, from wherever you are:
+   `<this skill's dir>/script/rebase-and-exec-per-commit --worktree <feature worktree> --log <ledger dir>/feature/rebase.log <recorded main head> '<test command>'`,
+   with `<ledger dir>` the absolute path of `.dispatch/<feature-name>/`.
+   Read its one summary line on stdout, not the log; the log holds the
+   run's output if you need it;
    exit 1 (a failing commit) and exit 3 (a conflict, or a rebase that
    stopped otherwise) are aborted by the script, which leaves the
    branch at the squashed head, and go to step 4. Exit 2 is input it
-   cannot act on, and exit 4 a rebase that ran the command on no
-   commit or not on every one (git's error, often a sandbox refusing a
-   write, is on stderr): stop and report its stderr, no fix round. Skip this run when main has
+   cannot act on: stop and report its stderr, no fix round. Exit 4 is
+   a rebase that ran the command on no commit or not on every one:
+   stop and report the summary line and the log, which holds git's
+   error (often a sandbox refusing a write), no fix round. Skip this run when main has
    moved past the recorded head; step 3 runs it.
 3. If main has moved past the recorded head, record main's head in
    the chain ledger, the base for any later feature review, and
-   rebase the feature branch onto it in its worktree with the test
-   command run on every commit:
-   `<this skill's dir>/script/rebase-and-exec-per-commit <main head> '<test command>'`;
+   rebase the feature branch onto it with the test command run on
+   every commit:
+   `<this skill's dir>/script/rebase-and-exec-per-commit --worktree <feature worktree> --log <ledger dir>/feature/rebase.log <main head> '<test command>'`,
+   and read its summary line, not the log;
    exit 1 and exit 3 are aborted by the script, which leaves the
    branch at the squashed head, and go to step 4; exit 2 and exit 4
    stop as in step 2. Then run the full test command in the feature's worktree.

@@ -175,3 +175,42 @@ def observed_after(git, root, *argv):
         rebase_dir_exists=rebase_dir.exists(),
         done=git.normalise(done_file.read_text()) if done_file.exists() else "",
     )
+
+
+@dataclass(frozen=True)
+class Feature:
+    root: Path
+    worktree: Path
+    m2: str
+    head: str
+
+
+def feature_repo(
+    git,
+    base,
+    *,
+    readme="line\n",
+    first=("one.txt", "1\n", "add one"),
+    second=("two.txt", "2\n", "add two"),
+    m2_file=("other.txt", "other\n"),
+):
+    """main at M2 in base/repo; worktree base/feature on F at H, two commits on M, an ancestor of M2.
+
+    M holds README. F's commits are `first` and `second` (file, text, subject);
+    M2 is one more commit on main writing `m2_file`.
+    """
+    root = base / "repo"
+    root.mkdir()
+    git.must(root, "init", "-q", "-b", "main")
+    commit_file(git, root, "README", readme, "M")
+    worktree = base / "feature"
+    git.must(root, "worktree", "add", "-q", "-b", "F", str(worktree), "main")
+    commit_file(git, worktree, *first)
+    commit_file(git, worktree, *second)
+    commit_file(git, root, *m2_file, "M2")
+    return Feature(
+        root=root,
+        worktree=worktree,
+        m2=git.must(root, "rev-parse", "main"),
+        head=git.must(worktree, "rev-parse", "F"),
+    )

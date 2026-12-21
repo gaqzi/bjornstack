@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Run a command on every commit of the current branch, replayed onto <onto>.
 
-Usage: rebase-and-exec-per-commit <onto> <command>
+Usage: rebase-and-exec-per-commit [--worktree <path>] [--log <file>] <onto> <command>
+
+With --worktree the run acts on that work tree. With --log the output of
+the run goes to the file (replaced), and stdout gets one summary line.
 
 Exit 0: the command passed on every commit.
 Exit 1: the command failed on a commit; stderr names its subject.
@@ -19,7 +22,10 @@ import signal
 import subprocess
 import sys
 
-USAGE = "usage: rebase-and-exec-per-commit <onto> <command>"
+USAGE = (
+    "usage: rebase-and-exec-per-commit [--worktree <path>] [--log <file>] "
+    "<onto> <command>"
+)
 HANDLED_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 # These are the repository-location variables that git lists in
 # `git rev-parse --local-env-vars`. Git or a caller may set them for the
@@ -39,13 +45,49 @@ class Refusal(Exception):
     pass
 
 
+class Interrupted(SystemExit):
+    """Raised by the signal handler; exits 128 + the signal number."""
+
+    def __init__(self, signum):
+        super().__init__(128 + signum)
+        self.signum = signum
+
+
 def parse_args(argv):
-    if len(argv) != 2:
+    """Return (worktree, log, onto, command); worktree and log are None when not given."""
+    options = {}
+    positionals = []
+    args = iter(argv)
+    for arg in args:
+        if len(positionals) < 2 and arg.startswith("--"):
+            if arg not in ("--worktree", "--log") or arg in options:
+                raise Refusal(USAGE)
+            value = next(args, None)
+            if value is None:
+                raise Refusal(USAGE)
+            options[arg] = value
+        else:
+            positionals.append(arg)
+    if len(positionals) != 2:
         raise Refusal(USAGE)
-    onto, command = argv
-    if not command.strip():
-        raise Refusal("empty command")
-    return onto, command
+    onto, command = positionals
+    return options.get("--worktree"), options.get("--log"), onto, command
+
+
+def summary_line(code, *, branch, head, onto, log, passed=0, count=0, subject="",
+                 commit=""):
+    """The one stdout line for a run that wrote a log; a code above 128 is a signal."""
+    tail = "%s kept at %s; log %s" % (branch, head, log)
+    if code == 0:
+        return "passed %d commits of %s onto %s; log %s" % (count, branch, onto, log)
+    if code == 1:
+        return "failed on '%s' (%s); %s" % (subject, commit, tail)
+    if code == 3:
+        on = " on '%s'" % subject if subject else ""
+        return "stopped%s (conflict or other failure); %s" % (on, tail)
+    if code == 4:
+        return "ran on %d of %d commits; %s" % (passed, count, tail)
+    return "interrupted by signal %d; %s" % (code - 128, tail)
 
 
 def exec_line_command(command):
@@ -83,25 +125,58 @@ def subject_of(rev):
     return done.stdout.strip() if done.returncode == 0 else ""
 
 
-def check_repo_state(onto):
+def not_a_work_tree(worktree):
+    """Enter worktree; return True when it is not a git work tree."""
+    try:
+        os.chdir(worktree)
+    except OSError:
+        return True
+    return git("rev-parse", "--show-toplevel").returncode != 0
+
+
+def input_refusals(command, worktree, log):
+    """The reasons the command, --worktree and --log are refused, in order.
+
+    Enters worktree as a side effect. Second value: True when the repo-state
+    checks can run.
+    """
+    reasons = []
+    log_dir_missing = log is not None and not os.path.isdir(
+        os.path.dirname(os.path.abspath(log))
+    )
+    if not command.strip():
+        reasons.append("empty command")
+    repo_usable = True
+    if worktree is not None and not_a_work_tree(worktree):
+        reasons.append("not a git work tree: " + worktree)
+        repo_usable = False
+    if log_dir_missing:
+        reasons.append("log directory missing: " + (os.path.dirname(log) or "."))
+    return reasons, repo_usable
+
+
+def repo_state_refusals(onto):
+    reasons = []
     if rebase_in_progress():
-        raise Refusal(
+        reasons.append(
             "rebase in progress; finish it or run `git rebase --abort` first"
         )
     branch = git("symbolic-ref", "-q", "--short", "HEAD")
     if branch.returncode != 0:
-        raise Refusal("not on a branch (HEAD is detached)")
-    branch = branch.stdout.strip()
+        reasons.append("not on a branch (HEAD is detached)")
+    branch = branch.stdout.strip() or "HEAD"
     status = git("status", "--porcelain", "--untracked-files=no").stdout
     if status.strip():
-        raise Refusal("working tree has changes; commit or stash them first")
+        reasons.append("working tree has changes; commit or stash them first")
     if git("rev-parse", "--verify", "--quiet", onto + "^{commit}").returncode != 0:
-        raise Refusal("unknown base " + onto)
+        reasons.append("unknown base " + onto)
+        return reasons
     if git("merge-base", onto, "HEAD").returncode != 0:
-        raise Refusal("%s shares no history with %s" % (onto, branch))
+        reasons.append("%s shares no history with %s" % (onto, branch))
     count = git("rev-list", "--count", onto + "..HEAD").stdout.strip()
     if count == "0":
-        raise Refusal("no commits on top of " + onto)
+        reasons.append("no commits on top of " + onto)
+    return reasons
 
 
 def read_done_lines():
@@ -112,20 +187,18 @@ def read_done_lines():
         return []
 
 
-def report_stop(command):
-    """Print why the rebase stopped; return the exit code."""
+def report_stop(command, out):
+    """Write why the rebase stopped to out; return (exit code, subject, commit)."""
     if stopped_on_command(read_done_lines(), command):
-        print(
-            "command failed on '%s': %s" % (subject_of("HEAD"), command),
-            file=sys.stderr,
-        )
-        return 1
+        subject = subject_of("HEAD")
+        print("command failed on '%s': %s" % (subject, command), file=out)
+        return 1, subject, git("rev-parse", "HEAD").stdout.strip()
     subject = subject_of("REBASE_HEAD")
     detail = " on '%s'" % subject if subject else ""
-    print("rebase stopped%s (conflict or other failure)" % detail, file=sys.stderr)
+    print("rebase stopped%s (conflict or other failure)" % detail, file=out)
     for path in git("diff", "--name-only", "--diff-filter=U").stdout.split():
-        print("conflict in " + path, file=sys.stderr)
-    return 3
+        print("conflict in " + path, file=out)
+    return 3, subject, ""
 
 
 def abort_rebase_if_running():
@@ -134,15 +207,19 @@ def abort_rebase_if_running():
 
 
 def raise_exit_on_signal(signum, _frame):
-    raise SystemExit(128 + signum)
+    raise Interrupted(signum)
 
 
 def count_commits(onto):
     return int(git("rev-list", "--count", onto + "..HEAD").stdout.strip())
 
 
-def run_rebase(onto, command):
-    """Run the rebase, echoing its stdout; return (exit code, passed lines)."""
+def run_rebase(onto, command, out, stderr):
+    """Run the rebase, copying its stdout to out; return (exit code, passed lines).
+
+    stderr is None to leave git's stderr alone, or subprocess.STDOUT to
+    merge it into the stream copied to out.
+    """
     env = dict(os.environ, GIT_SEQUENCE_EDITOR=":")
     proc = subprocess.Popen(
         [
@@ -153,13 +230,14 @@ def run_rebase(onto, command):
         ],
         env=env,
         stdout=subprocess.PIPE,
+        stderr=stderr,
         text=True,
     )
     passed = 0
     try:
         for line in proc.stdout:
-            sys.stdout.write(line)
-            sys.stdout.flush()
+            out.write(line)
+            out.flush()
             if line.startswith("passed "):
                 passed += 1
         return proc.wait(), passed
@@ -169,23 +247,80 @@ def run_rebase(onto, command):
             proc.wait()
 
 
+def refusals(onto, command, worktree, log):
+    """Every reason to refuse, in the order they are reported."""
+    reasons, repo_usable = input_refusals(command, worktree, log)
+    if repo_usable:
+        reasons += repo_state_refusals(onto)
+    return reasons
+
+
+def replay(onto, command, out, report, stderr, values):
+    """Run the rebase and report its stop; return the exit code.
+
+    Adds what a stop or the end of the run learned (passed, subject, commit)
+    to values.
+    """
+    code, passed = run_rebase(onto, command, out, stderr)
+    values["passed"] = passed
+    if code != 0:
+        code, values["subject"], values["commit"] = report_stop(command, report)
+    elif not ran_on_every_commit(passed, values["count"]):
+        code = 4
+    return code
+
+
 def main(argv):
+    for name in GIT_ENV_TO_DROP.split():
+        os.environ.pop(name, None)
     try:
-        onto, command = parse_args(argv)
-        check_repo_state(onto)
+        worktree, log, onto, command = parse_args(argv)
     except Refusal as refusal:
         print(str(refusal), file=sys.stderr)
+        return 2
+    log_path = os.path.abspath(log) if log is not None else None
+    reasons = refusals(onto, command, worktree, log)
+    log_file = None
+    if not reasons and log_path is not None:
+        try:
+            log_file = open(log_path, "w")
+        except OSError as error:
+            reasons.append("cannot open log %s: %s" % (log, error.strerror))
+    if reasons:
+        print("\n".join(reasons), file=sys.stderr)
         return 2
     for sig in HANDLED_SIGNALS:
         signal.signal(sig, raise_exit_on_signal)
     try:
-        commit_count = count_commits(onto)
-        code, passed = run_rebase(onto, command)
-        if code != 0:
-            return report_stop(command)
-        return 0 if ran_on_every_commit(passed, commit_count) else 4
+        return run(onto, command, log, log_file)
     finally:
         abort_rebase_if_running()
+        if log_file is not None:
+            log_file.close()
+
+
+def run(onto, command, log, log_file):
+    """Run the rebase; with a log file, send everything to it and print the summary line."""
+    out = log_file if log_file is not None else sys.stdout
+    report = log_file if log_file is not None else sys.stderr
+    stderr = subprocess.STDOUT if log_file is not None else None
+    values = {
+        "branch": git("symbolic-ref", "-q", "--short", "HEAD").stdout.strip(),
+        "head": git("rev-parse", "HEAD").stdout.strip(),
+        "onto": onto,
+        "log": log,
+        "count": count_commits(onto),
+    }
+    try:
+        code = replay(onto, command, out, report, stderr, values)
+    except Interrupted as interrupted:
+        abort_rebase_if_running()
+        if log_file is not None:
+            print(summary_line(interrupted.code, **values))
+        raise
+    if log_file is not None:
+        print(summary_line(code, **values))
+    return code
 
 
 if __name__ == "__main__":

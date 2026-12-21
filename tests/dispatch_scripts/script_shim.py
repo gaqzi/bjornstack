@@ -37,6 +37,7 @@ class GitOnly:
     """Stands in for the script's `subprocess`: every call is a git call, run in the current directory."""
 
     PIPE = subprocess.PIPE
+    STDOUT = subprocess.STDOUT
 
     def __init__(self, fake):
         self._fake = fake
@@ -47,7 +48,10 @@ class GitOnly:
 
     def Popen(self, argv, **kwargs):
         env = kwargs.get("env") or os.environ
-        # real git inherits the script's stderr when it is not piped
-        proc = self._fake.popen(argv[1:], os.getcwd(), env, stderr=sys.stderr)
+        # real git inherits the script's stderr unless asked to merge it into stdout
+        merge = kwargs.get("stderr") == subprocess.STDOUT
+        proc = self._fake.popen(
+            argv[1:], os.getcwd(), env, stderr=sys.stderr, merge_stderr=merge
+        )
         self.children.append(proc)
         return proc

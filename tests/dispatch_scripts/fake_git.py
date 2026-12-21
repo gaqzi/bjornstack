@@ -333,10 +333,11 @@ class FakeProcess:
     wait_called record what the script did.
     """
 
-    def __init__(self, steps, control, stderr=None):
+    def __init__(self, steps, control, stderr=None, merge_stderr=False):
         self._steps = steps
         self._control = control
         self._stderr = stderr
+        self._merge_stderr = merge_stderr
         self._queue = queue.Queue()
         self.returncode = None
         self.terminate_called = False
@@ -366,7 +367,7 @@ class FakeProcess:
                 return
             if stream == "raise":
                 raise value
-            if stream == "out":
+            if stream == "out" or self._merge_stderr:
                 yield from value.splitlines(keepends=True)
             elif self._stderr is not None:
                 self._stderr.write(value)
@@ -401,11 +402,17 @@ class FakeGit:
         code, out, err = collect(self._steps(list(argv), Path(cwd), env, Control()))
         return subprocess.CompletedProcess(["git", *argv], code, out, err)
 
-    def popen(self, argv, cwd, env=None, stderr=None):
-        """stderr: where git's stderr goes as it is written (the script's, when inherited)."""
+    def popen(self, argv, cwd, env=None, stderr=None, merge_stderr=False):
+        """stderr: where git's stderr goes as it is written (the script's, when inherited).
+
+        merge_stderr: git's stderr joins its stdout line stream, in order (stderr=STDOUT).
+        """
         control = Control()
         return FakeProcess(
-            self._steps(list(argv), Path(cwd), env, control), control, stderr
+            self._steps(list(argv), Path(cwd), env, control),
+            control,
+            stderr,
+            merge_stderr,
         )
 
     def _steps(self, argv, cwd, env, control):
