@@ -26,11 +26,6 @@ var Analyzer = &analysis.Analyzer{
 	Run:  run,
 }
 
-// nolint is honoured on the reported line, so a golden helper's
-// -update write can opt out when the analyzer runs on its own; under
-// golangci-lint its own nolint handling applies.
-const nolint = "//nolint:testwrites"
-
 // writers maps an os function that writes to the index of its path
 // argument.
 var writers = map[string]int{
@@ -67,7 +62,7 @@ func run(pass *analysis.Pass) (any, error) {
 			if name == "OpenFile" && len(call.Args) > 1 && !mayWrite(pass, call.Args[1]) {
 				return true
 			}
-			if isScoped(pass, dirs, call.Args[idx]) || hasNolint(pass, file, call.Pos()) {
+			if isScoped(pass, dirs, call.Args[idx]) {
 				return true
 			}
 			pass.Reportf(call.Pos(), "os.%s in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)", name)
@@ -445,16 +440,4 @@ func mayWrite(pass *analysis.Pass, flag ast.Expr) bool {
 	}
 	v, ok := constant.Int64Val(tv.Value)
 	return !ok || v&int64(writeFlags) != 0
-}
-
-func hasNolint(pass *analysis.Pass, file *ast.File, pos token.Pos) bool {
-	line := pass.Fset.Position(pos).Line
-	for _, group := range file.Comments {
-		for _, c := range group.List {
-			if pass.Fset.Position(c.Pos()).Line == line && strings.HasPrefix(c.Text, nolint) {
-				return true
-			}
-		}
-	}
-	return false
 }

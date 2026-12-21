@@ -111,7 +111,7 @@ func TestWithNolint_WrappingTwiceReportsOnce(t *testing.T) {
 	results := analysistest.Run(t, analysistest.TestData(), a, "multi")
 
 	require.Len(t, results, 1, "expected one result for the one package")
-	require.Len(t, results[0].Diagnostics, 3, "expected the three unsuppressed diagnostics, each once")
+	require.Len(t, results[0].Diagnostics, 4, "expected the three unsuppressed diagnostics and the stale nolint, each once")
 }
 
 func TestAnalyzers_NolintSuppressesAnalyzerThatRegistersFacts(t *testing.T) {
@@ -129,6 +129,24 @@ func TestAnalyzers_NolintStaysOnFactAnalyzerWhenCalledAgain(t *testing.T) {
 
 func TestAnalyzers_ValidateWithFactAnalyzersHonouringNolint(t *testing.T) {
 	require.NoError(t, analysis.Validate(analyzers()), "expected the analyzers to validate")
+}
+
+func TestAnalyzers_ReportsStaleNolintNamingTheAnalyzer(t *testing.T) {
+	a := analyzerNamed(t, "enumstart")
+
+	analysistest.Run(t, analysistest.TestData(), a, "stale")
+}
+
+func TestAnalyzers_NolintSilencesUnderLineDirective(t *testing.T) {
+	a := analyzerNamed(t, "enumstart")
+
+	analysistest.Run(t, analysistest.TestData(), a, "linedirective")
+}
+
+func TestAnalyzers_NolintSilencesTestwrites(t *testing.T) {
+	a := analyzerNamed(t, "testwrites")
+
+	analysistest.Run(t, analysistest.TestData(), a, "writes")
 }
 
 func TestNolintCovers(t *testing.T) {

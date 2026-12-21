@@ -57,9 +57,11 @@ scoped when it is:
   declared outside the test files are not followed. A table case's
   field is a field: a table whose every entry is scoped passes.
 
-A line with `//nolint:testwrites` is skipped, for a golden helper's
-`-update` write (the catalog's allowed case); golangci-lint's own nolint
-handling does the same when the analyzer runs as a plugin.
+The analyzer does not read nolint comments itself. A golden helper's
+`-update` write (the catalog's allowed case) takes
+`//nolint:testwrites`, which `check` and the multichecker
+`bin/bs-guards-go` honour, as golangci-lint does when the analyzer runs
+as a plugin; `bin/test-writes` on its own still reports the line.
 
 ## Protocol handoff
 

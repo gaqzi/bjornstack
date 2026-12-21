@@ -26,7 +26,13 @@ to run only those: `./run-all.sh chan-size forbidigo`.
 - every go/analysis analyzer, as the one multichecker
   `bin/bs-guards-go`
   (`-json`; the analyzer's name is the checker in a finding; it drops a
-  finding whose line carries `//nolint:<analyzer>` or a bare `//nolint`);
+  finding whose line carries `//nolint:<analyzer>` or a bare `//nolint`,
+  and reports a nolint that names an analyzer and silenced none of its
+  findings as `//nolint:<analyzer> silences nothing`; a bare `//nolint`
+  and a list with `all` are not judged this way. A package with tests
+  inside it is judged only with those tests compiled in, as `go vet`
+  does, so a nolint whose finding shows up only when they are left out
+  is still called stale, as `check` calls it);
 - `gofmt -l` and `go vet` (checker `baseline`);
 - `go test` in three time zones (tz-matrix) and once under
   `-race -shuffle=on -count=2` (shuffle). conv-bb-real-infra's example

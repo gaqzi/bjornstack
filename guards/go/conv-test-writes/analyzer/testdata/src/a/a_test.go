@@ -102,5 +102,5 @@ func writeTo(dir string) {
 }
 
 func TestGoldenUpdate(t *testing.T) {
-	_ = os.WriteFile("testdata/out.golden", nil, 0o600) //nolint:testwrites // -update rewrites the golden file
+	_ = os.WriteFile("testdata/out.golden", nil, 0o600) //nolint:testwrites // want `os.WriteFile in a test writes`
 }

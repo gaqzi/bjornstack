@@ -101,6 +101,18 @@ lacks() {
 	esac
 }
 
+# matches <name> <text> <regexp>: pass when a line of <text> matches the
+# extended regular expression <regexp>.
+matches() {
+	if printf '%s\n' "$2" | grep -qE -- "$3"; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want a line matching: $3"
+		echo "$2" | tail -n 15
+		status=1
+	fi
+}
+
 # count_lines <name> <text> <want> <pattern>: pass when <text> holds
 # exactly <want> lines that contain the fixed string <pattern>.
 count_lines() {
@@ -165,6 +177,23 @@ GO
 bare_enum=$(enum_project enum-bare '')
 nolinted_enum=$(enum_project enum-nolint '//nolint:enumstart // zero is the unset state (agreed enum-zero-unset)')
 
+# The zero member is gone and its nolint stayed behind.
+stale_enum=$(project enum-stale <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Status is where a job stands.
+type Status int
+
+// The statuses.
+const (
+	Active Status = iota + 1 //nolint:enumstart // zero is the unset state (agreed enum-zero-unset)
+	Done
+)
+GO
+)
+stale_line='tiny\.go:9:[0-9]+: //nolint:enumstart silences nothing'
+
 printf 'linters: [\n' >"$work/broken.yml"
 
 scenario "clean package exits 0" 0 "$clean" '"$BIN" check' "BIN=$bin"
@@ -173,6 +202,116 @@ has_line "the finding is chan-size's line with its position" "$out" "$finding_li
 scenario "a zero-first enum exits 1" 1 "$bare_enum" '"$BIN" check' "BIN=$bin"
 contains "the enumstart finding is reported" "$out" "enum Status starts at zero"
 scenario "a zero-first enum with a nolint naming enumstart exits 0" 0 "$nolinted_enum" '"$BIN" check' "BIN=$bin"
+scenario "a nolint naming enumstart where it finds nothing exits 1" 1 "$stale_enum" '"$BIN" check' "BIN=$bin"
+matches "check reports the stale nolint at its line" "$out" "^$stale_line"
+# The multichecker exits 3 on findings and writes them to stderr.
+scenario "the multichecker fails on a stale nolint" 3 "$stale_enum" '"$BIN" ./...' "BIN=$bin"
+matches "the multichecker reports the stale nolint at its line" "$err" "/$stale_line"
+scenario "the multichecker passes a nolint that silences a finding" 0 "$nolinted_enum" '"$BIN" ./...' "BIN=$bin"
+
+# The multichecker also makes a pass without a package's in-package
+# test files; go vet, and so check, reports on the pass with them. The
+# FetchContext that export_test.go declares is what ctxretrofit finds
+# Fetch beside, so the nolint silences a finding only with that file.
+test_only=$(project nolint-test-only <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Fetch returns one.
+func Fetch() int { return 1 } //nolint:ctxretrofit // callers outside this module (agreed fetch-ctx)
+GO
+)
+cat >"$test_only/export_test.go" <<'GO'
+package tiny //nolint:testpackage // reaches into the package (agreed export-test)
+
+import "context"
+
+// FetchContext returns one.
+func FetchContext(context.Context) int { return 1 }
+GO
+
+# A stale nolint beside in-package tests, and beside only an external
+# test package.
+stale_internal="$work/enum-stale-internal"
+cp -r "$stale_enum" "$stale_internal"
+printf '%s\n' 'package tiny //nolint:testpackage // reaches into the package (agreed export-test)' >"$stale_internal/tiny_test.go"
+stale_external="$work/enum-stale-external"
+cp -r "$stale_enum" "$stale_external"
+printf 'package tiny_test\n' >"$stale_external/tiny_test.go"
+
+scenario "check passes a nolint whose finding needs the in-package tests" 0 "$test_only" '"$BIN" check' "BIN=$bin"
+scenario "the multichecker passes a nolint whose finding needs the in-package tests" 0 "$test_only" '"$BIN" ./...' "BIN=$bin"
+scenario "check fails on a stale nolint beside in-package tests" 1 "$stale_internal" '"$BIN" check' "BIN=$bin"
+matches "check reports the stale nolint beside in-package tests" "$out" "^$stale_line"
+scenario "the multichecker fails on a stale nolint beside in-package tests" 3 "$stale_internal" '"$BIN" ./...' "BIN=$bin"
+matches "the multichecker reports the stale nolint beside in-package tests" "$err" "/$stale_line"
+scenario "the multichecker fails on a stale nolint beside an external test package" 3 "$stale_external" '"$BIN" ./...' "BIN=$bin"
+matches "the multichecker reports the stale nolint beside an external test package" "$err" "/$stale_line"
+
+# The same in-package test file behind a build tag the run sets.
+test_tagged="$work/nolint-test-tagged"
+cp -r "$test_only" "$test_tagged"
+{ printf '//go:build integration\n\n'; cat "$test_only/export_test.go"; } >"$test_tagged/export_test.go"
+
+scenario "check passes a nolint whose finding needs a tagged test file" 0 "$test_tagged" '"$BIN" check' "BIN=$bin" GOFLAGS=-tags=integration
+scenario "the multichecker passes a nolint whose finding needs a tagged test file" 0 "$test_tagged" '"$BIN" ./...' "BIN=$bin" GOFLAGS=-tags=integration
+# Without the tag the run does not build that file, so the nolint is stale.
+tagged_line='tiny\.go:5:[0-9]+: //nolint:ctxretrofit silences nothing'
+scenario "check fails on a nolint whose finding needs a test file the run leaves out" 1 "$test_tagged" '"$BIN" check' "BIN=$bin"
+matches "check reports the nolint beside a left-out test file" "$out" "^$tagged_line"
+scenario "the multichecker fails on a nolint whose finding needs a test file the run leaves out" 3 "$test_tagged" '"$BIN" ./...' "BIN=$bin"
+matches "the multichecker reports the nolint beside a left-out test file" "$err" "/$tagged_line"
+
+# The only non-test file imports "C", so the files a pass holds are the
+# ones cgo generated, outside the directory that has the test file.
+test_cgo="$work/nolint-test-cgo"
+cp -r "$test_only" "$test_cgo"
+cat >"$test_cgo/tiny.go" <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+import "C"
+
+// Fetch returns one.
+func Fetch() int { return 1 } //nolint:ctxretrofit // callers outside this module (agreed fetch-ctx)
+GO
+
+scenario "check passes a cgo file's nolint whose finding needs the in-package tests" 0 "$test_cgo" '"$BIN" check' "BIN=$bin" CGO_ENABLED=1
+scenario "the multichecker passes a cgo file's nolint whose finding needs the in-package tests" 0 "$test_cgo" '"$BIN" ./...' "BIN=$bin" CGO_ENABLED=1
+
+# A line directive names a file in a directory that does not exist, as
+# generated code does for its absent source. The second check reads go
+# vet's cache.
+line_directive=$(project nolint-line-directive <<'GO'
+// Package tiny is a throwaway package.
+//
+//line gen/y.y:1
+package tiny
+
+// Status is where a job stands.
+type Status int
+
+// The statuses.
+const (
+	Active Status = iota + 1 //nolint:enumstart // zero is the unset state (agreed enum-zero-unset)
+	Done
+)
+GO
+)
+cat >"$line_directive/make.go" <<'GO'
+package tiny
+
+// Make returns a channel.
+func Make() chan int {
+	return make(chan int, 2)
+}
+GO
+
+for run in first second; do
+	scenario "the $run check of a package with a line directive exits 1" 1 "$line_directive" '"$BIN" check' "BIN=$bin"
+	matches "the $run check reports the stale nolint under a line directive" "$out" 'gen/y\.y:8(:[0-9]+)?: //nolint:enumstart silences nothing'
+	matches "the $run check reports the finding in the other file" "$out" '^make\.go:5:[0-9]+: channel buffer is not 0 or 1'
+done
 scenario "a broken golangci-lint config exits 2" 2 "$clean" '"$BIN" check' "BIN=$bin" "GUARDS_CONFIG=$work/broken.yml"
 scenario "a package that does not type-check exits 2" 2 "$syntax" '"$BIN" check' "BIN=$bin"
 scenario "golangci-lint missing from PATH exits 2" 2 "$clean" 'env PATH="$NOLINT" "$BIN" check' "BIN=$bin" "NOLINT=$nolint"
