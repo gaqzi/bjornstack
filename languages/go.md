@@ -1227,17 +1227,20 @@ APIs"; BP "Error structure", "Adding information to errors"; JB
 Differs: BP allows `==` where a function returns sentinels unwrapped.
 Rows: C2 34, 44; E 64; F 30, 36, 37, 44; G 74, 75, 169.
 
-**err-check.** Check every returned error. Discard one with `_` only
-where it cannot fail, with a comment saying why:
-`n, _ := b.Write(p) // bytes.Buffer.Write never fails`. A bare
-`defer f.Close()` discards Close's error, which for a file that was
-written can be the only report that the write failed: use it only for
-a file that was only read, and close a written file explicitly on the
-success path or in a deferred function that returns the error.
+**err-check.** Check every returned error. Where nothing can be done
+about the error of a `Close`, as on a file that was only read or a
+response body, discard it with `_`, as in
+`defer func() { _ = f.Close() }()`, which needs no comment; never with
+a bare `defer f.Close()`. Where something can be done, do it: the
+`Close` of a written file can be the only report that the write
+failed, so close it on the success path or in a deferred function that
+returns the error. Discard any other error with `_` only where the
+call cannot fail, with a comment saying why:
+`n, _ := b.Write(p) // bytes.Buffer.Write never fails`.
 Source: EG "Defer", "The blank identifier"; CRC "Handle Errors";
-D:1142-1163; EH `SKILL.md:40`; SF eval 27.5.
-Differs: EG's example defers `f.Close()` whether or not the file was
-written; CRC and EH never allow `_`.
+D:1142-1163; EH `SKILL.md:40`; SF eval 27.5; owner, bs-n8et.80.
+Differs: EG's example uses a bare `defer f.Close()`; CRC and EH never
+allow `_`; D asks for a comment on every discard.
 Rows: B 49; C1 57, 58; D 13; F 17, 24; G 66, 211, 226.
 
 **nil-slice-want.** `require.Equal` tells a nil slice from an empty

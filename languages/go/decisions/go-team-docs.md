@@ -73,14 +73,14 @@ bjornstack.md row it names.
 | <a id="row-14"></a>14 | EG Switch | An if-else-if-else chain can be written as a `switch` with no expression | drop | An allowed form; no rule to follow | [dropped](#drop-14) | — | - |
 | <a id="row-15"></a>15 | EG Type switch | A type switch reuses the variable's name in each case | drop | An allowed form; no rule to follow | [dropped](#drop-14) | — | - |
 | <a id="row-16"></a>16 | EG Named result parameters | Named results are documentation and can make code shorter and clearer | drop | An allowed form; no rule to follow | [dropped](#drop-14) | — | - |
-| <a id="row-17"></a>17 | EG Defer | Defer the release (`Close`, `Unlock`) right after acquiring, so no later return path forgets it and the release sits next to the acquire | adapt | A bare `defer f.Close()` discards Close's error, which for a file that was written can be the write failing (err-check, Fail Early and Loud); the bare form is kept for resources only read | [defer-release](#rule-defer-release) | Pattern mappings | judgment |
+| <a id="row-17"></a>17 | EG Defer | Defer the release (`Close`, `Unlock`) right after acquiring, so no later return path forgets it and the release sits next to the acquire | adapt | A bare `defer f.Close()` discards Close's error, which for a file that was written can be the write failing (err-check, Fail Early and Loud); a file only read discards it as `defer func() { _ = f.Close() }()`, never bare (bs-n8et.80) | [defer-release](#rule-defer-release) | Pattern mappings | judgment |
 | <a id="row-18"></a>18 | EG Defer | A deferred call's arguments, receiver included, are evaluated when the `defer` executes | keep | A trap that reads wrong at a glance | [defer-args](#rule-defer-args) | Go pitfalls | judgment |
 | <a id="row-19"></a>19 | EG Allocation with `new` | Arrange for a type's zero value to be usable without further initialization | adapt | A domain type is constructed from validated data (Scrub on Entry step 6), so the rule applies to types with no invariant to establish | [zero-value](#rule-zero-value) | Pattern mappings | judgment |
 | <a id="row-20"></a>20 | EG Interface conversions | Use the comma-ok form to test a type assertion safely; the one-value form fails at run time | keep | Go form of Fail Early and Loud: a mismatch is checked, not a crash or a silent zero | [comma-ok](#rule-comma-ok) | Go pitfalls | judgment |
 | <a id="row-21"></a>21 | EG Maps | Use comma-ok to tell a missing key from a zero value | keep | Fail Early and Loud's "hashmap lookup ... substitutes a default" violation, in Go | [comma-ok](#rule-comma-ok) | Go pitfalls | judgment |
 | <a id="row-22"></a>22 | EG Printing | Don't build a `String` method with a `Sprintf` that prints the receiver as a string; it recurs forever. Convert to the basic type first | keep | Go-specific trap | [string-recursion](#rule-string-recursion) | Go pitfalls | judgment |
 | <a id="row-23"></a>23 | EG Generality | A type that exists only to implement an interface stays unexported; its constructor returns the interface | adapt | Returning an interface the consumer owns would need a sideways import, which Domain-First Packaging step 5 and bjornstack.md proto-packages forbid; the constructor returns an interface its own package or a shared package defines | [export-iface](#rule-export-iface) | Pattern mappings | judgment |
-| <a id="row-24"></a>24 | EG Blank identifier in multiple assignment | Never discard an error with `_`; always check error returns | keep | Fail Early and Loud; not yet in our table. Covers `Close` on a file that was written, which defer-release's bare form would drop | [err-check](#rule-err-check) | Go pitfalls | guard candidate |
+| <a id="row-24"></a>24 | EG Blank identifier in multiple assignment | Never discard an error with `_`; always check error returns | keep | Fail Early and Loud; not yet in our table. Covers `Close` on a file that was written, which a bare `defer f.Close()` would drop | [err-check](#rule-err-check) | Go pitfalls | guard candidate |
 | <a id="row-25"></a>25 | EG Unused imports and variables | Silence an unused import with a blank declaration while developing, then use or remove it | drop | A work-in-progress device; nothing for finished code to follow | [dropped](#drop-25) | — | - |
 | <a id="row-26"></a>26 | EG Interface checks | Assert at compile time that a type implements an interface (`var _ json.Marshaler = (*RawMessage)(nil)`) only where no static conversion already checks it | keep | Both sides kept: the assertion where needed, and not on every type | [iface-check](#rule-iface-check) | Pattern mappings | judgment |
 | <a id="row-27"></a>27 | EG Share by communicating | Share memory by communicating over channels; a mutex can still be best, such as for a reference count | keep | Both sides kept; the source warns the approach "can be taken too far" | [share-by-communicating](#rule-share-by-communicating) | Pattern mappings | judgment |
@@ -210,14 +210,15 @@ ruling, bs-f3o.2 comment 2026-11-16 16:26.
 
 <a id="rule-defer-release"></a>**defer-release.** Defer the release of a resource right after
 acquiring it, so no return path added later skips it: `defer
-mu.Unlock()` after `Lock`, and `defer f.Close()` after opening a file
-that is only read. For a file that was written, `Close` can report the
+mu.Unlock()` after `Lock`, and `defer func() { _ = f.Close() }()`,
+never a bare `defer f.Close()`, after opening a file that is only read
+(go.md err-check). For a file that was written, `Close` can report the
 write failing, so its error is checked (err-check): close it
 explicitly on the success path, or in a deferred function that
 returns the error.
-Source: EG "Defer", go.dev/doc/effective_go, read 2026-11-16.
-Differs: EG's example defers `f.Close()` without regard to whether the
-file was written.
+Source: EG "Defer", go.dev/doc/effective_go, read 2026-11-16; owner,
+bs-n8et.80.
+Differs: EG's example uses a bare `defer f.Close()`.
 ↩ row [17](#row-17)
 
 <a id="rule-zero-value"></a>**zero-value.** Where a type has no invariant to establish, such as a
