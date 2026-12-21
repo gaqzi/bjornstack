@@ -3,14 +3,17 @@
 The bs-09g.3 comparison re-run once (bs-jc8k.1), because the testing
 strategy text the arms load changed in bs-x5gi (bs-3k3).
 
-- Base: a3afb686d6e757c631a94844f269b7217700e460, "Give a web page its
-  own black-box budget (bs-yqbr)", then the head of the branch
+- Base: the commit "Give a web page its own black-box budget
+  (bs-yqbr)", then the head of the branch
   worktree-bs-jc8k-browser-test-layers. It was on no pushed main commit,
-  unlike the base bs-bic asks for.
+  unlike the base bs-bic asks for. A rebase rewrites its sha, so it is
+  named by its subject and by the trees the guidance is made from, as
+  run: `strategies/` c670a68991e6e578a271ca0ca14f92ecade2c84e and
+  `tenets/` d7adacd24227403b28bbb60246e9e1ec5d695aff.
 - Inputs: the labels, key, spec and stand-in as this spike's README.
   The arms' own files and the scorer brief are
   `evals/story-definition/prompts/bs-jc8k.1/` on the same branch, first
-  committed as 13cf345, "Fix the loading re-run's arms and labels
+  committed as "Fix the loading re-run's arms and labels
   (bs-jc8k.1)". They were not pushed before the first run, as bs-bic
   asks. That they came first rests on the commit time, 2026-12-21
   21:34:46 +0100, against the first run directory's, 21:34:59. The
@@ -28,7 +31,11 @@ strategy text the arms load changed in bs-x5gi (bs-3k3).
   - narrow-1: 006ed3c, tree 83361e1bb04eb0d19f5f7458ff3e430e74b817e9
   - narrow-2: a5cfc7e, tree 3596c55550746f568bf1da09e47e9f7e9f2465db
 - `build.sh` names the worktree it ran in; change its `cd` line to
-  rebuild. Run that way after the runs, it gave the same four trees.
+  rebuild. It finds the base by its subject and takes `strategies/` and
+  `tenets/` from the trees above. An arm's tree also holds the base's
+  other files, so a rewritten base that changed any of them gives
+  another tree id. Run after the runs on the base as run, it gave the
+  same four trees.
 - Command: `arm.sh <arm> <commit> <ft|w|n1|n2>`, which runs
   `rex-run.sh --freeze <commit>`, then `rex-run.sh
   jc8k1-<ft|w|n1|n2>-<n> --prompt
@@ -38,7 +45,7 @@ strategy text the arms load changed in bs-x5gi (bs-3k3).
 - Model: claude-opus-5-6 (bs-09g.3 ran claude-opus-5-5, so the model
   changed along with the text). Claude Code 2.1.354.
 - Harness: evals/story-definition/harness/ at the base (unchanged
-  through 13cf345).
+  through the inputs commit).
 - Scorers: four claude-sonnet-5-6 agents given the scorer brief. A and C
   scored S01 to S06, B and D scored S07 to S12.
 - Cost: sessions $15.93, stand-in $0.75; scorers not counted.
