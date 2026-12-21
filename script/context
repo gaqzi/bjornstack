@@ -1,5 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S nix develop --no-warn-dirty -c python3
 """Print decisions for script/context.
+
+Runs in the dev shell of the flake of the directory it is started in,
+so start it from inside the bjornstack repo.
 
 `--area <area>[,<area>...]` prints the current decisions of the named areas;
 `<id>` prints the bead, then the design of its parent epic and a Dependencies

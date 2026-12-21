@@ -1,5 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S nix develop --no-warn-dirty -c python3
 """Raise the plugin version in both manifests by one major, minor or patch step.
+
+Runs in the dev shell of the flake of the directory it is started in,
+so start it from inside the bjornstack repo.
 
 usage: script/bump major|minor|patch
 

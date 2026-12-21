@@ -1,5 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S nix develop --no-warn-dirty -c python3
 """Render docs/decisions.md from the decision beads.
+
+Runs in the dev shell of the flake of the directory it is started in,
+so start it from inside the bjornstack repo.
 
 A repo may add script/local/decisions.py. It may set DECISIONS_OUT, the path
 to write the index to instead of docs/decisions.md (a string or a path; an

@@ -1,5 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S nix develop --no-warn-dirty -c python3
 """Build the guidance copies story-definition reads (decision bs-dum).
+
+Runs in the dev shell of the flake of the directory it is started in,
+so start it from inside the bjornstack repo.
 
 Usage: script/guidance [--check]
 

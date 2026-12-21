@@ -1,5 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S nix develop --no-warn-dirty -c python3
 """Check that every go.md rule is placed exactly once across the Go protocols.
+
+Runs in the dev shell of the flake of the directory it is started in,
+so start it from inside the bjornstack repo.
 
 Reads the rule ids of languages/go.md (`**<id>.**` at the start of a line)
 and the protocols at plugin/skills/go-*/SKILL.md, and writes nothing.

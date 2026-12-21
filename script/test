@@ -1,5 +1,7 @@
-#!/bin/sh
-# Run the pytest suite from the repo root: the fast tests, then the slow
+#!/usr/bin/env -S nix develop --no-warn-dirty -c sh
+# Run the pytest suite from the repo root. Start it from inside the repo:
+# nix runs it in the dev shell of the flake of the directory it is started
+# in, which must be bjornstack's. Then it runs the fast tests, then the slow
 # ones (the dispatch scripts' contract cases against real git), two workers.
 # Fails if either run fails. Takes no arguments: any argument prints a
 # usage line on stderr and exits 2, so a stale flag fails loudly.

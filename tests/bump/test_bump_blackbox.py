@@ -1,9 +1,9 @@
 """script/bump, black-box: the real script, run by subprocess in a tmp tree.
 
 script/bump finds the repo root from its own path, so each case copies the
-real script (keeping its executable bit) next to the two manifests it rewrites
-and runs it as an executable, not through an interpreter, from an unrelated
-directory; a lost executable bit or broken shebang fails every case. The
+real script next to the two manifests it rewrites and runs it as
+python3 <copy> from an unrelated directory that has no flake.nix at or above
+it, because the shebang's nix develop would fail there. The
 outline cases start from copies of the repo's real manifests, with their
 current version rewritten to 0.1.0 so the cases survive later bumps, and
 expect that text with only the version string replaced; the rollover,
@@ -17,6 +17,7 @@ case a GitState.
 import json
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -154,7 +155,7 @@ def run_bump(tmp_path, root, args):
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     return subprocess.run(
-        [str(root / "script" / "bump"), *args],
+        [sys.executable, str(root / "script" / "bump"), *args],
         cwd=elsewhere,
         capture_output=True,
         text=True,
