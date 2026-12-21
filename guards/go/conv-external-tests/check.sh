@@ -10,11 +10,17 @@
 #
 # Usage: ./check.sh [packages]   (default ./..., which must hold the
 # module's main packages; application modules only)
+# Env: DEADCODE, a built deadcode binary to use instead of building one
+# from this module (ci builds it from the project).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-go -C "$here" build -o "$tmp/deadcode" golang.org/x/tools/cmd/deadcode
+if [ -n "${DEADCODE:-}" ]; then
+	cp "$DEADCODE" "$tmp/deadcode"
+else
+	go -C "$here" build -o "$tmp/deadcode" golang.org/x/tools/cmd/deadcode
+fi
 [ $# -gt 0 ] || set -- ./...
 format='{{range .Funcs}}{{.Position}}: {{.Name}}{{"\n"}}{{end}}'
 "$tmp/deadcode" -f "$format" "$@" | sort > "$tmp/without"

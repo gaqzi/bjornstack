@@ -378,6 +378,12 @@ if $all; then
 		echo "FAIL check: exit-code test fails, see $logs/check-test.log"
 		failed=$((failed + 1))
 	fi
+	if sh "$here/ci-test.sh" >"$logs/ci-test.log" 2>&1; then
+		echo "ok   ci (black-box scenarios)"
+	else
+		echo "FAIL ci: black-box scenarios fail, see $logs/ci-test.log"
+		failed=$((failed + 1))
+	fi
 	if sh "$here/analysis-findings-test.sh" >"$logs/analysis-findings-test.log" 2>&1; then
 		echo "ok   analysis-findings"
 	else

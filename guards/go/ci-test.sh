@@ -1,0 +1,563 @@
+#!/bin/sh
+# ci-test.sh: contract test of `bs-guards-go ci`, run the way a project
+# runs it: `go tool bs-guards-go ci ./...` in a scratch module.
+#
+#   0  every step is clean
+#   1  a step has findings or a test fails
+#   2  a tool or the build fails, such as golangci-lint missing from PATH
+#
+# Each scratch project is a module with a `tool` directive that
+# resolves to this checkout through a replace, and no network.
+#
+# Usage: ci-test.sh
+# Exit:  0 when every scenario passes, 1 when any fails.
+
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+export GOTMPDIR="${GOTMPDIR:-$HOME/.cache/go-tmp}"
+mkdir -p "$GOTMPDIR"
+work=$(mktemp -d "${TMPDIR:-/tmp}/ci-test.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+status=0
+
+# A PATH that holds go and nothing else, so golangci-lint is not on it.
+nolint="$work/nolint-bin"
+mkdir -p "$nolint"
+ln -s "$(command -v go)" "$nolint/go"
+
+tz_line='b-tz-matrix: tests fail with TZ set to: Pacific/Auckland (strategies/utc-computation.md run-tests-in-other-zones)'
+goleak_line='tiny: starts a goroutine (tiny.go:'
+
+# project <name>: a one-package module `go 1.27` without dependencies
+# whose tiny.go comes from stdin. Prints its directory.
+project() {
+	dir="$work/$1"
+	mkdir -p "$dir"
+	printf 'module example.com/tiny\n\ngo 1.27\n' >"$dir/go.mod"
+	cat >"$dir/tiny.go"
+	echo "$dir"
+}
+
+# with_file <dir> <name>: add <name> to <dir> from stdin.
+with_file() {
+	mkdir -p "$(dirname "$1/$2")"
+	cat >"$1/$2"
+}
+
+# scenario <name> <want> <dir> <cmd> [VAR=value...]: run <cmd> in <dir>.
+# Leaves stdout in $out and stderr in $err for contains.
+scenario() {
+	name=$1 want=$2 dir=$3 cmd=$4
+	shift 4
+	(cd "$dir" && env "$@" sh -c "$cmd" >"$work/stdout" 2>"$work/stderr")
+	got=$?
+	out=$(cat "$work/stdout")
+	err=$(cat "$work/stderr")
+	if [ "$got" -eq "$want" ]; then
+		echo "ok $name"
+	else
+		echo "FAIL $name: exit $got (want $want)"
+		{ echo "$out"; echo "$err"; } | tail -n 15
+		status=1
+	fi
+}
+
+# contains <name> <text> <needle>: pass when <text> holds <needle>.
+contains() {
+	case $2 in
+	*"$3"*) echo "ok $1" ;;
+	*)
+		echo "FAIL $1: want output to contain: $3"
+		echo "$2" | tail -n 15
+		status=1
+		;;
+	esac
+}
+
+# lacks <name> <text> <needle>: pass when <text> does not hold <needle>.
+lacks() {
+	case $2 in
+	*"$3"*)
+		echo "FAIL $1: want output to lack: $3"
+		echo "$2" | tail -n 15
+		status=1
+		;;
+	*) echo "ok $1" ;;
+	esac
+}
+
+# has_line <name> <line>: pass when $out holds <line> as a whole line.
+has_line() {
+	if printf '%s\n' "$out" | grep -Fxq -- "$2"; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want a line equal to: $2"
+		printf '%s\n' "$out" | tail -n 25
+		status=1
+	fi
+}
+
+# in_section <name> <section> <needle>: pass when the part of $out under
+# the "== <section>" header, up to the next "== " header, holds <needle>.
+in_section() {
+	body=$(printf '%s\n' "$out" | awk -v header="== $2" '/^== /{ on = ($0 == header); next } on')
+	case $body in
+	*"$3"*) echo "ok $1" ;;
+	*)
+		echo "FAIL $1: want the == $2 section to contain: $3"
+		printf '%s\n' "$out" | tail -n 25
+		status=1
+		;;
+	esac
+}
+
+# not_in_section <name> <section> <needle>: the inverse of in_section.
+not_in_section() {
+	body=$(printf '%s\n' "$out" | awk -v header="== $2" '/^== /{ on = ($0 == header); next } on')
+	case $body in
+	*"$3"*)
+		echo "FAIL $1: want the == $2 section to lack: $3"
+		printf '%s\n' "$out" | tail -n 25
+		status=1
+		;;
+	*) echo "ok $1" ;;
+	esac
+}
+
+# installed <name> <dir>: copy <dir>'s files into a module that has the
+# tool directive and a replace that points at this checkout. Prints it.
+mod=github.com/gaqzi/bjornstack/guards/go
+installed() {
+	dir="$work/installed-$1"
+	mkdir -p "$dir"
+	(cd "$2" && tar cf - .) | (cd "$dir" && tar xf -)
+	(
+		cd "$dir" &&
+			export GOWORK=off GOPROXY=off GOFLAGS=-mod=mod &&
+			go mod edit -replace "$mod=$here" &&
+			go get -tool "$mod/cmd/bs-guards-go"
+	) >"$work/install.log" 2>&1 || {
+		echo "FAIL install bs-guards-go as a tool in $1"
+		tail -n 15 "$work/install.log"
+		status=1
+	}
+	echo "$dir"
+}
+
+clean=$(project clean <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Add returns the sum of a and b.
+func Add(a, b int) int {
+	return a + b
+}
+GO
+)
+with_file "$clean" tiny_test.go <<'GO'
+package tiny_test
+
+import (
+	"testing"
+
+	"example.com/tiny"
+)
+
+func TestAdd(t *testing.T) {
+	t.Parallel()
+
+	got := tiny.Add(1, 2)
+
+	equal(t, 3, got)
+}
+
+func equal(t *testing.T, want, got int) {
+	t.Helper()
+
+	if want != got {
+		t.Fatalf("expected %d, got %d", want, got)
+	}
+}
+GO
+
+auckland=$(project auckland <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Add returns the sum of a and b.
+func Add(a, b int) int {
+	return a + b
+}
+GO
+)
+with_file "$auckland" tiny_test.go <<'GO'
+package tiny_test
+
+import (
+	"os"
+	"testing"
+
+	"example.com/tiny"
+)
+
+func TestAdd(t *testing.T) {
+	got := tiny.Add(1, 2)
+
+	equal(t, 3, got)
+	failIf(t, os.Getenv("TZ") == "Pacific/Auckland")
+}
+
+func equal(t *testing.T, want, got int) {
+	t.Helper()
+
+	if want != got {
+		t.Fatalf("expected %d, got %d", want, got)
+	}
+}
+func failIf(t *testing.T, cond bool) {
+	t.Helper()
+
+	if cond {
+		t.Fatal("fails east of UTC")
+	}
+}
+GO
+
+leaky=$(project leaky <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Start runs work in the background.
+func Start(work func()) {
+	go work()
+}
+GO
+)
+with_file "$leaky" tiny_test.go <<'GO'
+package tiny_test
+
+import (
+	"testing"
+
+	"example.com/tiny"
+)
+
+func TestStart(t *testing.T) {
+	t.Parallel()
+
+	done := make(chan struct{})
+	tiny.Start(func() { close(done) })
+
+	<-done
+}
+GO
+
+# A test that passes once and fails when the package runs it a second
+# time, which `-count=2` does.
+shuffled=$(project shuffled <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Add returns the sum of a and b.
+func Add(a, b int) int {
+	return a + b
+}
+GO
+)
+with_file "$shuffled" tiny_test.go <<'GO'
+package tiny_test
+
+import (
+	"testing"
+
+	"example.com/tiny"
+)
+
+var runs int
+
+func TestAdd(t *testing.T) {
+	runs++
+
+	got := tiny.Add(1, 2)
+
+	equal(t, 1, runs)
+	equal(t, 3, got)
+}
+
+func equal(t *testing.T, want, got int) {
+	t.Helper()
+
+	if want != got {
+		t.Fatalf("expected %d, got %d", want, got)
+	}
+}
+GO
+
+record=$(project record <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Add returns the sum of a and b.
+func Add(a, b int) int {
+	return a + b
+}
+GO
+)
+cp "$clean/tiny_test.go" "$record/tiny_test.go"
+with_file "$record" .bjornstack/conventions.md <<'MD'
+# Conventions
+
+- old-form: encoding/json v1
+  why: v2 changes wire output
+
+- layout-cmd: main stays at the root for the single binary
+MD
+
+# A test that passes without -race and holds a data race, so only
+# `go test -race` fails it.
+racy=$(project racy <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Add returns the sum of a and b.
+func Add(a, b int) int {
+	return a + b
+}
+GO
+)
+with_file "$racy" tiny_test.go <<'GO'
+package tiny_test
+
+import (
+	"testing"
+
+	"example.com/tiny"
+)
+
+func TestAdd(t *testing.T) {
+	var n int
+	done := make(chan struct{})
+
+	go func() {
+		n++
+		close(done)
+	}()
+	n++
+	<-done
+
+	got := tiny.Add(1, 2)
+
+	if got != 3 {
+		t.Fatalf("expected 3, got %d", got)
+	}
+}
+GO
+
+# One project that breaks, each in its own file, every step that is
+# checked by a script or tool of its own and every conditional step.
+multi=$(project multi <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Add returns the sum of a and b.
+func Add(a, b int) int {
+	return a + b
+}
+GO
+)
+with_file "$multi" any.go <<'GO'
+package tiny
+
+// Keys counts the entries of m, spelling any as interface{}.
+func Keys(m map[string]interface{}) int {
+	return len(m)
+}
+GO
+with_file "$multi" tiny_test.go <<'GO'
+package tiny_test
+
+import (
+	"testing"
+
+	"example.com/tiny"
+)
+
+func TestAdd(t *testing.T) {
+	t.Parallel()
+
+	// Arrange
+	got := tiny.Add(1, 2)
+
+	if got != 3 {
+		t.Fatalf("expected 3, got %d", got)
+	}
+}
+GO
+with_file "$multi" pkg/billing/billing.go <<'GO'
+// Package billing is under a pkg directory.
+package billing
+
+// Fee is the fee in cents.
+func Fee() int {
+	return 1
+}
+GO
+with_file "$multi" cmd/app/main.go <<'GO'
+// Command app does nothing.
+package main
+
+func main() {}
+GO
+with_file "$multi" store/store.go <<'GO'
+// Package store holds an interface with two implementations.
+package store
+
+// Store keeps a value.
+type Store interface {
+	// Get returns the value.
+	Get() int
+}
+
+// Mem keeps the value in memory.
+type Mem struct{}
+
+// Get returns the value.
+func (Mem) Get() int { return 1 }
+
+// Disk keeps the value on disk.
+type Disk struct{}
+
+// Get returns the value.
+func (Disk) Get() int { return 2 }
+GO
+with_file "$multi" store/store_test.go <<'GO'
+package store_test
+
+import (
+	"testing"
+
+	"example.com/tiny/store"
+)
+
+func TestMem_Get(t *testing.T) {
+	t.Parallel()
+
+	got := store.Mem{}.Get()
+
+	if got != 1 {
+		t.Fatalf("expected 1, got %d", got)
+	}
+}
+
+func TestDisk_Get(t *testing.T) {
+	t.Parallel()
+
+	got := store.Disk{}.Get()
+
+	if got != 2 {
+		t.Fatalf("expected 2, got %d", got)
+	}
+}
+GO
+with_file "$multi" flags/flags.go <<'GO'
+// Package flags holds the rollout flags.
+package flags
+
+// Flag names a rollout flag.
+type Flag string
+
+// NewBanner has no expiry marker above it.
+const NewBanner Flag = "new-banner"
+GO
+with_file "$multi" test/orders_test.go <<'GO'
+package test
+
+import "testing"
+
+func TestOrders(t *testing.T) {
+	t.Parallel()
+}
+GO
+with_file "$multi" Makefile <<'MK'
+cover:
+	go test -cover ./...
+MK
+
+i_clean=$(installed clean "$clean")
+i_auckland=$(installed auckland "$auckland")
+i_leaky=$(installed leaky "$leaky")
+i_shuffled=$(installed shuffled "$shuffled")
+i_record=$(installed record "$record")
+i_racy=$(installed racy "$racy")
+i_multi=$(installed multi "$multi")
+i_nolint=$(installed nolint "$clean")
+
+offline='GOWORK=off GOPROXY=off GOFLAGS=-mod=mod'
+tool='go tool bs-guards-go ci ./...'
+
+# shellcheck disable=SC2086
+scenario "clean project exits 0" 0 "$i_clean" "$tool" $offline
+contains "ci prints the check step" "$out" "== check"
+contains "ci prints the tz-matrix step" "$out" "== tz-matrix"
+contains "ci prints the shuffle step" "$out" "== shuffle"
+contains "ci prints the goleak-present step" "$out" "== goleak-present"
+contains "ci prints the errors-is-as step" "$out" "== errors-is-as"
+lacks "ci leaves conv-agreed-deviation out" "$out" "agreed-deviation"
+lacks "ci skips the conventions-record step without a record" "$out" "== conventions-record"
+lacks "ci skips external-tests without a main package" "$out" "== external-tests"
+lacks "ci skips flag-registry without a flags package" "$out" "== flag-registry"
+lacks "ci skips test-scope without a test directory" "$out" "== test-scope"
+for step in cmd-layout test-sections go-fix bb-real-infra compliance-names cover-script; do
+	contains "ci prints the $step step" "$out" "== $step"
+done
+
+# shellcheck disable=SC2086
+scenario "a test that fails only east of UTC exits 1" 1 "$i_auckland" "$tool" $offline
+has_line "tz-matrix reports only Pacific/Auckland as failing" "$tz_line"
+lacks "tz-matrix does not list America/Los_Angeles beside Pacific/Auckland" "$out" "Pacific/Auckland America/Los_Angeles"
+lacks "tz-matrix does not name UTC as failing" "$out" "set to: UTC"
+lacks "tz-matrix does not name Asia/Tokyo" "$out" "Asia/Tokyo"
+
+# shellcheck disable=SC2086
+scenario "a goroutine without goleak exits 1" 1 "$i_leaky" "$tool" $offline
+in_section "the goleak-present section holds its finding" goleak-present "$goleak_line"
+in_section "the goleak-present finding names the guard" goleak-present "(b-goleak-present, "
+not_in_section "check does not hold the goleak-present finding" check "$goleak_line"
+
+# shellcheck disable=SC2086
+scenario "a test that fails when run twice exits 1" 1 "$i_shuffled" "$tool" $offline
+in_section "the shuffle section holds the failing test" shuffle "FAIL"
+in_section "the shuffle section names the failing test" shuffle "TestAdd"
+not_in_section "tz-matrix passes the test that fails only when run twice" tz-matrix "FAIL"
+
+# shellcheck disable=SC2086
+scenario "a data race only -race finds exits 1" 1 "$i_racy" "$tool" $offline
+in_section "the shuffle section holds the data race" shuffle "DATA RACE"
+not_in_section "tz-matrix runs without -race" tz-matrix "DATA RACE"
+
+# shellcheck disable=SC2086
+scenario "a project that breaks every step exits 1" 1 "$i_multi" "$tool" $offline
+in_section "cmd-layout flags the pkg directory" cmd-layout "b-cmd-layout"
+in_section "test-sections flags the section comment" test-sections "b-test-sections"
+in_section "go-fix shows the rewrite of interface{}" go-fix "interface{}"
+in_section "bb-real-infra flags the test package without TestMain" bb-real-infra "no TestMain"
+in_section "compliance-names flags the interface without a suite" compliance-names "StoreTest"
+in_section "cover-script flags the coverage flag" cover-script "c-tool-coverage"
+in_section "external-tests flags the export only tests reach" external-tests "only tests reach it"
+in_section "flag-registry flags the flag without an expiry" flag-registry "b-flag-expiry"
+in_section "test-scope flags the test without newScope" test-scope "c-test-isolation-identity"
+
+# shellcheck disable=SC2086
+scenario "a malformed conventions record exits 1" 1 "$i_record" "$tool" $offline
+contains "the output has the conventions-record step" "$out" "== conventions-record"
+contains "the output holds the conventions-record finding" "$out" "c-old-forms-review"
+
+scenario "golangci-lint missing from PATH exits 2" 2 "$i_nolint" "env PATH=\"\$NOLINT\" go tool bs-guards-go ci ./..." GOWORK=off GOPROXY=off GOFLAGS=-mod=mod CGO_ENABLED=0 GOTOOLCHAIN=local "NOLINT=$nolint"
+contains "the missing golangci-lint is named on stderr" "$err" "golangci-lint"
+
+# shellcheck disable=SC2086
+scenario "ci -h exits 0" 0 "$i_clean" 'go tool bs-guards-go ci -h' $offline
+contains "ci -h prints usage" "$out$err" "ci"
+
+exit "$status"

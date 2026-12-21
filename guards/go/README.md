@@ -107,8 +107,20 @@ go run ./cmd/bs-guards-go check
 go build -o bin/bs-guards-go ./cmd/bs-guards-go && cd <project> && <checkout>/guards/go/bin/bs-guards-go check
 ```
 
-tz-matrix and paralleltest's shuffle are CI-only: they cannot use the
-test cache, so `check` leaves them out (`bs-guards-go check -h`).
+tz-matrix and paralleltest's shuffle cannot use the test cache, so
+`check` leaves them out (`bs-guards-go check -h`); CI runs them with
+the rest in one line:
+
+```sh
+go tool bs-guards-go ci ./...
+```
+
+`ci` runs `check`, then tz-matrix, `go test -race -shuffle=on -count=2`,
+the script guards (cmd-layout, test-sections, goleak-present, go fix)
+and the conv-* tools, which cross-check.sh's header lists. The scripts
+are embedded in the binary and run with `sh`. conv-agreed-deviation is
+not part of it. `ci` exits 0 when every step is clean, 1 on findings or
+a failing test, 2 when a tool or the build fails (`bs-guards-go ci -h`).
 
 ## Timings
 
