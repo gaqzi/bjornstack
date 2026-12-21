@@ -211,7 +211,7 @@ judgment, or why no convention helps.
 | c-highlight | Shared part once, cases show what differs | T: highlight-the-difference.md buried-variations | c | `dupl` fires on legitimate repetition (Earned Abstraction keeps duplication under three) | none: what differs is meaning |
 | c-small-steps | One concern per change | T: many-more-much-smaller-steps.md shared-rollback-fate; S: thin-vertical-slice.md, testing__outside-in-loop.md, tidy-or-change.md steps 1-4, 6 | c | "concern" is judgment; the test-file half is b-tidy-commits | none: b-tidy-commits already holds the marker half |
 | c-shared-fate-services | No shared data store between services | T: no-shared-fate.md shared-state-between-services; S: boundary-communication.md (all steps) | c | spans repositories and deployments | none: no shape in one repository shows another service's store |
-| c-pbp-review ([conv-agreed-deviation](conv-agreed-deviation/README.md)) | A deviation was agreed by a second person | T: practicality-beats-purity.md self-approved-deviation | c→b-with-convention (a reference exists) | needs review history; the reason half is a-nolint-reason | v-agreed-deviation: a deviation's nolint names the bead where it was agreed. Judgment left: whether the agreement stress-tested it |
+| c-pbp-review ([conv-agreed-deviation](conv-agreed-deviation/README.md)) | A deviation was agreed by a second person | T: practicality-beats-purity.md self-approved-deviation | c→b-with-convention (a reference exists) | needs review history; the reason half is a-nolint-reason | v-agreed-deviation: a deviation's nolint names an agreement entry in .bjornstack/conventions.md. Judgment left: whether the agreement stress-tested it |
 | c-structure | The tree shows boundaries | T: structure-is-intent.md tree-shows-boundaries | c | "communicates" is judgment | none: b-cmd-layout and b-grab-bag-pkg hold the fixed-layout part |
 | c-layer-selection | Pick the test layer; push tests down; escaped bugs get a black-box test | S: testing.md start-from-walking-skeleton, push-tests-down, layer-by-what-you-verify, escaped-bug-lowest-layer, adds-something-new | c | needs knowing what each test proves | none: what a test proves is meaning |
 | c-time-in-tests | How tests get times; fixed times far from boundaries | S: time-in-tests.md how-tests-get-times, fixed-times-far-from-boundaries | c | "boundary the outcome depends on" is domain | none: b-test-time-utc covers the zone half; a single fixed instant cannot know the code's boundaries |
@@ -304,7 +304,7 @@ in the build order.
 | 21 | v-pointer-identity | new | 1: c-err-pitfalls-facts (err-as-pointer) | low | narrows doc-comments |
 | 22 | v-double-names | new | 1: c-doubles-home (half) | low: renames | none |
 | 23 | v-test-scope | new | 1: c-test-isolation-identity | low to medium | none |
-| 24 | v-agreed-deviation | new | 1: c-pbp-review (a reference only) | medium: a bead per deviation | none; heavier than err-check asks |
+| 24 | v-agreed-deviation | new | 1: c-pbp-review (a reference only) | low: an entry per deviation | none; heavier than err-check asks |
 | 25 | v-goroutine-groups | new | 1: c-goroutines-lifetime (wait half) | medium: every `go` statement | conflicts with go.md goroutines |
 | 26 | v-event-store-writer | new | 1: c-replay (one violation) | high: architecture | tension with Earned Abstraction |
 
@@ -561,19 +561,20 @@ review of the codebase or system", not per entry by date.
 ### v-agreed-deviation
 
 A nolint that deviates from a rule (not one of the rule's own allowed
-cases, such as errcheck's `_` that cannot fail) names the bead where a
-second person agreed to it.
+cases, such as errcheck's `_` that cannot fail) names an agreement
+a second person gave, as `(agreed <name>)`, and the project records it
+in `.bjornstack/conventions.md` as `- deviation: <name>`.
 
 ```go
-//nolint:enumstart // zero is the unset state (agreed bs-a1b2)
+//nolint:enumstart // zero is the unset state (agreed enum-zero-unset)
 ```
 
-- c-pbp-review: CI script: a nolint reason with no `(agreed bs-...)`
-  for a configured set of guards fails, and so does one whose bead does
-  not exist or is open.
+- c-pbp-review: CI tool: a nolint reason, for any linter but errcheck,
+  with no `(agreed <name>)` fails, and so does one whose name the
+  record has no `deviation` entry for.
 
-Stays judgment: whether the agreement stress-tested the deviation, and
-which nolints count as deviations. Cost: a bead per deviation.
+Stays judgment: whether the agreement stress-tested the deviation.
+Cost: an entry per deviation.
 Conflict: none; it is heavier than `languages/go.md` err-check ("Go
 pitfalls") asks for its allowed case, "with a comment saying why",
 which is why that case is left out.

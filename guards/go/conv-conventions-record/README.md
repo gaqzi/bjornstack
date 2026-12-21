@@ -27,9 +27,10 @@ fixed fields, one per line, indented:
   review-by: 2027-06-01
 ```
 
-The kind is `old-form` (`strategies/recorded-old-forms.md`) or
+The kind is `old-form` (`strategies/recorded-old-forms.md`),
 `exception` (a local exception a `languages/go.md` rule names, such as
-layout-cmd's root `main`). `packages`, `why`, `trigger` and
+layout-cmd's root `main`) or `deviation` (a nolint the project agreed
+to, which conv-agreed-deviation reads). `packages`, `why`, `trigger` and
 `review-by` (YYYY-MM-DD) are required, once each. Headings and prose
 outside list items are left alone; a blank line ends an entry.
 
@@ -49,7 +50,7 @@ outside list items are left alone; a blank line ends an entry.
 - an entry past its `review-by` date (a date equal to today passes);
 - a missing, empty, unknown or repeated field; a `review-by` that is not
   a date; a line inside an entry that is not `<field>: <value>`;
-- a list item of a kind other than `old-form` or `exception`, or with no
+- a list item of a kind other than `old-form`, `exception` or `deviation`, or with no
   subject.
 
 ## Protocol handoff
@@ -102,7 +103,7 @@ $ bin/conventions-record -today 2026-12-15 bad/.bjornstack/conventions.md
 bad/.bjornstack/conventions.md:13: old-form "encoding/json v1" was due for review on 2026-06-01; review it, then move the date or migrate and remove the entry (c-old-forms-review, strategies/recorded-old-forms.md)
 bad/.bjornstack/conventions.md:15: old-form entry has no packages field (c-old-forms-review, strategies/recorded-old-forms.md)
 bad/.bjornstack/conventions.md:15: old-form entry has no review-by field (c-old-forms-review, strategies/recorded-old-forms.md)
-bad/.bjornstack/conventions.md:19: entry does not start with "- old-form: <subject>" or "- exception: <subject>" (c-old-forms-review, strategies/recorded-old-forms.md)
+bad/.bjornstack/conventions.md:19: entry does not start with "- old-form: <subject>", "- exception: <subject>" or "- deviation: <subject>" (c-old-forms-review, strategies/recorded-old-forms.md)
 (exit status 1)
 ```
 <!-- /generated:output-bad -->

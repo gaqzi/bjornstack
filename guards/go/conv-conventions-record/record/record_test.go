@@ -108,9 +108,14 @@ func TestCheck(t *testing.T) {
 			want: nil,
 		},
 		{
+			name: "a deviation entry takes the same fields",
+			text: entry(with("head", "- deviation: enum-zero-unset")),
+			want: nil,
+		},
+		{
 			name: "a list item of another kind is reported",
 			text: "- layout-cmd: main stays at the root\n",
-			want: []record.Problem{{1, `entry does not start with "- old-form: <subject>" or "- exception: <subject>"`}},
+			want: []record.Problem{{1, `entry does not start with "- old-form: <subject>", "- exception: <subject>" or "- deviation: <subject>"`}},
 		},
 		{
 			name: "an entry with no subject is reported",
@@ -129,6 +134,48 @@ func TestCheck(t *testing.T) {
 			got := record.Check(tc.text, today)
 
 			require.Equal(t, tc.want, got, "expected the problems to match")
+		})
+	}
+}
+
+func TestSubjects(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		kind string
+		want []string
+	}{
+		{
+			name: "only the kind asked for is returned, in order",
+			text: "- deviation: a-one\n- old-form: other\n- deviation: b-two\n",
+			kind: "deviation",
+			want: []string{"a-one", "b-two"},
+		},
+		{
+			name: "a subject is trimmed",
+			text: "- deviation:   spaced-out  \n",
+			kind: "deviation",
+			want: []string{"spaced-out"},
+		},
+		{
+			name: "indented field lines and prose are ignored",
+			text: "# Conventions\n\nprose\n- deviation: real\n  deviation: indented\n  - deviation: nested\n",
+			kind: "deviation",
+			want: []string{"real"},
+		},
+		{
+			name: "a kind with no entry returns nothing",
+			text: "- old-form: x\n",
+			kind: "deviation",
+			want: nil,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := record.Subjects(tc.text, tc.kind)
+
+			require.Equal(t, tc.want, got, "expected the subjects of the kind")
 		})
 	}
 }

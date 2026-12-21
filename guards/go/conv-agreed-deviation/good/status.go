@@ -1,5 +1,5 @@
-// Package good follows v-agreed-deviation: its one deviation names a
-// closed bead.
+// Package good follows v-agreed-deviation: its one deviation names an
+// agreement that .bjornstack/conventions.md records.
 package good
 
 import "bytes"
@@ -9,7 +9,7 @@ type Status int
 
 // The states an order moves through.
 const (
-	Unset Status = iota //nolint:enumstart // zero is the unset state (agreed demo-agreed)
+	Unset Status = iota //nolint:enumstart // zero is the unset state (agreed enum-zero-unset)
 	Placed
 )
 

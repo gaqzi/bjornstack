@@ -65,7 +65,7 @@ func TestCIStatus_Classification(t *testing.T) {
 func TestPlanSteps_Selection(t *testing.T) {
 	always := []string{
 		"tz-matrix", "shuffle", "cmd-layout", "test-sections", "goleak-present",
-		"go-fix", "bb-real-infra", "compliance-names", "errors-is-as", "cover-script",
+		"go-fix", "bb-real-infra", "compliance-names", "errors-is-as", "cover-script", "agreed-deviation",
 	}
 	tests := []struct {
 		name  string

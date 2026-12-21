@@ -484,6 +484,62 @@ cover:
 	go test -cover ./...
 MK
 
+# agreed_project <name> <reason>: the clean project with a Level enum
+# whose nolint carries <reason>, and a conventions record that agrees
+# to enum-zero-unset only.
+agreed_project() {
+	dir=$(project "$1" <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Add returns the sum of a and b.
+func Add(a, b int) int {
+	return a + b
+}
+GO
+	)
+	cp "$clean/tiny_test.go" "$dir/tiny_test.go"
+	with_file "$dir" level.go <<GO
+package tiny
+
+// Level is how loud a message is.
+type Level int
+
+// The levels; the first is the unset state.
+const (
+	_ Level = iota
+	Quiet
+	Loud
+)
+
+// Unset is the zero Level.
+var Unset Level //nolint:enumstart // $2
+GO
+	with_file "$dir" .bjornstack/conventions.md <<'MD'
+- deviation: enum-zero-unset
+  packages: .
+  why: zero is the unset state
+  trigger: a second unset sentinel appears
+  review-by: 2099-01-01
+MD
+	echo "$dir"
+}
+
+agreed=$(agreed_project agreed "zero is the unset state (agreed enum-zero-unset)")
+unagreed=$(agreed_project unagreed "zero is the unset state")
+missing=$(agreed_project missing "zero is the unset state (agreed enum-other)")
+unreadable=$(project unreadable <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+// Add returns the sum of a and b.
+func Add(a, b int) int {
+	return a + b
+}
+GO
+)
+mkdir -p "$unreadable/.bjornstack/conventions.md"
+
 i_clean=$(installed clean "$clean")
 i_auckland=$(installed auckland "$auckland")
 i_leaky=$(installed leaky "$leaky")
@@ -492,6 +548,10 @@ i_record=$(installed record "$record")
 i_racy=$(installed racy "$racy")
 i_multi=$(installed multi "$multi")
 i_nolint=$(installed nolint "$clean")
+i_agreed=$(installed agreed "$agreed")
+i_unagreed=$(installed unagreed "$unagreed")
+i_missing=$(installed missing "$missing")
+i_unreadable=$(installed unreadable "$unreadable")
 
 offline='GOWORK=off GOPROXY=off GOFLAGS=-mod=mod'
 tool='go tool bs-guards-go ci ./...'
@@ -503,7 +563,7 @@ contains "ci prints the tz-matrix step" "$out" "== tz-matrix"
 contains "ci prints the shuffle step" "$out" "== shuffle"
 contains "ci prints the goleak-present step" "$out" "== goleak-present"
 contains "ci prints the errors-is-as step" "$out" "== errors-is-as"
-lacks "ci leaves conv-agreed-deviation out" "$out" "agreed-deviation"
+contains "ci prints the agreed-deviation step" "$out" "== agreed-deviation"
 lacks "ci skips the conventions-record step without a record" "$out" "== conventions-record"
 lacks "ci skips external-tests without a main package" "$out" "== external-tests"
 lacks "ci skips flag-registry without a flags package" "$out" "== flag-registry"
@@ -552,6 +612,25 @@ in_section "test-scope flags the test without newScope" test-scope "c-test-isola
 scenario "a malformed conventions record exits 1" 1 "$i_record" "$tool" $offline
 contains "the output has the conventions-record step" "$out" "== conventions-record"
 contains "the output holds the conventions-record finding" "$out" "c-old-forms-review"
+
+no_agreement='nolint:enumstart deviates from a rule with no (agreed <name>) in its reason (c-pbp-review)'
+other_agreement='nolint:enumstart names agreement enum-other, which .bjornstack/conventions.md has no "- deviation: enum-other" entry for (c-pbp-review)'
+
+# shellcheck disable=SC2086
+scenario "an agreed nolint exits 0" 0 "$i_agreed" "$tool" $offline
+contains "the agreed nolint run has the agreed-deviation step" "$out" "== agreed-deviation"
+
+# shellcheck disable=SC2086
+scenario "a nolint with no agreement exits 1" 1 "$i_unagreed" "$tool" $offline
+in_section "the agreed-deviation section holds the missing agreement" agreed-deviation "$no_agreement"
+
+# shellcheck disable=SC2086
+scenario "an agreement the record lacks exits 1" 1 "$i_missing" "$tool" $offline
+in_section "the agreed-deviation section names the missing entry" agreed-deviation "$other_agreement"
+
+# shellcheck disable=SC2086
+scenario "an unreadable conventions record exits 2" 2 "$i_unreadable" "$tool" $offline
+in_section "the agreed-deviation section holds the read error" agreed-deviation "agreed-deviation: reading the conventions record"
 
 scenario "golangci-lint missing from PATH exits 2" 2 "$i_nolint" "env PATH=\"\$NOLINT\" go tool bs-guards-go ci ./..." GOWORK=off GOPROXY=off GOFLAGS=-mod=mod CGO_ENABLED=0 GOTOOLCHAIN=local "NOLINT=$nolint"
 contains "the missing golangci-lint is named on stderr" "$err" "golangci-lint"

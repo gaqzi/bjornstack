@@ -1,23 +1,36 @@
 # conv-agreed-deviation
 
-Kind: script
+Kind: tool
 Status: works
-Summary: a deviating nolint names a closed agreement bead (needs bd and jq)
+Summary: a deviating nolint names an agreement entry in .bjornstack/conventions.md
 
-The guard that convention **v-agreed-deviation** unlocks: a CI script
-that fails a deviating nolint with no agreement bead, or one whose bead
-does not exist or is still open. Convention rank 24 in "Conventions
-that unlock guards", `guards/go/catalog.md`; it unlocks row
-`c-pbp-review`, the half "a reference exists".
+The guard that convention **v-agreed-deviation** unlocks: a Go tool, the
+`agreed-deviation` subcommand of `bs-guards-go`, that fails a deviating
+nolint with no agreement, or one whose agreement the project's
+`.bjornstack/conventions.md` does not record. Convention rank 24 in
+"Conventions that unlock guards", `guards/go/catalog.md`; it unlocks row
+`c-pbp-review`, the half "a reference exists". `agreeddeviation/` holds
+the scanning and the rule as functions with unit tests;
+`cmd/bs-guards-go/agreed_deviation.go` reads the files.
 
 ## The convention
 
 A nolint that deviates from a rule (not one of the rule's own allowed
-cases, such as errcheck's `_` that cannot fail) names the bead where a
-second person agreed to it:
+cases, such as errcheck's `_` that cannot fail) names an agreement, a
+lowercase name of words joined by hyphens, in its reason. The project
+records the agreement in `.bjornstack/conventions.md` as a `deviation`
+entry with the fixed fields of conv-conventions-record:
 
 ```go
-Unset Status = iota //nolint:enumstart // zero is the unset state (agreed demo-agreed)
+Unset Status = iota //nolint:enumstart // zero is the unset state (agreed enum-zero-unset)
+```
+
+```
+- deviation: enum-zero-unset
+  packages: .
+  why: zero is the unset state, so the enum starts at zero
+  trigger: a state that needs a default other than unset
+  review-by: 2099-01-01
 ```
 
 ## Rule enforced
@@ -25,57 +38,54 @@ Unset Status = iota //nolint:enumstart // zero is the unset state (agreed demo-a
 - `tenets/practicality-beats-purity.md`, violation
   **self-approved-deviation**: documenting the tradeoff but skipping
   peer review, so the exception was never stress-tested by someone who
-  could push back. The script checks that a reference to an agreement
-  exists and the agreement is closed; whether the agreement stress-tested
+  could push back. The tool checks that a reference to an agreement
+  exists and the record holds it; whether the agreement stress-tested
   the deviation stays judgment.
 
 ## What it reports
 
-`LINTERS="a b" BEADS_DIR=<dir> check.sh [dir]` greps the `.go` files
-under `dir` for `//nolint:<list>`. A nolint naming one of `LINTERS`
-(the configured set whose nolints are deviations) fails when:
+`bs-guards-go agreed-deviation [dir]` reads the `.go` files under `dir`
+(skipping directories that start with a dot, `vendor` and
+`node_modules`) for `//nolint:<list>` comments, and
+`<dir>/.bjornstack/conventions.md` for its `- deviation: <name>`
+entries. A missing record counts as no entries. A nolint fails when:
 
-- its line has no `(agreed <bead-id>)`;
-- `bd -C "$BEADS_DIR" show <id> --json` answers
-  `{"error": "no issues found ..."}`: the bead does not exist;
-- the bead's `.[0].status` is anything but `closed`.
+- its reason has no `(agreed <name>)`, or the name is not lowercase
+  words joined by hyphens (`Set_Once` counts as no agreement);
+- the record has no `- deviation: <name>` entry for the name.
 
-A nolint for any other linter is left to a-nolint-reason
+A nolint naming only errcheck is the rule's own allowed case and is
+left alone. A nolint with no linter list is left to a-nolint-reason
 (`guards/nolint-reason`, nolintlint's `require-explanation`). Exit 0
-when clean, 1 when a nolint is reported, 2 on a usage error or when bd
-cannot answer (no beads project in `BEADS_DIR`, a database that is
-down): an unreadable bead is not reported as missing.
+when clean, 1 when a nolint is reported, 2 when the record or a file
+cannot be read. `bs-guards-go ci` runs it as a step.
 
-`demo-beads.sh` creates a throwaway beads project in a temporary
-directory, with `demo-agreed` closed and `demo-pending` open, and
-prints its path, so the example does not depend on this repository's
-beads. (`bd init` also writes `AGENTS.md` and `CLAUDE.md` beside
-`.beads`, which is why it runs in a temporary directory.)
+The entry's own fields and review date are checked by
+conv-conventions-record, which accepts `deviation` as a kind.
 
 ## Protocol handoff
 
 - **Convention:** When a nolint deviates from a rule, rather than
   taking one of the rule's own allowed cases, name in its reason the
-  bead where a second person agreed to it, as `(agreed <bead-id>)`,
-  and close that bead once agreed.
+  agreement a second person gave, as `(agreed <name>)`, and record it
+  in `.bjornstack/conventions.md` as a `- deviation: <name>` entry once
+  agreed.
 
   ```go
-  Unset Status = iota //nolint:enumstart // zero is the unset state (agreed bs-a1b2)
+  Unset Status = iota //nolint:enumstart // zero is the unset state (agreed enum-zero-unset)
   ```
 
 - **Rule ids:**
   - c-pbp-review: `tenets/practicality-beats-purity.md`
     self-approved-deviation § Practicality Beats Purity.
 - **Guard covers:**
-  - c-pbp-review: a nolint for a linter in the configured `LINTERS`
-    set with no `(agreed <bead-id>)`, or naming a bead that does not
-    exist or is not closed.
+  - c-pbp-review: a nolint for any linter but errcheck with no
+    `(agreed <name>)`, or naming an agreement the record has no
+    `- deviation: <name>` entry for.
 - **Protocol keeps:**
   - c-pbp-review: whether the agreement stress-tested the deviation
-    (any closed bead passes, one closed by the author or closed as
-    rejected included); which linters' nolints count as deviations,
-    set once in `LINTERS`; a nolint with no linter list, left to
-    a-nolint-reason.
+    (an entry anyone added passes, the author included); a nolint with
+    no linter list, left to a-nolint-reason.
 
 <!-- generated:run -->
 ## Run
@@ -83,8 +93,10 @@ beads. (`bd init` also writes `AGENTS.md` and `CLAUDE.md` beside
 Catalog rows: [c-pbp-review](../catalog.md#c-not-mechanically-checkable)
 
 ```sh
-$ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh bad
-$ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh good
+$ go test ./agreeddeviation/...
+$ go build -o bin/bs-guards-go ../cmd/bs-guards-go
+$ bin/bs-guards-go agreed-deviation bad
+$ bin/bs-guards-go agreed-deviation good
 ```
 <!-- /generated:run -->
 
@@ -92,10 +104,10 @@ $ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh good
 ## Output on bad/
 
 ```
-$ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh bad
-bad/status.go:12: nolint:enumstart deviates from a rule with no (agreed <bead-id>) in its reason (c-pbp-review)
-bad/status.go:17: nolint:gochecknoglobals names bead demo-pending, which is open: the deviation is not agreed yet (c-pbp-review)
-bad/status.go:20: nolint:gochecknoglobals names bead demo-nosuch, which does not exist (c-pbp-review)
+$ bin/bs-guards-go agreed-deviation bad
+bad/status.go:12: nolint:enumstart deviates from a rule with no (agreed <name>) in its reason (c-pbp-review)
+bad/status.go:17: nolint:gochecknoglobals names agreement set-once, which .bjornstack/conventions.md has no "- deviation: set-once" entry for (c-pbp-review)
+bad/status.go:21: nolint:gochecknoglobals deviates from a rule with no (agreed <name>) in its reason (c-pbp-review)
 (exit status 1)
 ```
 <!-- /generated:output-bad -->
@@ -104,13 +116,34 @@ bad/status.go:20: nolint:gochecknoglobals names bead demo-nosuch, which does not
 ## Output on good/
 
 ```
-$ env 'LINTERS=enumstart gochecknoglobals' BEADS_DIR=$BEADS_DIR sh check.sh good
+$ go test ./agreeddeviation/...
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-agreed-deviation/agreeddeviation
+(exit status 0)
+```
+
+```
+$ bin/bs-guards-go agreed-deviation good
 (exit status 0)
 ```
 <!-- /generated:output-good -->
 
 <!-- generated:code-bad -->
 ## Code: bad/
+
+### bad/.bjornstack/conventions.md
+
+```md
+# Conventions
+
+Breaks c-pbp-review (v-agreed-deviation) only by what it lacks: the
+agreement that status.go's nolint names, set-once, is not here.
+
+- deviation: cache-read-mostly
+  packages: .
+  why: a read-mostly cache that is filled once
+  trigger: a second writer of the cache
+  review-by: 2099-01-01
+```
 
 ### bad/status.go
 
@@ -130,11 +163,12 @@ const (
 	Placed
 )
 
-// Breaks c-pbp-review: the agreement bead is still open.
-var cache = map[string]Status{} //nolint:gochecknoglobals // read-mostly cache (agreed demo-pending)
+// Breaks c-pbp-review: the record has no "- deviation: set-once" entry.
+var cache = map[string]Status{} //nolint:gochecknoglobals // read-mostly cache (agreed set-once)
 
-// Breaks c-pbp-review: the agreement bead does not exist.
-var registry = map[string]string{} //nolint:gochecknoglobals // set once in init (agreed demo-nosuch)
+// Breaks c-pbp-review: the name is not lowercase words joined by
+// hyphens, so it counts as no agreement.
+var registry = map[string]string{} //nolint:gochecknoglobals // set once in init (agreed Set_Once)
 
 // Render writes s; the errcheck nolint is the rule's own allowed case,
 // not a deviation, so it needs only a reason.
@@ -157,11 +191,26 @@ func (s Status) String() string {
 <!-- generated:code-good -->
 ## Code: good/
 
+### good/.bjornstack/conventions.md
+
+```md
+# Conventions
+
+Passes c-pbp-review (v-agreed-deviation): the deviation that
+status.go's nolint names is recorded here.
+
+- deviation: enum-zero-unset
+  packages: .
+  why: zero is the unset state, so the enum starts at zero
+  trigger: a state that needs a default other than unset
+  review-by: 2099-01-01
+```
+
 ### good/status.go
 
 ```go
-// Package good follows v-agreed-deviation: its one deviation names a
-// closed bead.
+// Package good follows v-agreed-deviation: its one deviation names an
+// agreement that .bjornstack/conventions.md records.
 package good
 
 import "bytes"
@@ -171,7 +220,7 @@ type Status int
 
 // The states an order moves through.
 const (
-	Unset Status = iota //nolint:enumstart // zero is the unset state (agreed demo-agreed)
+	Unset Status = iota //nolint:enumstart // zero is the unset state (agreed enum-zero-unset)
 	Placed
 )
 
@@ -198,52 +247,28 @@ func (s Status) String() string {
 `bad/status.go:26`, `//nolint:errcheck // bytes.Buffer.WriteString
 never fails`, is errcheck's allowed case and is not reported.
 
-With `BEADS_DIR` set to an empty
-temporary directory the script prints `check.sh: could not read bead
-demo-agreed from /tmp/tmp.hJbV83dM7f` and exits 2.
-
-## bd as a CI check (checked with bd on 2026-12-15)
-
-- `bd show <id> --json` prints a one-element array; `.[0].status` was
-  `"closed"` for a closed bead and `"open"` for an open one, exit 0.
-- An unknown id exits 1, prints "Issue demo-missing not found" on
-  stderr and `{"error": "no issues found matching the provided IDs",
-  ...}` on stdout.
-- `bd -C <dir>` reads the project in `dir`; a dir with no project exits
-  1 with "no beads project found" and no JSON.
-- `bd init` uses an embedded Dolt engine by default, so the demo
-  project needs no server; this repository's own beads run on a server,
-  whose circuit breaker failed one `bd show` during this work ("dolt
-  circuit breaker is open: server appears down"). A CI job reading
-  beads needs that database reachable, and exit 2 keeps such a failure
-  from reading as "bead does not exist".
-
 ## False positives and negatives
 
-- False negative: a deviation for a linter not in `LINTERS` needs no
-  agreement. Which nolints count as deviations stays judgment, made
-  once in the list.
-- False negative: any closed bead satisfies the check, whatever it
-  says and whoever closed it, the author included; a bead closed as
-  rejected passes too.
+- False negative: any `deviation` entry satisfies the check, whatever
+  it says and whoever added it, the author included.
+- False negative: a nolint for errcheck needs no agreement, whatever
+  the reason.
 - False negative: a `//nolint` with no linter list (`//nolint // why`)
   is not read; nolintlint's `require-specific` (a-nolint-reason) fails
   it first.
-- False positive: a line holding `//nolint:` inside a string literal
-  is read as a directive.
+- False positive: a nolint for a linter nobody meant as a deviation
+  needs an agreement too, since every linter but errcheck counts.
 
 ## Cost and conflict
 
-Cost: medium, a bead per deviation, and CI access to the beads
-database. Conflict: none; it is heavier than `languages/go.md`
-**err-check** ("Go pitfalls") asks for its allowed case, "with a
-comment saying why", which is why errcheck is not in `LINTERS` here.
+Cost: low, an entry per deviation in a file the project keeps anyway.
+Conflict: none; it is heavier than `languages/go.md` **err-check**
+("Go pitfalls") asks for its allowed case, "with a comment saying
+why", which is why errcheck is left out.
 
 ## Tried / didn't work
 
-- No approach failed outright. The first draft read any failed
-  `bd show` as a missing bead; after this repository's own database
-  failed one `bd show` with its circuit breaker open, the script was
-  changed to tell the two apart by bd's JSON `error`, before any run
-  showed the wrong report. The empty-directory run above confirms the
-  exit 2.
+- The first version was a shell script reading closed beads with `bd`
+  and `jq`. It needed a beads database in CI, and read a database
+  outage as a missing bead until it told the two apart. Recording the
+  agreement in the conventions file drops both dependencies.

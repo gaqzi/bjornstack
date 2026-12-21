@@ -55,8 +55,7 @@ paralleltest `-shuffle=<seed>` replay. `cross-check.sh` passes it only
 for the two non-UTC zones of tz-matrix. `run-all.sh` runs two guards at
 a time, so its lines come out in no fixed order. Both put go's
 temporary files under `$HOME/.cache/go-tmp` unless `GOTMPDIR` is set,
-since the larger builds overflow a small `/tmp`. conv-agreed-deviation
-needs `bd` and `jq`.
+since the larger builds overflow a small `/tmp`.
 
 Without names it also runs `check-test.sh` (the exit codes of `bs-guards-go check`)
 and `analysis-findings-test.sh` (the helper that turns the
@@ -118,8 +117,8 @@ go tool bs-guards-go ci ./...
 `ci` runs `check`, then tz-matrix, `go test -race -shuffle=on -count=2`,
 the script guards (cmd-layout, test-sections, goleak-present, go fix)
 and the conv-* tools, which cross-check.sh's header lists. The scripts
-are embedded in the binary and run with `sh`. conv-agreed-deviation is
-not part of it. `ci` exits 0 when every step is clean, 1 on findings or
+are embedded in the binary and run with `sh`; conv-agreed-deviation
+is the `agreed-deviation` subcommand. `ci` exits 0 when every step is clean, 1 on findings or
 a failing test, 2 when a tool or the build fails (`bs-guards-go ci -h`).
 
 ## Timings
@@ -217,7 +216,7 @@ protocols can shrink to what the guards do not cover.
 
 | Guard | Kind | Status | Summary | Rule and source | Catalog rows |
 |---|---|---|---|---|---|
-| [conv-agreed-deviation](conv-agreed-deviation/README.md) | script | works | a deviating nolint names a closed agreement bead (needs bd and jq) | `tenets/practicality-beats-purity.md` self-approved-deviation § Practicality Beats Purity. | [c-pbp-review](catalog.md#c-not-mechanically-checkable) |
+| [conv-agreed-deviation](conv-agreed-deviation/README.md) | tool | works | a deviating nolint names an agreement entry in .bjornstack/conventions.md | `tenets/practicality-beats-purity.md` self-approved-deviation § Practicality Beats Purity. | [c-pbp-review](catalog.md#c-not-mechanically-checkable) |
 | [conv-bb-real-infra](conv-bb-real-infra/README.md) | tool + lint | partial: the TestMain half fits only services whose black-box tests need infrastructure; `good/test/orders` needs Docker and is only vetted | black-box tests start real infrastructure in TestMain, never an in-memory fake | `languages/go.md` tool-bb-infra § Tooling; `languages/go.md` bb-infra § Pattern mappings > Black-box tests. | [c-bb-infra-real](catalog.md#c-not-mechanically-checkable) |
 | [conv-compliance-names](conv-compliance-names/README.md) | script | works | an interface with two implementations has a `<pkg>test` compliance suite that each runs | `languages/go.md` compliance-suite § Pattern mappings > Compliance suites; `strategies/compliance-test-suites.md` (all steps) § Compliance Test Suites. | [c-compliance-suite](catalog.md#c-not-mechanically-checkable) |
 | [conv-conventions-record](conv-conventions-record/README.md) | tool | partial: `b-old-forms-sync` is not built | `.bjornstack/conventions.md` entries are well formed and not past review | `strategies/recorded-old-forms.md` review-record-periodically § Recorded Old Forms. | [c-old-forms-review](catalog.md#c-not-mechanically-checkable) |
@@ -374,6 +373,6 @@ protocols can shrink to what the guards do not cover.
 | [c-goroutines-lifetime](catalog.md#c-not-mechanically-checkable) | `languages/go.md` goroutines § Go style. | [conv-goroutine-groups](conv-goroutine-groups/README.md) | the wait half: every bare `go` statement, and a `Go` or `TryGo` on a group with no `Wait` on the same group in the function or in its owner's `Close`. | the signal that stops the goroutine, and cancelling before waiting; that `Close` is called (goleak's question); a `Wait` on a path that returns first, or before the `Go`; goroutines in package-level func literals and groups embedded in a struct, which the guard does not follow. |
 | [c-log-once](catalog.md#c-not-mechanically-checkable) | `languages/go.md` log-style § Go style. | [conv-err-attr](conv-err-attr/README.md) | the handle-once half, within one function: an error passed to a `log/slog` call under `"err"` and also returned, or wrapped with `%w` and returned. | the middleware half (a server logs each request through middleware); logging and returning across functions, or in a func literal and its outer function; an error logged under another key, through `logger.With` or a wrapper around slog; one returned through `%v`, `errors.Join` or an error type holding it. |
 | [c-replay](catalog.md#c-not-mechanically-checkable) | `tenets/design-for-replay.md` (all violations) § Design for Replay. | [conv-event-store-writer](conv-event-store-writer/README.md) | violation state-only-from-projectors only: an import of `database/sql` or pgx outside an `eventstore` directory and the `//bs:projector` packages. | every other violation (act-only-after-stored ordering, reactions that skip recorded work, and the rest); placing the marker (whether a package only applies events); state written another way (an ORM or driver off the list, a service, a file, a cache, or a store's exported write helper). |
-| [c-pbp-review](catalog.md#c-not-mechanically-checkable) | `tenets/practicality-beats-purity.md` self-approved-deviation § Practicality Beats Purity. | [conv-agreed-deviation](conv-agreed-deviation/README.md) | a nolint for a linter in the configured `LINTERS` set with no `(agreed <bead-id>)`, or naming a bead that does not exist or is not closed. | whether the agreement stress-tested the deviation (any closed bead passes, one closed by the author or closed as rejected included); which linters' nolints count as deviations, set once in `LINTERS`; a nolint with no linter list, left to a-nolint-reason. |
+| [c-pbp-review](catalog.md#c-not-mechanically-checkable) | `tenets/practicality-beats-purity.md` self-approved-deviation § Practicality Beats Purity. | [conv-agreed-deviation](conv-agreed-deviation/README.md) | a nolint for any linter but errcheck with no `(agreed <name>)`, or naming an agreement the record has no `- deviation: <name>` entry for. | whether the agreement stress-tested the deviation (an entry anyone added passes, the author included); a nolint with no linter list, left to a-nolint-reason. |
 | [c-old-forms-review](catalog.md#c-not-mechanically-checkable) | `strategies/recorded-old-forms.md` review-record-periodically § Recorded Old Forms. | [conv-conventions-record](conv-conventions-record/README.md) | an entry past its `review-by` date fails CI; so does an entry missing a field, with a field twice or unknown, or not in the format, which also holds the what, why and trigger that keep-conventions-record asks each entry to say. | the review itself (a date moved forward with no review passes); whether `packages` names the real packages, which b-old-forms-sync would check and is not built. |
 <!-- /generated:rule-ids -->

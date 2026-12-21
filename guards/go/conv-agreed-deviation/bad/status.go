@@ -13,11 +13,12 @@ const (
 	Placed
 )
 
-// Breaks c-pbp-review: the agreement bead is still open.
-var cache = map[string]Status{} //nolint:gochecknoglobals // read-mostly cache (agreed demo-pending)
+// Breaks c-pbp-review: the record has no "- deviation: set-once" entry.
+var cache = map[string]Status{} //nolint:gochecknoglobals // read-mostly cache (agreed set-once)
 
-// Breaks c-pbp-review: the agreement bead does not exist.
-var registry = map[string]string{} //nolint:gochecknoglobals // set once in init (agreed demo-nosuch)
+// Breaks c-pbp-review: the name is not lowercase words joined by
+// hyphens, so it counts as no agreement.
+var registry = map[string]string{} //nolint:gochecknoglobals // set once in init (agreed Set_Once)
 
 // Render writes s; the errcheck nolint is the rule's own allowed case,
 // not a deviation, so it needs only a reason.

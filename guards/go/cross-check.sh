@@ -21,10 +21,10 @@
 # - the script guards cmd-layout, goleak-present, test-sections and go fix
 # - the conv-* tools and scripts that take any module: bb-real-infra,
 #   compliance-names, errors-is-as, cover-script and agreed-deviation
-#   everywhere; external-tests where good/ holds a main package,
-#   flag-registry where it has a flags package, test-scope where it has
-#   a test/ directory, and conventions-record where it has
-#   .bjornstack/conventions.md.
+#   (bs-guards-go agreed-deviation) everywhere; external-tests where
+#   good/ holds a main package, flag-registry where it has a flags
+#   package, test-scope where it has a test/ directory, and
+#   conventions-record where it has .bjornstack/conventions.md.
 #   conv-outside-interface's ifacegrow compares against a module's own
 #   release baseline and runs only in run-all.sh. conv-event-store-writer
 #   runs through its depguard rule in .golangci.yml.
@@ -122,10 +122,6 @@ whole() {
 	fi
 }
 
-# conv-agreed-deviation reads its beads from the demo database its
-# demo-beads.sh creates; without bd the check is recorded as an error.
-beads=$(cd "$here/conv-agreed-deviation" && sh demo-beads.sh 2>/dev/null) || beads=''
-
 # conv <target>: the conv-* checks that apply to the target's good/.
 conv() {
 	target=$1
@@ -134,7 +130,7 @@ conv() {
 	check "$target" compliance-names 1 sh "$c-compliance-names/check.sh" ./good/...
 	check "$target" errors-is-as 1 sh "$c-errors-is-as/check.sh" ./good/...
 	check "$target" cover-script 1 sh "$c-cover-script/check.sh" good
-	check "$target" agreed-deviation 1 env LINTERS='enumstart gochecknoglobals' BEADS_DIR="${beads:-/nonexistent}" sh "$c-agreed-deviation/check.sh" good
+	check "$target" agreed-deviation 1 "$here/bin/bs-guards-go" agreed-deviation good
 	if (cd "$here/$target" && go list -f '{{.Name}}' ./good/... 2>/dev/null | grep -qx main); then
 		check "$target" external-tests 1 sh "$c-external-tests/check.sh" ./good/...
 	fi
@@ -174,7 +170,6 @@ for target in "$@"; do
 	esac
 	conv "$target"
 done
-[ -n "$beads" ] && rm -rf "$beads"
 
 # The runs over every good/ at once.
 patterns=''

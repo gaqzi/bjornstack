@@ -75,17 +75,19 @@ good() {
 	fi
 }
 
-# build <cmd>: build ./cmd/<cmd> into the bin dir.
+# build <cmd> [<dir>]: build <dir> (default ./cmd/<cmd>) into the bin
+# dir as <cmd>.
 build() {
+	src=${2:-./cmd/$1}
 	n=$((n + 1))
 	base="$logs/$guard.$n.build"
 	log="$base.log"
-	quote go build -o "$bin/$1" "./cmd/$1" >"$base.cmd"
-	go build -o "$bin/$1" "./cmd/$1" >"$log" 2>&1
+	quote go build -o "$bin/$1" "$src" >"$base.cmd"
+	go build -o "$bin/$1" "$src" >"$log" 2>&1
 	got=$?
 	echo "$got" >"$base.exit"
 	if [ "$got" -ne 0 ]; then
-		problems="$problems; build of ./cmd/$1 failed, see $log"
+		problems="$problems; build of $src failed, see $log"
 		return 1
 	fi
 }
@@ -223,13 +225,10 @@ g_usetesting_containedctx() {
 # The conv-* guards: checks a project convention unlocks
 # (guards/go/catalog.md, "Conventions that unlock guards").
 g_conv_agreed_deviation() {
-	beads=$(sh demo-beads.sh) || {
-		problems="$problems; demo-beads.sh failed (needs bd)"
-		return
-	}
-	bad 1 'c-pbp-review' env LINTERS='enumstart gochecknoglobals' BEADS_DIR="$beads" sh check.sh bad
-	good env LINTERS='enumstart gochecknoglobals' BEADS_DIR="$beads" sh check.sh good
-	rm -rf "$beads"
+	good go test ./agreeddeviation/...
+	build bs-guards-go ../cmd/bs-guards-go || return
+	bad 1 'c-pbp-review' "$bin/bs-guards-go" agreed-deviation bad
+	good "$bin/bs-guards-go" agreed-deviation good
 }
 g_conv_bb_real_infra() {
 	good go test ./infracheck/...

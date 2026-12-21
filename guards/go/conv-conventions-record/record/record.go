@@ -14,9 +14,10 @@
 //     trigger: a full pass over the billing API
 //     review-by: 2027-06-01
 //
-// The kinds are old-form (strategies/recorded-old-forms.md) and
+// The kinds are old-form (strategies/recorded-old-forms.md),
 // exception (a local exception a languages/go.md rule names, such as
-// layout-cmd). Every field is required, once. Text that is not a
+// layout-cmd) and deviation (a nolint the project agreed to, named by
+// "(agreed <subject>)" in its reason). Every field is required, once. Text that is not a
 // top-level list item (headings, prose) is left alone.
 package record
 
@@ -39,7 +40,7 @@ func (p Problem) String() string {
 }
 
 // Kinds an entry may have.
-var Kinds = []string{"old-form", "exception"}
+var Kinds = []string{"old-form", "exception", "deviation"}
 
 // Fields every entry carries, in the order problems name them.
 var Fields = []string{"packages", "why", "trigger", "review-by"}
@@ -69,7 +70,7 @@ func Check(text string, today time.Time) []Problem {
 			finish()
 			m := entryLine.FindStringSubmatch(line)
 			if m == nil || !slices.Contains(Kinds, m[1]) {
-				problems = append(problems, Problem{n, "entry does not start with \"- old-form: <subject>\" or \"- exception: <subject>\""})
+				problems = append(problems, Problem{n, "entry does not start with \"- old-form: <subject>\", \"- exception: <subject>\" or \"- deviation: <subject>\""})
 				continue
 			}
 			current = &entry{line: n, kind: m[1], subject: m[2], fields: map[string]field{}}
@@ -94,6 +95,18 @@ func Check(text string, today time.Time) []Problem {
 	}
 	finish()
 	return problems
+}
+
+// Subjects returns the subject of each top-level "- <kind>: <subject>"
+// line in text, in order, trimmed.
+func Subjects(text, kind string) []string {
+	var subjects []string
+	for _, line := range strings.Split(text, "\n") {
+		if m := entryLine.FindStringSubmatch(line); m != nil && m[1] == kind {
+			subjects = append(subjects, strings.TrimSpace(m[2]))
+		}
+	}
+	return subjects
 }
 
 type field struct {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"io/fs"
@@ -20,7 +21,8 @@ a "== <name>" line, and never stops at the first that finds something:
   tz-matrix        the tests in three time zones, with -count=1
   shuffle          go test -race -shuffle=on -count=2
   cmd-layout, test-sections, goleak-present, go-fix
-  bb-real-infra, compliance-names, errors-is-as, cover-script
+  bb-real-infra, compliance-names, errors-is-as, cover-script,
+  agreed-deviation   every nolint but errcheck's names an agreed deviation
 and, when the project calls for it:
   external-tests     a main package is among the patterns
   flag-registry      a non-test .go file lies under a directory named flags
@@ -65,6 +67,9 @@ type stepSpec struct {
 	Command  []string
 	Args     []string
 	Deadcode bool
+	// Run, when set, is the step: it runs in this process and its
+	// output and exit code are the step's.
+	Run func(stdout, stderr io.Writer) int
 }
 
 // ciStatus is ci's exit code: 2 when any step exited above 1, else 1
@@ -104,6 +109,9 @@ func planSteps(facts projectFacts, patterns []string) []stepSpec {
 		command("compliance-names", append(run("conv-compliance-names/cmd/conv-compliance-names"), append([]string{"-C", "."}, patterns...)...)...),
 		command("errors-is-as", append(run("conv-errors-is-as/cmd/conv-errors-is-as"), append([]string{"-C", "."}, patterns...)...)...),
 		script("cover-script", "conv-cover-script/check.sh", "."),
+		{Name: "agreed-deviation", Run: func(stdout, stderr io.Writer) int {
+			return runAgreedDeviation(nil, stdout, stderr)
+		}},
 	}
 	if facts.HasMain {
 		external := script("external-tests", "conv-external-tests/check.sh", patterns...)
@@ -170,6 +178,15 @@ func runCI(args []string, stdout, stderr io.Writer) int {
 
 // runStep runs one step with the project as its working directory.
 func runStep(spec stepSpec, scripts string, env []string) stepResult {
+	if spec.Run != nil {
+		var out, errOut bytes.Buffer
+		code := spec.Run(&out, &errOut)
+		output := out.String()
+		if code > 1 {
+			output += errOut.String()
+		}
+		return stepResult{name: spec.Name, code: code, output: strings.TrimRight(output, "\n")}
+	}
 	if spec.Deadcode {
 		deadcode := filepath.Join(scripts, "deadcode")
 		build := runTool(env, "go", "build", "-o", deadcode, "golang.org/x/tools/cmd/deadcode")
