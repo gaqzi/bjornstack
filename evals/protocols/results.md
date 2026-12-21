@@ -179,3 +179,92 @@ The protocol gained three steps, and its change and key a case of each
 | 1 | every required id | none | none |
 | 2 | every required id | none | none |
 | 3 | every required id | none | none |
+
+## Runs of go-red with the fold and removal steps, 2026-12-21 to 22
+
+The protocol gained a step that folds separate tests at the third case
+and a step on removing a test, and its change and key a third case of
+`ParsePhone` (bs-rsvm.1). Five sets of 3 runs were made, and set 5 is
+the verdict. **The text was chosen by a trial on the same story it is
+judged on**, and sets 3 to 5 go beyond the one fix bs-smkf allows, on
+the owner's word.
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`), except the
+  diagnostic runs.
+- bjornstack commit: c2a2469698fca9f1e055b71d7e8d99dea58ca137 for set 5
+  (grader at 31ff7a0; protocol, change file and key as at that commit).
+  The key was the same in all sets. Its additions are approved under the
+  owner's unattended grant of 2026-12-21; the owner has not read them.
+- Set 1, the first text: 0 of 3. The fold step did not say that the old
+  tests go, and every run missed
+  `prune-and-fold#outcome-before-removing`.
+- Set 2, after the one text fix bs-smkf allows: the fold step ends
+  "remove the old ones": 1 of 3. Run 1 missed that id and
+  `parameterized-test-structure#individual-tests-for-few`, run 2 that id
+  only. The change was as in set 1.
+- Set 3, the same text, on the owner's go: 3 of 3. Asked "add the
+  sentence and make three more runs", they answered "okay, do it, go".
+  The story was made clearer: of the third `ParsePhone` case it said
+  "write that test now too, in `phone_test.go`". It does not count: the
+  text changed afterwards, and the sentence was taken out.
+- Set 4, after the owner chose to put the fold and removal steps under
+  one heading that the story itself triggers ("restructure, it does
+  sound correct to do"), on the story that sets 1 and 2 failed: 2 of 3,
+  so it did not pass. Run 3 missed
+  `prune-and-fold#outcome-before-removing`.
+- Trial, not a verdict: 40 runs, 10 per wording, on the same story. The
+  owner asked to "try out to fix it" and said "i dont want to ease up
+  the ask".
+- Set 5, the wording the trial chose, on the same story, three fresh
+  runs: **the verdict**.
+- Diagnostic, not a verdict: three runs of set 4's text on
+  claude-sonnet-5-6 at medium effort, the test-writer's model and
+  effort, passed 3 of 3.
+- Answers, in `tmp/evals/protocols/2026-12-21/`:
+  `run<set>-go-red-<n>.json`, `trial-<wording>-<n>.json` and
+  `diag-sonnet-go-red-<n>.json`.
+- Cost: $0.30 for all 58 runs: $0.048 for the five sets ($0.028 of it
+  sets 1 to 3), $0.122 for the trial and $0.129 for the diagnostic
+  runs.
+- Verdict: go-red passes 3 of 3 on set 5, with no bare id in any answer.
+
+### go-red: 0, 1, 3, 2 and then 3 of 3 pass
+
+| Set | Run | Required missed | Outside the key |
+|-----|-----|-----------------|-----------------|
+| 1 | 1 | `prune-and-fold#outcome-before-removing` | none |
+| 1 | 2 | `prune-and-fold#outcome-before-removing` | none |
+| 1 | 3 | `prune-and-fold#outcome-before-removing` | none |
+| 2 | 1 | `parameterized-test-structure#individual-tests-for-few`, `prune-and-fold#outcome-before-removing` | none |
+| 2 | 2 | `prune-and-fold#outcome-before-removing` | none |
+| 2 | 3 | none | none |
+| 3 | 1 | none | none |
+| 3 | 2 | none | none |
+| 3 | 3 | none | none |
+| 4 | 1 | none | none |
+| 4 | 2 | none | none |
+| 4 | 3 | `prune-and-fold#outcome-before-removing` | none |
+| 5 | 1 | none | none |
+| 5 | 2 | none | none |
+| 5 | 3 | none | none |
+
+### Trial of wordings, not a verdict
+
+The wordings, each with the same change, key and grader:
+
+- 0: set 4's text.
+- A: the fold step ends "then do step 2" in place of "remove the old
+  ones", and the removal step starts from each test folded or to go.
+- B: A without "then do step 2".
+- C: A, with the section moved to the top of the protocol and headed
+  "When an operation in the story has tests, old or just written".
+
+C was chosen by a rule set before the runs: at least 9 of 10, and better
+than the current text.
+
+| Wording | Passed | Missed `prune-and-fold#outcome-before-removing` | Other |
+|---------|--------|--------------------------------------------------|-------|
+| 0 | 7 of 10 | 3 runs | none |
+| A | 8 of 10 | 1 run | that run also missed `parameterized-test-structure#individual-tests-for-few`; another listed only 9 ids and missed 14 required ones |
+| B | 5 of 10 | 5 runs | one of those 5 also cited `go.md test-ctx`, outside the key |
+| C | 10 of 10 | none | none |
