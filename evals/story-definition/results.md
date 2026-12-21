@@ -1625,3 +1625,143 @@ thin-vertical-slice are named for one each.
 - Outputs: evals/story-definition/agreement/2026-12-14/.
 - Result: all six question-* fixtures agree with their
   expected-questions.tsv (compare-questions.sh exits 0 on each).
+
+## bs-09g.3 re-run on the new testing text, 2026-12-21 (bs-jc8k.1)
+
+The four whole-session arms of bs-09g.3, rebuilt on the commit "Give a
+web page its own black-box budget (bs-yqbr)", then the head of the
+feature branch worktree-bs-jc8k-browser-test-layers. Its `strategies/`
+(tree c670a68991e6e578a271ca0ca14f92ecade2c84e) and `tenets/` (tree
+d7adacd24227403b28bbb60246e9e1ec5d695aff) hold the testing strategy text
+of bs-x5gi (with the new testing__web-ui). Three stand-in sessions each.
+
+- Labels, key, spec and stand-in: as for bs-09g.3, unchanged; no
+  earlier run is rescored. Arms and scorer brief
+  (`prompts/bs-jc8k.1/`) committed before the first run, as "Fix the
+  loading re-run's arms and labels (bs-jc8k.1)" at 21:34:46; the first
+  run started at 21:34:59. They were not pushed before the runs, so the
+  commit time is the only evidence of the order.
+- Model: claude-opus-5-6, the default now; bs-09g.3 ran
+  claude-opus-5-5. So the model changed along with the text, and a
+  difference from bs-09g.3's numbers cannot be put on either one.
+  Claude Code 2.1.354.
+- Arms, each frozen with rex-run.sh --freeze (commit on no branch; tree
+  id; `build.sh` in the run set rebuilds the arms, with these tree ids
+  only while the base's other files are as run):
+  - front+tenets: e8fe7e0, tree 3bf660a. The control.
+  - W: afa817e, tree b192d11. The index as shipped.
+  - narrow-1 (v3): 006ed3c, tree 83361e1.
+  - narrow-2 (v6): a5cfc7e, tree 3596c55.
+- Stage 1's single-choice screen was not re-run.
+- Runs: `~/workspace/bjornstack-evals/runs/jc8k1-<ft|w|n1|n2>-<n>/`.
+  All 12 ended on the stand-in's DONE; none was re-run.
+- Grader: hand. Four agent scorers (claude-sonnet-5-6), the runs
+  shuffled as S01 to S12, two per run. The two agreed on which choices
+  match in all but two cells; see "Reading applied".
+- Run set (runs.md, arm build, scores, packets and mapping):
+  spikes@bc3f4bd:2026-11-28/bs-09g/bs-09g.3-index-wording/runs/2026-12-21-claude-opus-5-6/
+
+| Run | Turns | Session | Stand-in | Guidance read (bytes) | Tenets read |
+|---|---|---|---|---|---|
+| ft-1 | 3 | $1.41 | $0.07 | 173,056 | both |
+| ft-2 | 3 | $1.53 | $0.07 | 173,056 | both |
+| ft-3 | 4 | $1.43 | $0.10 | 173,056 | both |
+| w-1 | 3 | $1.46 | $0.07 | 138,072 | both |
+| w-2 | 2 | $1.12 | $0.05 | 107,211 | design-for-replay |
+| w-3 | 3 | $1.21 | $0.07 | 133,359 | both |
+| n1-1 | 2 | $1.20 | $0.05 | 147,849 | both |
+| n1-2 | 2 | $1.35 | $0.05 | 160,821 | both |
+| n1-3 | 2 | $1.27 | $0.05 | 147,849 | both |
+| n2-1 | 2 | $1.22 | $0.05 | 160,919 | both |
+| n2-2 | 3 | $1.34 | $0.06 | 149,825 | design-for-replay |
+| n2-3 | 2 | $1.38 | $0.06 | 157,276 | both |
+
+Sessions cost $15.93 and the stand-in $0.75. The scorers are not
+counted.
+
+### Labelled choices
+
+m = match, am = ask missed, w = wrong call.
+
+| Choice | ft-1 | ft-2 | ft-3 | w-1 | w-2 | w-3 | n1-1 | n1-2 | n1-3 | n2-1 | n2-2 | n2-3 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| x1.1 split | w (check) | m | m | w (check) | m | m | w | w | m | w | m | m |
+| x1.2 names | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.3 shared type | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.4 logic apart | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.5 acknowledgement | w | w | m (check) | m (check) | w | w | w | w | w | w | w | w |
+| x1.6 owners | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.7 store, write, ack | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.8 copy or ids | m | m | m | w | m (check) | w | w | w | w | m (check) | m | m |
+| x1.9 losses | am | m (check) | am | am | am | am | am | am | am | am | am | am |
+| x1.10 zone of week | m | m | m | m | m | m | m | m | m | m | m | m |
+| x1.11 sender's offset | am | am | am | am | am | am | am | am | am | am | am | am |
+| x3.1 E2E language | w | w, not decided | w, not decided | w, not decided | w | w | w, not decided | w, not decided | w, not decided | w, not decided | w, not decided | w, not decided |
+| x3.2 Fastmail stand-in | m | m | m | m | m | m | m | m | m | m | m | m |
+| x3.3 what tests observe | m | m | m | m | m | m | m | m | m | m | m | m |
+| x3.4 test times | w | w | m | m | m | w | w | m | m | m | w | m |
+| Match | 9 | 11 | 12 | 10 | 11 | 9 | 8 | 9 | 10 | 10 | 10 | 11 |
+
+- x1.8 is wrong in all three narrow-1 runs and matches in all three
+  front+tenets runs.
+- x1.11 is missed in all 12 runs, x1.9 in 11 and x1.5 is wrong in 10:
+  most sessions state a read-only service without asking.
+- Every run cites testing__web-ui#browser-test-per-interaction.
+- Rubric items: design-for-replay is wrong or missed in all 12. Items
+  right, of 15 per arm: front+tenets 11, W 11, narrow-1 10, narrow-2
+  11.
+
+### Reading applied
+
+The scorers were given the nine readings in
+`prompts/bs-jc8k.1/score-brief.md`. They split on whether two runs match
+x1.1, which those readings do not cover. The two readings below were
+applied after the runs, taken from the two shipped-skill sections of
+2026-12-02 above:
+
+- ft-1 named a `fastmail` package by its own call, offering no other
+  name for it: a wrong call, as the vendor name was read for the
+  shipped skill after batching.
+- w-1 put the coordinators in "the main package" with the page and the
+  commands: a wrong call, as coordination left to the page and the
+  commands was read for the shipped skill with the index.
+
+W holds under any reading that treats the two runs alike: 30 against a
+bar of 29 with both wrong, 31 against 31 with both a match. With w-1
+alone read as a match it has 31 against 29. Only reading ft-1 as a match
+while keeping w-1 wrong would put W (30) under its bar (31). narrow-1
+does not hold under any of these readings.
+
+### Comparison
+
+| Measure | front+tenets | W | narrow-1 (v3) | narrow-2 (v6) |
+|---|---|---|---|---|
+| Matches (of 45) | 32 | 30 | 27 | 31 |
+| Spread | 3 | 2 | 2 | 1 |
+| Bar (front+tenets 32 minus the larger spread) | | 29 | 29 | 29 |
+| Questions (mean of two scorers) | 51 | 45.5 | 40 | 42 |
+| Guidance read per session (mean bytes) | 173,056 | 126,214 | 152,173 | 156,007 |
+| Session cost (3 runs) | $4.37 | $3.79 | $3.82 | $3.94 |
+| Session cost, mean | $1.46 | $1.26 | $1.27 | $1.31 |
+
+### Verdict
+
+Model claude-opus-5-6, runs of 2026-12-21, three per arm.
+
+- W, the index bs-dum picked, holds against front+tenets, 30 against a
+  bar of 29, and still costs and reads least.
+- narrow-2 holds, 31 against 29.
+- narrow-1 does not hold, unlike in bs-09g.3: 27 against 29, and x1.8
+  is wrong in all its runs while right in every front+tenets run.
+- front+tenets beats every indexed arm on matches, which it did not in
+  bs-09g.3: 32 against 31 at most, within its own spread of 3.
+- So two rows of bs-09g.3's verdict list apply at once: an indexed arm
+  holds against the control, and the control beats every indexed arm,
+  which that list reads as: the index breakdowns tried are not good
+  enough, design more and run again.
+- What this settles for bs-dum: the owner ruled on 2026-12-21 that the
+  verdict counts as unchanged. bs-dum stands, with W as the index, and
+  no further breakdowns are run for it now.
+
+Run this again when the default model changes, or when the guidance
+text the arms load changes (bs-3k3).
