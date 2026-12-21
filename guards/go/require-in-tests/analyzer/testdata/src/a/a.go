@@ -1,5 +1,7 @@
 package a
 
+import "fmt"
+
 // Store saves names.
 type Store interface {
 	Save(name string) error
@@ -16,3 +18,44 @@ type Pool struct{}
 
 // Cleanup runs f.
 func (*Pool) Cleanup(f func()) { f() }
+
+// Signup saves name through save.
+func Signup(save func(string) error, name string) error {
+	return save(name)
+}
+
+// Register2 saves a fixed name through save.
+func Register2(save func(string) error) error {
+	return save("ada")
+}
+
+// Deps holds what New needs.
+type Deps struct {
+	Store Store
+}
+
+// Service uses its store.
+type Service struct{ deps Deps }
+
+// New builds a Service.
+func New(deps Deps) *Service {
+	return &Service{deps: deps}
+}
+
+// RegisterAny saves a name through v when it is a Store.
+func RegisterAny(v any) error {
+	return v.(Store).Save("ada")
+}
+
+// Print prints v.
+func Print(v any) {
+	fmt.Println(v)
+}
+
+// RunFunc runs f.
+func RunFunc(f func()) { f() }
+
+// Gen saves a name through s.
+func Gen[T Store](s T) error {
+	return s.Save("ada")
+}

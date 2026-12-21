@@ -32,3 +32,22 @@ func TestSignup(t *testing.T) {
 	require.NoError(t, err, "expected no error")
 	require.Equal(t, "welcome ada@example.com", got, "expected a welcome")
 }
+
+// A fixture's method runs on the test's goroutine, so it may stop the
+// test with t.Fatal, helper or not.
+type fixture struct{ t *testing.T }
+
+func (f *fixture) signup(email string) string {
+	f.t.Helper()
+	got, err := good.Signup(f.t.Context(), func(context.Context, string) error { return nil }, email)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return got
+}
+
+func TestSignupThroughFixture(t *testing.T) {
+	f := &fixture{t: t}
+
+	require.Equal(t, "welcome ada@example.com", f.signup("ada@example.com"), "expected a welcome")
+}

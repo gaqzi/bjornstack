@@ -18,3 +18,13 @@ func Signup(ctx context.Context, save SaveFunc, email string) (string, error) {
 	}
 	return "welcome " + email, nil
 }
+
+// Store saves a user's email.
+type Store interface {
+	Save(ctx context.Context, email string) error
+}
+
+// SignupWith stores the email through store.
+func SignupWith(ctx context.Context, store Store, email string) (string, error) {
+	return Signup(ctx, store.Save, email)
+}

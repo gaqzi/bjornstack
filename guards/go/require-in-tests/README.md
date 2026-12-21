@@ -25,7 +25,7 @@ in code that is not the test's own, such as a double. Catalog rows
 
 ## What it reports
 
-Only in `_test.go` files. Each function body is one of two kinds:
+Only in `_test.go` files. Each function body is test code or not the test's own:
 
 - **Test code**: a function or func literal with a `*testing.T`, `B` or
   `F` parameter: a test, a `t.Run` callback, an assertion function in a
@@ -34,14 +34,30 @@ Only in `_test.go` files. Each function body is one of two kinds:
   too, since a cleanup runs on the test's goroutine. A call into
   `github.com/stretchr/testify/assert` (functions, or methods of
   `assert.New(t)`) is reported.
-- **Not the test's own code**: a func literal inside test code with no
-  testing parameter (an inline double, a `go func()`, a
-  `require.Eventually` condition, an `EventuallyWithT` callback; not a
-  cleanup, above, though a `go func()` inside a cleanup is), or a
-  method declared in a test file (a struct double). A call into
-  `github.com/stretchr/testify/require`, or `Fatal`, `Fatalf`,
-  `FailNow` on a `testing` type, is reported, unless its first
-  argument is the `*assert.CollectT` of an `EventuallyWithT` callback.
+- **Test code, by default**: a func literal with no testing
+  parameter, or a method declared in a test file, that stays in the
+  test: a fixture's method, a closure a helper returns, a local `check`
+  the test calls. It may stop the test; `t.Helper()` in it changes
+  nothing. `assert` in it is reported as in other test code.
+- **Not the test's own code**: a func literal or method that leaves
+  the test: its value (or the variable holding it, also through a
+  conversion such as `saveFunc(func...)`) is passed to a function
+  declared outside the package's test files, other than `Cleanup` on a
+  testing value (an inline double, an `Eventually` condition, an
+  `EventuallyWithT` callback; also a func literal in a slice or map the
+  test hands out element by element, and a method value held in a
+  variable that is passed); a value of the method's receiver type is
+  converted to an interface type, the empty interface included (passed
+  to an outside function, put in a struct field or element, assigned
+  to an interface-typed variable, returned as an interface, or
+  converted outright), which also makes the methods promoted from its
+  embedded types doubles (a struct double); a method value is passed
+  so; or it is started with `go`. Passing a value as an argument to a
+  function declared in a test file is not itself such a conversion
+  (the other sites above still are; see the false positives below). A
+  call into `github.com/stretchr/testify/require`, or `Fatal`,
+  `Fatalf`, `FailNow` on a `testing` type, is reported, unless its first argument is the `*assert.CollectT` of an
+  `EventuallyWithT` callback.
 
 Left alone: methods on a type with a `T()` method (testify suites),
 `TestMain`, functions in non-test files, `assert.New` and
@@ -91,6 +107,7 @@ $ bin/require-in-tests ./bad/...
 ./bad/signup_test.go:28:4: require.NoError outside the test's own code (a double, goroutine or Eventually condition): report with assert or t.Errorf (coord-doubles)
 ./bad/signup_test.go:32:2: assert.NoError in test code: use require, or //nolint with the reason the failures are collected (test-require)
 ./bad/signup_test.go:33:2: assert.Equal in test code: use require, or //nolint with the reason the failures are collected (test-require)
+./bad/signup_test.go:42:2: require.Equal outside the test's own code (a double, goroutine or Eventually condition): report with assert or t.Errorf (coord-doubles)
 (exit status 3)
 ```
 <!-- /generated:output-bad -->
@@ -136,6 +153,16 @@ func Signup(ctx context.Context, save SaveFunc, email string) (string, error) {
 	}
 	return "welcome " + email, nil
 }
+
+// Store saves a user's email.
+type Store interface {
+	Save(ctx context.Context, email string) error
+}
+
+// SignupWith stores the email through store.
+func SignupWith(ctx context.Context, store Store, email string) (string, error) {
+	return Signup(ctx, store.Save, email)
+}
 ```
 
 ### bad/signup_test.go
@@ -174,6 +201,23 @@ func TestSignup(t *testing.T) {
 
 	assert.NoError(t, err, "expected no error")
 	assert.Equal(t, "welcome ada@example.com", got, "expected a welcome")
+}
+
+// A struct double the test passes to code outside the test files is
+// still a double when it starts with t.Helper().
+type emailStore struct{ t *testing.T }
+
+func (s *emailStore) Save(_ context.Context, email string) error {
+	s.t.Helper()
+	require.Equal(s.t, "ada@example.com", email, "expected the email to be saved")
+	return nil
+}
+
+func TestSignupWithStructDouble(t *testing.T) {
+	got, err := bad.SignupWith(t.Context(), &emailStore{t: t}, "ada@example.com")
+
+	require.NoError(t, err, "expected no error")
+	require.Equal(t, "welcome ada@example.com", got, "expected a welcome")
 }
 ```
 <!-- /generated:code-bad -->
@@ -243,6 +287,25 @@ func TestSignup(t *testing.T) {
 	require.NoError(t, err, "expected no error")
 	require.Equal(t, "welcome ada@example.com", got, "expected a welcome")
 }
+
+// A fixture's method runs on the test's goroutine, so it may stop the
+// test with t.Fatal, helper or not.
+type fixture struct{ t *testing.T }
+
+func (f *fixture) signup(email string) string {
+	f.t.Helper()
+	got, err := good.Signup(f.t.Context(), func(context.Context, string) error { return nil }, email)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return got
+}
+
+func TestSignupThroughFixture(t *testing.T) {
+	f := &fixture{t: t}
+
+	require.Equal(t, "welcome ada@example.com", f.signup("ada@example.com"), "expected a welcome")
+}
 ```
 <!-- /generated:code-good -->
 
@@ -260,10 +323,21 @@ real testify v1.12.1.
   failures with `assert` is reported. That is the rule's one exception
   and needs `//nolint:requireintests // <why>`; no code shows the
   intent.
-- False positive: a func literal with no testing parameter that the
-  test itself calls on its own goroutine (`check := func() {
-  require.NoError(t, ...) }; check()`) is reported as a double. Give it
-  a `t *testing.T` parameter, as an assertion function has.
+- False negative: a double handed only to a test-file function (an
+  argument to `newServer(t, fake)`, whose body is not followed), or
+  reached only through a value the analyzer does not track (a func
+  literal in a struct field or nested composite, a map the test
+  indexes by key, an element of a composite built in another function),
+  is treated as test code.
+- False positive: a conversion of a type's value to an interface counts
+  wherever it is written in a test file, so every method of that type
+  is a double, including one only the test calls. That covers a value
+  passed to an outside function that takes `any` (`require.Equal(t, fx,
+  fx)`, `t.Log`), one returned from a test-file helper as an interface
+  (`func mkErr(t *testing.T) error { return &errFix{t: t} }`), and one
+  put in an interface-typed variable or composite field. Only an
+  argument to a test-file function is exempt, as a call there makes no
+  conversion the analyzer follows.
 - False negative: a named helper in a test file with no testing
   parameter that calls `require` with a package-level `t` is not seen.
 - False negative: suite methods are skipped entirely, so `s.Equal`

@@ -32,3 +32,20 @@ func TestSignup(t *testing.T) {
 	assert.NoError(t, err, "expected no error")
 	assert.Equal(t, "welcome ada@example.com", got, "expected a welcome")
 }
+
+// A struct double the test passes to code outside the test files is
+// still a double when it starts with t.Helper().
+type emailStore struct{ t *testing.T }
+
+func (s *emailStore) Save(_ context.Context, email string) error {
+	s.t.Helper()
+	require.Equal(s.t, "ada@example.com", email, "expected the email to be saved")
+	return nil
+}
+
+func TestSignupWithStructDouble(t *testing.T) {
+	got, err := bad.SignupWith(t.Context(), &emailStore{t: t}, "ada@example.com")
+
+	require.NoError(t, err, "expected no error")
+	require.Equal(t, "welcome ada@example.com", got, "expected a welcome")
+}
