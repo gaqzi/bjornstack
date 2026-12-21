@@ -82,6 +82,10 @@ Skip when: The change is a bug fix where the failing test already exists (a regr
 Unit Testing. TENET: Compute or Coordinate
 Skip when: The code is a thin wrapper or trivial accessor where classification adds ceremony without insight — the test is obvious from reading the function signature.
 
+## testing__web-ui
+Web Page Test Layers. TENET: Don't Fly Blind
+Applies when: Tests are being planned for a web page: which run in a real browser and which are unit rows, and what a story adds to each.
+
 ## thin-vertical-slice
 Thin Vertical Slice. TENET: Many More Much Smaller Steps
 Applies when: A feature someone will use is being planned or cut into stories or slices.

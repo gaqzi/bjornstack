@@ -45,7 +45,8 @@ reuse within one test, not accidental sharing between tests.
 A feature boundary is where a consumer-visible capability enters the system.
 For an HTTP API, each resource or workflow is a boundary — "create an order,"
 "authenticate a user." For a CLI, each command or subcommand. For a browser
-app, each user flow.
+app, each user flow; for a web page's browser tests, testing__web-ui
+makes each interaction the boundary.
 
 The boundary is defined by what consumers see, not by how the code is
 organized internally. Two endpoints that serve the same feature
@@ -107,7 +108,9 @@ bullet: "Behavior as consumers see it → black box integration test." The
 meta-strategy selects when to use black box integration tests; this strategy
 explains how to write them. The meta-strategy's step 5 (prove an
 escaped bug with a black box test, then add the cheapest-layer test)
-applies to all test layers and isn't repeated here.
+applies to all test layers and isn't repeated here, except on a web
+page, where testing__web-ui's escaped-bug-where-it-lived takes its
+place.
 
 ### Cross-references
 

@@ -16,7 +16,8 @@ TENET: Don't Fly Blind
    or black-box test, for each path no other layer can reach, even
    when it looks like it duplicates a unit test, such as step 4's
    happy and unhappy paths. Step 5's test for an escaped bug is kept
-   too. Otherwise, a higher-layer test that only re-proves a rule a
+   too, except on a web page, where testing__web-ui says what is kept.
+   Otherwise, a higher-layer test that only re-proves a rule a
    lower-layer test already covers is removed.
    - Good: the test sits at the cheapest layer that sees the failure;
      such as a unit test for a rounding error in a price calculation,
@@ -33,7 +34,8 @@ TENET: Don't Fly Blind
    - Behavior as consumers see it → black box integration test. Test
      through the public interface (HTTP for an API, browser for a UI,
      commands for a CLI). Everything outside the service boundary is stubbed —
-     this verifies our behavior, not theirs.
+     this verifies our behavior, not theirs. For a web page,
+     testing__web-ui says which of its tests run in the browser.
    - Agreements with external parties → contract test. Either validate
      a contract provided by an external party, or provide consumer-driven
      contract tests for what we depend on. If we provide something for
@@ -51,17 +53,19 @@ TENET: Don't Fly Blind
    we actually use and depend on. End-to-end tests: major flows and
    areas with the most risk. The balance requires judgment — when
    unclear, ask what failure would be most expensive to miss, and test
-   that path.
+   that path. For a web page, testing__web-ui sets the browser
+   budget, the test for an escaped bug included.
 5. **escaped-bug-lowest-layer.** When a bug escapes the tests, first prove it, as a rule, with a
    black box integration test of what the user did. It shows the bug
    as the user met it, and it finds where in the stack the failure is,
    which is often not where you expected. That test covers its own
    case, what the user did, and stays, even beside step 4's one error
-   case. Then dig down and add a test at the lowest layer that would
-   have caught it: a bug a unit test could catch gets a unit test, not
-   only another integration test. If no lower layer could catch it,
-   the bug is genuinely about integration, and the black box test is
-   its test.
+   case; on a web page, testing__web-ui#escaped-bug-where-it-lived
+   says what stays. Then dig down and add a test at the lowest layer
+   that would have caught it: a bug a unit test could catch gets a
+   unit test, not only another integration test. If no lower layer
+   could catch it, the bug is genuinely about integration, and the
+   black box test is its test.
    - Bad: a production bug in a pure function fixed with only another
      integration test.
 6. **adds-something-new.** Each test adds something new and says it as
@@ -134,7 +138,8 @@ OUTCOMES:
 - Each test exists at the cheapest layer that can catch its failure class.
 - Black box integration tests stub everything outside the service boundary.
 - Bug fixes include a test at the lowest layer that would have caught
-  the bug, beside the black box test that proved it.
+  the bug, beside the black box test that proved it; on a web page,
+  testing__web-ui says which tests a bug fix adds.
 - Each test covers a case or piece of logic no other test covers, and
   writes out only what that case needs. Its body has no loop but a
   table's, a fuzz test's loop over its seeds or a benchmark's timing
