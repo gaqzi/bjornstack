@@ -12,6 +12,12 @@ linters:
     - paralleltest
     - testifylint
     - revive
+  exclusions:
+    rules:
+      # paralleltest: only black-box tests (any test/ directory, bs-o3yj)
+      # run in parallel; unit and coordinator tests do not.
+      - path-except: (^|/)test/
+        linters: [paralleltest, tparallel]
 
 formatters:
   enable:

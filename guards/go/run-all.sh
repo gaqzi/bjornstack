@@ -392,6 +392,12 @@ if $all; then
 		echo "FAIL analysis-findings: test fails, see $logs/analysis-findings-test.log"
 		failed=$((failed + 1))
 	fi
+	if sh "$here/golangci-core/config-test.sh" >"$logs/golangci-core-config-test.log" 2>&1; then
+		echo "ok   golangci-core config (black-box scenarios)"
+	else
+		echo "FAIL golangci-core config: black-box scenarios fail, see $logs/golangci-core-config-test.log"
+		failed=$((failed + 1))
+	fi
 fi
 
 echo "run-all: $passed passed, $failed failed (logs in $logs)"

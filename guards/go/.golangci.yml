@@ -261,8 +261,7 @@ linters:
         linters: [forbidigo]
         text: 'testing\.Testing'
       # paralleltest: only black-box tests (any test/ directory, bs-o3yj)
-      # run in parallel. golangci-core enables paralleltest everywhere;
-      # see CONFLICTS.md.
+      # run in parallel.
       - path-except: (^|/)test/
         linters: [paralleltest, tparallel]
 

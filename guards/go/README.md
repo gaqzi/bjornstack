@@ -59,9 +59,11 @@ a time, so its lines come out in no fixed order. Both put go's
 temporary files under `$HOME/.cache/go-tmp` unless `GOTMPDIR` is set,
 since the larger builds overflow a small `/tmp`.
 
-Without names it also runs `check-test.sh` (the exit codes of `bs-guards-go check`)
-and `analysis-findings-test.sh` (the helper that turns the
-multichecker's `-json` into finding lines).
+Without names it also runs `check-test.sh` (the exit codes of `bs-guards-go check`),
+`analysis-findings-test.sh` (the helper that turns the
+multichecker's `-json` into finding lines) and
+`golangci-core/config-test.sh` (the golangci-core config's black-box
+scenarios).
 
 ## Generate the READMEs
 
@@ -253,7 +255,7 @@ protocols can shrink to what the guards do not cover.
 | Rule id | Source | Guards | Guard covers | Protocol keeps |
 |---|---|---|---|---|
 | [a-baseline](catalog.md#a-installable-today) | `languages/go.md` tool-finish § Tooling. | [baseline](baseline/README.md) | all of it: `gofmt -l .` prints nothing, `go vet ./...` is clean, `go test ./... -count=1` passes, and `go test -race ./...` passes, in one script CI runs. | nothing. |
-| [a-golangci-core](catalog.md#a-installable-today) | `languages/go.md` tool-guards § Tooling. | [golangci-core](golangci-core/README.md) | one `.golangci.yml` enabling errcheck, forcetypeassert, nilerr, govet, staticcheck, thelper, paralleltest, testifylint, revive and goimports, at their defaults. | nothing; each linter's tuned settings are their own guards' (errcheck `check-blank` in one-line-enables, revive, testifylint, paralleltest's black-box scope, which C5 says this config lacks). |
+| [a-golangci-core](catalog.md#a-installable-today) | `languages/go.md` tool-guards § Tooling. | [golangci-core](golangci-core/README.md) | one `.golangci.yml` enabling errcheck, forcetypeassert, nilerr, govet, staticcheck, thelper, paralleltest, testifylint, revive and goimports, at their defaults except paralleltest, which with tparallel is scoped to files under a `test/` directory (black-box tests). | nothing; each linter's other tuned settings are their own guards' (errcheck `check-blank` in one-line-enables, revive, testifylint). |
 | [a-nolint-reason](catalog.md#a-installable-today) | `tenets/practicality-beats-purity.md` undocumented-deviation § Practicality Beats Purity; `.claude/skills/guard-designer/SKILL.md` § Quality checks > Escape hatch check. | [nolint-reason](nolint-reason/README.md) | every `//nolint` names its linter and carries a reason, and silences something for an enabled linter. | whether the reason is a real one (`// x` passes; the agreement half is c-pbp-review); a `//nolint:<linter>` for a linter that is not enabled, which is not judged. |
 | [a-stdversion](catalog.md#a-installable-today) | go.md go-version:54 [Tooling] | none | - | - |
 | [a-go-fix](catalog.md#a-installable-today) | `languages/go.md` tool-guards § Tooling; modern-forms § Go style. | [go-fix](go-fix/README.md) | any rewrite `go fix`'s modernizers would make, minus `atomictypes`, in the files the build tags passed to it select. | passing `-tags` for each build tag the project uses, since excluded files are skipped silently; modern forms no modernizer writes; typed atomics in new code, left to a-typed-atomics. |

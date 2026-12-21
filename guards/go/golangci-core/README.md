@@ -31,14 +31,15 @@ them.
 - **Guard covers:**
   - a-golangci-core: one `.golangci.yml` enabling errcheck,
     forcetypeassert, nilerr, govet, staticcheck, thelper, paralleltest,
-    testifylint, revive and goimports, at their defaults.
+    testifylint, revive and goimports, at their defaults except
+    paralleltest, which with tparallel is scoped to files under a
+    `test/` directory (black-box tests).
   - a-forcetypeassert: every unchecked type assertion.
   - a-nilerr: returning nil while holding a non-nil error.
 - **Protocol keeps:**
-  - a-golangci-core: nothing; each linter's tuned settings are their
-    own guards' (errcheck `check-blank` in one-line-enables, revive,
-    testifylint, paralleltest's black-box scope, which C5 says this
-    config lacks).
+  - a-golangci-core: nothing; each linter's other tuned settings are
+    their own guards' (errcheck `check-blank` in one-line-enables,
+    revive, testifylint).
   - a-forcetypeassert: nothing.
   - a-nilerr: nothing.
 

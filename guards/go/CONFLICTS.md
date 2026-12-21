@@ -69,19 +69,6 @@ were fixed in the code; they are listed at the end.
   `Cleanup` on a `*testing.T`, `*testing.B` or `testing.TB` as test
   code.
 
-## C5: golangci-core runs paralleltest everywhere, paralleltest only on black-box tests
-
-- Guards: golangci-core against paralleltest.
-- golangci-core enables paralleltest with no scope. paralleltest
-  limits paralleltest and tparallel to files under a `test/` directory
-  (bs-o3yj; `languages/go.md` test-isolation: unit and coordinator
-  tests do not run in parallel by default).
-- `.golangci.yml` keeps paralleltest's exclusion, so no finding is held
-  back; without it every unit test in every `good/` would need
-  `t.Parallel()`.
-- Proposed: give golangci-core the same exclusion when the configs land
-  as one.
-
 ## C6: conv-bb-real-infra wants testcontainers in every black-box package
 
 - Guards: conv-bb-real-infra against every guard whose `good/test/`
