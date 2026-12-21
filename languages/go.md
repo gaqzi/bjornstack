@@ -244,10 +244,10 @@ set-up value Unit Testing step 3.2 forbids.
 Rows: A 46; B 35, 37; C1 112, 116; C2 98; F 33; G 92, 93, 94.
 
 **ctx-scope.** ctx carries cancellation and the per-goroutine settings
-the whole program needs, such as the logger and the trace ID. It does
-not carry data because it is easy to reach: data in ctx is almost
-never right, not never. One accepted case is the authenticated
-principal: auth
+the whole program needs, such as the logger, the trace ID and the
+rollout flags that are on. It does not carry data because it is easy
+to reach: data in ctx is almost never right, not never. One accepted
+case is the authenticated principal: auth
 middleware puts it in the request's ctx, the handler reads it and
 passes it down as input, and code below the handler reads it from ctx
 only for a finer-grained check than the middleware made, so that it
@@ -258,9 +258,10 @@ takes it with a getter such as `logctx.From(ctx)`, which returns a
 logger that discards everything when ctx carries none, never
 `slog.Default()`. Tests put their own logger in ctx.
 Source: owner comment 2026-10-21 06:36; owner ruling 2026-11-16; owner
-ruling S-1; CX `SKILL.md:37`, `references/values-tracing.md:7-38`.
+ruling S-1; owner, bs-n8et.72; CX `SKILL.md:37`,
+`references/values-tracing.md:7-38`.
 Differs: the sources put the user or tenant in ctx for any code to
-read.
+read; CX keeps feature flags out of ctx.
 Rows: A 47; G 100, 101, 102, 103, 110, 231, 246, 247, 248.
 
 **ctx-sources.** Code takes ctx from its caller. Where no caller hands

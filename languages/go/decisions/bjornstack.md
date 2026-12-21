@@ -395,8 +395,9 @@ Source: bs-f3o.2 comment 2026-10-19 16:32, read 2026-11-03.
 ↩ row [46](#row-46)
 
 <a id="rule-ctx-scope"></a>**ctx-scope.** ctx carries cancellation and per-goroutine settings the
-whole program needs, such as the logger and trace ID. It does not
-carry data structures because ctx is easy to reach. Data in ctx is
+whole program needs, such as the logger, the trace ID and the rollout
+flags that are on. It does not carry data structures because ctx is
+easy to reach. Data in ctx is
 almost never right, not never: the one exception is the authenticated
 principal (community-skills.md
 [ctx-principal](community-skills.md#rule-ctx-principal)). The logger lives
@@ -406,7 +407,7 @@ when ctx carries none, not `slog.Default()`. Tests put their own
 logger in ctx.
 Source: bs-f3o.2 comment 2026-10-21 06:36, read 2026-11-03; owner
 ruling 2026-11-16; owner ruling, bs-f3o.2 comment "Owner rulings,
-round 2 (2026-11-17)", S-1.
+round 2 (2026-11-17)", S-1; owner, bs-n8et.72.
 ↩ row [47](#row-47)
 
 <a id="rule-compliance-suite"></a>**compliance-suite.** When an interface has two implementations, or
