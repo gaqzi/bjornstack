@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Fast-forward the branch checked out in a work tree to a branch or commit (<branch>).
+
+Usage: fast-forward <checkout> <branch> [--expect <head>]
+
+Runs `git merge --ff-only <branch>` in <checkout>, on the branch it has
+checked out (the target). With --expect, the target's head must be the
+given full commit hash. The target's head is read immediately before the
+merge, in this one call. stdout gets one summary line.
+
+Exit 0: the target now holds <branch> (merged), or already pointed at it.
+Exit 1: the target was left alone: its head is not the one --expect gave,
+        or <branch> is not ahead of it.
+Exit 2: refused before any git write; stderr names each reason.
+Exit 3: git refused the merge; the target is where it was and git's
+        output is on stderr.
+"""
+import os
+import re
+import subprocess
+import sys
+
+USAGE = "usage: fast-forward <checkout> <branch> [--expect <head>]"
+# Git's location variables would point git at another repository than the
+# one named; the same list as rebase-and-exec-per-commit.
+GIT_ENV_TO_DROP = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_OBJECT_DIRECTORY GIT_DIR "
+    "GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE GIT_INDEX_FILE "
+    "GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX "
+    "GIT_SHALLOW_FILE GIT_COMMON_DIR"
+).split()
+COMMIT_HASH = re.compile(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
+EXIT_CODES = {"merged": 0, "already": 0, "expected": 1, "not_ahead": 1, "refused": 3}
+
+
+class Refusal(Exception):
+    pass
+
+
+def parse_args(argv):
+    """Return (checkout, branch, expected head or None); else a usage refusal."""
+    positionals = []
+    expected = None
+    args = iter(argv)
+    for arg in args:
+        if arg == "--expect":
+            value = next(args, None)
+            if value is None or expected is not None:
+                raise Refusal(USAGE)
+            expected = value
+        elif arg.startswith("-"):
+            raise Refusal(USAGE)
+        else:
+            positionals.append(arg)
+    if len(positionals) != 2:
+        raise Refusal(USAGE)
+    return positionals[0], positionals[1], expected
+
+
+def is_commit_hash(text):
+    return COMMIT_HASH.fullmatch(text) is not None
+
+
+def summary_line(outcome, *, target, head, source, expected):
+    if outcome == "merged":
+        return "merged %s into %s at %s" % (source, target, head)
+    if outcome == "already":
+        return "%s already at %s" % (target, head)
+    kept = "kept %s at %s: " % (target, head)
+    if outcome == "expected":
+        return kept + "expected " + expected
+    if outcome == "not_ahead":
+        return kept + "%s is not ahead of it" % source
+    return kept + "git refused the merge"
+
+
+def git(*args):
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, check=False
+    )
+
+
+def not_a_work_tree(checkout):
+    """Enter checkout; return True when it is not a git work tree."""
+    try:
+        os.chdir(checkout)
+    except OSError:
+        return True
+    return git("rev-parse", "--show-toplevel").returncode != 0
+
+
+def refusals(checkout, branch, expected):
+    """Every reason to refuse, in the order they are reported.
+
+    Enters checkout as a side effect.
+    """
+    if not_a_work_tree(checkout):
+        return ["not a git work tree: " + checkout]
+    reasons = []
+    if git("symbolic-ref", "-q", "HEAD").returncode != 0:
+        reasons.append("not on a branch (HEAD is detached)")
+    if git("rev-parse", "--verify", "--quiet", "%s^{commit}" % branch).returncode != 0:
+        reasons.append("unknown branch " + branch)
+    if expected is not None and not is_commit_hash(expected):
+        reasons.append("--expect is not a commit hash")
+    return reasons
+
+
+def land(branch, expected):
+    """Merge when every check passes; return (outcome, target, head, git's output)."""
+    target = git("symbolic-ref", "--short", "HEAD").stdout.strip()
+    head = git("rev-parse", "HEAD").stdout.strip()
+    source = git("rev-parse", branch + "^{commit}").stdout.strip()
+    if expected is not None and head.lower() != expected.lower():
+        return "expected", target, head, ""
+    if head == source:
+        return "already", target, head, ""
+    if git("merge-base", "--is-ancestor", head, source).returncode != 0:
+        return "not_ahead", target, head, ""
+    merged = git("merge", "--ff-only", branch)
+    if merged.returncode != 0:
+        return "refused", target, head, merged.stdout + merged.stderr
+    return "merged", target, git("rev-parse", "HEAD").stdout.strip(), ""
+
+
+def main(argv):
+    try:
+        checkout, branch, expected = parse_args(argv)
+    except Refusal as refusal:
+        print(str(refusal), file=sys.stderr)
+        return 2
+    for name in GIT_ENV_TO_DROP:
+        os.environ.pop(name, None)
+    reasons = refusals(checkout, branch, expected)
+    if reasons:
+        print("\n".join(reasons), file=sys.stderr)
+        return 2
+    outcome, target, head, output = land(branch, expected)
+    sys.stderr.write(output)
+    print(summary_line(outcome, target=target, head=head, source=branch,
+                       expected=expected))
+    return EXIT_CODES[outcome]
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

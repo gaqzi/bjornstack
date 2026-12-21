@@ -1175,8 +1175,10 @@ When a story's review is clean:
    resume message, and the review diff uses it as its branch point. A
    second landing failure records the feature branch's head again as the
    newer base.
-2. In the feature branch's worktree, fast-forward merge the story's
-   branch: `git merge --ff-only <story branch>`. Main does not move. Once the
+2. Fast-forward the feature branch to the story's branch with one bare
+   call, `<this skill's dir>/script/fast-forward <feature worktree>
+   <story branch>`. Exit 0 is merged; any other exit stops the story:
+   report the summary line and stderr to the user, with no fix round. Main does not move. Once the
    story is merged on the feature branch, clear its record with
    `write-record --clear <chain ledger dir> <story id>` (work-status
    skill); handle exit 1 or 2 as for the blocked record. A story with
@@ -1314,9 +1316,13 @@ in the human's session after the human's yes.
    as in Feature review, and the feature waits. When it is done, run
    the feature review again, and once it is clean, restart landing
    from step 1.
-5. Check again that main points at the recorded head; if not, stop
-   and report it. Then, in the main checkout, fast-forward merge the
-   feature branch.
+5. Fast-forward main to the feature branch with one bare call,
+   `<this skill's dir>/script/fast-forward <main checkout> <feature
+   branch> --expect <recorded main head>`. It checks that main still
+   points at the recorded head, then merges. Exit 1 means main moved
+   or the branch is not ahead: stop and report it. Exit 2 or 3
+   stops and reports the summary line and stderr to the user, with no
+   fix round.
 6. Run the full test command on main. A failure here stops everything:
    report it with the output and wait. Never revert on your own. A
    dispatcher does not run this step: the suite ran on the rebased

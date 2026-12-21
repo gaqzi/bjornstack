@@ -310,3 +310,55 @@ def rebase_started_in_feature(git, feature):
 
 def feature_unchanged(git, feature):
     pass
+
+
+@dataclass(frozen=True)
+class Landing:
+    root: Path
+    m: str
+    s1: str
+
+
+def landing_repo(git, base):
+    """Checkout base/repo on main (T) at M; branch story (S) is one commit, S1, ahead of M.
+
+    M holds a.txt; S1 rewrites it.
+    """
+    root = base / "repo"
+    root.mkdir()
+    git.must(root, "init", "-q", "-b", "main")
+    commit_file(git, root, "a.txt", "line\n", "M")
+    m = git.must(root, "rev-parse", "main")
+    git.must(root, "checkout", "-q", "-b", "story")
+    commit_file(git, root, "a.txt", "line changed by S1\n", "S1")
+    s1 = git.must(root, "rev-parse", "story")
+    git.must(root, "checkout", "-q", "main")
+    return Landing(root=root, m=m, s1=s1)
+
+
+def target_moved(git, landing):
+    """main gains M2, a commit story does not contain, so story has diverged."""
+    commit_file(git, landing.root, "other.txt", "other\n", "M2")
+
+
+def story_at_target(git, landing):
+    git.must(landing.root, "branch", "-q", "-f", "story", "main")
+
+
+def story_behind_target(git, landing):
+    """main takes story's commit and one more, so story is an ancestor of main."""
+    git.must(landing.root, "merge", "-q", "--ff-only", "story")
+    commit_file(git, landing.root, "other.txt", "other\n", "M2")
+
+
+def dirty_file_story_rewrites(git, landing):
+    """An uncommitted change to a.txt, which the merge of story would overwrite."""
+    (landing.root / "a.txt").write_text("edited\n")
+
+
+def detached_checkout(git, landing):
+    git.must(landing.root, "checkout", "-q", "--detach")
+
+
+def landing_unchanged(git, landing):
+    pass
