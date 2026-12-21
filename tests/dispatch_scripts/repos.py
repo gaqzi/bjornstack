@@ -362,3 +362,45 @@ def detached_checkout(git, landing):
 
 def landing_unchanged(git, landing):
     pass
+
+
+@dataclass(frozen=True)
+class Ranged:
+    root: Path
+    b: str
+    f: str
+
+
+def ranged_repo(git, base, *, change=None):
+    """Checkout base/repo on main: B holds a.txt and b.txt; F is one commit on B that `change` makes.
+
+    By default F rewrites a.txt and b.txt. `change` is called with (git, root)
+    and leaves its edits in the tree; F commits them all, or is empty when it makes none.
+    """
+    root = base / "repo"
+    root.mkdir()
+    git.must(root, "init", "-q", "-b", "main")
+    commit_file(git, root, "a.txt", "a\n", "B0")
+    commit_file(git, root, "b.txt", "b\n", "B")
+    b = git.must(root, "rev-parse", "main")
+    (change or two_files_changed)(git, root)
+    git.must(root, "add", "-A")
+    git.must(root, "commit", "-q", "--allow-empty", "-m", "F")
+    return Ranged(root=root, b=b, f=git.must(root, "rev-parse", "main"))
+
+
+def two_files_changed(git, root):
+    (root / "a.txt").write_text("a changed\n")
+    (root / "b.txt").write_text("b changed\n")
+
+
+def one_file_renamed(git, root):
+    git.must(root, "mv", "a.txt", "renamed.txt")
+
+
+def one_binary_file_added(git, root):
+    (root / "blob.bin").write_bytes(b"\x00\x01\x02\xff\x00")
+
+
+def nothing_changed(git, root):
+    pass

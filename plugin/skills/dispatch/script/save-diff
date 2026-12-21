@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Write the diff between two commits to a file (<file>).
+
+Usage: save-diff <from> <to> <file>
+
+Runs `git diff <from> <to>` in the caller's current directory, which must
+be inside a git repository, and writes git's bytes to <file> in one write,
+replacing it. stdout gets one summary line: the file and the number of
+files changed.
+
+Exit 0: <file> holds the diff (empty when nothing changed).
+Exit 1: git or the write failed; the cause is on stderr.
+Exit 2: refused before any write; stderr names each reason, one per line.
+"""
+import os
+import subprocess
+import sys
+
+USAGE = "usage: save-diff <from> <to> <file>"
+# Git's location variables would point git at another repository than the
+# caller's; the same list as rebase-and-exec-per-commit.
+GIT_ENV_TO_DROP = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_OBJECT_DIRECTORY GIT_DIR "
+    "GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE GIT_INDEX_FILE "
+    "GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX "
+    "GIT_SHALLOW_FILE GIT_COMMON_DIR"
+).split()
+
+
+class Refusal(Exception):
+    pass
+
+
+def parse_args(argv):
+    """Return (from, to, file); else a usage refusal."""
+    if len(argv) != 3 or any(arg.startswith("-") for arg in argv):
+        raise Refusal(USAGE)
+    return argv[0], argv[1], argv[2]
+
+
+def summary_line(path, count):
+    return "wrote %s: %d files changed" % (path, count)
+
+
+def count_files(name_only_output):
+    return len(name_only_output.splitlines())
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, check=False)
+
+
+def is_commit(name):
+    return git("rev-parse", "--verify", "--quiet", name + "^{commit}").returncode == 0
+
+
+def refusals(from_commit, to_commit, path):
+    """Every reason to refuse, in the order they are reported.
+
+    The commit lookups need a repository, so the repository check runs
+    first, while the acceptance order puts its reason last.
+    """
+    reasons = []
+    in_repository = git("rev-parse", "--git-dir").returncode == 0
+    if in_repository:
+        for name in (from_commit, to_commit):
+            if not is_commit(name):
+                reasons.append("unknown commit " + name)
+    directory = os.path.dirname(path) or "."
+    if not os.path.isdir(directory):
+        reasons.append("output directory missing: " + directory)
+    if not in_repository:
+        reasons.append("not in a git repository")
+    return reasons
+
+
+def main(argv):
+    try:
+        from_commit, to_commit, path = parse_args(argv)
+    except Refusal as refusal:
+        print(str(refusal), file=sys.stderr)
+        return 2
+    for name in GIT_ENV_TO_DROP:
+        os.environ.pop(name, None)
+    reasons = refusals(from_commit, to_commit, path)
+    if reasons:
+        print("\n".join(reasons), file=sys.stderr)
+        return 2
+    diff = git("diff", from_commit, to_commit)
+    names = git("diff", "--name-only", from_commit, to_commit)
+    if diff.returncode != 0 or names.returncode != 0:
+        failed = diff if diff.returncode != 0 else names
+        sys.stderr.write(failed.stderr.decode(errors="replace"))
+        return 1
+    try:
+        with open(path, "wb") as out:
+            out.write(diff.stdout)
+    except OSError as err:
+        print("cannot write %s: %s" % (path, err), file=sys.stderr)
+        return 1
+    print(summary_line(path, count_files(names.stdout.decode(errors="replace"))))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

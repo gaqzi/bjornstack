@@ -22,6 +22,7 @@ REBASE_SCRIPT = (
 CLEANUP_SCRIPT = REBASE_SCRIPT.with_name("cleanup-landed")
 SQUASH_SCRIPT = REBASE_SCRIPT.with_name("squash-fixups")
 FAST_FORWARD_SCRIPT = REBASE_SCRIPT.with_name("fast-forward")
+SAVE_DIFF_SCRIPT = REBASE_SCRIPT.with_name("save-diff")
 
 
 def load_script(path):

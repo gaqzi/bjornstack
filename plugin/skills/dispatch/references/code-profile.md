@@ -158,15 +158,24 @@ Status: DONE | DONE_WITH_CONCERNS | LAND_FAILED | NEEDS_DECISION | BLOCKED
 ## Reviewer prompt
 
 A story's reviewer-spec gets the brief path, the path of `report.md`
-in the story's directory, the branch point and head commits, and the diff. A
-story's branch point is its Base commit H, its head is
-`git rev-parse <story branch>`, and the diff is
-`git diff <H>..<story branch>`, both run from the coordinator's own
-checkout, not inside the story worktree.
+in the story's directory, the branch point and head commits, and the
+absolute path of the diff, which it reads with the Read tool. A story's
+branch point is its Base commit H, its head is
+`git rev-parse <story branch>`, and the diff is written to `review.diff`
+in the story's directory with the call
+`<this skill's dir>/script/save-diff <H> <story branch> <story dir>/review.diff`,
+run from the coordinator's own checkout, not inside the story worktree.
+`<story dir>` is the story's directory as an absolute path, and
+`<ledger dir>` is the absolute path of `.dispatch/<feature-name>/`, as
+SKILL.md's Review defines them.
 The feature review's two reviewers get every story's brief and its
-`report.md` in `.dispatch/<feature-name>/<story-slug>/`, and
-the feature diff, `<recorded head>..<feature branch>`. On a fix round
-they get the fix diff and the findings it fixes. Add the implementer's
+`report.md` in `.dispatch/<feature-name>/<story-slug>/`, and the
+absolute path of the feature diff, written with the call
+`<this skill's dir>/script/save-diff <recorded head> <feature branch> <ledger dir>/feature/feature.diff`.
+On a fix round they get the absolute path of the fix diff, written with
+`<this skill's dir>/script/save-diff <recorded head> <new head> <story dir>/fix-<n>.diff`
+(`<ledger dir>/feature/fix-<n>.diff` for the feature), and the findings
+it fixes. Add the implementer's
 concerns verbatim when there are any. Do not add your own reading of
 the diff.
 

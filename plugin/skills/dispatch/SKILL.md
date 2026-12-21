@@ -916,11 +916,20 @@ having done either, treat the story as not reviewed.
 Compute the diff from the branch point to the branch head; for a
 story the branch point is its base: its Base commit H, or after a
 landing failure the new base the story ledger records (see Land a
-story), and `git diff <base>..<story branch>` run from your own checkout is fine,
-since it does not run inside the story worktree. Spawn
+story), and write `git diff <base> <story branch>` with one bare call,
+`<this skill's dir>/script/save-diff <base> <story branch>
+<story dir>/review.diff`, run from your own checkout, since it does not
+run inside the story worktree; `<story dir>` is the story's directory as
+an absolute path. Every diff this skill writes with `save-diff` is
+handled the same way. Exit 0 is written: read the summary line. Exit 2
+is a refusal before any write (an unknown commit, a missing output
+directory, or not in a git repository): stop that story, or the
+feature, and report the summary line and stderr to the user, with no
+fix round. Any other non-zero exit stops it the same way. Spawn
 `bjornstack:reviewer-spec` with the brief path, the path of `report.md`
-in the story's directory, and the diff. It returns findings with severity or
-`NO_FINDINGS`. A story is never reviewed for quality or security on
+in the story's directory, and the absolute path of `review.diff` in
+place of the diff, which the reviewer reads with the Read tool. It
+returns findings with severity or `NO_FINDINGS`. A story is never reviewed for quality or security on
 its own; those lenses run once per feature (see Feature review).
 
 Triage before any fix. Take findings by lens: spec, then security,
@@ -980,10 +989,13 @@ landing to squash. Record the head before the round (`git rev-parse <story branc
 your own checkout; for the feature, in its worktree). The squash
 leaves that head out of the new history, so a log range no longer
 shows the fix: the fix diff is the tree diff
-`git diff <recorded head> <new head>`, run the same way, never inside
-a story worktree.
+`git diff <recorded head> <new head>`, written with `<this skill's
+dir>/script/save-diff <recorded head> <new head> <story dir>/fix-<n>.diff`
+(`<n>` the round's number), run the same way and handled as in Review,
+never inside a story worktree.
 Re-review only the fix diff, resuming the reviewers whose findings were
-selected.
+selected; they get the absolute path of the round's `fix-<n>.diff`,
+written as above, and read it with the Read tool in place of the diff.
 
 - Rounds one to three: same implementer, same model.
 - Round four: resume with the implementer's model raised one tier.
@@ -1018,8 +1030,8 @@ one, and at round four it starts on the raised model.
   as unchecked work. Spawn `bjornstack:implementer` without worktree
   isolation, with that path.
 - Reviewer: spawn a fresh one of the same lens with what its first
-  run had, the fix diff in place of the diff, and the findings
-  selected for the round.
+  run had, the absolute path of the round's `fix-<n>.diff` in place of
+  the diff, and the findings selected for the round.
 
 If a resume fails, by an error or by a second hand-back in a row with
 no status line (see Build), spawn no replacement: tell the user which
@@ -1132,7 +1144,9 @@ the other two are the 200,000-token case.
    names that path. B2 is the story's branch from now on. The round's
    recorded head is S1, or S1's parent, `git rev-parse <S1>^`, when
    S1's subject is `wip`, so the review shows the wip changes; the
-   reviewer gets `git diff <recorded head> <B2's head>`. W1 is removed,
+   reviewer gets that diff, written with `<this skill's dir>/script/save-diff
+   <recorded head> <B2's head> <story dir>/fix-<n>.diff` and handled as in
+   Review. W1 is removed,
    then B1 deleted, when the story lands (Land a story).
 
 A failed resume here is as Fix rounds says (decision wf-yiz): spawn no
@@ -1150,7 +1164,9 @@ When a story's review is clean:
    fresh implementer as the story's. When the fork's S1 has subject
    `wip`, the brief's task is the wip line instead: its hand-back is a
    fix round (Fix rounds): resume the spec reviewer (a fresh one past
-   200,000 tokens) on `git diff <S1^> <B2's head>`, and the story lands
+   200,000 tokens) on that diff, written with `<this skill's
+   dir>/script/save-diff <S1^> <B2's head> <story dir>/fix-<n>.diff` and
+   handled as in Review, and the story lands
    by this step only once that review is clean. The implementer rebases the story
    onto the feature branch with the test command run on every commit,
    and returns `DONE` with a `Landed head: <sha>` line in its report,
@@ -1169,7 +1185,9 @@ When a story's review is clean:
    once and runs the per-commit test onto it. The story now sits on the
    new base, so a fix diff against the old head no longer shows the
    story: re-review the whole story diff over the new base,
-   `git diff <new base>..<story branch>`, by resuming the spec
+   `git diff <new base> <story branch>`, written with `<this skill's
+   dir>/script/save-diff <new base> <story branch>
+   <story dir>/review.diff` and handled as in Review, by resuming the spec
    reviewer on it, then send "land onto <feature branch>" again. Every
    later round of that story gives the new base as `<onto>` in the
    resume message, and the review diff uses it as its branch point. A
@@ -1231,7 +1249,11 @@ and the branch is rebased onto it only when the feature lands. Spawn
 `bjornstack:reviewer-quality` and `bjornstack:reviewer-security` in
 parallel, one run each, with every story's brief and its `report.md`
 in `.dispatch/<feature-name>/<story-slug>/`, and
-the feature diff, `<recorded head>..<feature branch>`. Triage their
+the absolute path of the feature diff in place of the diff, which they
+read with the Read tool. Write it with `<this skill's
+dir>/script/save-diff <recorded head> <feature branch>
+<ledger dir>/feature/feature.diff`, one bare call handled as in Review
+(`<ledger dir>` the absolute path of `.dispatch/<feature-name>/`). Triage their
 findings as in Review, security before quality.
 
 Selected findings are a fix round on the feature branch; no story or
@@ -1250,13 +1272,17 @@ commit --fixup=<sha>` of the story commit it corrects and squashed into
 it as soon as it is made, as in Fix rounds; a fix that adds behaviour
 or proof no commit had is its own commit, per commit-style. Record the
 feature branch's head before each round; the fix diff is the tree diff
-`git diff <recorded head> <new head>`.
+`git diff <recorded head> <new head>`, written with `<this skill's
+dir>/script/save-diff <recorded head> <new head>
+<ledger dir>/feature/fix-<n>.diff` and handled as in Review.
 Its `NEEDS_DECISION` or `BLOCKED` goes to the user as in Build, and the
 feature waits. Later rounds resume that same implementer and those
 reviewers, or fresh ones past the size Fix rounds sets, and a failed
 resume is handled as in Fix rounds. Re-review only the fix diff, with
-`feature/report.md`, by the lenses whose findings were selected; the limits are those of Fix
-rounds. The feature's triage, rounds, and leftovers go in the feature
+`feature/report.md`, by the lenses whose findings were selected; the
+resumed reviewers get the absolute path of the round's `fix-<n>.diff`,
+written as above, and read it with the Read tool in place of the diff;
+the limits are those of Fix rounds. The feature's triage, rounds, and leftovers go in the feature
 ledger; a story's own findings stay in its story ledger. A fix worth
 tracking gets a comment on its story's ticket saying what was fixed and
 why. When the feature review is clean, at first pass or after a
