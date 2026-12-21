@@ -56,6 +56,9 @@ first git step also record the worktree path and its branch (`git
 rev-parse --abbrev-ref HEAD`) in the ledger first, and in the report
 when you hand it back. Record the `Base:` line there too, as
 `Base: <sha>`; a fork's copied ledger already holds the first one.
+The ledger is the file at the brief's Ledger path, a feature fix
+round's included: create it when it is missing, and never list it as
+cut.
 The coordinator's authority for the path
 and branch is the Agent result that spawned you; your record is a
 cross-check, and where the two differ the Agent result wins. A brief

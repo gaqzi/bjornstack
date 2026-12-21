@@ -155,9 +155,12 @@ Guess line: `Guess: <choice> over <the other options>, because <why>;
 unknown: <what was lacking>`. The line ends with the unknown. It is
 written and recorded where a take line would be.
 
-Lead: the question, the option you suggest and why, in one or two
-lines. A yes/no question asks whether to do the suggested thing. The
-lead's question is the ask.
+Lead: the question, what each answer would change, and the option you
+suggest and why, in one to three lines a reader coming to it cold can
+judge: say what the thing decided is for and where the choice shows up
+in use, in plain words, with no id, case number or term to look up. A
+yes/no question asks whether to do the suggested thing. The lead's
+question is the ask.
 
 Take or guess: the take line (or guess line) goes to the caller's
 record with its check lines. With no record, the message is the take

@@ -117,6 +117,10 @@ included, not only answer a question. There are two kinds of thread:
   in the one-line form above; the owner asks why if they want it, and
   overrides it by its number and the option they want. A file, binary
   or module name is not such a call.
+  Every name, a role's, a session's or a script's too, says what the
+  thing does in the words the workflow already uses (a dispatcher runs
+  dispatch), never an outside metaphor; a script that wraps a command
+  names it (`rebase-and-exec-per-commit`).
   The source is one of: the prompt's words in quotes, `<file>:<line>`
   of the code, `<file>#<id>`, `<file>, <section>` for a rule entry
   with no id, a thread number, or, only for a builder's choice or a
@@ -665,6 +669,10 @@ Per story:
   again.
 - What would an agent have to ask the user to implement this? Answer
   it, or record it as an open decision for the user.
+- Does any line turn a case the owner gave as an example (of a risk, a
+  remedy, or what is allowed) into a requirement, the preferred fix or
+  a closed list? Keep it an example unless they said it is the only one
+  allowed; when their words leave that open, ask.
 - Does the story, the skeleton included, build only what its one rule
   needs? Each mechanism, file or deliverable it builds is needed for
   that rule's scenarios to pass, or is a fact its checklist observes
