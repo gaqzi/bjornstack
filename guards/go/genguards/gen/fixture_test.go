@@ -315,6 +315,22 @@ func git(t *testing.T, dir string, args ...string) {
 	}
 }
 
+// setHomeWithoutTelemetry makes home, a temporary directory, the HOME
+// of the test with Go telemetry off in it. The go command otherwise
+// writes counters under it in the background, which races the
+// directory's removal. XDG_CONFIG_HOME is cleared first, so that the
+// mode file never lands in the user's own config directory.
+func setHomeWithoutTelemetry(t *testing.T, home string) {
+	t.Helper()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	config, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatalf("finding the config directory under %s: %v", home, err)
+	}
+	put(t, config, "go/telemetry/mode", "off")
+}
+
 type result struct {
 	code   int
 	stdout string

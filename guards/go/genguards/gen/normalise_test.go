@@ -221,7 +221,7 @@ func TestRun_SpecificPathRulesWinOverTheHomeRule(t *testing.T) {
 	})
 	home := t.TempDir()
 	dir := newFixture(alpha).buildIn(t, filepath.Join(home, "guards"))
-	t.Setenv("HOME", home)
+	setHomeWithoutTelemetry(t, home)
 	want := "<!-- generated:output-bad -->\n" +
 		"## Output on bad/\n" +
 		"\n" +
