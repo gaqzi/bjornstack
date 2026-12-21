@@ -42,6 +42,7 @@ graph TD
         ToC["Tidy or Change"] <--> FYC
         EA["Earned Abstraction"]
         ROF["Recorded Old Forms"]
+        PaF["Prune and Fold"]
         TVS["Thin Vertical Slice"] --> ToC
         TVS --> FYC
     end
@@ -55,6 +56,8 @@ graph TD
     SIO --> SOE
     SIO --> ToC
     SIO --> EA
+    PaF <--> TLS
+    PaF <--> EA
     BC <--> FI
     SOE --> FI
     SOE <--> UTC
@@ -76,7 +79,7 @@ cross-references are authoritative, not this diagram.
 │                ┃                          ┃                  │
 │  DFP  ·  IP    ┃  TLS  ·  UT  ·  BBIB     ┃  GDB  ·  FYC     │
 │                ┃  OILD  ·  CT             ┃  ToC  ·  ROF     │
-│                ┃                          ┃  TVS             │
+│                ┃                          ┃  TVS  ·  PaF     │
 │  SOE  ·  SIO   ┃  ITE  ·  TDB  ·  PAST    ┃                  │
 │  FI  ·  UTC    ┃  PTS  ·  WOA  ·  CTS     ┃                  │
 │                ┃  TIT                     ┃                  │
@@ -94,8 +97,8 @@ data builders, assertions, how a test gets its times.
 
 **Evolution** — how code changes safely: separating cleanup from behavior,
 progressive rollout, earned abstraction, which old forms the code
-keeps until it moves as a whole, and how a feature is sliced so a
-useful part lands first.
+keeps until it moves as a whole, how a feature is sliced so a
+useful part lands first, and how a set's parts are pruned and folded.
 
 Two strategies straddle families:
 - **BC** defines boundary contracts (structure) but is heavily referenced by
@@ -130,3 +133,6 @@ points per family:
   keeps, and raise the migration in the periodic review.
 - **TVS** when a feature starts — decide whether it needs a slice 0
   of groundwork, and what slice 1 delivers.
+- **PaF** before adding a test, rule or step, when work closes, or
+  when a third case is about to be added — check what the set already
+  gives, prune and fold.

@@ -83,3 +83,9 @@ perspective (natural and well-intentioned) without pushing tests down.
 The result is a slow, flaky suite where every failure requires
 investigation to localize. Step 2 exists specifically to counteract
 this — always ask "could a cheaper test catch this?"
+
+### Cross-references
+
+- **Prune and Fold**: before a test is added and when work closes, PaF
+  checks this strategy's push-tests-down and adds-something-new again,
+  and watches each layer's run time beside budget-each-layer's budgets.

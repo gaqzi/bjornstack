@@ -42,6 +42,10 @@ Skip when: Tests that don't share mutable infrastructure. Computation tests have
 Parameterized Test Structure. TENET: Highlight the Difference
 Skip when: 1-2 cases — individual test functions are clearer. Cases that don't share a single code path — they're separate tests. Coordinator tests where each case tests a different collaborator's failure — the Unit Testing strategy's N+1 pattern gives these their own structure. Every test, in a table or not, at any layer, is still named as step 2 says and has no conditionals in its body.
 
+## prune-and-fold
+Prune and Fold. TENET: Simple Over Easy
+Applies when: A test, rule, routine or manual step is about to be added, a third case of one theme is about to be added, work closes and its parts are stepped back over, or a layer misses its run-time target.
+
 ## public-api-surface-testing
 Public API Surface Testing. TENET: Be Your Name
 Skip when: The package is itself an internal sub-module — it exists specifically to be directly testable by its parent's tests.

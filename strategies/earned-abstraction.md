@@ -335,3 +335,7 @@ encodes assumptions from too few cases and breaks on real variation.
   dependencies at the boundary. EA's scope exclusion notes that
   adopted dependencies aren't premature abstractions — DFP ensures
   they don't leak into domain interfaces regardless.
+- **Prune and Fold**: PaF's fold-at-three applies evaluate-at-three to
+  tests, rules and routines that patch cases of one lesson, and folds
+  them when work is stepped back over or when a third case is about
+  to be added.

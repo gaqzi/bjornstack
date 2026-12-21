@@ -54,7 +54,10 @@ TENET: Don't Fly Blind
    areas with the most risk. The balance requires judgment — when
    unclear, ask what failure would be most expensive to miss, and test
    that path. For a web page, testing__web-ui sets the browser
-   budget, the test for an escaped bug included.
+   budget, the test for an escaped bug included. Beside these budgets,
+   watch each layer's run time against the project's targets. A missed
+   target starts a step back (prune-and-fold#run-time-targets) and
+   never changes these budgets.
 5. **escaped-bug-lowest-layer.** When a bug escapes the tests, first prove it, as a rule, with a
    black box integration test of what the user did. It shows the bug
    as the user met it, and it finds where in the stack the failure is,
@@ -245,3 +248,9 @@ perspective (natural and well-intentioned) without pushing tests down.
 The result is a slow, flaky suite where every failure requires
 investigation to localize. Step 2 exists specifically to counteract
 this — always ask "could a cheaper test catch this?"
+
+### Cross-references
+
+- **Prune and Fold**: before a test is added and when work closes, PaF
+  checks this strategy's push-tests-down and adds-something-new again,
+  and watches each layer's run time beside budget-each-layer's budgets.
