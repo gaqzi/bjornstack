@@ -19,7 +19,13 @@ import (
 // function in a _test.go file that is not a TestXxx function, takes a
 // *testing.T, *testing.B or testing.TB, and calls Helper on it. A
 // deferred Unlock or RUnlock is left alone, since releasing a lock
-// when the helper returns is correct.
+// when the helper returns is correct. A deferred Close, written
+// `defer x.Close()` or `defer func() { _ = x.Close() }()`, is reported
+// only when x, or a value built from it, leaves the helper: it is
+// returned, assigned to a field, parameter or variable declared
+// outside the helper, or put in a composite literal or call whose
+// result leaves. A Close on a value only the helper uses runs at the
+// right time.
 var Analyzer = &analysis.Analyzer{
 	Name: "cleanupnotdefer",
 	Doc:  "reports defer in a test setup helper, which should register teardown with t.Cleanup (languages/go.md test-helper)",
@@ -41,7 +47,7 @@ func run(pass *analysis.Pass) (any, error) {
 				continue
 			}
 			for _, d := range topLevelDefers(fn.Body) {
-				if !isUnlock(d) {
+				if !isUnlock(d) && !closesOnlyLocal(pass, fn.Body, d) {
 					pass.Reportf(d.Pos(), "defer in test helper %s runs when the helper returns, before the test uses what it set up: register teardown with %s.Cleanup (test-helper)", fn.Name.Name, t.Name())
 				}
 			}
@@ -130,4 +136,11 @@ func topLevelDefers(body *ast.BlockStmt) []*ast.DeferStmt {
 func isUnlock(d *ast.DeferStmt) bool {
 	sel, ok := d.Call.Fun.(*ast.SelectorExpr)
 	return ok && (sel.Sel.Name == "Unlock" || sel.Sel.Name == "RUnlock")
+}
+
+// closesOnlyLocal reports whether d is a deferred Close of a value
+// that does not leave the helper body.
+func closesOnlyLocal(pass *analysis.Pass, body *ast.BlockStmt, d *ast.DeferStmt) bool {
+	x, ok := closeTarget(d)
+	return ok && !closedValueLeaves(pass.TypesInfo, body, x)
 }

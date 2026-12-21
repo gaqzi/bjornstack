@@ -21,7 +21,10 @@ In `_test.go` files, a top-level function that is not a `Test`,
 `Benchmark`, `Fuzz` or `Example` function, takes a `*testing.T`,
 `*testing.B` or `testing.TB`, and calls `Helper()` on it: every
 `defer` in its own body (not inside a function literal, such as the
-one passed to `t.Cleanup`), except a deferred `Unlock` or `RUnlock`.
+one passed to `t.Cleanup`), except a deferred `Unlock` or `RUnlock`,
+and except a deferred `Close` (`defer x.Close()` or
+`defer func() { _ = x.Close() }()`) of a variable the helper declares,
+when neither x nor a value built from it leaves the helper.
 
 ## Protocol handoff
 
@@ -31,12 +34,21 @@ one passed to `t.Cleanup`), except a deferred `Unlock` or `RUnlock`.
 - **Guard covers:**
   - b-cleanup-not-defer: a `defer` in the body of a test-file helper
     that takes a `*testing.T`, `*testing.B` or `testing.TB` and calls
-    `Helper()` on it, except a deferred `Unlock` or `RUnlock`.
+    `Helper()` on it, except a deferred `Unlock` or `RUnlock`; a
+    deferred `Close` is reported only when the closed value leaves
+    the helper (returned, assigned to a field, parameter or outer
+    variable, or put in a composite literal or call whose result
+    leaves), and always when the closed value is declared outside the
+    helper, such as a parameter or a package variable. A field read
+    off the closed value leaves when the value is an
+    `*httptest.Server` (`return srv.URL`), and otherwise only when
+    the field is a pointer, interface, struct, func or channel, so
+    `res.StatusCode` stays in the helper and `res.Body` does not.
 - **Protocol keeps:**
   - b-cleanup-not-defer: helpers that do not call `t.Helper()` or take
     no testing value (`func newDB() (*DB, func())`), which the guard
-    does not judge; a `defer` that is right when the helper returns,
-    such as closing a response body it read, taken by nolint.
+    does not judge; a `defer` other than `Close` that is right when
+    the helper returns, taken by nolint.
 
 <!-- generated:run -->
 ## Run
@@ -58,15 +70,23 @@ $ go test ./good/...
 
 ```
 $ bin/cleanup-not-defer ./bad/...
-./bad/greeter_test.go:20:2: defer in test helper startServer runs when the helper returns, before the test uses what it set up: register teardown with t.Cleanup (test-helper)
+./bad/greeter_test.go:38:2: defer in test helper startServer runs when the helper returns, before the test uses what it set up: register teardown with t.Cleanup (test-helper)
+./bad/greeter_test.go:48:2: defer in test helper openStore runs when the helper returns, before the test uses what it set up: register teardown with t.Cleanup (test-helper)
 (exit status 3)
 ```
 
 ```
 $ go test ./bad/...
+--- FAIL: TestStore_Open
+    greeter_test.go:55: 
+        	Error Trace:	./bad/greeter_test.go:55
+        	Error:      	Received unexpected error:
+        	            	sql: database is closed
+        	Test:       	TestStore_Open
+        	Messages:   	expected the store to answer a ping
 --- FAIL: TestGreeter_ServeHTTP
-    greeter_test.go:28: 
-        	Error Trace:	./bad/greeter_test.go:28
+    greeter_test.go:62: 
+        	Error Trace:	./bad/greeter_test.go:62
         	Error:      	Received unexpected error:
         	            	Get "http://127.0.0.1:PORT/?name=ada": dial tcp 127.0.0.1:PORT: connect: connection refused
         	Test:       	TestGreeter_ServeHTTP
@@ -133,6 +153,8 @@ func Greeter() http.Handler {
 package bad_test
 
 import (
+	"database/sql"
+	"database/sql/driver"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -143,11 +165,43 @@ import (
 	"github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/bad"
 )
 
+// stubDriver stands in for a database driver so the test needs no
+// external dependency.
+type stubDriver struct{}
+
+func (stubDriver) Open(string) (driver.Conn, error) { return stubConn{}, nil }
+
+type stubConn struct{}
+
+func (stubConn) Prepare(string) (driver.Stmt, error) { return nil, driver.ErrSkip }
+func (stubConn) Close() error                        { return nil }
+func (stubConn) Begin() (driver.Tx, error)           { return nil, driver.ErrSkip }
+
+func init() {
+	sql.Register("sqlite", stubDriver{})
+}
+
 func startServer(t *testing.T) string {
 	t.Helper()
 	srv := httptest.NewServer(bad.Greeter())
 	defer srv.Close()
 	return srv.URL
+}
+
+// openStore closes the database with defer, so the store it returns is
+// closed before the test uses it.
+func openStore(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err, "expected the database to open")
+	defer db.Close()
+	return db
+}
+
+func TestStore_Open(t *testing.T) {
+	db := openStore(t)
+
+	require.NoError(t, db.Ping(), "expected the store to answer a ping")
 }
 
 func TestGreeter_ServeHTTP(t *testing.T) {
@@ -212,6 +266,7 @@ package good_test
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -231,6 +286,28 @@ func startGreetingService(t *testing.T) string {
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL
+}
+
+// freePort keeps defer: l is closed to free the port, and nothing
+// closed leaves the helper (only the port number does). t.Cleanup would
+// keep the port bound while the test tries to listen on it.
+func freePort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err, "expected a free port to listen on")
+	defer func() { _ = l.Close() }()
+	addr, ok := l.Addr().(*net.TCPAddr)
+	require.True(t, ok, "expected a TCP address from the listener")
+	return addr.Port
+}
+
+func TestFreePort_Rebind(t *testing.T) {
+	port := freePort(t)
+
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+
+	require.NoError(t, err, "expected the freed port to be listenable again")
+	require.NoError(t, l.Close(), "expected the listener to close")
 }
 
 func TestGreeting(t *testing.T) {
@@ -277,10 +354,9 @@ helper registers `srv.Close` with `t.Cleanup`, passes.
 - False negative: a helper that takes no testing value (a plain
   `func newDB() (*DB, func())`) is out of scope.
 - False positive: a `defer` that is correct when the helper returns,
-  other than `Unlock`/`RUnlock`, such as `defer resp.Body.Close()` in a
-  helper that reads a response and returns its body, or a deferred
-  `recover`. Those take `//nolint:cleanupnotdefer // <why>` once
-  plugged into golangci-lint.
+  other than `Unlock`/`RUnlock` and a `Close` of a value that stays in
+  the helper, such as a deferred `recover`. Those take
+  `//nolint:cleanupnotdefer // <why>` once plugged into golangci-lint.
 
 ## Plugging into golangci-lint (module plugin system)
 

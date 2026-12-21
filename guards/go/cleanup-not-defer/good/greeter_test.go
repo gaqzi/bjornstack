@@ -5,6 +5,7 @@ package good_test
 
 import (
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -24,6 +25,28 @@ func startGreetingService(t *testing.T) string {
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL
+}
+
+// freePort keeps defer: l is closed to free the port, and nothing
+// closed leaves the helper (only the port number does). t.Cleanup would
+// keep the port bound while the test tries to listen on it.
+func freePort(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err, "expected a free port to listen on")
+	defer func() { _ = l.Close() }()
+	addr, ok := l.Addr().(*net.TCPAddr)
+	require.True(t, ok, "expected a TCP address from the listener")
+	return addr.Port
+}
+
+func TestFreePort_Rebind(t *testing.T) {
+	port := freePort(t)
+
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+
+	require.NoError(t, err, "expected the freed port to be listenable again")
+	require.NoError(t, l.Close(), "expected the listener to close")
 }
 
 func TestGreeting(t *testing.T) {
