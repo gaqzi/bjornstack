@@ -210,16 +210,18 @@ compose. The implementing package returns a concrete type, so it can
 add methods without breaking anyone (iface-grow). It exports an
 interface instead only when the interface is the product, a protocol
 many implementations follow such as `io.Writer`; when the function
-picks one of several concrete types at run time; or to break an import
-cycle, which more often means the packages are split wrongly
-(Domain-First Packaging step 5). No interface is declared because
+picks one of several concrete types at run time; when the interface
+has only unexported methods, as func-options' `Option` does; or to
+break an import cycle, which more often means the packages are split
+wrongly (Domain-First Packaging step 5). No interface is declared because
 something is called a service or a repository, and none on the
 implementing side only for mocking. A generated RPC client is used
 directly by the edge unit that calls the service (test-http); code
 above the edge depends on our own interface in domain types.
 Source: CRC "Interfaces"; D:2347-2373; BP "Avoid unnecessary
 interfaces", "Interface ownership and visibility", "Designing
-effective interfaces"; EG "Generality"; SI `SKILL.md:28-110`.
+effective interfaces"; EG "Generality"; SI `SKILL.md:28-110`; owner,
+bs-n8et.94.
 Differs: the Google guide starts from the concrete type and advises
 against interfaces over RPC clients for testing; outside-in, the
 coordinator test declares the interface before an implementation
