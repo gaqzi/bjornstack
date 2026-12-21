@@ -1,4 +1,16 @@
-#!/usr/bin/env python3
+#!/bin/sh
+''':'
+# Run this file under python3: the one on PATH, else the one in the
+# project's flake. Python reads this part as a string and skips it.
+if command -v python3 >/dev/null 2>&1; then exec python3 "$0" "$@"; fi
+top=$(git rev-parse --show-toplevel 2>/dev/null) || top=$(pwd)
+if [ -f "$top/flake.nix" ]; then
+  command -v nix >/dev/null 2>&1 || { echo "python3 not found on PATH and nix not found to enter $top/flake.nix" >&2; exit 2; }
+  exec nix develop "$top" --no-warn-dirty -c python3 "$0" "$@"
+fi
+echo "python3 not found on PATH and no flake.nix at $top" >&2
+exit 2
+'''
 """Make a dispatch ledger directory and exclude `.dispatch/` from git.
 
 Usage: make-ledger <ledger dir>
