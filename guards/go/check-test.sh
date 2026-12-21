@@ -118,11 +118,36 @@ func Broken( {
 GO
 )
 
+# enum_project <name> <comment>: a zero-first enum whose first spec
+# carries <comment>.
+enum_project() {
+	project "$1" <<GO
+// Package tiny is a throwaway package.
+package tiny
+
+// Status is where a job stands.
+type Status int
+
+// The statuses; the first is the unset state.
+const (
+	Unset Status = iota $2
+	Active
+	Done
+)
+GO
+}
+
+bare_enum=$(enum_project enum-bare '')
+nolinted_enum=$(enum_project enum-nolint '//nolint:enumstart // zero is the unset state (agreed enum-zero-unset)')
+
 printf 'linters: [\n' >"$work/broken.yml"
 
 scenario "clean package exits 0" 0 "$clean" '"$BIN" check' "BIN=$bin"
 scenario "a vet finding exits 1" 1 "$finding" '"$BIN" check' "BIN=$bin"
 has_line "the finding is chan-size's line with its position" "$out" "$finding_line"
+scenario "a zero-first enum exits 1" 1 "$bare_enum" '"$BIN" check' "BIN=$bin"
+contains "the enumstart finding is reported" "$out" "enum Status starts at zero"
+scenario "a zero-first enum with a nolint naming enumstart exits 0" 0 "$nolinted_enum" '"$BIN" check' "BIN=$bin"
 scenario "a broken golangci-lint config exits 2" 2 "$clean" '"$BIN" check' "BIN=$bin" "GUARDS_CONFIG=$work/broken.yml"
 scenario "a package that does not type-check exits 2" 2 "$syntax" '"$BIN" check' "BIN=$bin"
 scenario "golangci-lint missing from PATH exits 2" 2 "$clean" 'env PATH="$NOLINT" "$BIN" check' "BIN=$bin" "NOLINT=$nolint"

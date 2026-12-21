@@ -80,7 +80,11 @@ func analyzers() []*analysis.Analyzer {
 		testnames.Analyzer,
 	}
 	list = append(list, roledirectives.All...)
-	return append(list, testabuilders.All...)
+	list = append(list, testabuilders.All...)
+	for i, a := range list {
+		list[i] = withNolint(a)
+	}
+	return list
 }
 
 func main() {

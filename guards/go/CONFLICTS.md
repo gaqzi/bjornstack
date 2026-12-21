@@ -6,7 +6,7 @@ both stay on, and the findings the conflict explains are listed in
 `known-conflicts.txt` under the same id, so the run counts them without
 failing. Each entry proposes a resolution; none is applied to a guard's
 own config yet. Two more kinds of entry hold findings back the same
-way: N1, conventions a `good/` has not adopted, and H1 and H2, limits
+way: N1, conventions a `good/` has not adopted, and H2, a limit
 of running a checker outside its own guard.
 
 Findings where the rules agreed and only the `good/` code was wrong
@@ -243,13 +243,6 @@ an unrelated example would only blur what the example shows.
   `OrderBuilder`.
 - ctx-scope's `context.WithValue` list on revive's good, which shows
   the context-key-type rule in a package that is not on the list.
-
-## H1: a standalone analyzer does not read //nolint
-
-conv-enum-start honours `//nolint:enumstart` only when it runs as a
-golangci-lint plugin; `cross-check.sh` runs it standalone. The
-agreed deviation in `conv-agreed-deviation/good/status.go` carries
-that `//nolint`, so the standalone run reports it.
 
 ## H2: conv-double-names needs the module's helper list
 

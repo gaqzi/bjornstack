@@ -25,7 +25,8 @@ to run only those: `./run-all.sh chan-size forbidigo`.
 
 - every go/analysis analyzer, as the one multichecker
   `bin/bs-guards-go`
-  (`-json`; the analyzer's name is the checker in a finding);
+  (`-json`; the analyzer's name is the checker in a finding; it drops a
+  finding whose line carries `//nolint:<analyzer>` or a bare `//nolint`);
 - `gofmt -l` and `go vet` (checker `baseline`);
 - `go test` in three time zones (tz-matrix) and once under
   `-race -shuffle=on -count=2` (shuffle), except conv-bb-real-infra's

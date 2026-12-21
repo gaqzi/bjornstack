@@ -484,9 +484,9 @@ cover:
 	go test -cover ./...
 MK
 
-# agreed_project <name> <reason>: the clean project with a Level enum
-# whose nolint carries <reason>, and a conventions record that agrees
-# to enum-zero-unset only.
+# agreed_project <name> <reason>: the clean project with a Status enum
+# that starts at zero and whose nolint carries <reason>, and a
+# conventions record that agrees to enum-zero-unset only.
 agreed_project() {
 	dir=$(project "$1" <<'GO'
 // Package tiny is a throwaway package.
@@ -499,21 +499,18 @@ func Add(a, b int) int {
 GO
 	)
 	cp "$clean/tiny_test.go" "$dir/tiny_test.go"
-	with_file "$dir" level.go <<GO
+	with_file "$dir" status.go <<GO
 package tiny
 
-// Level is how loud a message is.
-type Level int
+// Status is where a job stands.
+type Status int
 
-// The levels; the first is the unset state.
+// The statuses; the first is the unset state.
 const (
-	_ Level = iota
-	Quiet
-	Loud
+	Unset Status = iota //nolint:enumstart // $2
+	Active
+	Done
 )
-
-// Unset is the zero Level.
-var Unset Level //nolint:enumstart // $2
 GO
 	with_file "$dir" .bjornstack/conventions.md <<'MD'
 - deviation: enum-zero-unset
