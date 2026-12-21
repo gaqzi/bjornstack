@@ -223,10 +223,13 @@ A fresh fix brief whose task is only "land onto <branch>" first runs the
 first-start step above: reset to its `Base:`, record your worktree path
 and branch. A resumed implementer never resets. Then, for that brief or
 for a resume with "land onto <branch>", do only this: record your
-current head in the ledger, then rebase onto `<branch>` with the
-Per-commit test line: `<that path> <branch> '<test command>'`. On exit 0, return `DONE` with the line
-`Landed head: <sha>` under Built in the report, the story branch's
-head after the rebase. On exit 1 (a failing commit) or exit 3 (a
+current head H in the ledger, then rebase onto `<branch>` with the
+Per-commit test line and `--tested H`:
+`<that path> --tested H <branch> '<test command>'`. The script runs the
+test command only on what the rebase left unproven. On exit 0, return
+`DONE` with the line `Landed head: <sha>` under Built in the report,
+the story branch's head after the run, H itself when the run moved
+nothing. On exit 1 (a failing commit or head) or exit 3 (a
 conflict, or a stop of another kind), restore the head you recorded
 (`git reset --hard <that head>`, when the branch moved), and return
 the failure as a fix round's findings, not a question:

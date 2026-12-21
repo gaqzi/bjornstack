@@ -18,8 +18,8 @@ producer, what counts as green, the lenses, and what landing means.
 
 Green means: the story's tests pass and the full test command passes.
 Landing a story means: the implementer, told "land onto <feature
-branch>", rebases it there with the test command run on every commit
-(each fixup was squashed when made); the coordinator fast-forward
+branch>", rebases it there with the test command run only on what the rebase
+left unproven (each fixup was squashed when made); the coordinator fast-forward
 merges it there. Landing a feature means: feature
 review clean, main unmoved, fixups squashed, fast-forward merged
 to main, and main taking the head that passed (checked by step 6, or by
@@ -65,8 +65,9 @@ Per-commit test: <dispatch skill dir>/script/rebase-and-exec-per-commit,
 written by the coordinator as an absolute path; run it as
 `<path> <onto> '<test command>'` to test every commit of the branch
 on <onto>: a story's Base line commit, the commit after `onto` on a
-fresh fix implementer's Worktree line, the branch point, or the branch
-you are told to land onto.
+fresh fix implementer's Worktree line, or the branch point. To land onto
+a branch, add `--tested <the head you recorded>` before `<onto>`: the
+command then runs only on what the rebase left unproven.
 Commits: commit to this worktree's branch freely, without asking,
 unless the project's instructions say otherwise. Each message gives
 the story's why from the Story above, in the user's words. Merging

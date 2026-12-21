@@ -1169,8 +1169,10 @@ When a story's review is clean:
    dir>/script/save-diff <S1^> <B2's head> <story dir>/fix-<n>.diff` and
    handled as in Review, and the story lands
    by this step only once that review is clean. The implementer rebases the story
-   onto the feature branch with the test command run on every commit,
-   and returns `DONE` with a `Landed head: <sha>` line in its report,
+   onto the feature branch with the test command run on what the rebase
+   left unproven (`rebase-and-exec-per-commit --tested`): no test when
+   the rebase moves nothing, once on the rebased head when no commit's
+   content changed, and on every commit when one did. It returns `DONE` with a `Landed head: <sha>` line in its report,
    the story branch's head after the rebase. You
    do not squash or rebase: the implementer squashed each fixup when
    it made it. `DONE_WITH_CONCERNS` at landing means it landed: go on

@@ -549,8 +549,9 @@ dispatch has no relay for it; that waits until real use shows the
 case (tenet 5). Merging stays the coordinator's, and landing on main
 follows the project's instructions, which a dispatch request can sign
 off up front. Landing a story is the implementer, told "land onto <feature
-branch>", rebasing onto it with the test command run on every commit
-(`rebase-and-exec-per-commit`; it has already squashed each fixup),
+branch>", rebasing onto it with the test command run only on what the rebase
+left unproven (`rebase-and-exec-per-commit --tested`; it has already
+squashed each fixup),
 then the coordinator fast-forwarding it there and removing the story's
 worktree and branch. A conflict or failing commit at that rebase
 leaves the branch at its head before it and goes back as a fix round's
