@@ -248,6 +248,11 @@ linters:
       - path: (^|/)clock/
         linters: [forbidigo]
         text: 'time\.(Now|Since|Until)'
+      # forbidigo: time.Now, Since and Until are forbidden outside tests: clock-inject
+      # covers code under test, not the test.
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: 'time\.(Now|Since|Until)'
       # forbidigo: time.Sleep and os.Chdir are forbidden in tests only.
       - path-except: _test\.go$
         linters: [forbidigo]

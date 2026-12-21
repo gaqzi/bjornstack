@@ -38,6 +38,9 @@ code, which the rule allows: it shows the test-only scope working.
 text:
 
 - path `(^|/)clock/`: `time.Now`/`Since`/`Until` allowed.
+- path `_test\.go$`: `time.Now`/`Since`/`Until` allowed (clock-inject
+  covers code under test, not the test; a polling loop's `time.Sleep`
+  is still reported).
 - path-except `_test\.go$`: `time.Sleep` and `os.Chdir` allowed (they are
   forbidden in tests only).
 - path `_test\.go$`: `testing.Testing` allowed (forbidden in production
@@ -68,7 +71,7 @@ text:
     > Unit tests and coordinators.
 - **Guard covers:**
   - a-no-real-clock: `time.Now`, `Since` and `Until`, called or taken as
-    a value, outside the `clock` package.
+    a value, outside test files and the `clock` package.
   - a-no-sleep-in-tests: `time.Sleep` in test files.
   - a-ctx-todo: every `context.TODO`.
   - a-no-testing-testing: `testing.Testing` in production code.
@@ -137,9 +140,9 @@ bad/real_clock.go:24:9: use of `time.Until` forbidden because "take a clock (go.
 bad/real_clock.go:29:9: use of `wall.Now` forbidden because "take a clock (go.md clock-inject)" (forbidigo)
 	return wall.Now().Unix()
 	       ^
-bad/sleep_in_tests_test.go:17:2: use of `time.Sleep` forbidden because "tests never sleep (go.md clock-inject, test-eventually)" (forbidigo)
-	time.Sleep(50 * time.Millisecond)
-	^
+bad/sleep_in_tests_test.go:20:3: use of `time.Sleep` forbidden because "tests never sleep (go.md clock-inject, test-eventually)" (forbidigo)
+		time.Sleep(10 * time.Millisecond)
+		^
 bad/slog_only.go:14:2: use of `fmt.Println` forbidden because "log with the slog logger from ctx (go.md log-style)" (forbidigo)
 	fmt.Println("processed", n)
 	^
@@ -361,7 +364,8 @@ func Stamp() int64 {
 ### bad/sleep_in_tests_test.go
 
 ```go
-// Breaks a-no-sleep-in-tests: a test waits with time.Sleep (forbidigo).
+// Breaks a-no-sleep-in-tests: a test polls with time.Sleep (forbidigo).
+// Its time.Now deadline passes: clock-inject covers code under test, not the test.
 // Catalog row a-no-sleep-in-tests (guards/go/catalog.md), source go.md clock-inject, test-eventually.
 
 package bad_test
@@ -377,7 +381,10 @@ import (
 func TestWorker_Start(t *testing.T) {
 	w := bad.Start()
 
-	time.Sleep(50 * time.Millisecond)
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) && !w.Done() {
+		time.Sleep(10 * time.Millisecond)
+	}
 
 	require.True(t, w.Done(), "expected the worker to finish")
 }
@@ -712,6 +719,7 @@ func TestIsExpired(t *testing.T) {
 
 ```go
 // Passes a-no-sleep-in-tests: the test waits with require.Eventually (forbidigo).
+// Its time.Now and time.Since measurement passes: clock-inject covers code under test, not the test.
 // Catalog row a-no-sleep-in-tests (guards/go/catalog.md), source go.md clock-inject, test-eventually.
 
 package good_test
@@ -729,6 +737,15 @@ func TestWorker_Start(t *testing.T) {
 	t.Cleanup(w.Close)
 
 	require.Eventually(t, w.Done, time.Second, time.Millisecond, "expected the worker to finish")
+}
+
+func TestWorker_Close(t *testing.T) {
+	start := time.Now()
+	w := good.Start()
+
+	w.Close()
+
+	require.Less(t, time.Since(start), time.Second, "expected the worker to close within a second")
 }
 ```
 
