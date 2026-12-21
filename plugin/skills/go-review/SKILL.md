@@ -23,6 +23,10 @@ description: Review a Go diff. Load only in the reviewer-quality agent.
    fits (go.md test-whole-value).
 3. Flag an expected value computed by the test instead of built with the
    input's builder (whole-object-assertion#expected-from-same-builder).
+## When the diff adds a case (test, subtest or table row) of an operation
+1. Skip each case that alone in the suite makes a given collaborator call fail;
+   of the rest, flag 3+ differing only in input or outcome, one new, unless all
+   in one table (parameterized-test-structure#individual-tests-for-few).
 ## When you read a unit test the diff adds or changes
 1. Read the code it tests and classify that code as a computation or a
    coordinator (testing__unit#classify-code-under-test).
@@ -46,6 +50,13 @@ description: Review a Go diff. Load only in the reviewer-quality agent.
    stay (testing#push-tests-down).
 2. Flag each error case in a black-box suite beyond its one unhappy path,
    except an escaped bug's test (testing#budget-each-layer).
+## When the diff removes a test or table row, or folds a test
+1. Unless the story drops the behaviour it checked, flag it if any failure it
+   caught is caught by no test left after the diff, or you cannot tell from
+   reading those left (prune-and-fold#outcome-before-removing).
+2. Unless the story drops its path, flag a removed higher-layer test that is an
+   escaped bug's, or whose path (happy and unhappy are two) no other one runs,
+   even if unit tests cover its rules (testing#push-tests-down).
 ## When the story fixes a bug that escaped the tests
 1. Flag a fix whose bug is not proven, as a rule, by a black-box test of what
    the user did (testing#escaped-bug-lowest-layer).

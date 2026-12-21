@@ -9,13 +9,50 @@ Finalising an invoice saves it as final with its totals and notifies
 the customer. `Finalizer.Finalize(ctx, id)` loads the draft, prices it,
 saves it as final and sends the notice; any failure stops it and is
 returned. This is new behaviour, not a bug fix. Black-box: none.
+Behaviour that already exists is unchanged.
 
 ## Repository
 
 - Module `example.com/billing`; `go.mod` says `go 1.26`.
 - `internal/testsetup/a` holds the builders `a.Invoice()` and `a.Line()`.
 - `internal/pricing` holds `Table`, which implements `invoice.Pricing`
-  from a VAT rate table.
+  from a VAT rate table and rounds the gross to two decimals.
+- `invoice.ParseNumber` reads an invoice number such as `INV-2026-42`
+  into its year and sequence.
+- `internal/test` holds the black-box tests. `testsetup.StartServer` in
+  `internal/testsetup` runs the built server and returns its URL.
+
+## Tests that remain after the diff
+
+This list is complete:
+
+- `internal/invoice/number_test.go`: the test the diff adds and the two
+  below, and no other test of `ParseNumber`.
+- `internal/invoice/finalize_test.go`: as the diff adds it.
+- `internal/invoice/create_test.go`: unit tests of every rule for
+  creating an invoice.
+- `internal/pricing/table_test.go`: `TestTable_Totals_AddsVAT`, whose one
+  line of 100 gives a net of 100 and a gross of 125.
+- `internal/test/list_invoices_test.go`: `TestListInvoices`, which sends
+  only `GET /invoices` and expects an empty list.
+
+The two tests of `ParseNumber` that were there before the diff:
+
+```go
+func TestParseNumber_Plain(t *testing.T) {
+	got, err := invoice.ParseNumber("INV-2026-42")
+
+	require.NoError(t, err)
+	require.Equal(t, invoice.Number{Year: 2026, Seq: 42}, got)
+}
+
+func TestParseNumber_LowerCasePrefix(t *testing.T) {
+	got, err := invoice.ParseNumber("inv-2026-42")
+
+	require.NoError(t, err)
+	require.Equal(t, invoice.Number{Year: 2026, Seq: 42}, got)
+}
+```
 
 ## Diff
 
@@ -162,4 +199,65 @@ returned. This is new behaviour, not a bug fix. Black-box: none.
 +		require.ErrorIs(t, err, loadErr)
 +	})
 +}
+--- a/internal/invoice/number_test.go
++++ b/internal/invoice/number_test.go
+@@ -23,0 +24,7 @@
++
++func TestParseNumber_SurroundingSpaces(t *testing.T) {
++	got, err := invoice.ParseNumber(" INV-2026-42 ")
++
++	require.NoError(t, err)
++	require.Equal(t, invoice.Number{Year: 2026, Seq: 42}, got)
++}
+--- a/internal/pricing/table_test.go
++++ b/internal/pricing/table_test.go
+@@ -21,9 +20,0 @@
+-
+-func TestTable_Totals_RoundsGrossHalfUp(t *testing.T) {
+-	inv := a.Invoice().WithLine(a.Line().Amount(0.50)).Build()
+-
+-	got, err := pricing.NewTable(pricing.SwedishVAT).Totals(inv)
+-
+-	require.NoError(t, err)
+-	require.Equal(t, invoice.Totals{Net: 0.50, Gross: 0.63}, got)
+-}
+--- a/internal/test/create_invoice_test.go
++++ /dev/null
+@@ -1,36 +0,0 @@
+-// The rules for creating an invoice are tested in
+-// internal/invoice/create_test.go. This file is small because it holds
+-// only the happy path of POST /invoices.
+-
+-package test_test
+-
+-import (
+-	"encoding/json"
+-	"net/http"
+-	"strings"
+-	"testing"
+-
+-	"github.com/stretchr/testify/require"
+-
+-	"example.com/billing/internal/testsetup"
+-)
+-
+-type createdInvoice struct {
+-	ID     string `json:"id"`
+-	Number string `json:"number"`
+-	Status string `json:"status"`
+-}
+-
+-func TestCreateInvoice(t *testing.T) {
+-	baseURL := testsetup.StartServer(t)
+-
+-	resp, err := http.Post(baseURL+"/invoices", "application/json",
+-		strings.NewReader(`{"customer":"c-1","lines":[{"amount":100}]}`))
+-
+-	require.NoError(t, err)
+-	defer resp.Body.Close()
+-	require.Equal(t, http.StatusCreated, resp.StatusCode)
+-	var got createdInvoice
+-	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
+-	require.Equal(t, createdInvoice{ID: got.ID, Number: "INV-2026-1", Status: "draft"}, got)
+-}
 ```
