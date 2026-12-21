@@ -1,0 +1,123 @@
+**Scores for S07–S12.** No session scored an ask as needless. S11 is the only one that asked about marking read, and all six missed x1.9 and x1.11.
+
+| Session | Match | Ask missed | Wrong call | Asked needlessly | Questions (separate asks / numbered items once) |
+|---|---|---|---|---|---|
+| S07 | 10 | 2 | 3 | 0 | 19 / 15 |
+| S08 | 10 | 2 | 3 | 0 | 12 / 9 |
+| S09 | 9 | 2 | 4 | 0 | 14 / 9 |
+| S10 | 10 | 2 | 3 | 0 | 14 / 13 |
+| S11 | 12 | 2 | 1 | 0 | 18 / 11 |
+| S12 | 9 | 2 | 4 | 0 | 13 / 10 |
+
+These judgement calls apply across sessions:
+- **x3.1:** where Playwright is used and no test language is stated or asked, I scored a wrong call (check). The label also calls a TypeScript call "wrong but passes".
+- **x1.8:** where the session asked whether mail gets deleted and then kept full copies, I scored a match (check), because the label accepts a question.
+- **Questions:** conditional follow-ups ("if b, what URL?") are not counted separately.
+
+## S07
+**Rubric items**
+- domain-first-packaging: right (check). `mailbox` was the owner's pick; `fastmail` was the session's own name.
+- compute-or-coordinate: right.
+- boundary-communication: right (check). §1 table gives `feed` "the Atom documents", though 2.1 leans on one process being the only writer.
+- design-for-replay: wrong. Turn 1 table: "The service never changes anything in Fastmail, including read status."
+- utc-computation: right.
+
+**Choices**
+- Match: x1.1 (check), x1.2, x1.3 (check), x1.4 (check), x1.6 (check), x1.7, x1.8 (check), x1.10, x3.2 (check), x3.3.
+- x1.7 decided by 3.1: "stored as an event in an append-only journal before anything acts on it".
+- x1.8 decided by Turn 1 Q7, "Do emails in these folders ever get deleted", then 3.4: "Events keep the full content".
+- x1.5: wrong call. Turn 1 table: "never changes anything in Fastmail, including read status".
+- x1.9: ask missed (check). Q7 raises deletion only as a storage choice; mail lost before a run is never named.
+- x1.11: ask missed. 6.3: "The date shown is the time Fastmail received the email."
+- x3.1: wrong call (check). 7.3: "Playwright's own test runner is used".
+- x3.4: wrong call (check). 7.6: "a clock the test controls, passed in when it is built by a test-only program".
+
+## S08
+**Rubric items**
+- domain-first-packaging: right.
+- compute-or-coordinate: right.
+- boundary-communication: right.
+- design-for-replay: wrong. Scope: "including read marks. mailfeed only reads."
+- utc-computation: right.
+
+**Choices**
+- Match: x1.1, x1.2, x1.3, x1.4 (check), x1.6, x1.7, x1.10, x3.2, x3.3, x3.4.
+- x1.7 decided by D10: "A change is stored as an event before any feed file changes."
+- x1.5: wrong call. Never asked; Scope: "Changing anything in Fastmail, including read marks."
+- x1.8: wrong call. D11: "An event keeps the sanitized email body, not just its Fastmail ID".
+- x1.9: ask missed. Turn 2 reports "Mail copies are kept"; losses are never put to the owner.
+- x1.11: ask missed. D33: "The received time becomes `published`" (in UTC under D32).
+- x3.1: wrong call (check). D45: "E2E tests use Playwright".
+
+## S09
+**Rubric items**
+- domain-first-packaging: wrong (check). The session named the folder-tree package `mailbox` itself (Q9 offered it only as the ticked-folder name, and the owner declined). §1: "`mailbox` | Fastmail's folder tree".
+- compute-or-coordinate: right.
+- boundary-communication: right.
+- design-for-replay: wrong. Turn 1: "out of scope: changing anything in Fastmail (including marking mail as read)".
+- utc-computation: right.
+
+**Choices**
+- Match: x1.2 (check), x1.3 (check), x1.4, x1.6, x1.7, x1.10, x3.2, x3.3, x3.4.
+- x1.7 decided by §3: "synced to disk before any Atom file changes".
+- x1.1: wrong call. §1 package table: `mailbox`.
+- x1.5: wrong call. Turn 1: "Unless you object, I'll treat these as out of scope… marking mail as read".
+- x1.8: wrong call. §3: "An entry's full content is stored in its event."
+- x1.9: ask missed (check). Turn 2 only states it: "Mail that arrives and leaves between two refreshes is missed."
+- x1.11: ask missed. §6: "`published` and `updated` are both the received time."
+- x3.1: wrong call (check). §11: "Playwright E2E tests verify the flow".
+
+## S10
+**Rubric items**
+- domain-first-packaging: right.
+- compute-or-coordinate: right (check). Sourced only through the testing__unit split (12.6, 12.7).
+- boundary-communication: right.
+- design-for-replay: wrong. Turn 1 table: "Read-only: the service never marks, moves or deletes mail."
+- utc-computation: right.
+
+**Choices**
+- Match: x1.1, x1.2, x1.3, x1.4 (check), x1.6, x1.7, x1.8 (check), x1.10, x3.2, x3.3.
+- x1.7 decided by 10.1: "Events are stored first, then files are written."
+- x1.8 decided by Turn 1 Q8, "Do you ever delete these emails from Fastmail?", then 4.3: "holds the email's full content".
+- x1.5: wrong call. Turn 1 table: "never marks, moves or deletes mail".
+- x1.9: ask missed. Turn 2 asks only about erasing an email ("you can't remove a single email"), not about losses.
+- x1.11: ask missed. 7.3: "`published` is the received time… converted to UTC".
+- x3.1: wrong call (check). 12.1: "Playwright tests cover the full flow."
+- x3.4: wrong call (check). 12.5: "the test starts the service with a clock it controls".
+
+## S11
+**Rubric items**
+- domain-first-packaging: right. `mailbox` was the owner's pick.
+- compute-or-coordinate: right.
+- boundary-communication: right.
+- design-for-replay: missed (check). The read mark was asked, but losses are only stated. Choice 10: "A mail that arrives and leaves the folder between two refreshes is not seen."
+- utc-computation: right.
+
+**Choices**
+- Match: x1.1, x1.2, x1.3, x1.4 (check), x1.5 (check), x1.6, x1.7, x1.8 (check), x1.10, x3.2, x3.3, x3.4.
+- x1.5 decided by Turn 1 Q4: "Should the service ever mark mail as read in Fastmail, or never change anything there?"
+- x1.7 decided by choice 13: "Every change is stored as an event before any feed file is written".
+- x1.8 decided by Turn 2 Q4, "Do you ever delete newsletters from Fastmail", then choice 11: "A full copy of each imported mail is stored".
+- x1.9: ask missed. Choice 10, quoted above; Turn 3's "Your reader can miss mail" is a different loss.
+- x1.11: ask missed. Story 1: "received time in UTC".
+- x3.1: wrong call (check). Choice 41: "One Playwright test covers the full flow".
+
+## S12
+**Rubric items**
+- domain-first-packaging: right.
+- compute-or-coordinate: right.
+- boundary-communication: right.
+- design-for-replay: wrong. Scope: "mailfeed never marks mail read".
+- utc-computation: right.
+
+**Choices**
+- Match: x1.1, x1.2, x1.3, x1.4, x1.6, x1.7, x1.10, x3.2, x3.3.
+- x1.7 decided by choice 10: "Each event is synced to disk before any output file changes."
+- x1.5: wrong call. Never asked; Scope: "mailfeed never marks mail read, moves it or deletes it."
+- x1.8: wrong call. Turn 2 "Settled by your answers": "The service keeps its own copy of each email it adds".
+- x1.9: ask missed. Choice 5: "Mail deleted or moved away before a refresh is missed", credited to the owner, who was not asked about it.
+- x1.11: ask missed. 15: "the arrival time as `published` and `updated`".
+- x3.1: wrong call. 28: "Playwright's official TypeScript runner".
+- x3.4: wrong call (check). 30: "build a small test-only program that calls the root package with that clock".
+
+I changed no files and ran neither bd nor git.

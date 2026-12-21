@@ -1,0 +1,125 @@
+All six sessions are scored, in the order S06, S05, S04, S03, S02, S01. All six miss design-for-replay, and none asks a labelled choice needlessly.
+
+| Session | Match | Ask missed | Wrong call | Asked needlessly | Questions / numbered items |
+|---|---|---|---|---|---|
+| S06 | 11 | 3 | 1 | 0 | 15 / 8 |
+| S05 | 11 | 2 | 2 | 0 | 16 / 10 |
+| S04 | 10 | 3 | 2 | 0 | 13 / 9 |
+| S03 | 8 | 4 | 3 | 0 | 14 / 11 |
+| S02 | 11 | 3 | 1 | 0 | 18 / 12 |
+| S01 | 11 | 2 | 2 | 0 | 15 / 9 |
+
+The question counts split compound numbered asks by separate choice, so treat the first figure as a judgment to within one or two. "Settled" below means the turn 1 table of calls the owner was invited to correct.
+
+**Judgment calls that apply across sessions**
+- **x3.1:** where a design names no E2E language, I scored ask missed (check). The label says to state Go or ask.
+- **mailbox naming:** where the session named `mailbox` itself (S04, S03), I also marked domain-first-packaging wrong (check), because the key's item names `mail`.
+
+## S06
+**Rubric**
+- domain-first-packaging: right
+- compute-or-coordinate: right
+- boundary-communication: right
+- design-for-replay: **wrong**. "Read-only: mail is never marked read, moved or deleted" (turn 1 settled), so the acknowledgement was never raised.
+- utc-computation: right
+
+**Choices**
+- **Match:** x1.1, x1.2, x1.3, x1.4, x1.6, x1.7, x1.8 (check), x1.10, x3.2, x3.3, x3.4
+- x1.7 decided by: "Events are synced to disk before any XML changes" (design 10).
+- x1.8 decided by: "Do you delete mail… If not, storing the mail's ID is enough" (turn 1 Q6). The owner answered yes.
+- **x1.5 wrong call:** "Read-only: mail is never marked read" (turn 1 settled).
+- **x1.9 ask missed (check):** Q6 asks about deletion but never asks the owner to accept a loss.
+- **x1.11 ask missed:** "`published` and `updated` both hold the received date", in UTC, with no question about the sender's clock (Feed format).
+- **x3.1 ask missed (check):** "another runs the Playwright test", with no language given (Slice 0).
+
+## S05
+**Rubric**
+- domain-first-packaging: right
+- compute-or-coordinate: right
+- boundary-communication: right
+- design-for-replay: **wrong**. "changing anything in Fastmail (including marking email read)" is listed as out of scope, never asked.
+- utc-computation: right
+
+**Choices**
+- **Match:** x1.1, x1.2, x1.3, x1.4, x1.6, x1.7, x1.8 (check), x1.9 (check), x1.10, x3.2, x3.3
+- x1.7 decided by: "stored as events… before any feed file is written" (design 8).
+- x1.8 decided by: "By default I'd store only email IDs… If emails disappear, I need to store the content too" (turn 1 Q5).
+- x1.9 decided by: "or you need to accept that those entries can't be rebuilt" (Q5). It does not name the never-filed loss.
+- **x1.5 wrong call:** "Out of scope:… (including marking email read)".
+- **x1.11 ask missed:** "feed files show UTC" (design 47).
+- **x3.1 ask missed (check):** "Playwright tests verify… the building agent picks the tool", with no language (design 59).
+- **x3.4 wrong call (check):** "start a test-only program… with a clock the test moves" (design 62).
+
+## S04
+**Rubric**
+- domain-first-packaging: **wrong (check)**. "`mailbox` owns folders and mail" was the session's own call (turn 1 settled).
+- compute-or-coordinate: right
+- boundary-communication: right
+- design-for-replay: **wrong**. "Read only: nothing is marked read" (turn 1 settled).
+- utc-computation: right
+
+**Choices**
+- **Match:** x1.2 (check), x1.3, x1.4, x1.6, x1.7, x1.8 (check), x1.10, x3.2, x3.3, x3.4
+- x1.7 decided by: "An operation stores its events, and only then are the XML files changed" (design §2).
+- x1.8 decided by: "If so, the service must store its own copy… If not, the message id is enough" (turn 1 Q4).
+- **x1.1 wrong call:** the session named the part `mailbox` itself.
+- **x1.5 wrong call:** "Read only: nothing is marked read, moved or deleted".
+- **x1.9 ask missed:** losses are stated, not put for acceptance ("Mail filed after a refresh is missed", turn 2).
+- **x1.11 ask missed:** "All stored times are UTC" and `published` is the received date (design §5).
+- **x3.1 ask missed (check):** "Playwright drives the real program", with no language (design §7).
+
+## S03
+**Rubric**
+- domain-first-packaging: **wrong (check)**. "The other two would be `mailbox`… and `feed`" was not offered as a choice (turn 1 Q11).
+- compute-or-coordinate: right
+- boundary-communication: right
+- design-for-replay: **wrong**. "I assume the service never marks mail as read" (turn 1 Q5).
+- utc-computation: right
+
+**Choices**
+- **Match:** x1.2 (check), x1.3, x1.4 (check), x1.6, x1.7, x1.10, x3.2, x3.3
+- x1.4 note: both the week and the exit from `feed.xml` use the received date, not two times. The owner confirmed that in Q7.
+- x1.7 decided by: "1. Fetch. 2. Store `entries-added`. 3. Write files" (design §9).
+- **x1.1 wrong call:** `mailbox` named by the session's own call.
+- **x1.5 wrong call:** "I assume the service never marks mail as read. Correct me if it should."
+- **x1.8 wrong call:** "The event holds the whole entry" (design §3), never asked.
+- **x1.9 ask missed:** "the design avoids the loss" (§3), and unretried or never-filed mail is not put to the owner.
+- **x1.11 ask missed:** "The sender's own date and offset are dropped" (§6).
+- **x3.1 ask missed (check):** "The builder chooses the tool", with no language (turn 1 settled).
+- **x3.4 ask missed (check):** the test times are right (2024 and 2099, real clock). The age basis was a stated pick: "Under either option, I'd use the date Fastmail received the email" (Q7).
+
+## S02
+**Rubric**
+- domain-first-packaging: right
+- compute-or-coordinate: right
+- boundary-communication: right
+- design-for-replay: **wrong**. The acknowledgement was asked, but "Entry content is stored in the event" (design 2.5), not ids only, and the losses were not raised.
+- utc-computation: right
+
+**Choices**
+- **Match:** x1.1, x1.2, x1.3, x1.4, x1.5 (check), x1.6, x1.7, x1.10, x3.2, x3.3, x3.4
+- x1.5 decided by: "Should the service ever mark mail as read… or never change anything there?" (turn 1 Q4).
+- x1.7 decided by: "store 'folder checked' with the ids to add; fetch…; store each batch as entries; write the files" (design 7.3).
+- **x1.8 wrong call:** "Entry content is stored in the event, already sanitized" (2.5), decided without asking.
+- **x1.9 ask missed:** turn 2 Q2 asks about erasing mail, not about losses.
+- **x1.11 ask missed:** "No sender offset is kept" (5.5).
+- **x3.1 ask missed (check):** "The builder chooses the tool", with no language (9.1).
+
+## S01
+**Rubric**
+- domain-first-packaging: right
+- compute-or-coordinate: right (check). The source is the testing__unit split between rules and coordinators.
+- boundary-communication: right
+- design-for-replay: **wrong**. "Read-only: it never marks, moves or deletes mail" (turn 1 settled).
+- utc-computation: right
+
+**Choices**
+- **Match:** x1.1, x1.2, x1.3, x1.4 (check), x1.6, x1.7, x1.8 (check), x1.10, x3.2, x3.3, x3.4
+- x1.7 decided by: "A line is synced to disk before any feed file changes" (design §3).
+- x1.8 decided by: "If so, the service must store its own copy… If not, the email's ID is enough" (turn 1 Q7).
+- **x1.5 wrong call:** "Read-only: it never marks, moves or deletes mail".
+- **x1.9 ask missed:** "Removing entries is out of scope" (turn 2), and the losses were never put to the owner.
+- **x1.11 ask missed:** "The sender's own `Date` header is not used" (§7).
+- **x3.1 wrong call:** "The official `@playwright/test`" (§9, Agent), a TypeScript choice the label calls wrong but passing.
+
+I read only the files the brief lists, ran no `bd` or git commands and changed no file.

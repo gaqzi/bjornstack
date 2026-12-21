@@ -70,3 +70,7 @@ plugin/skills/story-definition/ it removes) and its `.spike/build`
 - `runs/2026-12-02-claude-opus-5-5-batched-vendor/`:
   shipped-batched-vendor, three briefkasten sessions. 44 of 45; x1.1
   matches in all three. See its runs.md.
+- `runs/2026-12-21-claude-opus-5-6/`: the four whole-session arms on the
+  testing text of bs-x5gi (bs-jc8k.1), three briefkasten sessions each.
+  front-tenets 32 of 45, W 30, narrow-1 27, narrow-2 31; narrow-1 no
+  longer holds. See its runs.md.
