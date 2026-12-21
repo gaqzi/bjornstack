@@ -30,6 +30,11 @@ ENV = {
     "GIT_AUTHOR_EMAIL": "t@example.com",
     "GIT_COMMITTER_NAME": "t",
     "GIT_COMMITTER_EMAIL": "t@example.com",
+    # No background `git maintenance run --auto`: its `git worktree prune`
+    # races the listing of a state with two admin dirs for one path (bs-ydst).
+    "GIT_CONFIG_COUNT": "1",
+    "GIT_CONFIG_KEY_0": "maintenance.auto",
+    "GIT_CONFIG_VALUE_0": "false",
 }
 SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
 KEPT_STDERR_LINE = re.compile(r"^(error|fatal|warning): |^Successfully ")

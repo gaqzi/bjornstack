@@ -8,13 +8,6 @@ registers the hook.
 
 import pytest
 
-SUSPECTED_FLAKY_NOTE = (
-    "SUSPECTED FLAKY TEST (bs-ydst): this case failed once with no code change "
-    "on 2026-12-21. Record on bs-ydst how it failed: paste this output in a "
-    'comment (bd comments add bs-ydst "..."), then reopen it '
-    "(bd reopen bs-ydst), then rerun."
-)
-
 
 def check_suspected_flaky(items):
     """Fail the session at collection when a marker could never print its note."""
