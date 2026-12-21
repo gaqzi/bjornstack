@@ -82,8 +82,7 @@ A shadowing `panic := ...` is not the builtin and is left alone.
   - c-fail-loud: whether the invariant is really broken and the message
     means something; placing `//bs:recover` only on a parser's or the
     outermost middleware's function; panics in helpers a `Must*`
-    calls; the functions that call a helper wrapping `recover`. C10:
-    conv-role-directives reports the `//bs:recover` directive.
+    calls; the functions that call a helper wrapping `recover`.
 
 <!-- generated:run -->
 ## Run

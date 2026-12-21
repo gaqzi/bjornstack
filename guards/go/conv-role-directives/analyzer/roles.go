@@ -3,6 +3,7 @@
 // unlock guards"): a package says it is an edge or a domain with
 // //bs:edge or //bs:domain in its package doc comment, and a type says
 // it is a coordinator with //bs:coordinator on its declaration.
+// directivePlaces lists these and every other bjornstack directive.
 //
 // Roles reads the directives and exports them as facts, so a package's
 // role is known to the packages that import it. The other analyzers
@@ -11,6 +12,7 @@ package analyzer
 
 import (
 	"go/ast"
+	"go/token"
 	"go/types"
 	"reflect"
 	"strings"
@@ -66,19 +68,43 @@ type RolesResult struct {
 	Coordinators map[*types.TypeName]Coordinator
 }
 
-// Roles reads //bs: directives, exports them as facts and reports a
-// directive it cannot place: an unknown name, or one that is not in a
-// package or type doc comment (a blank line between the directive and
-// the declaration detaches it).
+// Roles reads //bs: directives, exports the edge, domain and
+// coordinator ones as facts and reports a directive whose name is not
+// in directivePlaces, or one that is not in the doc comment its place
+// there names (a blank line between the directive and the declaration
+// detaches it).
 var Roles = &analysis.Analyzer{
 	Name:       "roles",
-	Doc:        "reads //bs:edge, //bs:domain and //bs:coordinator directives and exports them as facts (v-role-directives)",
+	Doc:        "reads //bs: directives, reports an unknown or misplaced one and exports //bs:edge, //bs:domain and //bs:coordinator as facts (v-role-directives)",
 	Run:        runRoles,
 	FactTypes:  []analysis.Fact{new(PackageRole), new(Coordinator)},
 	ResultType: reflect.TypeFor[*RolesResult](),
 }
 
 const directivePrefix = "//bs:"
+
+// place is the kind of doc comment a directive goes in, worded as the
+// report names it.
+type place string
+
+const (
+	onPackage place = "a package"
+	onType    place = "a type"
+	onConst   place = "a const"
+	onFunc    place = "a function or method"
+)
+
+// directivePlaces is every bjornstack directive and the place it goes.
+// A convention that adds a directive adds it here.
+var directivePlaces = map[string]place{
+	"edge":                onPackage,
+	"domain":              onPackage,
+	"projector":           onPackage,
+	"coordinator":         onType,
+	"implemented-outside": onType,
+	"flag":                onConst,
+	"recover":             onFunc,
+}
 
 func runRoles(pass *analysis.Pass) (any, error) {
 	result := &RolesResult{
@@ -97,20 +123,16 @@ func runRoles(pass *analysis.Pass) (any, error) {
 			}
 		}
 	}
-	placed := map[*ast.Comment]bool{}
 	for _, file := range pass.Files {
 		if isTestFile(pass, file) {
 			continue
 		}
 		for _, c := range directives(file.Doc) {
-			placed[c] = true
 			switch name, _ := directive(c); name {
 			case "edge":
 				result.Package.Edge = true
 			case "domain":
 				result.Package.Domain = true
-			default:
-				pass.Reportf(c.Pos(), "unknown package directive %s: want //bs:edge or //bs:domain (roles)", c.Text)
 			}
 		}
 		for _, decl := range file.Decls {
@@ -123,14 +145,12 @@ func runRoles(pass *analysis.Pass) (any, error) {
 				if !ok {
 					continue
 				}
-				docs := directives(ts.Doc)
-				if len(gen.Specs) == 1 {
-					docs = append(docs, directives(gen.Doc)...)
-				}
-				for _, c := range docs {
-					placed[c] = true
+				for _, c := range specDirectives(gen, ts.Doc) {
 					name, args := directive(c)
-					if name != "coordinator" || (args != "" && args != "handles-failure") {
+					if name != "coordinator" {
+						continue
+					}
+					if args != "" && args != "handles-failure" {
 						pass.Reportf(c.Pos(), "unknown type directive %s: want //bs:coordinator or //bs:coordinator handles-failure (roles)", c.Text)
 						continue
 					}
@@ -144,19 +164,72 @@ func runRoles(pass *analysis.Pass) (any, error) {
 				}
 			}
 		}
-		for _, group := range file.Comments {
-			for _, c := range group.List {
-				if strings.HasPrefix(c.Text, directivePrefix) && !placed[c] {
-					pass.Reportf(c.Pos(), "directive %s is not in a package or type doc comment; a blank line before the declaration detaches it (roles)", c.Text)
-				}
-			}
-		}
+		reportUnplaced(pass, file)
 	}
 	if result.Package.Edge || result.Package.Domain {
 		role := result.Package
 		pass.ExportPackageFact(&role)
 	}
 	return result, nil
+}
+
+// reportUnplaced reports each //bs: line of file whose name is not in
+// directivePlaces or that is not in the place named there.
+func reportUnplaced(pass *analysis.Pass, file *ast.File) {
+	found := docPlaces(file)
+	for _, group := range file.Comments {
+		for _, c := range directives(group) {
+			name, _ := directive(c)
+			want, known := directivePlaces[name]
+			switch {
+			case !known:
+				pass.Reportf(c.Pos(), "unknown directive %s%s (roles)", directivePrefix, name)
+			case found[c] != want:
+				pass.Reportf(c.Pos(), "%s%s goes on %s: put it in that doc comment, with no blank line before the declaration (roles)", directivePrefix, name, want)
+			}
+		}
+	}
+}
+
+// docPlaces returns the place of each //bs: line of file that is in a
+// doc comment of the package or of a top-level type, const or function.
+func docPlaces(file *ast.File) map[*ast.Comment]place {
+	places := map[*ast.Comment]place{}
+	add := func(p place, comments []*ast.Comment) {
+		for _, c := range comments {
+			places[c] = p
+		}
+	}
+	add(onPackage, directives(file.Doc))
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.FuncDecl:
+			add(onFunc, directives(d.Doc))
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				switch s := spec.(type) {
+				case *ast.TypeSpec:
+					add(onType, specDirectives(d, s.Doc))
+				case *ast.ValueSpec:
+					if d.Tok == token.CONST {
+						add(onConst, specDirectives(d, s.Doc))
+					}
+				}
+			}
+		}
+	}
+	return places
+}
+
+// specDirectives returns the //bs: lines that document one spec of
+// gen: those of the spec's own doc comment, and those of the block's
+// doc comment when the spec is its only one.
+func specDirectives(gen *ast.GenDecl, doc *ast.CommentGroup) []*ast.Comment {
+	out := directives(doc)
+	if len(gen.Specs) == 1 {
+		out = append(out, directives(gen.Doc)...)
+	}
+	return out
 }
 
 // directives returns the //bs: lines of a doc comment. The parser keeps

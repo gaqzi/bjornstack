@@ -1,4 +1,14 @@
-// Package roles has a second file with an unknown package directive.
+// Package roles has a file with a misspelled directive on each kind of
+// declaration.
 //
-//bs:service // want `unknown package directive //bs:service`
+//bs:servce // want `^unknown directive //bs:servce \(roles\)$`
 package roles
+
+//bs:servce // want `^unknown directive //bs:servce \(roles\)$`
+type UnknownType struct{}
+
+//bs:servce // want `^unknown directive //bs:servce \(roles\)$`
+const UnknownConst = 1
+
+//bs:servce // want `^unknown directive //bs:servce \(roles\)$`
+func UnknownFunc() {}

@@ -105,19 +105,6 @@ were fixed in the code; they are listed at the end.
   of its own may import its packages from `test/`; if so, the rule
   applies only to modules with a `cmd/`.
 
-## C10: conv-role-directives rejects the other conventions' directives
-
-- Guards: conv-role-directives' roles check against
-  conv-event-store-writer (`//bs:projector`), conv-flag-registry
-  (`//bs:flag`), conv-outside-interface (`//bs:implemented-outside`)
-  and conv-panic-shape (`//bs:recover`).
-- The roles check knows only `//bs:edge` and `//bs:domain` on a
-  package and `//bs:coordinator` on a type, and reports any other
-  `//bs:` directive, or one on a const, var or function.
-- Findings: one per directive in those goods.
-- Proposed: the roles check validates only its own directives and
-  leaves other `//bs:` names alone.
-
 ## C13: conv-role-directives wants %v only in a //bs:edge package
 
 - Guards: conv-role-directives' edgeverb check against errorlint,

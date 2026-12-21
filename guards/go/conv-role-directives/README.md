@@ -29,10 +29,23 @@ proposal the owner has not decided.
 
 ## What each reports
 
-- `roles`: an unknown directive (`//bs:service`,
-  `//bs:coordinator sometimes`), and a `//bs:` line that is in no
-  package or type doc comment. A blank line between the directive and
-  the declaration detaches it; this catches that.
+- `roles`: a `//bs:` name that is not on its list of every bjornstack
+  directive, one on the list that is out of place, and a `//bs:coordinator`
+  argument other than `handles-failure`. The list, with the doc comment
+  each goes in:
+
+  | Directive | Goes on |
+  |---|---|
+  | `//bs:edge`, `//bs:domain`, `//bs:projector` | a package |
+  | `//bs:coordinator`, `//bs:implemented-outside` | a type |
+  | `//bs:flag` | a const, also one spec in a const block |
+  | `//bs:recover` | a function or method |
+
+  A blank line between the directive and the declaration detaches it;
+  this catches that. A block's own doc comment counts only when the
+  block has one spec. Other arguments are not checked, and test files
+  are skipped. A convention that adds a directive adds it to the list in
+  `analyzer/roles.go`.
 - `edgeverb`: outside a `//bs:edge` package, `fmt.Errorf` passing an
   `error` to `%v` or `%s`. Inside one, an error passed to `%w` unless it
   is `ctx.Err()`, `context.Canceled` or `context.DeadlineExceeded`, and

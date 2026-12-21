@@ -13,7 +13,6 @@ C3 (bbfileheader|bb-real-infra|external-tests): [^ ]*good/test/a/
 C6 bb-real-infra: good/test/[^ ]+: (black-box test package has no TestMain|TestMain starts no infrastructure)
 C7 ^[^ ]+ builders: [^ ]*good/test/a/ledger\.go:[0-9]+:[0-9]+: b-builders-a: builder method Post has a doc comment
 C9 ^(conv-cover-script|conv-role-directives|conv-test-scope) golangci-lint: [^ ]*good/test/[^ ]+: import '[^']+' is not allowed from list 'black-box-no-production-import'
-C10 ^[^ ]+ roles: [^ ]+: (unknown (package|type) directive //bs:|directive //bs:[a-z-]+[^:]* is not in a package or type doc comment)
 C13 ^(errorlint|ruleguard|conv-compliance-names) edgeverb: [^ ]+: error passed with %v outside a //bs:edge package
 H2 ^conv-flag-registry doublenames: [^ ]*good/flagtest/
 N1 test-scope: [^ ]+: Test[A-Za-z_]* never calls newScope
