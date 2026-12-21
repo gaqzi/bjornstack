@@ -48,6 +48,20 @@ SUBJECTS = ("probe a", "probe b")
 DIAGNOSTIC_COMMAND = (
     'echo DIAG-ON-""STDERR >&2; echo DIAG-ON-""STDOUT; ' + FAIL_WHERE_B_EXISTS
 )
+GIT_LOCATION_VARIABLES = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_PREFIX",
+    "GIT_SHALLOW_FILE",
+    "GIT_COMMON_DIR",
+)
 
 
 @dataclass(frozen=True)
@@ -61,6 +75,7 @@ class Outcome:
     passed: tuple
     stderr_found: tuple
     stdout_found: tuple
+    stderr_lines_found: tuple
 
 
 def outcome(**overrides):
@@ -74,6 +89,7 @@ def outcome(**overrides):
         passed=("probe a", "probe b"),
         stderr_found=(),
         stdout_found=(),
+        stderr_lines_found=(),
     )
     return replace(clean, **overrides)
 
@@ -83,7 +99,9 @@ def git(fake_git_driver):
     return fake_git_driver
 
 
-def observe(git, root, before, exit_code, captured, needles, stdout_needles=()):
+def observe(
+    git, root, before, exit_code, captured, needles, stdout_needles=(), stderr_lines=()
+):
     state_dir = root / git.must(root, "rev-parse", "--git-path", "rebase-merge")
     stdout_lines = captured.out.split("\n")
     return Outcome(
@@ -102,17 +120,27 @@ def observe(git, root, before, exit_code, captured, needles, stdout_needles=()):
         ),
         stderr_found=tuple(n for n in needles if n in captured.err),
         stdout_found=tuple(n for n in stdout_needles if n in captured.out),
+        stderr_lines_found=tuple(
+            n for n in stderr_lines if n in captured.err.split("\n")
+        ),
     )
 
 
 @pytest.fixture
 def run_script(git, rebase_script_main, capfd, monkeypatch):
-    def run(root, args, needles, stdout_needles=()):
+    def run(root, args, needles, stdout_needles=(), stderr_lines=()):
         before = git.must(root, "rev-parse", "HEAD")
         monkeypatch.chdir(root)
         exit_code = rebase_script_main(args)
         return observe(
-            git, root, before, exit_code, capfd.readouterr(), needles, stdout_needles
+            git,
+            root,
+            before,
+            exit_code,
+            capfd.readouterr(),
+            needles,
+            stdout_needles,
+            stderr_lines,
         )
 
     return run
@@ -171,8 +199,15 @@ def test_second_commit_failing_exits_1_names_it_and_restores_the_branch(
 ):
     root = probe_repo(git, base)
 
-    assert run_script(root, ["main", FAIL_WHERE_B_EXISTS], ("probe b",)) == outcome(
-        exit_code=1, passed=("probe a",), stderr_found=("probe b",)
+    own_line = "command failed on 'probe b': " + FAIL_WHERE_B_EXISTS
+
+    assert run_script(
+        root, ["main", FAIL_WHERE_B_EXISTS], ("probe b",), (), (own_line,)
+    ) == outcome(
+        exit_code=1,
+        passed=("probe a",),
+        stderr_found=("probe b",),
+        stderr_lines_found=(own_line,),
     )
 
 
@@ -340,6 +375,20 @@ def test_failing_command_output_on_stdout_reaches_the_caller_on_stdout(
     assert run_script(
         root, ["main", DIAGNOSTIC_COMMAND], (), ("DIAG-ON-STDOUT",)
     ) == outcome(exit_code=1, passed=("probe a",), stdout_found=("DIAG-ON-STDOUT",))
+
+
+def test_git_location_variables_in_the_environment_do_not_reach_the_command(
+    git, base, run_script, monkeypatch, tmp_path
+):
+    root = probe_repo(git, base)
+    for name in GIT_LOCATION_VARIABLES:
+        monkeypatch.setenv(name, "/nonexistent/" + name)
+    seen = tmp_path / "seen"
+    pattern = "^\\(" + "\\|".join(GIT_LOCATION_VARIABLES) + "\\)="
+    command = f"env | sed -n 's/{pattern}.*/\\1/p' >> {seen}"
+
+    assert run_script(root, ["main", command], ()) == outcome()
+    assert seen.read_text() == "", "expected none of the git location variables"
 
 
 def test_conflict_detail_from_git_reaches_the_caller_on_stderr(git, base, run_script):

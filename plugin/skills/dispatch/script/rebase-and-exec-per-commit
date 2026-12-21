@@ -21,6 +21,18 @@ import sys
 
 USAGE = "usage: rebase-and-exec-per-commit <onto> <command>"
 HANDLED_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+# These are the repository-location variables that git lists in
+# `git rev-parse --local-env-vars`. Git or a caller may set them for the
+# command, and they point its own git calls at the rebase's repo, so
+# they are dropped before the command runs. The list leaves out
+# GIT_CONFIG, GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT: those carry the
+# caller's config settings, not a repository location.
+GIT_ENV_TO_DROP = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_OBJECT_DIRECTORY GIT_DIR "
+    "GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE GIT_INDEX_FILE "
+    "GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX "
+    "GIT_SHALLOW_FILE GIT_COMMON_DIR"
+)
 
 
 class Refusal(Exception):
@@ -36,10 +48,15 @@ def parse_args(argv):
     return onto, command
 
 
+def exec_line_command(command):
+    """The shell line git runs for the user's command."""
+    return "unset %s; %s" % (GIT_ENV_TO_DROP, command)
+
+
 def stopped_on_command(done_lines, command):
     """True when the last executed todo line is the user's command."""
     lines = [line for line in done_lines if line.strip()]
-    return bool(lines) and lines[-1].strip() == "exec " + command
+    return bool(lines) and lines[-1].strip() == "exec " + exec_line_command(command)
 
 
 def ran_on_every_commit(passed_count, commit_count):
@@ -130,7 +147,7 @@ def run_rebase(onto, command):
     proc = subprocess.Popen(
         [
             "git", "rebase",
-            "--exec", command,
+            "--exec", exec_line_command(command),
             "--exec", "git log -1 --format='passed %s'",
             onto,
         ],
