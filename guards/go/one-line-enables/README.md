@@ -40,8 +40,9 @@ the `_ =` escape hatch must name errcheck and a reason.
     named `...Error`.
   - a-nilerr: returning nil while a checked error is non-nil.
   - a-errcheck: every unchecked error, and every `_` for one, unless it
-    carries `//nolint:errcheck // <why>`; except `_ = x.Close()`, alone
-    or as `defer func() { _ = x.Close() }()`, which passes without one.
+    carries `//nolint:errcheck // <why>`; except `_ = x.Close()`, alone,
+    as `defer func() { _ = x.Close() }()` or as
+    `t.Cleanup(func() { _ = x.Close() })`, which passes without one.
   - a-wire-tags: an untagged exported field of a struct passed to
     `json` (v1 and v2), `yaml` or `xml` Marshal and Unmarshal.
   - a-no-mutex-embed: an embedded `sync.Mutex`.
@@ -50,7 +51,8 @@ the `_ =` escape hatch must name errcheck and a reason.
   - a-errname: nothing.
   - a-nilerr: nothing.
   - a-errcheck: whether a `_`'s reason is a real one; a bare
-    `_ = x.Close()` (also as `defer func() { _ = x.Close() }()`) is
+    `_ = x.Close()` (also as `defer func() { _ = x.Close() }()` or
+    `t.Cleanup(func() { _ = x.Close() })`) is
     let through by an exclusion on the source line, so a written file
     closed that way is b-defer-close-written's to report.
   - a-wire-tags: structs marshalled through jsontext streams
@@ -349,6 +351,32 @@ func ReadFirstByte(path string) (byte, error) {
 }
 ```
 
+### good/errcheck_test.go
+
+```go
+// Rule: errcheck with check-blank. Catalog a-errcheck (go.md
+// err-check:1230).
+
+package good_test
+
+import (
+	"os"
+	"testing"
+)
+
+// openForTest opens a file only for reading and discards the Close in
+// so many words when the test ends.
+func openForTest(t *testing.T, path string) *os.File {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return f
+}
+```
+
 ### good/errname.go
 
 ```go
@@ -443,7 +471,8 @@ func Login(ctx context.Context, log *slog.Logger, user string) {
   written. There is no setting that tells a read-only file from a
   written one (that is catalog b-defer-close-written). One
   `linters.exclusions.rules` entry with a `source:` regex lets
-  `_ = x.Close()` and `defer func() { _ = x.Close() }()` through
+  `_ = x.Close()`, `defer func() { _ = x.Close() }()` and
+  `t.Cleanup(func() { _ = x.Close() })` through
   (golangci-lint v2 matches `source` against the reported line), so a
   read-side close is discarded in so many words; a bare `defer
   f.Close()` and any other `_` are still reported. The v2

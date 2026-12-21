@@ -43,8 +43,9 @@ linters:
   exclusions:
     rules:
       # errcheck: a read-side Close discarded in so many words
-      # (`_ = f.Close()`, also in a deferred closure) is accepted. A bare
+      # (`_ = f.Close()`, also as a one-line deferred closure or
+      # t.Cleanup function) is accepted. A bare `f.Close()` or
       # `defer f.Close()` and any other `_ =` are still reported; the
       # written-file case is defer-close-written.
       - linters: [errcheck]
-        source: '^\s*(defer func\(\) \{ )?_ = [\w.]+\.Close\(\)( \}\(\))?$'
+        source: '^\s*(_ = [\w.]+\.Close\(\)|defer func\(\) \{ _ = [\w.]+\.Close\(\) \}\(\)|(\w+(\(\))?\.)+Cleanup\(func\(\) \{ _ = [\w.]+\.Close\(\) \}\))$'

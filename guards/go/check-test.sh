@@ -358,6 +358,107 @@ on_close_lines "an explicit discard statement passes" "$out" 12 12
 scenario "an explicit discard of a response body's Close exits 0" 0 "$p_get_closure" '"$BIN" check' "BIN=$bin"
 on_close_lines "an explicit discard of a response body passes" "$out" 12 12
 
+# The same discard as a test's cleanup, whatever Cleanup is called on.
+p_cleanup_oneline=$(project cleanup-oneline <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+import (
+	"os"
+	"testing"
+)
+
+type suite struct{ tb testing.TB }
+
+// T returns the running test.
+func (s suite) T() testing.TB { return s.tb }
+
+// UseT closes its file when the test ends.
+func UseT(t *testing.T, p string) {
+	t.Helper()
+	f, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+}
+
+// UseB closes its file when the benchmark ends.
+func UseB(b *testing.B, p string) {
+	b.Helper()
+	f, err := os.Open(p)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Cleanup(func() { _ = f.Close() })
+}
+
+// UseTB closes its file when the test ends.
+func UseTB(tb testing.TB, p string) {
+	tb.Helper()
+	f, err := os.Open(p)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(func() { _ = f.Close() })
+}
+
+// Use closes its file when the suite's test ends.
+func (s suite) Use(p string) {
+	s.T().Helper()
+	f, err := os.Open(p)
+	if err != nil {
+		s.T().Fatal(err)
+	}
+	s.T().Cleanup(func() { _ = f.Close() })
+}
+GO
+)
+
+# cleanup_project <name> <opener> <cleanup>: a helper that opens a file
+# and registers <cleanup>, which starts on line 16 of tiny.go.
+cleanup_project() {
+	project "$1" <<GO
+// Package tiny is a throwaway package.
+package tiny
+
+import (
+	"os"
+	"testing"
+)
+
+// Use opens its argument and closes it when the test ends.
+func Use(t *testing.T, p string) {
+	t.Helper()
+	f, err := $2
+	if err != nil {
+		t.Fatal(err)
+	}
+	$3
+}
+GO
+}
+
+p_cleanup_multiline=$(cleanup_project cleanup-multiline 'os.Open(p)' 't.Cleanup(func() {
+		_ = f.Close()
+	})')
+c_cleanup_bare=$(cleanup_project cleanup-bare 'os.Open(p)' 't.Cleanup(func() { f.Close() })')
+c_cleanup_bare_multiline=$(cleanup_project cleanup-bare-multiline 'os.Open(p)' 't.Cleanup(func() {
+		f.Close()
+	})')
+c_cleanup_create=$(cleanup_project cleanup-create 'os.Create(p)' 't.Cleanup(func() { _ = f.Close() })')
+
+scenario "a one-line t.Cleanup discard of an os.Open file's Close exits 0" 0 "$p_cleanup_oneline" '"$BIN" check' "BIN=$bin"
+lacks "a one-line Cleanup discard passes on t, b, tb and s.T()" "$out" "$errcheck_close"
+scenario "a three-line t.Cleanup discard of an os.Open file's Close exits 0" 0 "$p_cleanup_multiline" '"$BIN" check' "BIN=$bin"
+on_close_lines "a three-line Cleanup discard passes" "$out" 16 18
+scenario "a bare Close in a one-line t.Cleanup is reported" 1 "$c_cleanup_bare" '"$BIN" check' "BIN=$bin"
+contains "the one-line Cleanup's bare f.Close is an errcheck finding" "$out" "$errcheck_close"
+scenario "a bare Close in a three-line t.Cleanup is reported" 1 "$c_cleanup_bare_multiline" '"$BIN" check' "BIN=$bin"
+contains "the three-line Cleanup's bare f.Close is an errcheck finding" "$out" "$errcheck_close"
+scenario "a one-line t.Cleanup discard on an os.Create file is reported" 1 "$c_cleanup_create" '"$BIN" check' "BIN=$bin"
+contains "the Cleanup's _ = f.Close() is a defer-close-written finding" "$out" "tiny.go:16:21: _ = f.Close() $written_tail"
+
 remove=$(project remove-blank <<'GO'
 // Package tiny is a throwaway package.
 package tiny
