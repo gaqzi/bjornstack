@@ -190,12 +190,25 @@ and runs them to landed. It is a copy of workflow's dispatch at commit
 text is unchanged apart from the plugin name. Its `test-writer`, `green` and
 `reviewer-quality` agents are still workflow's.
 
-Other installation tooling is planned. For now, copy what you need.
+bjornstack reaches a project through two channels. The agent-facing
+rules (skills, agents, hooks, tenets, strategies, languages) come
+through this plugin. The Go guards come as one Go module,
+`github.com/gaqzi/bjornstack/guards/go`; see
+[bs-cr1k](docs/decisions.md) for the decision. Pin it in a project,
+and update it later with `@latest`:
 
 ```bash
-# planned:
-bs install go
+go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@<version>
+go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@latest
 ```
+
+Run `go tool bs-guards-go check` beside `go test`, and
+`go tool bs-guards-go ci` in CI. The project provides golangci-lint v2
+on PATH, and keeps only its go.mod and go.sum lines and its own
+`.bjornstack/` records.
+
+The guards have their own semver version, from 0.1.0, which
+`bs-guards-go -version` prints.
 
 A project that uses the method keeps its records about the project in
 a `.bjornstack/` directory; see
