@@ -15,8 +15,8 @@
 # $HOME/exp-guards/s66/bench-real; REAL itself is never modified.
 # Each timed run first appends ONE comment line to
 # cmd/testscript/main.go in the copy (the "one line added" of the
-# story), then times `guards/go/check ./...` there. The warm-up is one
-# `guards/go/check ./...` with no edit.
+# story), then times `bs-guards-go check ./...` there. The warm-up is one
+# `bs-guards-go check ./...` with no edit.
 #
 # Exit codes of the benched command: check 0 or 1 (it finds things on
 # the real project), cross-check 0, run-all 0. Anything else fails the
@@ -47,6 +47,9 @@ if [ "$what" = check ]; then
 	fi
 	# Start every bench from the unedited file.
 	git -C "$work" checkout -- cmd/testscript/main.go || exit 1
+	# Build the binary the timed runs use; go's build cache makes this fast.
+	mkdir -p "$here/bin"
+	(cd "$here" && GOWORK=off go build -o "$here/bin/bs-guards-go" ./cmd/bs-guards-go) || exit 1
 fi
 
 case $what in
@@ -69,7 +72,7 @@ run_once() {
 			echo "// bench run $n" >>"$work/cmd/testscript/main.go"
 		fi
 		start=$(date +%s.%N)
-		(cd "$work" && "$here/check" ./...) >"$base/bench-check.$n.log" 2>&1
+		(cd "$work" && "$here/bin/bs-guards-go" check ./...) >"$base/bench-check.$n.log" 2>&1
 		got=$?
 		end=$(date +%s.%N)
 		# 0 clean and 1 findings are runs; 2 is a tool, config or build error.

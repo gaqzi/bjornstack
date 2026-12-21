@@ -7,6 +7,8 @@
 package main
 
 import (
+	"os"
+
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/multichecker"
 
@@ -82,5 +84,8 @@ func analyzers() []*analysis.Analyzer {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "check" {
+		os.Exit(runCheck(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	multichecker.Main(analyzers()...)
 }

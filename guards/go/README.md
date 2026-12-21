@@ -58,7 +58,7 @@ temporary files under `$HOME/.cache/go-tmp` unless `GOTMPDIR` is set,
 since the larger builds overflow a small `/tmp`. conv-agreed-deviation
 needs `bd` and `jq`.
 
-Without names it also runs `check-test.sh` (the exit codes of `check`)
+Without names it also runs `check-test.sh` (the exit codes of `bs-guards-go check`)
 and `analysis-findings-test.sh` (the helper that turns the
 multichecker's `-json` into finding lines).
 
@@ -78,23 +78,37 @@ outside the `<!-- generated:... -->` markers is hand-written and kept.
 
 ## Run on a project
 
-From inside a project, run the guards beside `go test`:
+A Go project pins the guards module as a tool and runs every guard,
+beside `go test`, from the version its `go.mod` records:
 
 ```sh
-guards/go/check [package pattern...]   # default ./...
+go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@<version>
+go tool bs-guards-go check ./...      # patterns default to ./...
 ```
 
-`check` builds the multichecker into `guards/go/bin/bs-guards-go`, runs
-`go vet -vettool=guards/go/bin/bs-guards-go` and then
-`golangci-lint run -c guards/go/.golangci.yml`, both over the patterns,
-and exits 0 only when both are clean, 1 when either has findings, and 2
-when the build, a config or a package load fails. `bin/` is git-ignored; `check`
-builds it, and go's build cache makes a rebuild fast when nothing
-changed. To run only the analyzers, build once with `check` and run
-`go vet -vettool=guards/go/bin/bs-guards-go ./...`.
+golangci-lint v2 must be on `PATH`; `check` exits 2 and names it when it
+is missing. `check` runs `go vet -vettool=<bs-guards-go>` and then
+`golangci-lint run -c <config>`, both over the patterns, and prints each
+output under a `== vet` or `== golangci-lint` line. It exits 0 only when
+both are clean, 1 when either has findings, and 2 when golangci-lint is
+missing, a config fails to load or a package does not load or
+type-check.
+
+The config is embedded in the binary: `cmd/bs-guards-go/golangci.yml`,
+which `generate` writes from `.golangci.yml` without its lines ending in
+`# example-only` (the entries that only the guards' own examples need).
+`GUARDS_CONFIG` names a file to use instead.
+
+In a bjornstack checkout, run it over the checkout's own Go code from
+`guards/go`, or build it and run the binary from a project's directory:
+
+```sh
+go run ./cmd/bs-guards-go check
+go build -o bin/bs-guards-go ./cmd/bs-guards-go && cd <project> && <checkout>/guards/go/bin/bs-guards-go check
+```
 
 tz-matrix and paralleltest's shuffle are CI-only: they cannot use the
-test cache, so `check` leaves them out (`check -h`).
+test cache, so `check` leaves them out (`bs-guards-go check -h`).
 
 ## Timings
 

@@ -1,11 +1,15 @@
 package gen
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 )
+
+// installedGolangciRel is the embedded config, relative to the guards directory.
+const installedGolangciRel = "cmd/bs-guards-go/golangci.yml"
 
 // file is one generated file: its path relative to the guards
 // directory, its text on disk and the text it should have.
@@ -40,6 +44,10 @@ func plan(dir string) ([]file, []string, error) {
 		return nil, nil, err
 	}
 	catalogText, err := readText(filepath.Join(dir, "catalog.md"))
+	if err != nil {
+		return nil, nil, err
+	}
+	golangciText, err := readText(filepath.Join(dir, ".golangci.yml"))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -87,9 +95,15 @@ func plan(dir string) ([]file, []string, error) {
 		}
 		files = append(files, file{rel: name + "/README.md", old: readmes[name], text: text})
 	}
+	installedPath := filepath.Join(dir, installedGolangciRel)
+	installedOld, err := os.ReadFile(installedPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, nil, fmt.Errorf("reading %s: %w", installedPath, err)
+	}
 	files = append(files,
 		file{rel: "README.md", old: indexText, text: index},
 		file{rel: "catalog.md", old: catalogText, text: linkCatalog(catalogText, guards)},
+		file{rel: installedGolangciRel, old: string(installedOld), text: installedGolangci(golangciText)},
 	)
 	return files, failures, nil
 }

@@ -109,9 +109,9 @@ linters:
           list-mode: lax
           files:
             - "**/test/**"
-          allow:
-            - github.com/gaqzi/bjornstack/guards/go/depguard/bad/test
-            - github.com/gaqzi/bjornstack/guards/go/depguard/good/test
+          allow: # example-only
+            - github.com/gaqzi/bjornstack/guards/go/depguard/bad/test # example-only
+            - github.com/gaqzi/bjornstack/guards/go/depguard/good/test # example-only
           deny:
             - pkg: github.com/gaqzi/bjornstack/guards/go
               desc: drive the system through its binary or API (go.md bb-package)
@@ -146,7 +146,7 @@ linters:
           files:
             - $all
             - "!**/eventstore/**"
-            - "!**/conv-event-store-writer/good/userview/**"
+            - "!**/conv-event-store-writer/good/userview/**" # example-only
           deny:
             - pkg: database/sql
               desc: only the event store and //bs:projector packages write state (tenets/design-for-replay.md state-only-from-projectors)

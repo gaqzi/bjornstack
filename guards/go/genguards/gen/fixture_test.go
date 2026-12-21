@@ -177,17 +177,59 @@ done
 exit $status
 `
 
+// golangciSource is the fixture's .golangci.yml. Two lines end with the
+// example-only marker; the comment that mentions the marker mid-line
+// does not, so it stays.
+const golangciSource = `# Shared config.
+version: "2"
+
+linters:
+  enable:
+    - revive
+    - exampleonly   # example-only
+  settings:
+    # example-only lines are dropped by the generator.
+    revive:
+      severity: error
+	# example-only
+`
+
+// golangciInstalled is golangciSource without its marked lines: what
+// the generator writes to cmd/bs-guards-go/golangci.yml.
+const golangciInstalled = `# Shared config.
+version: "2"
+
+linters:
+  enable:
+    - revive
+  settings:
+    # example-only lines are dropped by the generator.
+    revive:
+      severity: error
+`
+
+// golangciInstalledPath is the generated config, relative to the guards dir.
+const golangciInstalledPath = "cmd/bs-guards-go/golangci.yml"
+
 type fixture struct {
-	guards  []guard
-	index   string
-	catalog string
+	guards    []guard
+	index     string
+	catalog   string
+	golangci  string // the .golangci.yml of the guards dir
+	installed string // cmd/bs-guards-go/golangci.yml, as it was last generated
 }
 
 func newFixture(guards ...guard) fixture {
 	if len(guards) == 0 {
 		guards = []guard{newGuard("alpha")}
 	}
-	return fixture{guards: guards, index: defaultIndex, catalog: defaultCatalog}
+	return fixture{
+		guards:    guards,
+		index:     defaultIndex,
+		catalog:   defaultCatalog,
+		golangci:  golangciSource,
+		installed: golangciInstalled,
+	}
 }
 
 // build writes the guards/go tree and returns its directory.
@@ -202,6 +244,8 @@ func (f fixture) buildIn(t *testing.T, dir string) string {
 	put(t, dir, "run-all.sh", fakeRunAll)
 	put(t, dir, "README.md", f.index)
 	put(t, dir, "catalog.md", f.catalog)
+	put(t, dir, ".golangci.yml", f.golangci)
+	put(t, dir, golangciInstalledPath, f.installed)
 	for _, g := range f.guards {
 		put(t, dir, g.name+"/README.md", g.render())
 		for p, text := range g.files {

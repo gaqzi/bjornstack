@@ -1,0 +1,193 @@
+package main
+
+import (
+	"bytes"
+	_ "embed"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+//go:embed golangci.yml
+var embeddedConfig []byte
+
+const checkUsage = `Usage: bs-guards-go check [-h|--help] [package pattern...]   (default ./...)
+
+Run from inside a project. check:
+  1. runs: go vet -vettool=<this binary> <patterns>
+  2. runs: golangci-lint run -c <config> <patterns>
+Both run even when the first finds something; each one's output is
+headed by a "== vet" or "== golangci-lint" line. golangci-lint v2 must
+be on PATH.
+
+Environment:
+  GUARDS_CONFIG  golangci-lint config file (default: the config embedded
+                 in this binary)
+  GOTMPDIR       go's temporary files (default $HOME/.cache/go-tmp)
+
+Exit: 0 when both are clean, 1 when either has findings, 2 when
+golangci-lint is missing, a tool or its config fails, or a package does
+not load or type-check (a tool or build error, not a finding).
+
+Not part of check, because they cannot use go's test cache and run in
+CI only:
+  - tz-matrix: runs the tests with -count=1 once per time zone, since
+    the test cache ignores TZ;
+  - paralleltest's shuffle (-race -shuffle=on -count=2): it re-runs
+    the tests.
+`
+
+// toolResult is the exit code and combined output of one tool run.
+type toolResult struct {
+	code   int
+	output string
+}
+
+// exitStatus is check's exit code from the two tool runs: 2 when
+// either tool failed rather than found something, else 1 when either
+// is nonzero, else 0.
+func exitStatus(vet, lint toolResult) int {
+	// vet exits 1 for findings; a package that does not type-check is
+	// reported as "vet: <error>". golangci-lint exits 3 when its config
+	// or the load fails; a package that does not parse or type-check is
+	// a finding tagged (typecheck).
+	if vet.code > 1 || hasLine(vet.output, func(l string) bool { return strings.HasPrefix(l, "vet: ") }) {
+		return 2
+	}
+	if lint.code > 1 || hasLine(lint.output, func(l string) bool { return strings.HasSuffix(l, "(typecheck)") }) {
+		return 2
+	}
+	if vet.code != 0 || lint.code != 0 {
+		return 1
+	}
+	return 0
+}
+
+func hasLine(output string, match func(string) bool) bool {
+	for _, line := range strings.Split(output, "\n") {
+		if match(line) {
+			return true
+		}
+	}
+	return false
+}
+
+// runCheck is the check subcommand: args are what follows "check". It
+// returns the process exit code.
+func runCheck(args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
+		fmt.Fprint(stdout, checkUsage)
+		return 0
+	}
+	patterns := args
+	if len(patterns) == 0 {
+		patterns = []string{"./..."}
+	}
+
+	lint, err := exec.LookPath("golangci-lint")
+	if err != nil {
+		fmt.Fprintf(stderr, "check: golangci-lint is not on PATH (v2 is needed): %v\n", err)
+		return 2
+	}
+	self, err := os.Executable()
+	if err != nil {
+		fmt.Fprintf(stderr, "check: finding this binary: %v\n", err)
+		return 2
+	}
+	config, cleanup, err := configFile()
+	if err != nil {
+		fmt.Fprintf(stderr, "check: %v\n", err)
+		return 2
+	}
+	defer cleanup()
+	env, err := toolEnv()
+	if err != nil {
+		fmt.Fprintf(stderr, "check: %v\n", err)
+		return 2
+	}
+
+	fmt.Fprintln(stdout, "== vet")
+	vet := runTool(env, "go", append([]string{"vet", "-vettool=" + self}, patterns...)...)
+	printOutput(stdout, vet.output)
+
+	fmt.Fprintln(stdout, "== golangci-lint")
+	lintRes := runTool(env, lint, append([]string{"run", "-c", config}, patterns...)...)
+	printOutput(stdout, lintRes.output)
+
+	status := exitStatus(vet, lintRes)
+	if status == 2 {
+		fmt.Fprintln(stderr, "check: a tool, its config or a package load failed; see the output above")
+	}
+	return status
+}
+
+// configFile returns the path of the golangci-lint config to use and
+// a function that removes it: GUARDS_CONFIG when set, else the
+// embedded config written to a temporary file.
+func configFile() (string, func(), error) {
+	if path := os.Getenv("GUARDS_CONFIG"); path != "" {
+		return path, func() {}, nil
+	}
+	f, err := os.CreateTemp("", "bs-guards-go-*.yml")
+	if err != nil {
+		return "", nil, fmt.Errorf("writing the embedded config: %w", err)
+	}
+	cleanup := func() { os.Remove(f.Name()) }
+	if _, err := f.Write(embeddedConfig); err != nil {
+		f.Close()
+		cleanup()
+		return "", nil, fmt.Errorf("writing the embedded config to %s: %w", f.Name(), err)
+	}
+	if err := f.Close(); err != nil {
+		cleanup()
+		return "", nil, fmt.Errorf("closing the embedded config %s: %w", f.Name(), err)
+	}
+	return f.Name(), cleanup, nil
+}
+
+// toolEnv is the environment of the tools: go's temporary files go
+// under $HOME unless GOTMPDIR is set, since builds of larger projects
+// overflow a small /tmp.
+func toolEnv() ([]string, error) {
+	env := os.Environ()
+	if os.Getenv("GOTMPDIR") != "" {
+		return env, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, fmt.Errorf("choosing a GOTMPDIR: %w", err)
+	}
+	dir := filepath.Join(home, ".cache", "go-tmp")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, fmt.Errorf("making GOTMPDIR %s: %w", dir, err)
+	}
+	return append(env, "GOTMPDIR="+dir), nil
+}
+
+// runTool runs one tool and returns its exit code and combined output;
+// a tool that cannot start counts as exit 2 with the error as output.
+func runTool(env []string, name string, args ...string) toolResult {
+	cmd := exec.Command(name, args...)
+	cmd.Env = env
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	out := strings.TrimRight(buf.String(), "\n")
+	if err == nil {
+		return toolResult{code: 0, output: out}
+	}
+	if exit, ok := err.(*exec.ExitError); ok {
+		return toolResult{code: exit.ExitCode(), output: out}
+	}
+	return toolResult{code: 2, output: fmt.Sprintf("running %s: %v", name, err)}
+}
+
+func printOutput(w io.Writer, output string) {
+	if output != "" {
+		fmt.Fprintln(w, output)
+	}
+}

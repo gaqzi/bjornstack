@@ -11,7 +11,9 @@
 package gen_test
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -772,4 +774,113 @@ func TestRun_AGuardIsADirectoryHoldingGoodAndNothingElseDecidesIt(t *testing.T) 
 	equal(t, 0, r.code, "expected generate to exit 0; it printed: "+r.output())
 	contains(t, read(t, dir, "alpha/README.md"), "<!-- generated:run -->", "expected alpha, holding good/ and no go.mod, to be a guard and get its generated blocks")
 	equal(t, "# tools\n", read(t, dir, "tools/README.md"), "expected tools, holding a go.mod but no good/, to be no guard and keep its README untouched")
+}
+
+func TestRun_WritesTheGolangciConfigWithoutItsExampleOnlyLines(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		installed func(t *testing.T, dir string)
+	}{
+		{
+			name: "file missing",
+			installed: func(t *testing.T, dir string) {
+				if err := os.Remove(filepath.Join(dir, golangciInstalledPath)); err != nil {
+					t.Fatalf("removing the installed config: %v", err)
+				}
+			},
+		},
+		{
+			name: "file stale",
+			installed: func(t *testing.T, dir string) {
+				put(t, dir, golangciInstalledPath, "version: \"1\"\n")
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			dir := newFixture().build(t)
+			tt.installed(t, dir)
+
+			r := generate(dir)
+
+			equal(t, 0, r.code, "expected generate to exit 0; it printed: "+r.output())
+			equal(t, golangciInstalled, read(t, dir, golangciInstalledPath), "expected the .golangci.yml without the lines ending in # example-only, every other line byte for byte")
+			equal(t, golangciSource, read(t, dir, ".golangci.yml"), "expected .golangci.yml itself unchanged")
+		})
+	}
+}
+
+func TestRun_SecondGenerateLeavesTheGolangciConfigUntouched(t *testing.T) {
+	t.Parallel()
+	dir := newFixture().build(t)
+	if err := os.Remove(filepath.Join(dir, golangciInstalledPath)); err != nil {
+		t.Fatalf("removing the installed config: %v", err)
+	}
+	generate(dir)
+	first := snapshot(t, dir)
+
+	r := generate(dir)
+
+	equal(t, 0, r.code, "expected the second generate to exit 0; it printed: "+r.output())
+	equal(t, golangciInstalled, first[golangciInstalledPath].text, "expected the first generate to have written the config")
+	equal(t, first, snapshot(t, dir), "expected the second generate to leave every file and its time untouched")
+}
+
+func TestRun_CheckNamesTheGolangciConfigWhenMissingOrDifferent(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		installed func(t *testing.T, dir string)
+	}{
+		{
+			name: "missing",
+			installed: func(t *testing.T, dir string) {
+				if err := os.Remove(filepath.Join(dir, golangciInstalledPath)); err != nil {
+					t.Fatalf("removing the installed config: %v", err)
+				}
+			},
+		},
+		{
+			name: "differs",
+			installed: func(t *testing.T, dir string) {
+				put(t, dir, golangciInstalledPath, golangciSource)
+			},
+		},
+		{
+			name: "source changed after generating",
+			installed: func(t *testing.T, dir string) {
+				put(t, dir, ".golangci.yml", golangciSource+"# added\n")
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			dir := newFixture().build(t)
+			generate(dir)
+			tt.installed(t, dir)
+			before := snapshot(t, dir)
+
+			r := generate(dir, "--check")
+
+			equal(t, 1, r.code, "expected --check to exit 1")
+			equal(t, "differs: cmd/bs-guards-go/golangci.yml\n", r.output(), "expected exactly the golangci config named")
+			equal(t, before, snapshot(t, dir), "expected --check to write nothing")
+		})
+	}
+}
+
+func TestRun_GuardsDirWithoutGolangciSourceIsAReadErrorNamingTheFile(t *testing.T) {
+	t.Parallel()
+	dir := newFixture().build(t)
+	if err := os.Remove(filepath.Join(dir, ".golangci.yml")); err != nil {
+		t.Fatalf("removing the source config: %v", err)
+	}
+
+	r := generate(dir)
+
+	equal(t, 2, r.code, "expected exit 2 for a guards dir without .golangci.yml; it printed: "+r.output())
+	contains(t, r.output(), ".golangci.yml", "expected the error to name the missing file")
 }
