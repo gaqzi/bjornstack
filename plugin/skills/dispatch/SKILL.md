@@ -690,13 +690,15 @@ When close-out runs it deletes `status`, `questions.md`, `calls.md` and
    repo root, or for a dispatcher in its feature worktree, entered
    first (Running as a dispatcher), with `.dispatch/` added to
    `.git/info/exclude`, which every worktree shares, so it also covers
-   the `.dispatch/` an implementer writes in its worktree. A
-   dispatcher reads `<repo>/.git/info/exclude` with the Read tool and,
-   when it lacks the line, appends it with one plain
-   `echo '.dispatch/' >> <repo>/.git/info/exclude`: that is its one
-   write outside its worktree, and it writes nothing else at the
-   project root. The directory holds `ledger.md` for the
-   chain, `feature/` for the feature review, and one subdirectory per
+   the `.dispatch/` an implementer writes in its worktree. Run
+   `<this skill's dir>/script/make-ledger <ledger dir>` as one bare
+   call, in the user's own session and in a dispatcher alike; it makes
+   the ledger directory and adds `.dispatch/` to the common exclude
+   file, and that exclude-file write is the one write a dispatcher
+   makes outside its worktree. Exit 0: continue. Exit 1 or 2: stop and
+   report the summary line or stderr to the user (a dispatcher: in its
+   final report); start no fix round. The directory holds `ledger.md`
+   for the chain, `feature/` for the feature review, and one subdirectory per
    story; a story slug is never `feature` or the
    feature's name. A single story is a chain of one. When the
    epic's ledger already exists (see Chains), add to it instead. The

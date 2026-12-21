@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Make a dispatch ledger directory and exclude `.dispatch/` from git.
+
+Usage: make-ledger <ledger dir>
+
+Makes <ledger dir>, whose parent must be named `.dispatch`, and adds the
+line `.dispatch/` to the repository's common exclude file,
+`<git common dir>/info/exclude`, which every worktree shares, unless a line
+exactly `.dispatch/` is already there. A missing `info/` directory or
+exclude file is made. stdout gets one summary line.
+
+Exit 0: the directory exists and the exclude file has the line.
+Exit 1: a write failed; the cause is on stderr.
+Exit 2: refused before any write; stderr names each reason, one per line.
+"""
+import os
+import subprocess
+import sys
+
+USAGE = "usage: make-ledger <ledger dir>"
+IGNORE_LINE = ".dispatch/"
+# Git's location variables would point git at another repository than the
+# caller's; the same list as rebase-and-exec-per-commit.
+GIT_ENV_TO_DROP = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_OBJECT_DIRECTORY GIT_DIR "
+    "GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE GIT_INDEX_FILE "
+    "GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX "
+    "GIT_SHALLOW_FILE GIT_COMMON_DIR"
+).split()
+
+
+class Refusal(Exception):
+    pass
+
+
+def parse_args(argv):
+    """Return the ledger dir; else a usage refusal."""
+    if len(argv) != 1 or argv[0].startswith("-"):
+        raise Refusal(USAGE)
+    return argv[0]
+
+
+def summary_line(ledger, exclude_path, added):
+    state = "added to" if added else "already in"
+    return "ledger %s; %s %s %s" % (ledger, IGNORE_LINE, state, exclude_path)
+
+
+def has_ignore_line(text):
+    return IGNORE_LINE in text.splitlines()
+
+
+def with_ignore_line(text):
+    separator = "\n" if text and not text.endswith("\n") else ""
+    return text + separator + IGNORE_LINE + "\n"
+
+
+def dispatch_dir(ledger):
+    return os.path.dirname(os.path.abspath(ledger))
+
+
+def git(directory, *args):
+    return subprocess.run(
+        ["git", "-C", directory, *args], capture_output=True, text=True, check=False
+    )
+
+
+def is_inside_work_tree(directory):
+    """Git exits 0 and prints `false` in a bare repository or a .git directory."""
+    done = git(directory, "rev-parse", "--is-inside-work-tree")
+    return done.returncode == 0 and done.stdout.strip() == "true"
+
+
+def refusals(ledger):
+    """Every reason to refuse, in the order they are reported."""
+    parent = dispatch_dir(ledger)
+    if os.path.basename(parent) != ".dispatch":
+        return ["ledger dir must be under .dispatch/: " + ledger]
+    root = os.path.dirname(parent)
+    if not os.path.isdir(root) or not is_inside_work_tree(root):
+        return ["not in a git work tree: " + ledger]
+    return []
+
+
+def exclude_path_for(ledger):
+    root = os.path.dirname(dispatch_dir(ledger))
+    done = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if done.returncode != 0:
+        raise OSError("git rev-parse --git-common-dir failed: " + done.stderr.strip())
+    return os.path.join(done.stdout.strip(), "info", "exclude")
+
+
+def add_ignore_line(exclude_path):
+    """Add the line when missing; return whether it was added."""
+    try:
+        with open(exclude_path) as f:
+            text = f.read()
+    except FileNotFoundError:
+        text = ""
+    if has_ignore_line(text):
+        return False
+    os.makedirs(os.path.dirname(exclude_path), exist_ok=True)
+    with open(exclude_path, "w") as f:
+        f.write(with_ignore_line(text))
+    return True
+
+
+def main(argv):
+    try:
+        ledger = parse_args(argv)
+    except Refusal as refusal:
+        print(str(refusal), file=sys.stderr)
+        return 2
+    for name in GIT_ENV_TO_DROP:
+        os.environ.pop(name, None)
+    reasons = refusals(ledger)
+    if reasons:
+        print("\n".join(reasons), file=sys.stderr)
+        return 2
+    try:
+        exclude_path = exclude_path_for(ledger)
+        os.makedirs(ledger, exist_ok=True)
+        added = add_ignore_line(exclude_path)
+    except OSError as err:
+        print("cannot make ledger %s: %s" % (ledger, err), file=sys.stderr)
+        return 1
+    print(summary_line(ledger, exclude_path, added))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
