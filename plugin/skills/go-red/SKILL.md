@@ -2,6 +2,13 @@
 name: go-red
 description: Write failing Go tests. Load only in the test-writer agent.
 ---
+## When an operation in the story has tests, old or just written
+1. At a new case, fold its operation's 3+ (sub)tests or rows varying only in
+   input or outcome, except a collaborator call's only error test, in a table;
+   then do step 2 (parameterized-test-structure#individual-tests-for-few).
+2. For each test folded or to go, name failures it catches that the story does
+   not drop. If none, remove it; else only if sure its row or, if this story
+   wrote it, another test catches each (prune-and-fold#outcome-before-removing).
 ## When you start a unit test file
 1. Use `package foo_test`; reach the code only through exports (go.md test-pkg).
 2. Is it computation or coordinator? (testing__unit#classify-code-under-test).
@@ -30,7 +37,7 @@ description: Write failing Go tests. Load only in the test-writer agent.
 4. Separate setup, action and assertion with blank lines; no comment names a
    section (go.md test-body-sections).
 5. Name it `Test<Type>_<Method>`, each case a sentence (go.md test-names).
-6. Run similar cases as a table, every field set; cases that need other setup
+6. Run 3+ similar cases as a table, every field set; cases needing other setup
    are separate tests (go.md test-table).
 7. Derive ctx from `t.Context()`; time out code that can hang (go.md test-ctx).
 8. Make every test safe to run in parallel. Black-box tests, each its own fresh

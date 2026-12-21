@@ -21,6 +21,10 @@ listing each violation as field, value and constraint; the upload
 handler, in the next story, shows them to staff. `ParseRow` reads
 nothing but its argument and calls nothing outside the package.
 
+`ParseRow` checks the phone with the package's `ParsePhone`, which today
+accepts a number whose country code starts with 0, such as
+`+0701234567`. `ParsePhone` must refuse it with `ErrPhone`.
+
 Black-box: none.
 
 ## Repository
@@ -47,6 +51,11 @@ Black-box: none.
 
   `*RowError` implements `error`.
 
+- `internal/appointment/phone.go` defines `ErrPhone` and
+  `ParsePhone(s string) (string, error)`, which returns the number it
+  was given, or an error wrapping `ErrPhone`. It reads nothing but its
+  argument.
+
 - `internal/testsetup/a` holds `a.Appointment()`, a builder of a valid
   `Appointment` with a `With*` setter per field. Its `Row()` method
   gives the CSV fields of the appointment built so far, so a test
@@ -54,4 +63,32 @@ Black-box: none.
   `a.Appointment().Row()` is the default row, and
   `a.Appointment().Row().Minutes("300")` overrides one field as text.
   The builder needs no change for this story.
-- No test for `internal/appointment` exists yet.
+- The only tests of `internal/appointment` are these two, in
+  `phone_test.go`; `ParseRow` has none yet, and its tests go in a new
+  file:
+
+```go
+package appointment_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"example.com/clinic/internal/appointment"
+)
+
+func TestParsePhone_MissingPlusSign(t *testing.T) {
+	_, err := appointment.ParsePhone("46701234567")
+
+	require.ErrorIs(t, err, appointment.ErrPhone,
+		"expected a number without a plus sign to be refused")
+}
+
+func TestParsePhone_LetterAmongDigits(t *testing.T) {
+	_, err := appointment.ParsePhone("+4670123A567")
+
+	require.ErrorIs(t, err, appointment.ErrPhone,
+		"expected a number with a letter to be refused")
+}
+```
