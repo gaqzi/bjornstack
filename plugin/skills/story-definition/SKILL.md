@@ -588,16 +588,23 @@ the last line of the acceptance, which scenarios run through the
 black-box layer, or that none do. It comes after every scenario
 and every checklist item, as in the sorted example under The story,
 and outside the gherkin fence when there is one.
-A story adds none unless its rule is reached through a boundary the
-epic has no black-box pair for, and then adds that boundary's pair; a
-story with no epic carries that pair
-itself, one scenario per side of its rule. The rest are pinned in
-unit tests of the function that holds the rule; the story names
-neither the function nor the tests. The story
-keeps the whole requirement visible, and the test suite stays
-proportionate. Don't push the table down into the epic or
-a comment: a rule the user can't see in the story is a rule the user
-can't correct.
+A web page's browser scenarios follow `strategies/testing__web-ui.md`
+instead of the boundary rule below: a page story adds a browser
+scenario for an interaction the page did not have, and only for that
+(`testing__web-ui#story-adds-interaction`). A new rule, case or view
+state of an existing interaction adds none. The exception is a case
+that `testing__web-ui#story-adds-interaction` puts in the browser, such
+as one only a browser shows: it adds no new browser scenario, and the
+black-box line names it as a named step of that interaction's browser
+scenario. For every other black-box scenario, a story adds none unless
+its rule is reached through a boundary the epic has no black-box pair
+for, and then adds that boundary's pair; a story with no epic carries
+that pair itself, one scenario per side of its rule. The rest are pinned
+in unit tests of the function that holds the rule; the story names
+neither the function nor the tests. The story keeps the whole
+requirement visible, and the test suite stays proportionate. Don't push
+the table down into the epic or a comment: a rule the user can't see in
+the story is a rule the user can't correct.
 
 A column that a Then step reads holds the value the reader checks,
 written out in every row, even when the same value sits in a column
@@ -614,7 +621,8 @@ story with two or three written-out scenarios on each side of its rule
 is normal, not a smell.
 
 **Outline example** (one rule, three instances, no black-box row:
-the form is the boundary the epic's pair already covers):
+the submit is an interaction the page already has,
+`testing__web-ui#story-adds-interaction`):
 
 ```
 Scenario Outline: an invalid field is refused with its reason

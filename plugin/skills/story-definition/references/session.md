@@ -131,6 +131,8 @@ a message consumer.
 
 Write one happy and one unhappy scenario per boundary at this level,
 and no more: the unhappy one is the top failure in the ranking below.
+For a web page's browser scenarios, testing__web-ui says which there
+are, in place of this pair: read it whole.
 The pair is the feature's definition of done, the tests to write
 failing first, not a cap on what the stories may say. Each story expresses
 the whole of its rule; a story scenario that already holds stays, and
@@ -180,7 +182,9 @@ slow, so it is budgeted per feature: the epic's pair per boundary is
 the whole budget (testing#budget-each-layer). A story adds no
 black-box scenario, unless its rule is reached through a boundary the
 epic has no pair for; then it adds that boundary's pair. Rows of a
-table and cases that differ only in values never add black-box tests. Everything else is proven in unit tests,
+table and cases that differ only in values never add black-box tests.
+A web page's browser scenarios follow testing__web-ui instead, as The
+story in SKILL.md says. Everything else is proven in unit tests,
 which the implementer writes whether or not the story names them. The
 story's black-box line names the pair it adds, or says none, so it carries the whole requirement without implying the whole
 requirement is integration-tested.

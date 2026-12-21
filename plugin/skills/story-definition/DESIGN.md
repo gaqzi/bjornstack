@@ -267,7 +267,10 @@ Every other failure is a scenario of the story whose rule it shows,
 or out of scope. Forced by a ledger run that, with stories told
 to prefer no black-box scenario, moved two more failures into the
 epic and counted record, read and change attempts as three
-boundaries.
+boundaries. A web page's browser scenarios are the exception: they
+follow strategies/testing__web-ui.md, a story adding one only for an
+interaction the page did not have, because reading each key or panel as
+a new boundary would grow the browser suite with each one (bs-qite).
 
 **The verification phase checks the unit layer exists.** When the
 feature's logic is more than glue and the planned language would make
