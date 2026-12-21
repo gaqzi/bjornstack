@@ -28,3 +28,9 @@ func TestDeadline_Zones(t *testing.T) {
 
 	require.Equal(t, local.Hour(), inZone.Hour())
 }
+
+// b-test-time-utc, guards/go/catalog.md; languages/go.md test-time:
+// time.Local read as a zone.
+func TestDeadline_NowInLocal(t *testing.T) {
+	_ = time.Now().In(time.Local)
+}

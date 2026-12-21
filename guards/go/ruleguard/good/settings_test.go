@@ -20,3 +20,11 @@ func TestDeadline_UTC(t *testing.T) {
 
 	require.Equal(t, time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), deadline)
 }
+
+func TestDeadline_PinnedZone(t *testing.T) {
+	zone := time.Local
+	time.Local = time.FixedZone("far", -8*3600)
+	t.Cleanup(func() { time.Local = zone })
+
+	require.Equal(t, "far", time.Local.String())
+}

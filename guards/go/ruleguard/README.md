@@ -21,7 +21,7 @@ type checker's constant value and by the regexes on its source text.
 | b-errorf-w-position | `%w` at the end of the format, or first for a category sentinel | `languages/go.md` err-wrap-where, under "Errors" |
 | b-errmsg-no-failed-to | no "failed to", "couldn't", "could not", "unable to" in `fmt.Errorf` or `errors.New` text | `languages/go.md` err-wrap-where, under "Errors" |
 | b-err-text-compare | no `require.Equal`/`assert.Equal` against `err.Error()` | `languages/go.md` err-test-identity, under "Errors"; `strategies/failure-identity.md` (Failure Identity step 6) |
-| b-test-time-utc | in `_test.go` files and `test/a`, `time.Date` takes `time.UTC`, and `time.Local` is not used | `languages/go.md` test-time, under "Time" |
+| b-test-time-utc | in `_test.go` files and `test/a`, `time.Date` takes `time.UTC`, and `time.Local` is not passed to `time.Date`, `In` or `ParseInLocation` or compared with `==` or `!=` | `languages/go.md` test-time, under "Time" |
 
 Files:
 
@@ -52,8 +52,10 @@ Files:
     "unable to" in a constant `fmt.Errorf` or `errors.New` text.
   - b-err-text-compare: `require.Equal` or `assert.Equal` with
     `err.Error()` as an argument.
-  - b-test-time-utc: `time.Date` without `time.UTC`, and any
-    `time.Local`, in test files and `test/a`.
+  - b-test-time-utc: `time.Date` without `time.UTC`, and
+    `time.Local` as an argument to `time.Date`, `In` or
+    `ParseInLocation` or as an operand of `==` or `!=`, in test files
+    and `test/a`.
 - **Protocol keeps:**
   - b-errorf-one-w: formats that are not constants: variables,
     concatenations with a variable, `fmt.Sprintf`, calls; a format held in
@@ -94,8 +96,9 @@ $ bin/errwrap ./bad/...
 ./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
-./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:26:47: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 ./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+./bad/settings_test.go:35:20: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 (exit status 3)
 ```
 
@@ -106,8 +109,9 @@ $ bin/errwrap ./bad/...
 ./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
-./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:26:47: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 ./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+./bad/settings_test.go:35:20: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 (exit status 3)
 ```
 
@@ -118,8 +122,9 @@ $ bin/errwrap ./bad/...
 ./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
-./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:26:47: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 ./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+./bad/settings_test.go:35:20: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 (exit status 3)
 ```
 
@@ -130,8 +135,9 @@ $ bin/errwrap ./bad/...
 ./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
-./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:26:47: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 ./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+./bad/settings_test.go:35:20: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 (exit status 3)
 ```
 
@@ -142,8 +148,9 @@ $ bin/errwrap ./bad/...
 ./bad/settings.go:32:20: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings.go:37:28: b-errmsg-no-failed-to: name the action that failed, without "failed to", "couldn't" or "unable to" (go.md err-wrap-where)
 ./bad/settings_test.go:17:2: b-err-text-compare: compare which failure came back with require.ErrorIs or require.ErrorAs, not err.Error() (go.md err-test-identity)
-./bad/settings_test.go:26:47: b-test-time-utc: tests never use time.Local (go.md test-time)
+./bad/settings_test.go:26:47: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 ./bad/settings_test.go:27:48: b-test-time-utc: build test times with time.Date(..., time.UTC), not stockholm (go.md test-time)
+./bad/settings_test.go:35:20: b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)
 (exit status 3)
 ```
 <!-- /generated:output-bad -->
@@ -249,6 +256,12 @@ func TestDeadline_Zones(t *testing.T) {
 
 	require.Equal(t, local.Hour(), inZone.Hour())
 }
+
+// b-test-time-utc, guards/go/catalog.md; languages/go.md test-time:
+// time.Local read as a zone.
+func TestDeadline_NowInLocal(t *testing.T) {
+	_ = time.Now().In(time.Local)
+}
 ```
 <!-- /generated:code-bad -->
 
@@ -319,6 +332,14 @@ func TestDeadline_UTC(t *testing.T) {
 
 	require.Equal(t, time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC), deadline)
 }
+
+func TestDeadline_PinnedZone(t *testing.T) {
+	zone := time.Local
+	time.Local = time.FixedZone("far", -8*3600)
+	t.Cleanup(func() { time.Local = zone })
+
+	require.Equal(t, "far", time.Local.String())
+}
 ```
 <!-- /generated:code-good -->
 
@@ -353,12 +374,14 @@ Recorded with go 1.27.5.
   `strings.Contains`. `require.EqualError` is a-no-equalerror's job
   (forbidigo), not this file's.
 - False positive, b-test-time-utc: `time.Date(..., loc)` is flagged unless the last
-  argument is written `time.UTC` or `time.Local`, even if `loc` holds
+  argument is written `time.UTC` (or `time.Local`, reported on its
+  own), even if `loc` holds
   `time.UTC`.
 - False negative, b-test-time-utc: `time.Unix(...)` (which returns
   Local) and `t.In(loc)` are not checked. The `test/a` scope matches a
   package path ending in `/test/a` (checked with a scratch builder
   calling `time.Local`: flagged).
-- Overlap: `time.Date(..., time.Local)` reports once, through the
-  `time.Local` rule; the `time.Date` rule skips `time.Local` to avoid a
-  double report.
+- Overlap: `time.Date(..., time.Local)` reports once, with the
+  `time.Local` message; the `time.Date` rule does not add a second.
+- False negative, b-test-time-utc: `time.Local` read or assigned
+  elsewhere (`zone := time.Local`, `time.Local = ...`) is not reported.

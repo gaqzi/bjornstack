@@ -39,15 +39,16 @@ func run(pass *analysis.Pass) (any, error) {
 	inTest := inTestScope(pass)
 
 	var failure error
-	in.Preorder([]ast.Node{(*ast.CallExpr)(nil), (*ast.SelectorExpr)(nil)}, func(n ast.Node) {
+	in.Preorder([]ast.Node{(*ast.CallExpr)(nil), (*ast.BinaryExpr)(nil)}, func(n ast.Node) {
 		switch n := n.(type) {
 		case *ast.CallExpr:
 			if err := checkCall(pass, n, inTest(n.Pos())); err != nil && failure == nil {
 				failure = err
 			}
-		case *ast.SelectorExpr:
-			if inTest(n.Pos()) && isTimeObject(pass, n, "Local") {
-				pass.Reportf(n.Pos(), "b-test-time-utc: tests never use time.Local (go.md test-time)")
+		case *ast.BinaryExpr:
+			if inTest(n.Pos()) && (n.Op == token.EQL || n.Op == token.NEQ) {
+				reportLocal(pass, n.X)
+				reportLocal(pass, n.Y)
 			}
 		}
 	})
@@ -77,6 +78,10 @@ func checkCall(pass *analysis.Pass, call *ast.CallExpr, inTest bool) error {
 		checkTextCompare(pass, call)
 	case inTest && isFunc(pass, call.Fun, "time", "Date") && len(call.Args) == 8:
 		checkTimeDate(pass, call.Args[7])
+	case inTest && isMethod(pass, call.Fun, "time", "In") && len(call.Args) == 1:
+		reportLocal(pass, call.Args[0])
+	case inTest && isFunc(pass, call.Fun, "time", "ParseInLocation") && len(call.Args) == 3:
+		reportLocal(pass, call.Args[2])
 	}
 	return nil
 }
@@ -123,10 +128,24 @@ func checkTextCompare(pass *analysis.Pass, call *ast.CallExpr) {
 }
 
 func checkTimeDate(pass *analysis.Pass, loc ast.Expr) {
-	if sel, ok := loc.(*ast.SelectorExpr); ok && (isTimeObject(pass, sel, "UTC") || isTimeObject(pass, sel, "Local")) {
+	if reportLocal(pass, loc) {
+		return
+	}
+	if sel, ok := loc.(*ast.SelectorExpr); ok && isTimeObject(pass, sel, "UTC") {
 		return
 	}
 	pass.Reportf(loc.Pos(), "b-test-time-utc: build test times with time.Date(..., time.UTC), not %s (go.md test-time)", types.ExprString(loc))
+}
+
+// reportLocal reports e when it is written time.Local, and says whether
+// it did.
+func reportLocal(pass *analysis.Pass, e ast.Expr) bool {
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok || !isTimeObject(pass, sel, "Local") {
+		return false
+	}
+	pass.Reportf(sel.Pos(), "b-test-time-utc: build test times in time.UTC or from the injected clock, not time.Local (go.md test-time)")
+	return true
 }
 
 // constantSource returns the source text of e, and whether the type
@@ -153,6 +172,18 @@ func isFunc(pass *analysis.Pass, fun ast.Expr, pkg, name string) bool {
 	}
 	fn, ok := pass.TypesInfo.Uses[sel.Sel].(*types.Func)
 	return ok && fn.Pkg() != nil && fn.Pkg().Path() == pkg && fn.Name() == name
+}
+
+// isMethod reports whether fun is a selector naming the method name of a
+// type declared in package pkg.
+func isMethod(pass *analysis.Pass, fun ast.Expr, pkg, name string) bool {
+	sel, ok := fun.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	fn, ok := pass.TypesInfo.Uses[sel.Sel].(*types.Func)
+	return ok && fn.Pkg() != nil && fn.Pkg().Path() == pkg && fn.Name() == name &&
+		fn.Type().(*types.Signature).Recv() != nil
 }
 
 // isTestifyEqual reports whether fun is require.Equal or assert.Equal.
