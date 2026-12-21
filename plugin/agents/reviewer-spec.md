@@ -29,6 +29,13 @@ Look for:
   finding, or a note it does not honour.
 - An edge the story names (a limit, a window, a retry) with no test at
   it.
+- A black-box test the acceptance's Black-box line does not name, or one
+  that re-proves a rule a unit test in the diff already pins (on a web
+  page, a browser test testing__web-ui#rest-as-unit-rows cuts); each is
+  a must finding to move it down.
+
+testing__web-ui is `${CLAUDE_PLUGIN_ROOT}/strategies/testing__web-ui.md`.
+Read it when the diff touches a web page.
 
 Report each finding as: file and line, what the story says, what the
 code or test does, severity `must` (acceptance not met or not proven)
