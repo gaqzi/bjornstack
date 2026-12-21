@@ -23,6 +23,14 @@
       "rules": [],
       "dirs": []
     },
+    "guards-go": {
+      "loads": [
+        "guards",
+        "language-go"
+      ],
+      "rules": [],
+      "dirs": []
+    },
     "language-go": {
       "loads": [
         "tenets"

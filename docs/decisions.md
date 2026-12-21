@@ -16,6 +16,9 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-s743 | Evals rely only on the machine setup that bootstrap does | plugin, story-definition |
 | bs-rw3k | bjornstack's files name no plugin outside bjornstack; a plugin that reuses a bjornstack skill keeps its own record of that | dispatch, plugin |
 | bs-2a3t | Ship take-or-ask's ask in the front-and-appendix shape, without the decision subagent | dispatch, plugin |
+| bs-arnv | Write custom Go guards as go/analysis analyzers | guards-go |
+| bs-cr1k | Decide how a project installs and updates bjornstack | guards, guards-go, plugin |
+| bs-919p | Develop with the project's Nix flake, not asdf or Homebrew | project |
 
 ## Accepted
 
@@ -443,6 +446,140 @@ Cites bs-3k3 (eval-settled choices are decision beads), bs-b3m (fixed key) and b
 #### How it was decided
 
 Decided by the owner at bs-sskf.1's close (2026-12-15): text approved ("sure", bs-dt97) with "six are provisional" changed to "all are the owner's"; evidence path moved to the spikes branch per the owner's "yes, move" (bs-h99b). The spikes commit is local until pushed; docs/decisions.md not regenerated here (bs-7y1u holds it).
+
+### bs-arnv: Write custom Go guards as go/analysis analyzers
+
+Areas: guards-go
+
+\## Context
+Custom Go guards were built three ways: go/analysis analyzers, ruleguard rules run by gocritic, and shell or Go scripts. Measured on a 2-core machine, ruleguard inside golangci-lint cost 126s per edit, and 17s standalone. One multichecker run through `go vet -vettool` took 0.87s after an edit and 0.24s cached.
+
+\## Decision
+Take the first case that fits:
+1\. A check that needs every caller across packages, or reads files that are not Go, is a script.
+2\. A check of behaviour at run time is a test-run guard, run in CI only when it can't be cached.
+3\. Any other custom check is a go/analysis analyzer, built into the shared multichecker and tested with analysistest.
+
+\## Rationale
+Analyzers are cached per package by `go vet`, so they run beside `go test` on a dev box. The same code loads as a golangci-lint plugin.
+
+\## Alternatives Considered
+\- ruleguard: short rules, but slow and untestable on its own.
+\- semgrep: no type information.
+\- scripts everywhere: no per-package cache.
+
+#### How it was decided
+
+Decided 2026-12-17 by the user in the Go guards spike session (epic bs-n8et): approved the text (T5) and picked the label `area:guards-go` over `area:language-go` alone or `area:guards`+`area:language-go`, so it shows only for Go guard work.
+
+### bs-cr1k: Decide how a project installs and updates bjornstack
+
+Areas: guards, guards-go, plugin
+
+\## Context
+
+Why: bjornstack ships configs and tools (the Go guards first) that a project must get and keep current. The owner: "figure out how to install and maintain bjornstack in a project so we can update and maintain all these configs and tools. whether it's an install script or something else", and "we can't land it until they are installable and usable".
+
+Scope: how a project gets bjornstack's configs and tools (Go guards first) and keeps them current. Options open: install script, something else. Related: bs-lv7 (owner prefers plugin delivery over files stuck in the repo), bs-n8et.66 (guards run on CI and on the dev box beside the tests).
+
+\## Decision
+
+bjornstack reaches a project through two channels. Agent-facing rules (skills, agents, hooks, tenets, strategies, languages) come through the bjornstack Claude plugin. The Go guards come as one Go module, `github.com/gaqzi/bjornstack/guards/go`. The project pins it with `go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@&lt;version>`, updates it with `@latest`, and runs `go tool bs-guards-go check` beside `go test` and `go tool bs-guards-go ci` in CI. The guards module has its own semver version, separate from the plugin's and starting at 0.1.0; its only record is the git tag `guards/go/vX.Y.Z`, and `bs-guards-go -version` prints it. A guards release is tagged with `script/bump --target go major|minor|patch`. It is tagged only when something under guards/go, other than its .md files, changed since the last guards tag. The binary embeds its golangci-lint config and the script guards it runs. The project keeps only its go.mod and go.sum lines and its own `.bjornstack/` records. Every guard is on in every project; bjornstack targets greenfield or near-greenfield projects. The project provides golangci-lint v2 on PATH.
+
+\## Rationale
+
+Each alternative below failed on a stated reason: files copied into the repo get stuck there and cannot be updated easily; the plugin alone does not reach CI; `go install` gives no version per project; a go.mod at the repo root makes `@latest` resolve to a tag without Go code; and the owner wants the guards versioned apart from the plugin. A Go module pinned with `go get -tool` gives each project a version in its own go.mod and go.sum, an update with `@latest`, and the same binary on the dev box and in CI.
+
+\## Alternatives Considered
+
+\- An install script that copies files: "they'd be stuck in the repo" (bs-lv7).
+\- Delivery through the plugin only: against "while we will run this on CI" (bs-n8et.66).
+\- `go install` to PATH: no version per project.
+\- A go.mod at the repo root: `@latest` would resolve to the old v0.1.1 tag, which has no Go code.
+\- Guards carrying the plugin's version: owner: "we keep it separate from bjornstack itself".
+
+#### How it was decided
+
+Decided by the owner on the docket, 2026-12-21, over several rounds; the binary name, separate versioning and --target form are the owner's.
+
+### bs-919p: Develop with the project's Nix flake, not asdf or Homebrew
+
+Areas: project
+
+\## Context
+Development tools came from asdf (.tool-versions) and, for GNU tools
+on macOS, from Homebrew. Versions then depended on each machine's own
+setup, and macOS and Linux ran different tools under the same names
+(BSD stat and date against GNU), so the scripts needed a branch per
+system. The project is developed on macOS (aarch64-darwin) and Linux
+(x86_64-linux, NixOS), and a build should come out the same on both,
+with every dependency declared and pinned.
+
+\## Decision
+Every development tool comes from the Nix flake at the repo root
+(flake.nix, pinned by flake.lock). Nothing comes from asdf or Homebrew.
+
+What stays installed system-wide, outside the flake: git, bd, dolt,
+nix, claude and rex. Everything else a script or test runs comes from
+the flake, so that a tool missing from the flake fails loudly rather
+than quietly running the machine's own version. The flake provides
+Python, Go, uv and jq, and the GNU tools the scripts run: coreutils,
+gnused, gawk, gnugrep, findutils, gnutar, diffutils, bash and
+util-linux.
+
+Day to day:
+\- Entering the shell: with direnv, the shell loads when you cd into
+  the repo (.envrc holds `use flake`). Without direnv, run
+  `nix develop` for a shell, or `nix develop -c &lt;command>` for one
+  command. Start claude from inside the shell, so the commands its
+  agents run use the flake's tools.
+\- script/bootstrap checks that nix is installed. Run outside the
+  shell, it re-runs itself through `nix develop -c`. It knows it is
+  inside the shell because the shell sets FLAKE_DEV_SHELL=bjornstack.
+\- Adding a tool: add it to `packages` in flake.nix and commit that
+  change together with the change that needs the tool. direnv
+  reloads by itself when flake.nix or flake.lock changes; in a
+  `nix develop` shell, exit and enter it again.
+\- Updating versions: the nixpkgs input is nixpkgs-unstable, and
+  updates happen on purpose, never as a side effect. Run
+  `nix flake update`, run script/test inside the new shell, and commit
+  flake.lock as a change of its own. Python and Go are pinned to the
+  newest stable minor in the locked nixpkgs, named in flake.nix
+  (python315, go_1_27). To move to a new minor, change that name.
+  For Python, also change requires-python in pyproject.toml and run
+  `uv lock`, in the same commit.
+\- Python packages: uv installs them from uv.lock, using the flake's
+  Python (UV_PYTHON). It never downloads a Python of its own
+  (UV_PYTHON_DOWNLOADS=never).
+\- A new machine: install Nix with flakes enabled, install direnv and
+  hook it into your shell, and install git, bd, dolt, claude and rex.
+  Clone the repo, run `direnv allow` in it, then run script/bootstrap.
+
+\## Rationale
+One file pins every tool, at the same version on both systems, and
+nothing changes until someone updates flake.lock. If only git, bd,
+dolt, nix, claude and rex are global, a tool missing from the flake
+shows up as an error, not as a different version picked up from the
+machine. GNU tools on both systems let the scripts drop their
+per-system branches. bd and dolt stay global because nixpkgs carries
+older versions than the project needs.
+
+\## Alternatives Considered
+\- asdf with .tool-versions: it pins only the tools that have an asdf
+  plugin, leaves the system tools to each machine, and its shims fail
+  when no version is set.
+\- Homebrew for the GNU tools on macOS: a second package manager that
+  only one of the two systems uses, with versions nobody pins.
+\- A nixos release branch (such as nixos-26.11) as the nixpkgs input:
+  more stable, but months behind on versions. The owner wants to keep
+  up with current versions, updated on purpose.
+\- IN_NIX_SHELL as the marker that bootstrap is inside the shell: any
+  Nix shell sets it, so bootstrap run from another project's shell
+  would skip the re-run and uv could fetch an unpinned Python.
+
+#### How it was decided
+
+Decided by the owner on 2026-12-21: "approved all, do it", approving the draft as shown; drafted from bs-br58 after both machines were verified.
 
 ## To decide
 
