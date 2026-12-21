@@ -20,6 +20,7 @@ REBASE_SCRIPT = (
     / "rebase-and-exec-per-commit"
 )
 CLEANUP_SCRIPT = REBASE_SCRIPT.with_name("cleanup-landed")
+SQUASH_SCRIPT = REBASE_SCRIPT.with_name("squash-fixups")
 
 
 def load_script(path):

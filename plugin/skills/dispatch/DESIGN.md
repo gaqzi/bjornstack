@@ -373,8 +373,8 @@ head recorded mid-landing (the human, wf-5xw, after five reviews of a
 step-resume design drew majors on its sequencing). Rebasing after the
 squash means no fixup points at a rewritten commit. Main is checked
 again before the fast-forward; a commit that reached main or the
-branch another way stops landing. A squash conflict is aborted per
-commit-style, so the branch is back at the reviewed head, and goes to
+branch another way stops landing. A squash conflict is aborted by
+`squash-fixups`, so the branch is back at the reviewed head, and goes to
 the feature's implementer like a rebase conflict: it squashes and
 resolves, the feature review runs again on the result, so no
 unreviewed resolution reaches main, and landing restarts from the top.

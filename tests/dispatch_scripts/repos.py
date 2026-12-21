@@ -214,3 +214,99 @@ def feature_repo(
         m2=git.must(root, "rev-parse", "main"),
         head=git.must(worktree, "rev-parse", "F"),
     )
+
+
+@dataclass(frozen=True)
+class FixupFeature:
+    root: Path
+    worktree: Path
+    base: str
+    head: str
+
+
+PARSER_FIXUP = ("parser.txt", "parser fixed\n", "fixup! add parser")
+
+
+def feature_with_fixups(
+    git,
+    base,
+    *,
+    lexer=("lexer.txt", "lexer\n", "add lexer"),
+    fixups=(PARSER_FIXUP,),
+    main_moved=False,
+):
+    """main at M in base/repo; worktree base/feature on F at H: "add parser", `lexer`, then each of `fixups`, on M.
+
+    M holds README. `lexer` and every fixup are (file, text, subject); with
+    `main_moved` main gets one more commit after F branched off, so main is no
+    ancestor of F.
+    """
+    root = base / "repo"
+    root.mkdir()
+    git.must(root, "init", "-q", "-b", "main")
+    commit_file(git, root, "README", "M\n", "M")
+    m = git.must(root, "rev-parse", "main")
+    worktree = base / "feature"
+    git.must(root, "worktree", "add", "-q", "-b", "F", str(worktree), "main")
+    commit_file(git, worktree, "parser.txt", "parser\n", "add parser")
+    commit_file(git, worktree, *lexer)
+    for fixup in fixups:
+        commit_file(git, worktree, *fixup)
+    if main_moved:
+        commit_file(git, root, "other.txt", "other\n", "M2")
+    return FixupFeature(
+        root=root,
+        worktree=worktree,
+        base=m,
+        head=git.must(worktree, "rev-parse", "F"),
+    )
+
+
+def hook(feature, name, body):
+    path = feature.root / ".git" / "hooks" / name
+    path.write_text("#!/bin/sh\n" + body)
+    path.chmod(0o755)
+
+
+def failing_commit_hook(git, feature):
+    """Fails every commit a pick creates: the fixup's pick, as the earlier picks fast-forward."""
+    hook(feature, "prepare-commit-msg", "exit 1\n")
+
+
+def refusing_rebase_hook(git, feature):
+    """Refuses the rebase before any commit is applied, so no commit is being applied when it stops."""
+    hook(feature, "pre-rebase", "exit 1\n")
+
+
+def slow_commit_hook(marker):
+    """A commit hook that touches `marker`, then sleeps 5 seconds with its output detached from the caller's pipes."""
+
+    def install(git, feature):
+        hook(
+            feature,
+            "prepare-commit-msg",
+            "touch %s\nsleep 5 >/dev/null 2>&1 </dev/null\n" % marker,
+        )
+
+    return install
+
+
+def detached_feature(git, feature):
+    git.must(feature.worktree, "checkout", "-q", "--detach")
+
+
+def dirty_tracked_file_in_feature(git, feature):
+    (feature.worktree / "README").write_text("edited\n")
+
+
+def untracked_file_in_feature(git, feature):
+    (feature.worktree / "scratch.txt").write_text("untracked\n")
+
+
+def rebase_started_in_feature(git, feature):
+    """A rebase stopped on its first exec: the rebase state stays on disk and HEAD is detached."""
+    git.run(feature.worktree, "rebase", "--exec", "false", "main", env=SEQUENCE_EDITOR)
+
+
+def feature_unchanged(git, feature):
+    pass

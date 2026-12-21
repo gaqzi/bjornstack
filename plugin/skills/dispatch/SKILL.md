@@ -1271,11 +1271,14 @@ in the human's session after the human's yes.
    feature ledger recorded (on a land request, whichever of the reviewed
    head and the head last reported ready to land was recorded last).
    If it differs, stop and report it.
-2. In the feature branch's worktree, squash the fixups by
-   commit-style, with the main head the chain ledger recorded as the
-   base. A conflict is aborted as commit-style's "To stop" says, so
-   the branch is back at the head step 1 checked, and goes to step 4.
-   Then run the test command on every commit, from wherever you are:
+2. Squash the fixups, with the main head the chain ledger recorded as
+   the base:
+   `<this skill's dir>/script/squash-fixups <feature worktree> <recorded main head>`.
+   Read its one summary line on stdout. Exit 3 (a conflict, or a
+   rebase that stopped otherwise) is aborted by the script, so the
+   branch is back at the head step 1 checked, and goes to step 4.
+   Exit 2 is input it cannot act on: stop and report its stderr, no
+   fix round. Then run the test command on every commit, from wherever you are:
    `<this skill's dir>/script/rebase-and-exec-per-commit --worktree <feature worktree> --log <ledger dir>/feature/rebase.log <recorded main head> '<test command>'`,
    with `<ledger dir>` the absolute path of `.dispatch/<feature-name>/`.
    Read its one summary line on stdout, not the log; the log holds the
