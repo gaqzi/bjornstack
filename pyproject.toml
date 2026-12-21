@@ -18,5 +18,6 @@ addopts = "-ra --strict-markers -m 'not slow'"
 markers = [
     "slow: over 50 ms alone; deselected by a bare pytest, run by script/test (pytest -m slow)",
     "dispatch_scripts: every test under tests/dispatch_scripts/",
+    "suspected_flaky(note): failed once with no code change; the note is added to the failure output of its real-git half (tests/dispatch_scripts/suspected_flaky.py, bs-ydst)",
     "work_status: every test under tests/work_status/",
 ]

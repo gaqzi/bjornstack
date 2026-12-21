@@ -42,6 +42,7 @@ from dispatch_scripts.cleanup_repos import (
 )
 from dispatch_scripts.git_driver import observation
 from dispatch_scripts.repos import commit_file
+from dispatch_scripts.suspected_flaky import SUSPECTED_FLAKY_NOTE
 
 MAIN_STANZA = "worktree <tmp>/repo\nHEAD <sha>\nbranch refs/heads/main\n"
 AGENT_STANZA = (
@@ -357,6 +358,7 @@ def test_for_each_ref_lists_each_branch_with_its_sha(git, base, state, fmt, expe
                 (REDIRECTED_STANZA, AGENT_7C21_STANZA),
             ),
             id="a gitdir pointing at another worktree lists that path twice",
+            marks=pytest.mark.suspected_flaky(SUSPECTED_FLAKY_NOTE),
         ),
         pytest.param(
             agent_7c21_with_head_naming_the_branch_of_agent_3fa9,

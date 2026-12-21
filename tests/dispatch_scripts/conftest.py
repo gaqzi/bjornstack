@@ -18,6 +18,10 @@ from dispatch_scripts.script_shim import (
     GitOnly,
     load_script,
 )
+from dispatch_scripts.suspected_flaky import (  # noqa: F401
+    check_suspected_flaky,
+    pytest_runtest_makereport,
+)
 
 HERE = Path(__file__).parent
 CONTRACT = HERE / "contract"
@@ -74,6 +78,7 @@ def cleanup_script_main(git_shim, restored_signal_handlers, monkeypatch):
 
 
 def pytest_collection_modifyitems(items):
+    check_suspected_flaky(items)
     for item in items:
         if CONTRACT in item.path.parents:
             item.add_marker(pytest.mark.slow)
