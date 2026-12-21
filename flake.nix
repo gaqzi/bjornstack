@@ -15,11 +15,17 @@
           # Update on purpose: the newest stable minor nixpkgs has.
           python = pkgs.python315;
           go = pkgs.go_1_27;
+          # The guards need exactly v2.16.0. flake.lock holds a nixpkgs that has
+          # it; a lock update that changes it stops the shell from building.
+          golangci-lint =
+            assert nixpkgs.lib.assertMsg (pkgs.golangci-lint.version == "2.16.0")
+              "golangci-lint is ${pkgs.golangci-lint.version}, the guards need 2.16.0: pin it in flake.nix";
+            pkgs.golangci-lint;
         in
         {
           default = pkgs.mkShell {
             packages = [
-              python go pkgs.uv pkgs.jq
+              python go pkgs.uv pkgs.jq golangci-lint
               # The scripts use GNU flags (stat -c, date -d); macOS gets them here.
               pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.gnugrep pkgs.findutils
               pkgs.gnutar pkgs.diffutils pkgs.bash pkgs.util-linux pkgs.getconf
