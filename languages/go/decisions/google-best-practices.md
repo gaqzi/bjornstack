@@ -50,7 +50,7 @@ Drop rows have "—" and "-".
 | <a id="row-8"></a>8 | BP Naming conventions (:141-148) | No `Get` prefix | keep | Same | [name-shape](#rule-name-shape) | For the protocols | guard candidate |
 | <a id="row-9"></a>9 | BP Naming conventions (:150-156) | A function that does something has a verb-like name | keep | Same | [name-shape](#rule-name-shape) | For the protocols | judgment |
 | <a id="row-10"></a>10 | BP Naming conventions (:158-178) | Functions differing only by type end in the type's name; a clear primary version may omit it | keep | Same, exception included | [name-shape](#rule-name-shape) | For the protocols | judgment |
-| <a id="row-11"></a>11 | BP Creating test helper packages (:228-242) | A package of test helpers for `creditcard` is named `creditcardtest` | adapt | compliance-suite already uses such a package (`storagetest`); everything this module's own tests share lives under `test/a` (Test Data Builders step 2), so the name is for the compliance suite and helpers published outside this module | [test-helper-pkg](#rule-test-helper-pkg) | Pattern mappings | judgment |
+| <a id="row-11"></a>11 | BP Creating test helper packages (:228-242) | A package of test helpers for `creditcard` is named `creditcardtest` | adapt | compliance-suite already uses such a package (`storagetest`); what this module's own tests share lives under `internal/testsetup` (test-helper), builders and doubles in `internal/testsetup/a` (Test Data Builders step 2; owner, bs-n8et.81), so the name is for the compliance suite and helpers published outside this module | [test-helper-pkg](#rule-test-helper-pkg) | Pattern mappings | judgment |
 | <a id="row-12"></a>12 | BP Simple case (:272-287) | Mark the helper package's Bazel `go_library` as `testonly` | drop | Bazel; we build with the go tool | [dropped](#drop-12) | — | - |
 | <a id="row-13"></a>13 | BP Simple case (:246-290) | One double for one type is named plainly (`Stub`), not `StubService` | adapt | Our doubles live in their test file, often as a function (Test Data Builders step 2; coord-doubles), so the names are unexported values, not types in a `footest` package | [double-names](#rule-double-names) | Pattern mappings | judgment |
 | <a id="row-14"></a>14 | BP Multiple test double behaviors (:298-319) | Several doubles of one type are named for the behaviour they simulate (`AlwaysDeclines`) | adapt | Same as row 13 | [double-names](#rule-double-names) | Pattern mappings | judgment |
@@ -186,7 +186,7 @@ Drop rows have "—" and "-".
 | <a id="row-144"></a>144 | BP Avoid unnecessary interfaces (:3849-3852) | Don't declare an interface because something is a "service"; start from the concrete implementation | adapt | A coordinator declares each collaborator's interface for its doubles (Unit Testing steps 3.2-3.3), before the implementation exists | [iface-need](#rule-iface-need) | Pattern mappings | judgment |
 | <a id="row-145"></a>145 | BP Avoid unnecessary interfaces (:3854-3857) | Reuse existing interfaces such as generated RPC clients; don't wrap them for testing | adapt | The edge unit uses the generated client directly and is tested over a real transport (test-real-transport); code above it depends on our own interface in domain types (Domain-First Packaging step 6, Failure Identity step 3), which its coordinator tests double. No interface over the generated client only to test the edge unit. Same id and reading as google-guide-decisions.md iface-need | [iface-need](#rule-iface-need) | Pattern mappings | judgment |
 | <a id="row-146"></a>146 | BP Avoid unnecessary interfaces (:3859-3870) | Don't export a test double beside the real implementation; export an interface for substitution only with a material need | keep | Public API Surface Testing's misapplication "exporting internals solely for tests" | [iface-test-doubles](#rule-iface-test-doubles) | Pattern mappings | judgment |
-| <a id="row-147"></a>147 | BP Avoid unnecessary interfaces (:3872-3875) | Where the real implementation is impractical, put doubles in a dedicated package (`spannertest`) | adapt | Test Data Builders step 2: doubles stay in the test file; a stateful one moves under `test/a` once a second test file in its domain, or a test outside the domain, needs it | [iface-test-doubles](#rule-iface-test-doubles) | Pattern mappings | judgment |
+| <a id="row-147"></a>147 | BP Avoid unnecessary interfaces (:3872-3875) | Where the real implementation is impractical, put doubles in a dedicated package (`spannertest`) | adapt | Test Data Builders step 2: doubles stay in the test file; a stateful one moves under `internal/testsetup/a` once a second test file in its domain, or a test outside the domain, needs it | [iface-test-doubles](#rule-iface-test-doubles) | Pattern mappings | judgment |
 | <a id="row-148"></a>148 | BP Avoid unnecessary interfaces (:3879-3883) | An interface for two or more concrete types handled by the same logic | keep | Go convention | [iface-need](#rule-iface-need) | Pattern mappings | judgment |
 | <a id="row-149"></a>149 | BP Avoid unnecessary interfaces (:3885-3891) | An interface to break an import cycle, often a sign of badly split packages | keep | Domain-First Packaging step 5 (a shared interface between siblings) | [iface-need](#rule-iface-need) | Pattern mappings | judgment |
 | <a id="row-150"></a>150 | BP Avoid unnecessary interfaces (:3893-3895) | An interface for the one or two methods a function needs of a large type | keep | Go convention | [iface-need](#rule-iface-need) | Pattern mappings | judgment |
@@ -247,13 +247,14 @@ Source: BP "Complex command-line interfaces" (:2507-2523),
 ### Pattern mappings
 
 <a id="rule-test-helper-pkg"></a>**test-helper-pkg.** Package `footest` holds `foo`'s compliance suite
-(compliance-suite) and any helpers for `foo` published for tests
-outside this module. Everything this module's own tests share,
-builders and doubles alike, lives under `test/a` (builders-a), and a
-double moves there on Test Data Builders step 2's trigger: a second
-test file in its domain, or a test outside that domain, needs it.
+(compliance-suite) and any helpers for `foo` published for tests outside
+this module. What this module's own tests share lives under
+`internal/testsetup`: helpers as test-helper says, builders and doubles
+in `internal/testsetup/a` (builders-a). A double moves there on Test
+Data Builders step 2's trigger: a second test file in its domain, or a
+test outside that domain, needs it.
 Source: BP "Creating test helper packages" (:228-242),
-`a9c5f82b1981`, read 2026-11-16.
+`a9c5f82b1981`, read 2026-11-16; owner, bs-n8et.81.
 Differs: BP puts a package's test doubles in `footest`; Test Data
 Builders step 2 keeps a double in its test file and moves only a
 stateful one, under the single entry point.
@@ -566,10 +567,11 @@ reshape the boundary or moves the method into an internal package.
 beside its real implementation, nor an interface whose only purpose is
 substitution in tests, unless there is a material need for it. Our own
 tests keep their doubles in the test file and move a stateful one
-under `test/a` once a second test file in its domain, or a test
-outside that domain, needs it, and only after it passes the compliance
-suite (Test Data Builders step 2). `footest` holds only the compliance
-suite and helpers published outside this module (test-helper-pkg).
+under `internal/testsetup/a` once a second test file in its domain, or
+a test outside that domain, needs it, and only after it passes the
+compliance suite (Test Data Builders step 2). `footest` holds only the
+compliance suite and helpers published outside this module
+(test-helper-pkg).
 Source: BP "Avoid unnecessary interfaces" (:3859-3875),
 `a9c5f82b1981`, read 2026-11-16.
 Differs: BP puts doubles for an impractical real implementation in a

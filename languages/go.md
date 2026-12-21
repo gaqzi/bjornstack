@@ -16,13 +16,14 @@ by table key, including rows of other sources that only agree with it.
 Strategies and tenets are named by their titles and live in
 `strategies/` and `tenets/`.
 
-Three terms recur. A coordinator is a unit whose work is calling its
+Four terms recur. A coordinator is a unit whose work is calling its
 collaborators and checking what they return (Unit Testing). The edge
 is the unit that talks to an outside system, such as a database,
 another service or the file system, and turns that system's errors
-into our own. `test/a` is the one package that holds the builders and
-shared doubles that tests import when they need them (Test Data
-Builders).
+into our own. `internal/testsetup` holds shared test helpers
+(test-helper). `internal/testsetup/a` is the one package that holds
+the builders and shared doubles that tests import when they need them
+(Test Data Builders).
 
 The sections:
 
@@ -578,9 +579,15 @@ calls `t.Fatal`, `t.Error`, `require.*` or `assert.*`. A setup helper
 fails the test itself with `require` rather than returning an error;
 its message says which step failed and why, `setup: write asset pak0:
 ...`; and it registers its teardown with `t.Cleanup`, not `defer`. A
-helper in which nothing can fail the test takes no `*testing.T`.
+helper in which nothing can fail the test takes no `*testing.T`. A
+helper shared by the tests of more than one package, or by more than
+one black-box test file, lives in `internal/testsetup`; one that
+imports a production package lives in `internal/testsetup/a` instead,
+since black-box tests import the first (bb-package). Any other helper
+stays with the tests that use it.
 Source: TD `conventions.md` rule 4; BP "Error handling in test
-helpers"; D:2177-2221; CU `go-testing/SKILL.md:107-122`.
+helpers"; D:2177-2221; CU `go-testing/SKILL.md:107-122`; owner,
+bs-n8et.81.
 Differs: the Google guide's helpers call `t.Fatal`; ours use `require`.
 Rows: A 91; B 21; C1 85, 162; C2 107, 120, 121, 122, 123, 124; G 221,
 260.
@@ -752,14 +759,14 @@ Rows: none of its own.
 **doubles-home.** A test double stays in the test file that uses it. A
 stateful double, one whose later results depend on earlier calls or
 whose state a test compares (Unit Testing step 3.6 case 2), moves
-under `test/a` once a second test file in its interface's domain, or a
-test outside that domain, needs it, and only after it passes that
-interface's compliance suite; before writing one, look there and in
-other test files first (Test Data Builders step 2). A package
-`<pkg>test` holds only that package's compliance suite and helpers
-published for tests outside this module, not doubles. No production
-package exports a test double, or an interface whose only use is
-substitution in tests.
+under `internal/testsetup/a` once a second test file in its
+interface's domain, or a test outside that domain, needs it, and only
+after it passes that interface's compliance suite; before writing one,
+look there and in other test files first (Test Data Builders step 2).
+A package `<pkg>test` holds only that package's compliance suite and
+helpers published for tests outside this module, not doubles. No
+production package exports a test double, or an interface whose only
+use is substitution in tests.
 Source: D:2360-2363; BP "Creating test helper packages", "Avoid
 unnecessary interfaces".
 Differs: the Google guide puts doubles in a package such as
@@ -932,9 +939,10 @@ or the type and whether it comes as a pointer, which decides the
 once, on the type; cleanup a caller owes, such as closing
 `resp.Body`, is documented. An unexported name gets a comment only for
 what its code cannot say, the why (Say It Once step 3). Builder
-methods in `test/a` have none (builders-a). New code does not document
-the obvious, such as that cancelling ctx interrupts the call, or
-"format is the format"; existing caller documentation that does stays.
+methods in `internal/testsetup/a` have none (builders-a). New code does
+not document the obvious, such as that cancelling ctx interrupts the
+call, or "format is the format"; existing caller documentation that
+does stays.
 Source: CRC "Doc Comments"; D:557-633; BP "Parameters and
 configuration", "Contexts", "Concurrency", "Cleanup", "Errors"; owner
 rulings 2026-11-16 and S-12.
@@ -946,15 +954,21 @@ D 29.
 
 ### Test data builders
 
-**builders-a.** Shared builders live in package `test/a`, one file per
-type. The constructor applies the common states, so `a.Review().Build()`
-is valid as it stands. Each customisable field gets a `With*` method,
-and `Modify(fns ...func(*T))` covers one-off changes. `Build()` takes no
-`*testing.T` and returns a value, not a pointer, so each build is
-independent. A builder that needs another domain object uses that
-object's builder. Builder methods have no doc comments. A state not
-written yet panics with its name instead of guessing.
-Source: bs-bq9; TD `builders.md`.
+**builders-a.** Shared builders live in package `internal/testsetup/a`,
+one file per type. The constructor applies the common states, so
+`a.Review().Build()` is valid as it stands. Each customisable field
+gets a `With*` method, and `Modify(fns ...func(*T))` covers one-off
+changes. `Build()` takes no `*testing.T` and returns a value, not a
+pointer, so each build is independent. A builder that needs another
+domain object uses that object's builder. Builder methods have no doc
+comments. A state not written yet panics with its name instead of
+guessing. Unit and coordinator tests and `<pkg>test` packages
+(compliance-suite) may import `internal/testsetup` and
+`internal/testsetup/a`, black-box tests only the first (bb-package),
+and production code neither.
+Source: bs-bq9; TD `builders.md`; owner, bs-n8et.81.
+Differs: bs-bq9 and TD put the package outside `internal/`, where
+other modules could import it.
 Rows: A 27, 28, 29, 30, 81, 111, 114, 115, 116, 119; G 234.
 
 **builders-modify.** When tests use `Modify()` to set the same field in
@@ -1011,12 +1025,15 @@ Rows: A 95, 96, 97, 98, 99, 100, 101; C2 112; F 52.
 
 ### Black-box tests
 
-**bb-package.** Black-box tests live in their own package, one file per
-feature, and import no production package. They run the built binary
-or call the running server, and parse what comes back with local
-structs, as a consumer would. A helper runs the binary with a
+**bb-package.** Black-box tests, browser tests written in Go included,
+live in their own package, `internal/test`, one file per feature, and
+import no production package. The only package of this module they
+import is `internal/testsetup`, which itself imports neither a
+production package nor `internal/testsetup/a`. They run the built
+binary or call the running server, and parse what comes back with
+local structs, as a consumer would. A helper runs the binary with a
 subcommand and prints its output when it fails.
-Source: bs-6nd; P0 slice 3 and 5 briefs.
+Source: bs-6nd; P0 slice 3 and 5 briefs; owner, bs-n8et.81.
 Rows: A 11, 62, 75.
 
 **bb-file-header.** A black-box test file starts with a comment saying
@@ -1405,10 +1422,11 @@ Rows: B 53; F 7.
 ## For the protocols
 
 **proto-packages.** No package named for a technical role (utils,
-helpers, common, models, types). Sibling domain packages never import
-each other; a coordinating package or a shared interface sits between
-them.
-Source: bs-01o; P0 slice 2 brief.
+helpers, common, models, types), except `internal/test` (bb-package)
+and `internal/testsetup` (test-helper). Sibling domain packages never
+import each other; a coordinating package or a shared interface sits
+between them.
+Source: bs-01o; P0 slice 2 brief; owner, bs-n8et.81.
 Rows: A 3, 5, 71; B 68; C1 19; C2 22; D 68; G 134.
 
 **proto-bb-budget.** One happy and one unhappy black-box test per

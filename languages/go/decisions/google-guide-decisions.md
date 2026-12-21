@@ -129,7 +129,7 @@ stable; a row marked "open" waits for an owner pick.
 | <a id="row-87"></a>87 | D:2347-2349 | No interface until a real need; name it for behavior, not "service" or "repository" | adapt | A coordinator's direct collaborator is such a need: Unit Testing steps 3.2-3.3 receive it and replace it with a double | [iface-need](#rule-iface-need) | Pattern mappings | judgment |
 | <a id="row-88"></a>88 | D:2351-2354 | Don't wrap RPC clients in interfaces for testing; use real transports | drop | Unit Testing step 3.3 replaces every direct collaborator of a coordinator with a double; bjornstack.md coord-doubles spells it. Real transports still run at the black-box layer (bjornstack.md bb-http) | [dropped](#drop-88) | — | - |
 | <a id="row-89"></a>89a | D:2356-2358 | No back doors only for tests; test through the real API | already ours | bjornstack.md rows 14 and 16 (pkg-internal: "Never export it for the test") | [pkg-internal](bjornstack.md#rule-pkg-internal) | Pattern mappings | judgment |
-| <a id="row-89b"></a>89b | D:2356-2358 | Don't export test doubles solely for testing | drop | Contradicts Test Data Builders step 2, which moves a shared stateful double under the exported entry point `test/a` (row 90) | [dropped](#drop-89b) | — | - |
+| <a id="row-89b"></a>89b | D:2356-2358 | Don't export test doubles solely for testing | drop | Contradicts Test Data Builders step 2, which moves a shared stateful double under the exported entry point `internal/testsetup/a` (row 90) | [dropped](#drop-89b) | — | - |
 | <a id="row-90"></a>90 | D:2360-2363 | When the real implementation is impractical, test doubles go in a dedicated package (e.g. `spannertest`) | adapt | Test Data Builders step 2: doubles stay in their test file; a stateful double moves under the builders' entry point once shared and once it passes the compliance suite | [double-package](#rule-double-package) | Pattern mappings | judgment |
 | <a id="row-91"></a>91 | D:2365-2368 | Keep interfaces small; document contract, edge cases and errors; unexported if only used inside the package | keep | Intentionally Public step 1; Failure Identity step 2 documents an identity with its operation | [iface-small](#rule-iface-small) | Pattern mappings | judgment |
 | <a id="row-92"></a>92 | D:2370-2373 | The consumer defines the interface with only the methods it uses; the producer exports one only when it is the product | keep | Test Data Builders step 2: each consumer depends only on the operations it calls | [iface-consumer](#rule-iface-consumer) | Pattern mappings | judgment |
@@ -296,10 +296,10 @@ direct collaborator with a double.
 
 <a id="rule-double-package"></a>**double-package.** A test double stays in the test file that uses
 it. A stateful double, one whose later results depend on earlier
-calls, moves under the builders' entry point `test/a` once a second
-test file in its interface's domain needs it, or a test outside that
-domain does, and only after it passes that interface's compliance
-suite. Before writing a stateful double, look under the entry point,
+calls, moves under the builders' entry point `internal/testsetup/a`
+once a second test file in its interface's domain needs it, or a test
+outside that domain does, and only after it passes that interface's
+compliance suite. Before writing a stateful double, look under the entry point,
 then search the test files for a double standing in for the same
 real implementation; one found in another test file moves now rather
 than being copied (Test Data Builders step 2,
@@ -523,7 +523,7 @@ full sentences, beginning with the name it documents; an article may
 come first. An unexported name gets a comment only for what its code
 can't say, such as why it is done this way. Godoc formatting: indent
 lists and code; no other decoration. Exception: builder methods in
-`test/a` have no doc comments (builders-a).
+`internal/testsetup/a` have no doc comments (builders-a).
 Source: D:557-559 "Commentary", D:612-633 "Doc comments", `a9c5f82`,
 read 2026-11-16; owner ruling 2026-11-16 (bs-f3o.2).
 Differs: Google also comments unexported code whose behaviour is not
@@ -728,7 +728,7 @@ Source: D:2356-2358: don't export test doubles solely for testing; the back-door
 
 In practice: Doubles stay unexported in the package's own tests.
 
-Dropped because: Test Data Builders step 2 (`test-data-builders.md:31-37`) moves a shared stateful double under the exported builders' entry point `test/a`, as double-package (row 90) states.
+Dropped because: Test Data Builders step 2 (`test-data-builders.md:31-37`) moves a shared stateful double under the exported builders' entry point `internal/testsetup/a`, as double-package (row 90) states.
 
 ↩ row [89b](#row-89b)
 

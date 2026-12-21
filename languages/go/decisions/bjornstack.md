@@ -60,7 +60,7 @@ person or an agent has to decide. Drop rows have "-".
 | <a id="row-24"></a>24 | bs-9sn | Code-level expiry marker format (remembrall-style) | keep | bs-f3o.2 acceptance assigns it to For the protocols | [proto-flag-expiry](#rule-proto-flag-expiry) | For the protocols | guard candidate |
 | <a id="row-25"></a>25 | bs-9sn | Mechanical flag removal tooling | drop | No such tool exists; it is a guard or tooling project, not configuration | [dropped](#drop-25) | — | - |
 | <a id="row-26"></a>26 | bs-9sn | Flag config file schema | drop | Lives in the flag system's config (Flag Your Changes step 2), not in Go code | [dropped](#drop-26) | — | - |
-| <a id="row-27"></a>27 | bs-bq9 | `test/a/` package | keep | Test Data Builders step 2's single entry point | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
+| <a id="row-27"></a>27 | bs-bq9 | `test/a/` package | adapt | Test Data Builders step 2's single entry point, placed at `internal/testsetup/a` so other modules cannot import it (pkg-internal); owner, bs-n8et.81 | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
 | <a id="row-28"></a>28 | bs-bq9 | `With*` modifier naming | keep | Test Data Builders step 4 | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
 | <a id="row-29"></a>29 | bs-bq9 | `Build()` returns a value, not a pointer | keep | Each build is independent state (Test Data Builders step 1) | [builders-a](#rule-builders-a) | Pattern mappings | guard candidate |
 | <a id="row-30"></a>30 | bs-bq9 | `Modify()` escape hatch | keep | Test Data Builders step 4's mutation mechanism | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
@@ -115,7 +115,7 @@ person or an agent has to decide. Drop rows have "-".
 | <a id="row-78"></a>78 | P0 | Finish criteria: `gofmt -l .` empty, `go vet ./...` clean, `go test ./... -count=1` passes, existing tests not weakened | keep | Mechanical, Go-specific | [tool-finish](#rule-tool-finish) | Tooling | tool: gofmt, go vet, go test (named by the P0 brief) |
 | <a id="row-79"></a>79 | P0 | RFC extract briefs and slice designs (atomic writes, versioned JSON) | drop | Design of one application, not Go conventions | [dropped](#drop-79) | — | - |
 | <a id="row-80"></a>80 | TD conventions | Options function for overrides | keep | Test Data Builders "SKIP WHEN" small types; Highlight the Difference | [test-sut-options](#rule-test-sut-options) | Pattern mappings | judgment |
-| <a id="row-81"></a>81 | TD conventions | Fluent builder in `test/a`; scenario as builder method | keep | Same as rows 27-30 | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
+| <a id="row-81"></a>81 | TD conventions | Fluent builder in `test/a`; scenario as builder method | adapt | Same as rows 27-30; the package is `internal/testsetup/a` (row 27) | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
 | <a id="row-82"></a>82 | TD conventions | Whole-state comparison `require.Equal(t, want, got, "expected ...")` | keep | Owner decision O-1103b | [test-whole-value](#rule-test-whole-value) | Pattern mappings | judgment |
 | <a id="row-83"></a>83 | TD conventions | Table: slice of cases, `t.Run`, strategy functions in the struct | keep | Same as row 64 | [test-table](#rule-test-table) | Pattern mappings | judgment |
 | <a id="row-84"></a>84 | TD conventions | Mock: `testify/mock` with `.Test(t)`, or a function type | keep | Test Data Builders step 2: a double is often a single function | [coord-doubles](#rule-coord-doubles) | Pattern mappings | judgment |
@@ -153,7 +153,7 @@ person or an agent has to decide. Drop rows have "-".
 | <a id="row-116"></a>116 | TD builders | Nested builders compose; parent takes built children | keep | Test Data Builders step 3 | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
 | <a id="row-117"></a>117 | TD builders | Static UUID per builder; `a.UUID()` returns a random v7 | adapt | Random only for a test's scope identity (Isolated Test Execution steps 1 and 3), never a field default | [builders-ids](#rule-builders-ids) | Pattern mappings | judgment |
 | <a id="row-118"></a>118 | TD builders | Raw struct literal smell; add the missing `With*` | keep | Same as row 94 | [test-whole-value](#rule-test-whole-value) | Pattern mappings | guard candidate |
-| <a id="row-119"></a>119 | TD builders | Steps to create a new builder in `test/a/<entity>.go` | keep | Mechanical checklist for builders-a | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
+| <a id="row-119"></a>119 | TD builders | Steps to create a new builder in `test/a/<entity>.go` | adapt | Mechanical checklist for builders-a; the package is `internal/testsetup/a` (row 27) | [builders-a](#rule-builders-a) | Pattern mappings | judgment |
 | <a id="row-120"></a>120 | TD builders | Follow-up: TD's `builders.md` still names states `IsValid`, `IsSaved`, `IsNotSaved`, `IsInvalid` | drop | Not a go.md rule; records that TD disagrees with builders-states after the 2026-11-04 ruling. TD is not edited here; aligning it is a follow-up for the workflow plugin | [dropped](#drop-120) | — | - |
 | <a id="row-121"></a>121 | O-1116 | Where to wrap: wrap the error from another unit's public function with where it came from; return a private helper's error unwrapped | keep | Owner decision; keeps context at unit boundaries without noise inside one unit | [err-wrap-where](#rule-err-wrap-where) | Go pitfalls | judgment |
 
@@ -255,8 +255,14 @@ the same change to the strategy for every language.
 ↩ rows [64](#row-64), [65](#row-65), [83](#row-83), [86](#row-86)
 
 <a id="rule-test-helper"></a>**test-helper.** `t.Helper()` is the first line of every function that
-calls `t.Fatal`, `t.Error`, `require.*` or `assert.*`.
-Source: TD `conventions.md` rule 4, read 2026-11-03.
+calls `t.Fatal`, `t.Error`, `require.*` or `assert.*`. A helper
+shared by the tests of more than one package, or by more than one
+black-box test file, lives in `internal/testsetup`; one that imports a
+production package lives in `internal/testsetup/a` instead, since
+black-box tests import the first (bb-package). Any other helper stays
+with the tests that use it.
+Source: TD `conventions.md` rule 4, read 2026-11-03; owner,
+bs-n8et.81.
 ↩ row [91](#row-91)
 
 <a id="rule-test-messages"></a>**test-messages.** Assertion messages say what was expected:
@@ -298,16 +304,21 @@ Source: TD `conventions.md` mapping, read 2026-11-03.
 Differs: TD lists it as the general retrying comparison.
 ↩ row [85](#row-85)
 
-<a id="rule-builders-a"></a>**builders-a.** Shared builders live in package `test/a`, one file per
-type. The constructor applies the common states so `a.Review().Build()`
-is valid as it stands. Each customizable field gets a `With*` method;
-`Modify(fns ...func(*T))` covers one-off changes. `Build()` takes no
-`*testing.T` and returns a value. A builder that needs another domain
-object uses that object's builder. Builder methods have no doc
-comments. A state not written yet panics with its name instead of
-guessing.
+<a id="rule-builders-a"></a>**builders-a.** Shared builders live in package `internal/testsetup/a`,
+one file per type. The constructor applies the common states so
+`a.Review().Build()` is valid as it stands. Each customizable field gets
+a `With*` method; `Modify(fns ...func(*T))` covers one-off changes.
+`Build()` takes no `*testing.T` and returns a value. A builder that
+needs another domain object uses that object's builder. Builder methods
+have no doc comments. A state not written yet panics with its name
+instead of guessing. Unit and coordinator tests and `<pkg>test` packages
+(compliance-suite) may import `internal/testsetup` and
+`internal/testsetup/a`, black-box tests only the first (bb-package), and
+production code neither.
 Source: bs-bq9 description (closed 2026-03-21); TD `builders.md`; read
-2026-11-03.
+2026-11-03; owner, bs-n8et.81.
+Differs: bs-bq9 and TD put the package outside `internal/`, where
+other modules could import it.
 ↩ rows [27](#row-27), [28](#row-28), [29](#row-29), [30](#row-30), [81](#row-81), [111](#row-111), [114](#row-114), [115](#row-115), [116](#row-116), [119](#row-119)
 
 <a id="rule-builders-states"></a>**builders-states.** Recurring multi-field states are methods named
@@ -431,13 +442,16 @@ requires two real implementations; and its scenario table has no
 edge-case iteration or returned-copy check.
 ↩ rows [95](#row-95), [96](#row-96), [97](#row-97), [98](#row-98), [99](#row-99), [100](#row-100), [101](#row-101)
 
-<a id="rule-bb-package"></a>**bb-package.** Black-box tests live in their own package, one file
-per feature, and import no production package. They run the built
-binary or call the running server, and parse what comes back with
-local structs, as a consumer would. A helper runs the binary with a
-subcommand and prints its output when it fails.
+<a id="rule-bb-package"></a>**bb-package.** Black-box tests, browser tests written in Go included,
+live in their own package, `internal/test`, one file per feature, and
+import no production package. The only package of this module they
+import is `internal/testsetup`, which itself imports neither a
+production package nor `internal/testsetup/a`. They run the built binary
+or call the running server, and parse what comes back with local
+structs, as a consumer would. A helper runs the binary with a subcommand
+and prints its output when it fails.
 Source: bs-6nd description (closed 2026-03-21); P0 slice 3 and 5
-briefs, `b4bc5df`; read 2026-11-03.
+briefs, `b4bc5df`; read 2026-11-03; owner, bs-n8et.81.
 ↩ rows [11](#row-11), [62](#row-62), [75](#row-75)
 
 <a id="rule-bb-setup"></a>**bb-setup.** A black-box test sets up state through the public
@@ -582,11 +596,12 @@ Source: bs-f3o.2 comment 2026-10-29 14:58, read 2026-11-03.
 ### For the protocols
 
 <a id="rule-proto-packages"></a>**proto-packages.** No package named for a technical role (utils,
-helpers, common, models, types). Sibling domain packages never import
-each other; a coordinating package or a shared interface sits between
-them.
+helpers, common, models, types), except `internal/test` (bb-package)
+and `internal/testsetup` (test-helper). Sibling domain packages never
+import each other; a coordinating package or a shared interface sits
+between them.
 Source: bs-01o description (closed 2026-03-21); P0 slice 2 brief; read
-2026-11-03.
+2026-11-03; owner, bs-n8et.81.
 ↩ rows [3](#row-3), [5](#row-5), [71](#row-71)
 
 <a id="rule-proto-bb-budget"></a>**proto-bb-budget.** One happy and one unhappy black-box test per

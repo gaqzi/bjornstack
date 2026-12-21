@@ -203,7 +203,7 @@ row. Drop rows have "-".
 | <a id="row-146"></a>146 | PL `SKILL.md:96`; `references/testing-layout.md:26-47`; eval 9.1-9.3 | Tests sit beside the code they test; no central `tests/` directory | already ours | bjornstack.md row 63 (test-pkg) for package tests; black-box tests are the exception, in their own package (bb-package) | [test-pkg](bjornstack.md#rule-test-pkg) | Pattern mappings | guard candidate |
 | <a id="row-147"></a>147 | PL `references/testing-layout.md:49-53`, `:55-88`; eval 9.5 | Unit tests in the same package; `_test` package for behavioural tests | drop | Contradicts test-pkg (bjornstack.md row 63) | [dropped](#drop-147) | — | - |
 | <a id="row-148"></a>148 | PL `references/testing-layout.md:15-24`, `:90-131`, `:219-226` | `_bench_test.go` and `{package}_example_test.go` files, in the code's own package | drop | Contradicts test-pkg: the files sit in the code's own package; test-file-name allows a split by concern | [dropped](#drop-148) | — | - |
-| <a id="row-149"></a>149 | PL `references/testing-layout.md:141-159`, `:227` | Shared test helpers in `test/testutils/` or `internal/testutil/` | drop | Contradicts builders-a, Test Data Builders step 2 and proto-packages | [dropped](#drop-149) | — | - |
+| <a id="row-149"></a>149 | PL `references/testing-layout.md:141-159`, `:227` | Shared test helpers in `test/testutils/` or `internal/testutil/` | drop | One package for mocks and fixtures contradicts builders-a and Test Data Builders step 2; shared helpers live in `internal/testsetup` (test-helper) | [dropped](#drop-149) | — | - |
 | <a id="row-150"></a>150 | PL `SKILL.md:96`; `references/testing-layout.md:165-176`; eval 9.4 | Package-specific fixture files in `testdata/` | keep | Go tool convention | [test-testdata](#rule-test-testdata) | Pattern mappings | judgment |
 | <a id="row-151"></a>151 | PL `references/testing-layout.md:178-188`, `:205` | Fixture files shared across packages in `test/fixtures/` | drop | Isolated Test Execution step 2 ("factories, not fixtures") and builders-a: data several packages share is built per test | [dropped](#drop-151) | — | - |
 | <a id="row-152"></a>152 | PL `references/testing-layout.md:203`, `:206` | No `.go` files in `testdata/`: the go tool ignores them | keep | Go pitfall | [test-testdata](#rule-test-testdata) | Pattern mappings | guard candidate |
@@ -1672,10 +1672,11 @@ puts them in `*_test.go` files of `package testutil`.
 
 In practice: A shared grab-bag of mocks and fixtures.
 
-Dropped because: Builders live in `test/a` (builders-a), doubles stay
-in their test file (Test Data Builders step 2), and the name is a
-technical role (proto-packages). Other packages cannot import a
-`_test.go` file either.
+Dropped because: Builders live in `internal/testsetup/a` (builders-a)
+and doubles stay in their test file (Test Data Builders step 2). What
+is left, shared helpers, lives in `internal/testsetup`, which
+proto-packages excepts (test-helper; owner, bs-n8et.81). Other
+packages cannot import a `_test.go` file either.
 
 ↩ row [149](#row-149)
 

@@ -13,7 +13,7 @@ returned. This is new behaviour, not a bug fix. Black-box: none.
 ## Repository
 
 - Module `example.com/billing`; `go.mod` says `go 1.26`.
-- `test/a` holds the builders `a.Invoice()` and `a.Line()`.
+- `internal/testsetup/a` holds the builders `a.Invoice()` and `a.Line()`.
 - `internal/pricing` holds `Table`, which implements `invoice.Pricing`
   from a VAT rate table.
 
@@ -95,7 +95,7 @@ returned. This is new behaviour, not a bug fix. Black-box: none.
 +
 +	"example.com/billing/internal/invoice"
 +	"example.com/billing/internal/pricing"
-+	"example.com/billing/test/a"
++	"example.com/billing/internal/testsetup/a"
 +)
 +
 +type mockStore struct{ mock.Mock }

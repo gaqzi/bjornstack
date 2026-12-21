@@ -78,7 +78,7 @@ has to decide. Drop and "already ours" rows have "-".
 | <a id="row-41"></a>41 | CRC Crypto Rand | Keys come from `crypto/rand`, never `math/rand` or `math/rand/v2` | keep | Security trap | [crypto-rand](#rule-crypto-rand) | Go pitfalls | guard candidate |
 | <a id="row-42"></a>42 | CRC Declaring Empty Slices | Declare an empty slice as a nil slice, `var t []string`, except where non-nil matters, such as JSON | keep | Go convention with its exception | [empty-slice](#rule-empty-slice) | For the protocols | judgment |
 | <a id="row-43"></a>43 | CRC Declaring Empty Slices | When designing an API, avoid distinguishing a nil slice from an empty one | keep | Trap for callers | [nil-empty-slice](#rule-nil-empty-slice) | Go pitfalls | judgment |
-| <a id="row-44"></a>44 | CRC Doc Comments | Every exported top-level name, and every non-trivial unexported type or function, has a doc comment | adapt | Say It Once step 1 protects exported docs; step 3 keeps only the why on unexported code, so CRC's non-trivial-unexported clause conflicts with it and with bs-iyx's over-commenting finding (bjornstack.md [row 70](bjornstack.md#row-70)); builders-a gives `test/a` builder methods none ([row 115](bjornstack.md#row-115)). Owner ruling 2026-11-16 | [doc-comments](#rule-doc-comments) | For the protocols | guard candidate |
+| <a id="row-44"></a>44 | CRC Doc Comments | Every exported top-level name, and every non-trivial unexported type or function, has a doc comment | adapt | Say It Once step 1 protects exported docs; step 3 keeps only the why on unexported code, so CRC's non-trivial-unexported clause conflicts with it and with bs-iyx's over-commenting finding (bjornstack.md [row 70](bjornstack.md#row-70)); builders-a gives `internal/testsetup/a` builder methods none ([row 115](bjornstack.md#row-115)). Owner ruling 2026-11-16 | [doc-comments](#rule-doc-comments) | For the protocols | guard candidate |
 | <a id="row-45"></a>45 | CRC Don't Panic | Do not panic for normal error handling; return an error | keep | Go convention | [no-panic](#rule-no-panic) | For the protocols | judgment |
 | <a id="row-46"></a>46 | CRC Error Strings | Error strings are not capitalized, unless a proper noun or acronym, and end without punctuation; log lines are exempt | keep | Messages are printed after other context | [error-strings](#rule-error-strings) | For the protocols | judgment |
 | <a id="row-47"></a>47 | CRC Examples | A new package comes with an example of intended use: a runnable Example or a test showing a complete call sequence | keep | Go convention | [examples](#rule-examples) | For the protocols | judgment |
@@ -87,7 +87,7 @@ has to decide. Drop and "already ours" rows have "-".
 | <a id="row-50"></a>50 | CRC Imports | Rename an import only to avoid a collision, and then the most local one | keep | Go convention | [import-rename](#rule-import-rename) | For the protocols | guard candidate |
 | <a id="row-51"></a>51 | CRC Imports | Imports in groups separated by blank lines, standard library first; goimports does this | keep | Mechanical, and the source names the tool | [tool-goimports](#rule-tool-goimports) | Tooling | tool: goimports (named by CRC Imports) |
 | <a id="row-52"></a>52 | CRC Import Blank | `import _ "pkg"` only in package main or in tests that need it | keep | Go convention | [import-blank](#rule-import-blank) | For the protocols | guard candidate |
-| <a id="row-53"></a>53 | CRC Import Dot | `import .` only in an external test package that a dependency cycle keeps out of the package under test | adapt | test-pkg makes every test external, and `test/a` builders import domain packages, so CRC's exception would cover nearly every test; its cyclic case never arises | [import-dot](#rule-import-dot) | For the protocols | guard candidate |
+| <a id="row-53"></a>53 | CRC Import Dot | `import .` only in an external test package that a dependency cycle keeps out of the package under test | adapt | test-pkg makes every test external, and `internal/testsetup/a` builders import domain packages, so CRC's exception would cover nearly every test; its cyclic case never arises | [import-dot](#rule-import-dot) | For the protocols | guard candidate |
 | <a id="row-54"></a>54 | CRC In-Band Errors | Return an extra final value, an error or an ok bool, instead of an in-band value such as -1 or ""; in-band values are fine when they are valid results | keep | Go form of Fail Early and Loud's "silent default substitution" | [in-band-errors](#rule-in-band-errors) | Pattern mappings | judgment |
 | <a id="row-55"></a>55 | CRC Indent Error Flow | Handle the error first and return, so the normal path stays unindented; no `else` after it | keep | Go convention | [indent-error-flow](#rule-indent-error-flow) | For the protocols | guard candidate |
 | <a id="row-56"></a>56 | CRC Initialisms | Initialisms keep one case (`URL`, `ServeHTTP`, `appID`); protobuf-generated code is exempt | keep | Go convention | [initialisms](#rule-initialisms) | For the protocols | guard candidate |
@@ -306,8 +306,9 @@ Source: CRC "Contexts", `fe2268bb04c9`, read 2026-11-16.
 saying what it does, takes, returns and how it fails (Say It Once
 step 1). An unexported declaration gets a comment only for what Say It
 Once step 3 keeps: the why the code cannot say. Builder methods in
-`test/a` have none (builders-a). A doc comment is written in full
-sentences that begin with the name and end with a period.
+`internal/testsetup/a` have none (builders-a). A doc comment is
+written in full sentences that begin with the name and end with a
+period.
 Source: CRC "Comment Sentences" and "Doc Comments", `fe2268bb04c9`,
 read 2026-11-16.
 Differs: CRC also asks for doc comments on non-trivial unexported

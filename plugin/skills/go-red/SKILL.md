@@ -6,11 +6,11 @@ description: Write failing Go tests. Load only in the test-writer agent.
 1. Use `package foo_test`; reach the code only through exports (go.md test-pkg).
 2. Classify the code as computation or coordinator
    (testing__unit#classify-code-under-test).
-3. Use `test/a`'s builder if one exists; else write one in the file, moving it
+3. Use a builder in `internal/testsetup/a`, else write one in the file; move it
    there once a second file needs it (test-data-builders#single-entry-point).
 4. Build the code under test with an options function in the file where a
    builder is more than it needs (go.md test-sut-options).
-## When you write or change a builder in `test/a`
+## When you write or change a builder in `internal/testsetup/a`
 1. Write one file per type whose constructor applies the common states, with
    `With*`, `Modify()` and a `Build()` that returns a value (go.md builders-a).
 2. Add `With*` for a field `Modify()` sets in two tests (go.md builders-modify).
@@ -80,11 +80,11 @@ description: Write failing Go tests. Load only in the test-writer agent.
 7. Test a handler via `ServeHTTP` with an `httptest` recorder (go.md test-http).
 8. Where many doubles hide what a test checks, build them with a builder of
    one method per call, chained in call order (go.md coord-doubles-story).
-9. Keep a double in its test file; a stateful one moves to `test/a` once another
-   file needs it and it passes its compliance suite (go.md doubles-home).
+9. Keep a double in its test file; move a stateful one to `internal/testsetup/a`
+   once another file needs it, compliance suite passed (go.md doubles-home).
 ## When you write a black-box test
-1. Use its own package, one file per feature, no production import, even via
-   `test/a`; parse replies into local structs (go.md bb-package).
+1. Use `internal/test`, a file per feature; import `internal/testsetup`, not `a`
+   or production code, even via it; parse into local structs (go.md bb-package).
 2. Start the file with a comment saying where its cases went and why it is
    small, then a blank line before `package` (go.md bb-file-header).
 3. Write one happy, one worst-blast-radius unhappy test (go.md proto-bb-budget).
