@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/test-names/good"
+	"github.com/gaqzi/bjornstack/guards/go/test-names/good"
 )
 
 func TestCart_Total(t *testing.T) {

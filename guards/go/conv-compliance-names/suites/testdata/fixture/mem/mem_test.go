@@ -3,9 +3,9 @@ package mem_test
 import (
 	"testing"
 
-	"example.com/fixture/mem"
-	"example.com/fixture/store"
-	"example.com/fixture/store/storetest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites/testdata/fixture/mem"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites/testdata/fixture/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites/testdata/fixture/store/storetest"
 )
 
 func TestStore(t *testing.T) {

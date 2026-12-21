@@ -98,7 +98,7 @@ $ bin/double-names ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-double-names/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/analyzer
 (exit status 0)
 ```
 
@@ -109,14 +109,14 @@ $ bin/double-names ./good/...
 
 ```
 $ go test ./...
-ok  	example.com/guards/conv-double-names/analyzer
-ok  	example.com/guards/conv-double-names/bad/ledger
-?   	example.com/guards/conv-double-names/bad/ledger/ledgertest	[no test files]
-?   	example.com/guards/conv-double-names/cmd/double-names	[no test files]
-ok  	example.com/guards/conv-double-names/good/billing
-?   	example.com/guards/conv-double-names/good/ledger	[no test files]
-?   	example.com/guards/conv-double-names/good/ledger/ledgertest	[no test files]
-ok  	example.com/guards/conv-double-names/good/test/a
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger
+?   	github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger/ledgertest	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-double-names/cmd/double-names	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/billing
+?   	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger/ledgertest	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/test/a
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -162,8 +162,8 @@ package ledger_test
 import (
 	"testing"
 
-	"example.com/guards/conv-double-names/bad/ledger"
-	"example.com/guards/conv-double-names/bad/ledger/ledgertest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger/ledgertest"
 )
 
 func TestFakeLedger(t *testing.T) {
@@ -182,7 +182,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-double-names/bad/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger"
 )
 
 // LedgerTest runs the compliance suite against newLedger.
@@ -220,7 +220,7 @@ package billing
 import (
 	"fmt"
 
-	"example.com/guards/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
 )
 
 // Charge posts cents to l.
@@ -242,8 +242,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-double-names/good/billing"
-	"example.com/guards/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/billing"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
 )
 
 // stubLedger fails every posting; a stateless double stays in the test
@@ -288,7 +288,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
 )
 
 // LedgerTest runs the compliance suite against newLedger.
@@ -327,9 +327,9 @@ package a_test
 import (
 	"testing"
 
-	"example.com/guards/conv-double-names/good/ledger"
-	"example.com/guards/conv-double-names/good/ledger/ledgertest"
-	"example.com/guards/conv-double-names/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger/ledgertest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/test/a"
 )
 
 func TestFakeLedger(t *testing.T) {
@@ -344,7 +344,7 @@ With `go run ./cmd/double-names -helpers=Seed ./bad/...` the `Seed`
 line goes and the two double lines stay.
 
 `go test -count=1 ./...` passes every package, the analyzer's included
-(`ok  	example.com/guards/conv-double-names/analyzer`). The test data
+(`ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/analyzer`). The test data
 covers the prefixes, near-miss names, `test/a`, a `<pkg>test` package
 with a suite, a listed helper, an unlisted helper, a const, a `Test`
 function with no `*testing.T`, and a bare `Test`.

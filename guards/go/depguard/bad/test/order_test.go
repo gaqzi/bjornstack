@@ -6,7 +6,7 @@ package test_test
 import (
 	"testing"
 
-	"example.com/guards/depguard/bad"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
 )
 
 func TestOrder(t *testing.T) {

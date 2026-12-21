@@ -132,7 +132,7 @@ bad/plugin: interface Exporter gained method Flush; it is marked //bs:implemente
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-outside-interface/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-outside-interface/analyzer
 (exit status 0)
 ```
 
@@ -274,7 +274,7 @@ import (
 	"os"
 	"time"
 
-	"example.com/guards/conv-outside-interface/good/clock"
+	"github.com/gaqzi/bjornstack/guards/go/conv-outside-interface/good/clock"
 )
 
 // Record is one exported record.
@@ -357,10 +357,11 @@ leaves the marked `Exporter` as released and adds a marked `Flusher`
 that embeds it.
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-outside-interface/analyzer`. The analyzer
-test runs on `analyzer/testdata/mod`, a module (`example.com/m`), so
-`pass.Module` is set and the same-module case is exercised; it also
-pins the facts (`// want Sink:"implemented-outside"`). In that module
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-outside-interface/analyzer`. The analyzer
+test runs on `analyzer/testdata/mod`, packages of the guards module
+(loaded from its root), so `pass.Module` is set and the same-module
+case is exercised; it also pins the facts
+(`// want Sink:"implemented-outside"`). In those packages
 `user.Pick` returns `sink.Picker`, marked in another package: if the
 fact did not cross, it would be an unexpected diagnostic. Removing the
 `// want` on `testdata/mod/user/user.go:7` made the test fail with
@@ -402,7 +403,7 @@ is a table test of the pure comparison behind `ifacegrow`.
   interface". It now accepts the marker followed by a space and any
   text.
 - A first draft of the return report qualified other packages by import
-  path (`example.com/m/sink.Store`); it now uses the package name.
+  path (`.../testdata/mod/sink.Store`); it now uses the package name.
 - Not tried here, carried over from `../conv-role-directives/README.md`:
   the analyzer exports and imports only its own fact type, which is the
   case go/analysis supports, so no result-copying was needed; and in

@@ -8,7 +8,7 @@
 #      not type-check
 #
 # check honours GUARDS_CONFIG (default $here/.golangci.yml) and
-# GUARDS_MULTICHECKER_DIR (default $here/multichecker), so the test
+# GUARDS_MULTICHECKER_DIR (default $here/cmd/bs-guards-go), so the test
 # injects failures without editing the repo. Each scenario runs check
 # in a throwaway module under $TMPDIR.
 #

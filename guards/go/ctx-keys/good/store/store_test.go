@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/ctx-keys/good/store"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/good/store"
 )
 
 // TestMain may start from context.Background() (ctx-sources).

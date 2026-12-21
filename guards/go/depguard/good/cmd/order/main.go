@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/depguard/good"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good"
 )
 
 func main() {

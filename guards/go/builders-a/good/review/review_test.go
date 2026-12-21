@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/builders-a/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/builders-a/good/test/a"
 )
 
 // A random id outside test/a, as a test's scope identity, is not

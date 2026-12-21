@@ -107,7 +107,7 @@ bad/test/orders_test.go:28: string literal passed to WithID: derive the id from 
 
 ```
 $ go test -count=2 ./bad/...
-?   	example.com/guards/conv-test-scope/bad/orders	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-test-scope/bad/orders	[no test files]
 --- FAIL: TestOrders_Create
     orders_test.go:19: 
         	Error Trace:	./bad/test/orders_test.go:19
@@ -116,8 +116,8 @@ $ go test -count=2 ./bad/...
         	Test:       	TestOrders_Create
         	Messages:   	expected the order to be created
 FAIL
-FAIL	example.com/guards/conv-test-scope/bad/test
-?   	example.com/guards/conv-test-scope/bad/test/a	[no test files]
+FAIL	github.com/gaqzi/bjornstack/guards/go/conv-test-scope/bad/test
+?   	github.com/gaqzi/bjornstack/guards/go/conv-test-scope/bad/test/a	[no test files]
 FAIL
 (exit status 1)
 ```
@@ -133,9 +133,9 @@ $ sh check.sh good/test
 
 ```
 $ go test -count=2 ./good/...
-?   	example.com/guards/conv-test-scope/good/orders	[no test files]
-ok  	example.com/guards/conv-test-scope/good/test
-?   	example.com/guards/conv-test-scope/good/test/a	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-test-scope/good/orders	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-scope/good/test
+?   	github.com/gaqzi/bjornstack/guards/go/conv-test-scope/good/test/a	[no test files]
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -207,7 +207,7 @@ func (s *Store) Count(tenant string) int {
 // Package a holds the test data builders.
 package a
 
-import "example.com/guards/conv-test-scope/bad/orders"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-scope/bad/orders"
 
 // OrderBuilder builds an orders.Order.
 type OrderBuilder struct{ o orders.Order }
@@ -241,8 +241,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-scope/bad/orders"
-	"example.com/guards/conv-test-scope/bad/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-scope/bad/orders"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-scope/bad/test/a"
 )
 
 // Breaks v-test-scope (guards/go/catalog.md, "Conventions that
@@ -363,7 +363,7 @@ func (s *Store) Count(tenant string) int {
 // Package a holds the test data builders.
 package a
 
-import "example.com/guards/conv-test-scope/good/orders"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-scope/good/orders"
 
 // OrderBuilder builds an orders.Order.
 type OrderBuilder struct{ o orders.Order }
@@ -398,8 +398,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-scope/good/orders"
-	"example.com/guards/conv-test-scope/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-scope/good/orders"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-scope/good/test/a"
 )
 
 func TestOrders_Create(t *testing.T) {
@@ -458,7 +458,7 @@ What the rule prevents, shown by `go test`: `orders.Shared` stands in
 for a shared database. `go test -count=1` passes both packages, but
 `go test -count=2 ./bad/...`, a second run against the same store,
 fails with `order exists`, while `go test -count=2 ./good/...` prints
-`ok  	example.com/guards/conv-test-scope/good/test`.
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-scope/good/test`.
 
 ## False positives and negatives
 

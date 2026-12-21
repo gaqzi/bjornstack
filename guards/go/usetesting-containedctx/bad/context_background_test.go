@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"example.com/guards/usetesting-containedctx/bad"
+	"github.com/gaqzi/bjornstack/guards/go/usetesting-containedctx/bad"
 )
 
 func TestFetchBackground(t *testing.T) {

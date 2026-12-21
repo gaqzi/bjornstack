@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-scope/bad/orders"
-	"example.com/guards/conv-test-scope/bad/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-scope/bad/orders"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-scope/bad/test/a"
 )
 
 // Breaks v-test-scope (guards/go/catalog.md, "Conventions that

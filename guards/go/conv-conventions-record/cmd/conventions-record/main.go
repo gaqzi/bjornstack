@@ -13,7 +13,7 @@ import (
 	"os"
 	"time"
 
-	"example.com/guards/conv-conventions-record/record"
+	"github.com/gaqzi/bjornstack/guards/go/conv-conventions-record/record"
 )
 
 func main() {

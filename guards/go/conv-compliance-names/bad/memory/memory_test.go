@@ -3,9 +3,9 @@ package memory_test
 import (
 	"testing"
 
-	"example.com/guards/conv-compliance-names/bad/memory"
-	"example.com/guards/conv-compliance-names/bad/order"
-	"example.com/guards/conv-compliance-names/bad/order/ordertest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/memory"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order/ordertest"
 )
 
 func TestRepository(t *testing.T) {

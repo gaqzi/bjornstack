@@ -97,7 +97,7 @@ $ bin/conv-xxx-context ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-xxx-context/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-xxx-context/analyzer
 (exit status 0)
 ```
 
@@ -226,7 +226,7 @@ func (c Client) Head(path string) error {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/conv-xxx-context/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-xxx-context/analyzer`.
 
 ## Known false positives and negatives
 

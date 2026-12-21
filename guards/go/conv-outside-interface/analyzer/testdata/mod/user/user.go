@@ -1,7 +1,7 @@
 // Package user uses sink from the same module.
 package user
 
-import "example.com/m/sink"
+import "github.com/gaqzi/bjornstack/guards/go/conv-outside-interface/analyzer/testdata/mod/sink"
 
 // Wrap returns another package's unmarked interface.
 func Wrap() sink.Store { return sink.NewStore() } // want `Wrap returns interface sink.Store, which is not marked`

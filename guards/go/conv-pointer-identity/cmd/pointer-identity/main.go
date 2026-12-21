@@ -5,7 +5,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/conv-pointer-identity/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/analyzer"
 )
 
 func main() {

@@ -173,7 +173,7 @@ $ bin/role-directives ./bad/...
 ./bad/checkout/checkout.go:41:2: loop in coordinator method Total: extract the transform into a collaborator (coordlogic)
 ./bad/checkout/checkout.go:48:2: if in coordinator method Total branches on more than err or ok: extract the decision into a collaborator (coordlogic)
 ./bad/checkout/checkout.go:49:20: coordinator method Total reads package-level var checkout.discountPercent: inject it as a collaborator or argument (coordglobals)
-./bad/checkout/checkout.go:27:2: coordinator Checkout field prices has concrete type *example.com/guards/conv-role-directives/bad/prices.Client: declare an interface or func type so tests can double it (coorddoubles)
+./bad/checkout/checkout.go:27:2: coordinator Checkout field prices has concrete type *github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices.Client: declare an interface or func type so tests can double it (coorddoubles)
 ./bad/checkout/checkout_test.go:15:20: argument to coordinator constructor New is not a double: pass a func literal, a type declared in a _test.go file or test/a, or t.Context() (coorddoubles)
 ./bad/prices/prices_test.go:4:9: tests of //bs:edge package prices start no httptest server or container: test it through the real client against a test server (testhttp)
 ./bad/prices/prices_test.go:16:6: test type fakeDoer imitates prices.doer, the client the edge wraps: test through the real client against a test server (testhttp)
@@ -188,7 +188,7 @@ $ bin/role-directives ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-role-directives/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-role-directives/analyzer
 (exit status 0)
 ```
 
@@ -215,8 +215,8 @@ import (
 	// Rule: strategies/domain-first-packaging.md
 	// no-sibling-domain-imports; catalog row a-sibling-domains, fed by
 	// //bs:domain. checkout and order are both domains.
-	"example.com/guards/conv-role-directives/bad/order"
-	"example.com/guards/conv-role-directives/bad/prices"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices"
 )
 
 // discountPercent is a hidden collaborator: a package-level var a
@@ -267,9 +267,9 @@ import (
 	"net/http"
 	"testing"
 
-	"example.com/guards/conv-role-directives/bad/checkout"
-	"example.com/guards/conv-role-directives/bad/order"
-	"example.com/guards/conv-role-directives/bad/prices"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/checkout"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices"
 )
 
 func TestCheckout_Total(t *testing.T) {
@@ -396,7 +396,7 @@ import (
 	"strings"
 	"testing"
 
-	"example.com/guards/conv-role-directives/bad/prices"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices"
 )
 
 type fakeDoer struct{ price string }
@@ -447,7 +447,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"example.com/guards/conv-role-directives/bad/web"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/web"
 )
 
 func TestHandler_ServeHTTP(t *testing.T) {
@@ -479,7 +479,7 @@ package checkout
 import (
 	"context"
 
-	"example.com/guards/conv-role-directives/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/order"
 )
 
 type pricer func(ctx context.Context, o order.Order) (map[string]int, error)
@@ -521,8 +521,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-role-directives/good/checkout"
-	"example.com/guards/conv-role-directives/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/checkout"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/order"
 )
 
 func TestCheckout_Total(t *testing.T) {
@@ -655,7 +655,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-role-directives/good/prices"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/prices"
 )
 
 func TestClient_Price(t *testing.T) {
@@ -688,7 +688,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-role-directives/good/web"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/web"
 )
 
 func TestServer(t *testing.T) {
@@ -736,7 +736,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-role-directives/good/web"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/web"
 )
 
 func TestHandler_ServeHTTP(t *testing.T) {
@@ -757,7 +757,7 @@ singlechecker: the rows are separate analyzers so each has its own
 `//nolint` id in golangci-lint (below).
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-role-directives/analyzer`. Removing the
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-role-directives/analyzer`. Removing the
 `// want` on `testdata/src/shop/shop.go:8` made it fail with
 "unexpected diagnostic: domain package shop imports domain package
 order", so the tests pin the reports. The `roles` test also pins the
@@ -845,7 +845,7 @@ import (
 	"github.com/golangci/plugin-module-register/register"
 	"golang.org/x/tools/go/analysis"
 
-	"example.com/guards/conv-role-directives/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/analyzer"
 )
 
 func init() {
@@ -874,8 +874,8 @@ version: v2.16.0
 name: gcl-custom
 destination: ./bin
 plugins:
-  - module: example.com/guards/conv-role-directives
-    import: example.com/guards/conv-role-directives/plugin
+  - module: github.com/gaqzi/bjornstack/guards/go/conv-role-directives
+    import: github.com/gaqzi/bjornstack/guards/go/conv-role-directives/plugin
     path: .
 ```
 
@@ -904,7 +904,7 @@ issues:
 (verbatim, exit 1):
 
 ```
-bad/checkout/checkout.go:27:2: coordinator Checkout field prices has concrete type *example.com/guards/conv-role-directives/bad/prices.Client: declare an interface or func type so tests can double it (coorddoubles) (coorddoubles)
+bad/checkout/checkout.go:27:2: coordinator Checkout field prices has concrete type *github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices.Client: declare an interface or func type so tests can double it (coorddoubles) (coorddoubles)
 	prices *prices.Client
 	^
 bad/checkout/checkout_test.go:15:20: argument to coordinator constructor New is not a double: pass a func literal, a type declared in a _test.go file or test/a, or t.Context() (coorddoubles) (coorddoubles)
@@ -929,7 +929,7 @@ bad/prices/prices.go:52:22: error type *PriceError has an Unwrap method in a //b
 func (e *PriceError) Unwrap() error { return e.cause }
                      ^
 bad/checkout/checkout.go:12:2: domain package checkout imports domain package order: siblings never import each other (siblingdomains) (siblingdomains)
-	"example.com/guards/conv-role-directives/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/order"
 	^
 bad/prices/prices_test.go:4:9: tests of //bs:edge package prices start no httptest server or container: test it through the real client against a test server (testhttp) (testhttp)
 package prices_test

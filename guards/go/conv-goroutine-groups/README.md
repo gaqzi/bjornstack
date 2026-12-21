@@ -95,7 +95,7 @@ $ bin/goroutine-groups ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-goroutine-groups/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/analyzer
 (exit status 0)
 ```
 
@@ -106,7 +106,7 @@ $ bin/goroutine-groups ./good/...
 
 ```
 $ go test ./good/...
-ok  	example.com/guards/conv-goroutine-groups/good
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/good
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -256,7 +256,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-goroutine-groups/good"
+	"github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/good"
 )
 
 func TestDrainer_Close(t *testing.T) {
@@ -283,13 +283,13 @@ func TestFetchAll(t *testing.T) {
 ## Run notes
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-goroutine-groups/analyzer`. Adding
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/analyzer`. Adding
 `l.wg.Wait()` to `Leaky.Close` in `analyzer/testdata/src/a/a.go` made it
 fail with "no diagnostic was reported matching `goroutine started on wg
 with no wg.Wait`", so the test pins the `Close` rule.
 
 `go test -count=1 ./good/...`
-prints `ok  	example.com/guards/conv-goroutine-groups/good`: `Close`
+prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/good`: `Close`
 returns once the drain loop has exited, and `FetchAll` returns the first
 error after the group has cancelled the other fetch.
 

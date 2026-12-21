@@ -5,7 +5,7 @@ import (
 	"os"
 	"time"
 
-	"example.com/guards/conv-outside-interface/good/clock"
+	"github.com/gaqzi/bjornstack/guards/go/conv-outside-interface/good/clock"
 )
 
 // Record is one exported record.

@@ -4,7 +4,7 @@ package storetest
 import (
 	"testing"
 
-	"example.com/fixture/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites/testdata/fixture/store"
 )
 
 // StoreTest runs the Store scenarios against factory.

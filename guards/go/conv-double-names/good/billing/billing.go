@@ -4,7 +4,7 @@ package billing
 import (
 	"fmt"
 
-	"example.com/guards/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
 )
 
 // Charge posts cents to l.

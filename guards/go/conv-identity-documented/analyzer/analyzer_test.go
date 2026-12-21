@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/conv-identity-documented/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-identity-documented/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

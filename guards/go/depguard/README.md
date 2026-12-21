@@ -94,8 +94,8 @@ bad/new_stdlib.go:9:2: import 'github.com/gofrs/uuid/v5' is not allowed from lis
 bad/new_stdlib.go:10:2: import 'github.com/google/uuid' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
 	"github.com/google/uuid"
 	^
-bad/test/order_test.go:9:2: import 'example.com/guards/depguard/bad' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
-	"example.com/guards/depguard/bad"
+bad/test/order_test.go:9:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
 	^
 6 issues:
 * depguard: 6
@@ -114,11 +114,11 @@ $ golangci-lint run --allow-parallel-runners ./good/...
 
 ```
 $ go test ./good/...
-ok  	example.com/guards/depguard/good
-?   	example.com/guards/depguard/good/billing	[no test files]
-?   	example.com/guards/depguard/good/cmd/order	[no test files]
-ok  	example.com/guards/depguard/good/test
-?   	example.com/guards/depguard/good/test/a	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/depguard/good
+?   	github.com/gaqzi/bjornstack/guards/go/depguard/good/billing	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/depguard/good/cmd/order	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/depguard/good/test
+?   	github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a	[no test files]
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -137,7 +137,7 @@ package bad_test
 import (
 	"testing"
 
-	"example.com/guards/depguard/bad"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 )
@@ -216,7 +216,7 @@ package test_test
 import (
 	"testing"
 
-	"example.com/guards/depguard/bad"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
 )
 
 func TestOrder(t *testing.T) {
@@ -289,7 +289,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/depguard/good"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good"
 )
 
 func main() {
@@ -316,7 +316,7 @@ package good_test
 import (
 	"testing"
 
-	"example.com/guards/depguard/good"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good"
 	"github.com/stretchr/testify/require"
 )
 
@@ -409,7 +409,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"example.com/guards/depguard/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a"
 	"github.com/stretchr/testify/require"
 )
 
@@ -479,8 +479,8 @@ good/test/order_test.go:10:2: import 'os/exec' is not allowed from list 'black-b
 good/test/order_test.go:11:2: import 'testing' is not allowed from list 'black-box-no-production-import' (depguard)
 	"testing"
 	^
-good/test/order_test.go:13:2: import 'example.com/guards/depguard/good/test/a' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
-	"example.com/guards/depguard/good/test/a"
+good/test/order_test.go:13:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a"
 	^
 good/test/order_test.go:14:2: import 'github.com/stretchr/testify/require' is not allowed from list 'black-box-no-production-import' (depguard)
 	"github.com/stretchr/testify/require"
@@ -490,7 +490,7 @@ good/test/order_test.go:14:2: import 'github.com/stretchr/testify/require' is no
   ```
 
   `lax` allows anything not denied, and a denied import whose allow entry
-  is longer (`.../good/test` beats `example.com/guards/depguard`).
+  is longer (`.../good/test` beats `github.com/gaqzi/bjornstack/guards/go/depguard`).
 - **The file glob must be `**/test/**`.** A relative `test/**` matched
   nothing (0 black-box findings on `bad/`): depguard matches the glob
   against the file's full path. `**/test/**` also matches any nested

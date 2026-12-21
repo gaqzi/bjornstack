@@ -95,7 +95,7 @@ $ bin/conv-identity-documented ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-identity-documented/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-identity-documented/analyzer
 (exit status 0)
 ```
 
@@ -198,7 +198,7 @@ func Reserve(_, qty int) error {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/conv-identity-documented/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-identity-documented/analyzer`.
 
 ## Known false positives and negatives
 

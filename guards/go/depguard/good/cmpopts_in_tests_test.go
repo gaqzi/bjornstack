@@ -6,7 +6,7 @@ package good_test
 import (
 	"testing"
 
-	"example.com/guards/depguard/good"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good"
 	"github.com/stretchr/testify/require"
 )
 

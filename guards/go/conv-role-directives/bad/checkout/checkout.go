@@ -9,8 +9,8 @@ import (
 	// Rule: strategies/domain-first-packaging.md
 	// no-sibling-domain-imports; catalog row a-sibling-domains, fed by
 	// //bs:domain. checkout and order are both domains.
-	"example.com/guards/conv-role-directives/bad/order"
-	"example.com/guards/conv-role-directives/bad/prices"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices"
 )
 
 // discountPercent is a hidden collaborator: a package-level var a

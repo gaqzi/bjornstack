@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/err-pointer/bad"
+	"github.com/gaqzi/bjornstack/guards/go/err-pointer/bad"
 )
 
 // Shows both traps at run time: Value returns a non-nil error for a key

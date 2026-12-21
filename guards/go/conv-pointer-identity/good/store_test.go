@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-pointer-identity/good"
+	"github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/good"
 )
 
 func TestGet(t *testing.T) {

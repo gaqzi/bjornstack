@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-goroutine-groups/good"
+	"github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/good"
 )
 
 func TestDrainer_Close(t *testing.T) {

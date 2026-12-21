@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"example.com/guards/forbidigo/good"
-	"example.com/guards/forbidigo/good/clock"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good/clock"
 	"github.com/stretchr/testify/require"
 )
 

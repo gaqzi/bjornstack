@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/require-in-tests/good"
+	"github.com/gaqzi/bjornstack/guards/go/require-in-tests/good"
 )
 
 var errUnexpectedCall = errors.New("unexpected call")

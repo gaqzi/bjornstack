@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/conv-external-tests/good/cart"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/cart"
 )
 
 func main() {

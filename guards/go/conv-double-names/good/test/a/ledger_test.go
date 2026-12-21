@@ -3,9 +3,9 @@ package a_test
 import (
 	"testing"
 
-	"example.com/guards/conv-double-names/good/ledger"
-	"example.com/guards/conv-double-names/good/ledger/ledgertest"
-	"example.com/guards/conv-double-names/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger/ledgertest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/test/a"
 )
 
 func TestFakeLedger(t *testing.T) {

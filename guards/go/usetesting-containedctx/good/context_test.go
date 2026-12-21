@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/usetesting-containedctx/good"
+	"github.com/gaqzi/bjornstack/guards/go/usetesting-containedctx/good"
 )
 
 func TestFetch(t *testing.T) {

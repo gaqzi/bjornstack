@@ -1,6 +1,6 @@
 package a
 
-import "example.com/guards/conv-test-a-builders/bad/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
 
 // Rule: languages/go.md builders-states, strategies/test-data-builders.md
 // declare-edge-cases; catalog row c-builders-states. LineBuilder

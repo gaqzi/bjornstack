@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"example.com/guards/conv-errors-is-as/good/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/good/store"
 )
 
 // Status returns the HTTP status for reading order id and reserving

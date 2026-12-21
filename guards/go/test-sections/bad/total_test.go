@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/test-sections/bad"
+	"github.com/gaqzi/bjornstack/guards/go/test-sections/bad"
 )
 
 // b-test-sections: Arrange/Act/Assert comments name the sections.

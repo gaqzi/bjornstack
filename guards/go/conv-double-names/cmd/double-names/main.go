@@ -4,7 +4,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/conv-double-names/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/analyzer"
 )
 
 func main() {

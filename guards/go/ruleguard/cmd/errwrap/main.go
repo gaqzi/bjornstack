@@ -4,7 +4,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/ruleguard/errwrap"
+	"github.com/gaqzi/bjornstack/guards/go/ruleguard/errwrap"
 )
 
 func main() {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-type-method/bad"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/bad"
 )
 
 // Flagged: test-case-names ("a case name leaves out what the outer

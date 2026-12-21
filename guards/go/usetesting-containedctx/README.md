@@ -134,7 +134,7 @@ import (
 	"context"
 	"testing"
 
-	"example.com/guards/usetesting-containedctx/bad"
+	"github.com/gaqzi/bjornstack/guards/go/usetesting-containedctx/bad"
 )
 
 func TestFetchBackground(t *testing.T) {
@@ -157,7 +157,7 @@ import (
 	"context"
 	"testing"
 
-	"example.com/guards/usetesting-containedctx/bad"
+	"github.com/gaqzi/bjornstack/guards/go/usetesting-containedctx/bad"
 )
 
 func TestFetchTODO(t *testing.T) {
@@ -245,7 +245,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/usetesting-containedctx/good"
+	"github.com/gaqzi/bjornstack/guards/go/usetesting-containedctx/good"
 )
 
 func TestFetch(t *testing.T) {

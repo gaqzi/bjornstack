@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"example.com/guards/no-test-logic/bad"
+	"github.com/gaqzi/bjornstack/guards/go/no-test-logic/bad"
 )
 
 func TestFormat(t *testing.T) {

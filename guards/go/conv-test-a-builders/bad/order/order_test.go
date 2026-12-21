@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-a-builders/bad/order"
-	"example.com/guards/conv-test-a-builders/bad/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/test/a"
 )
 
 func TestSummarise_Cents(t *testing.T) {

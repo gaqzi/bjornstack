@@ -161,7 +161,7 @@ $ go test -count=1 -shuffle=1797343072854370891 ./bad/
         	Test:       	TestGreet_Third
         	Messages:   	expected three greetings
 FAIL
-FAIL	example.com/guards/paralleltest/bad
+FAIL	github.com/gaqzi/bjornstack/guards/go/paralleltest/bad
 FAIL
 (exit status 1)
 ```
@@ -178,9 +178,9 @@ $ golangci-lint run --allow-parallel-runners ./good/...
 
 ```
 $ ./shuffle.sh ./good/...
-ok  	example.com/guards/paralleltest/good
-?   	example.com/guards/paralleltest/good/cmd/greet	[no test files]
-ok  	example.com/guards/paralleltest/good/test
+ok  	github.com/gaqzi/bjornstack/guards/go/paralleltest/good
+?   	github.com/gaqzi/bjornstack/guards/go/paralleltest/good/cmd/greet	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/paralleltest/good/test
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -198,7 +198,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/paralleltest/bad"
+	"github.com/gaqzi/bjornstack/guards/go/paralleltest/bad"
 )
 
 func main() {
@@ -229,7 +229,7 @@ package bad_test
 import (
 	"testing"
 
-	"example.com/guards/paralleltest/bad"
+	"github.com/gaqzi/bjornstack/guards/go/paralleltest/bad"
 	"github.com/stretchr/testify/require"
 )
 
@@ -428,7 +428,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/paralleltest/good"
+	"github.com/gaqzi/bjornstack/guards/go/paralleltest/good"
 )
 
 func main() {
@@ -461,7 +461,7 @@ package good_test
 import (
 	"testing"
 
-	"example.com/guards/paralleltest/good"
+	"github.com/gaqzi/bjornstack/guards/go/paralleltest/good"
 	"github.com/stretchr/testify/require"
 )
 

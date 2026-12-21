@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"example.com/guards/proto-compare/bad"
+	"github.com/gaqzi/bjornstack/guards/go/proto-compare/bad"
 )
 
 func TestStamp(t *testing.T) {

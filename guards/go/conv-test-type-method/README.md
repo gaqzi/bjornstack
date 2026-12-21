@@ -96,7 +96,7 @@ $ bin/conv-test-type-method ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-test-type-method/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/analyzer
 (exit status 0)
 ```
 
@@ -138,7 +138,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-type-method/bad"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/bad"
 )
 
 // Flagged: test-case-names ("a case name leaves out what the outer
@@ -199,7 +199,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-type-method/good"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/good"
 )
 
 func TestCart_Total(t *testing.T) {
@@ -225,7 +225,7 @@ func TestCart_Total(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/conv-test-type-method/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/analyzer`.
 Renaming a phrase match in the testdata (`"http client"`) made it fail
 with "no diagnostic was reported matching", so the reports are pinned.
 

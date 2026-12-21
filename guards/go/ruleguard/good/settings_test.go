@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/ruleguard/good"
+	"github.com/gaqzi/bjornstack/guards/go/ruleguard/good"
 )
 
 func TestParseHeader_Empty(t *testing.T) {

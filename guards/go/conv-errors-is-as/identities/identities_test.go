@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-errors-is-as/identities"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/identities"
 )
 
 func TestUnhandled(t *testing.T) {

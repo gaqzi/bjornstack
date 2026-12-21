@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-double-names/good/billing"
-	"example.com/guards/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/billing"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
 )
 
 // stubLedger fails every posting; a stateless double stays in the test

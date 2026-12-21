@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/tz-matrix/good"
+	"github.com/gaqzi/bjornstack/guards/go/tz-matrix/good"
 )
 
 func TestDayKey_LateEveningUTC(t *testing.T) {

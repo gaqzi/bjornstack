@@ -3,10 +3,10 @@
 # that another guard flags shows up as a conflict.
 #
 # Run once, over every good/ at the same time, from this directory
-# through the workspace cross-check.work:
+# (the guards are one module):
 #
-# - every go/analysis analyzer, as the one multichecker bin/guards
-#   (`bin/guards -json`; the analyzer's name is the checker)
+# - every go/analysis analyzer, as the one multichecker bin/bs-guards-go
+#   (`bin/bs-guards-go -json`; the analyzer's name is the checker)
 # - gofmt -l and go vet, as checker "baseline"
 # - go test in three time zones (tz-matrix) and once under -race
 #   -shuffle=on -count=2 (shuffle); conv-bb-real-infra's good/test/orders
@@ -14,10 +14,10 @@
 #   README says
 # These are findings of the target "all", since they do not name a guard.
 #
-# Run per target, each in the target's module over ./good/...:
+# Run per target, each in the target's directory over ./good/...:
 #
 # - golangci-lint with .golangci.yml here, every guard's golangci-lint
-#   config merged into one, two targets at a time and without a workspace
+#   config merged into one, two targets at a time
 # - the script guards cmd-layout, goleak-present, test-sections and go fix
 # - the conv-* tools and scripts that take any module: bb-real-infra,
 #   compliance-names, errors-is-as, cover-script and agreed-deviation
@@ -54,11 +54,6 @@ known="$here/known-conflicts.txt"
 findings="$logs/findings.txt"
 : >"$findings"
 
-# The workspace makes every guard's module resolvable from the others,
-# for the multichecker build and the runs over every good/. The
-# per-target checks do not use it.
-work="$here/cross-check.work"
-
 status=0
 
 if [ "$#" -eq 0 ]; then
@@ -70,7 +65,7 @@ fi
 build() {
 	dir=$1 out=$2 pkg=$3
 	name=$(basename "$out")
-	if ! (cd "$here/$dir" && GOWORK="$work" go build -o "$out" "$pkg") >"$logs/build.$name.log" 2>&1; then
+	if ! (cd "$here/$dir" && GOWORK=off go build -o "$out" "$pkg") >"$logs/build.$name.log" 2>&1; then
 		echo "FAIL build of $dir/$pkg, see $logs/build.$name.log"
 		status=1
 		return 1
@@ -78,7 +73,7 @@ build() {
 }
 
 mkdir -p "$here/bin"
-build . "$here/bin/guards" ./multichecker && multichecker=ok
+build . "$here/bin/bs-guards-go" ./cmd/bs-guards-go && multichecker=ok
 build conv-bb-real-infra "$tools/bb-real-infra" ./cmd/bb-real-infra
 build conv-conventions-record "$tools/conventions-record" ./cmd/conventions-record
 
@@ -116,13 +111,13 @@ check() {
 	classify "$target" "$checker" "$fexit" "$?" "$log"
 }
 
-# whole <checker> <what> <cmd...>: run cmd here, through the workspace.
+# whole <checker> <what> <cmd...>: run cmd here.
 # A failing run is one finding of the target "all", "<what>, see <log>".
 whole() {
 	checker=$1 what=$2
 	shift 2
 	log="$logs/all.$checker.$(echo "$what" | tr -c 'A-Za-z0-9\n' _).log"
-	if ! (cd "$here" && GOWORK="$work" "$@") >"$log" 2>&1; then
+	if ! (cd "$here" && GOWORK=off "$@") >"$log" 2>&1; then
 		echo "all $checker: $what, see $log" >>"$findings"
 	fi
 }
@@ -192,7 +187,7 @@ done
 if [ -n "$patterns" ]; then
 	if [ -n "${multichecker:-}" ]; then
 		log="$logs/all.multichecker.json"
-		if (cd "$here" && GOWORK="$work" "$here/bin/guards" -json $patterns) >"$log" 2>"$log.err"; then
+		if (cd "$here" && GOWORK=off "$here/bin/bs-guards-go" -json $patterns) >"$log" 2>"$log.err"; then
 			# An analyzer that errors is a finding no known conflict matches.
 			"$here/analysis-findings" "$here" <"$log" >"$log.findings"
 			case $? in
@@ -217,7 +212,7 @@ if [ -n "$patterns" ]; then
 	whole baseline "go vet fails" go vet $patterns
 
 	# Tests: every good/ package, but conv-bb-real-infra's good/test/orders.
-	pkgs=$(cd "$here" && GOWORK="$work" go list $patterns 2>"$logs/all.go-list.log" | grep -vx 'example.com/guards/conv-bb-real-infra/good/test/orders')
+	pkgs=$(cd "$here" && GOWORK=off go list $patterns 2>"$logs/all.go-list.log" | grep -vx 'github.com/gaqzi/bjornstack/guards/go/conv-bb-real-infra/good/test/orders')
 	if [ -z "$pkgs" ]; then
 		echo "all baseline: go list found no packages, see $logs/all.go-list.log" >>"$findings"
 	else

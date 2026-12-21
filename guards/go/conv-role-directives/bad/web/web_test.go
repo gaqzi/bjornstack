@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"example.com/guards/conv-role-directives/bad/web"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/web"
 )
 
 func TestHandler_ServeHTTP(t *testing.T) {

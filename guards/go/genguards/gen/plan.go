@@ -123,7 +123,7 @@ func renderGuardReadme(dir string, info guardInfo, text string, checks []check, 
 }
 
 // guardNames lists the guards under dir: every directory holding a
-// go.mod and a good/ directory, which is run-all.sh's rule.
+// good/ directory, which is run-all.sh's rule.
 func guardNames(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -134,18 +134,13 @@ func guardNames(dir string) ([]string, error) {
 		if !e.IsDir() {
 			continue
 		}
-		if !isFile(filepath.Join(dir, e.Name(), "go.mod")) || !isDir(filepath.Join(dir, e.Name(), "good")) {
+		if !isDir(filepath.Join(dir, e.Name(), "good")) {
 			continue
 		}
 		names = append(names, e.Name())
 	}
 	sort.Strings(names)
 	return names, nil
-}
-
-func isFile(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular()
 }
 
 func isDir(path string) bool {

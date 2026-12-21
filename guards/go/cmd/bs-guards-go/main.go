@@ -1,0 +1,86 @@
+// Command bs-guards-go runs the bjornstack Go guards. Its first
+// argument picks a mode: check runs go vet with these analyzers plus
+// golangci-lint, ci runs the guards as CI steps, agreed-deviation checks that
+// each nolint deviation names an agreement, and -version prints the
+// version. With any other arguments it is a multichecker over every
+// guard.
+package main
+
+import (
+	"golang.org/x/tools/go/analysis"
+	"golang.org/x/tools/go/analysis/multichecker"
+
+	bbfileheader "github.com/gaqzi/bjornstack/guards/go/bb-file-header/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/bb-suite-require/bbsuiterequire"
+	"github.com/gaqzi/bjornstack/guards/go/builders-a/builders"
+	chansize "github.com/gaqzi/bjornstack/guards/go/chan-size/analyzer"
+	cleanupnotdefer "github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/analyzer"
+	doublenames "github.com/gaqzi/bjornstack/guards/go/conv-double-names/analyzer"
+	errattr "github.com/gaqzi/bjornstack/guards/go/conv-err-attr/analyzer"
+	goroutinegroups "github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/analyzer"
+	identitydocumented "github.com/gaqzi/bjornstack/guards/go/conv-identity-documented/analyzer"
+	optioninterface "github.com/gaqzi/bjornstack/guards/go/conv-option-interface/analyzer"
+	outsideinterface "github.com/gaqzi/bjornstack/guards/go/conv-outside-interface/analyzer"
+	panicshape "github.com/gaqzi/bjornstack/guards/go/conv-panic-shape/analyzer"
+	pointeridentity "github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/analyzer"
+	roledirectives "github.com/gaqzi/bjornstack/guards/go/conv-role-directives/analyzer"
+	scrubshape "github.com/gaqzi/bjornstack/guards/go/conv-scrub-shape/analyzer"
+	testabuilders "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/analyzer"
+	testtypemethod "github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/analyzer"
+	testwrites "github.com/gaqzi/bjornstack/guards/go/conv-test-writes/analyzer"
+	timeunitnames "github.com/gaqzi/bjornstack/guards/go/conv-time-unit-names/analyzer"
+	xxxcontext "github.com/gaqzi/bjornstack/guards/go/conv-xxx-context/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/ctxkeys"
+	deferclosewritten "github.com/gaqzi/bjornstack/guards/go/defer-close-written/analyzer"
+	enumstart "github.com/gaqzi/bjornstack/guards/go/enum-start/analyzer"
+	errpointer "github.com/gaqzi/bjornstack/guards/go/err-pointer/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/flag-names/flagnames"
+	mocktestt "github.com/gaqzi/bjornstack/guards/go/mock-test-t/analyzer"
+	notestlogic "github.com/gaqzi/bjornstack/guards/go/no-test-logic/analyzer"
+	protocompare "github.com/gaqzi/bjornstack/guards/go/proto-compare/analyzer"
+	requireintests "github.com/gaqzi/bjornstack/guards/go/require-in-tests/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/ruleguard/errwrap"
+	tscope "github.com/gaqzi/bjornstack/guards/go/t-scope/analyzer"
+	testnames "github.com/gaqzi/bjornstack/guards/go/test-names/analyzer"
+)
+
+func analyzers() []*analysis.Analyzer {
+	list := []*analysis.Analyzer{
+		bbfileheader.Analyzer,
+		bbsuiterequire.Analyzer,
+		builders.Analyzer,
+		chansize.Analyzer,
+		cleanupnotdefer.Analyzer,
+		doublenames.Analyzer,
+		errattr.Analyzer,
+		goroutinegroups.Analyzer,
+		identitydocumented.Analyzer,
+		optioninterface.Analyzer,
+		outsideinterface.IfaceConsumer,
+		panicshape.Analyzer,
+		pointeridentity.Analyzer,
+		scrubshape.Analyzer,
+		testtypemethod.Analyzer,
+		testwrites.Analyzer,
+		timeunitnames.Analyzer,
+		xxxcontext.Analyzer,
+		ctxkeys.Analyzer,
+		deferclosewritten.Analyzer,
+		enumstart.Analyzer,
+		errpointer.Analyzer,
+		flagnames.Analyzer,
+		mocktestt.Analyzer,
+		notestlogic.Analyzer,
+		protocompare.Analyzer,
+		requireintests.Analyzer,
+		errwrap.Analyzer,
+		tscope.Analyzer,
+		testnames.Analyzer,
+	}
+	list = append(list, roledirectives.All...)
+	return append(list, testabuilders.All...)
+}
+
+func main() {
+	multichecker.Main(analyzers()...)
+}

@@ -116,7 +116,7 @@ $ bin/panic-shape ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-panic-shape/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-panic-shape/analyzer
 (exit status 0)
 ```
 
@@ -279,7 +279,7 @@ func recoverParse(errp *error) {
 ## Run notes
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-panic-shape/analyzer`. Removing the
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-panic-shape/analyzer`. Removing the
 `// want` on `panic(otherError{})` in `analyzer/testdata/src/a/a.go`
 made it fail with "unexpected diagnostic", so the test pins the
 reports.

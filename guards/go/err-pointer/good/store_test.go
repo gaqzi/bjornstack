@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/err-pointer/good"
+	"github.com/gaqzi/bjornstack/guards/go/err-pointer/good"
 )
 
 func TestStore_Get(t *testing.T) {

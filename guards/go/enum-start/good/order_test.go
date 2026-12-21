@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/enum-start/good"
+	"github.com/gaqzi/bjornstack/guards/go/enum-start/good"
 )
 
 func TestOrder_Validate(t *testing.T) {

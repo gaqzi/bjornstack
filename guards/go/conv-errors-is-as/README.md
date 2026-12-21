@@ -98,12 +98,12 @@ exit status 1
 
 ```
 $ go test ./...
-?   	example.com/guards/conv-errors-is-as/bad/app	[no test files]
-ok  	example.com/guards/conv-errors-is-as/bad/store
-?   	example.com/guards/conv-errors-is-as/cmd/conv-errors-is-as	[no test files]
-?   	example.com/guards/conv-errors-is-as/good/app	[no test files]
-ok  	example.com/guards/conv-errors-is-as/good/store
-ok  	example.com/guards/conv-errors-is-as/identities
+?   	github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/bad/app	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/bad/store
+?   	github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/cmd/conv-errors-is-as	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/good/app	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/good/store
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/identities
 (exit status 0)
 ```
 
@@ -126,7 +126,7 @@ import (
 	"errors"
 	"net/http"
 
-	"example.com/guards/conv-errors-is-as/bad/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/bad/store"
 )
 
 // Status returns the HTTP status for reading order id and reserving
@@ -204,7 +204,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-errors-is-as/bad/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/bad/store"
 )
 
 func TestStore_Reserve(t *testing.T) {
@@ -228,7 +228,7 @@ import (
 	"errors"
 	"net/http"
 
-	"example.com/guards/conv-errors-is-as/good/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/good/store"
 )
 
 // Status returns the HTTP status for reading order id and reserving
@@ -300,7 +300,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-errors-is-as/good/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/good/store"
 )
 
 func TestStore_Reserve(t *testing.T) {
@@ -317,7 +317,7 @@ func TestStore_Reserve(t *testing.T) {
 `errors.Is`. `ErrOutOfStock` is named only by `require.ErrorIs` in a
 test, which does not count.
 
-`go test ./...` prints `ok  	example.com/guards/conv-errors-is-as/identities`.
+`go test ./...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/identities`.
 Renaming the `"AsType"` case in `identities/identities.go` made the
 test fail with `store.QuotaError` as an extra finding, so the fixture
 pins each of the three calls.

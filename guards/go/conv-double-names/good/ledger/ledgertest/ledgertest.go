@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
 )
 
 // LedgerTest runs the compliance suite against newLedger.

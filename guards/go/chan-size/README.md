@@ -68,7 +68,7 @@ $ bin/chan-size ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/chan-size/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/chan-size/analyzer
 (exit status 0)
 ```
 
@@ -194,7 +194,7 @@ func (p *Pool) Close() {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/chan-size/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/chan-size/analyzer`.
 
 On the standard library (`go build -o chansize ./cmd/chan-size &&
 ./chansize -test=false std`) it reports 6 calls, among them
@@ -230,7 +230,7 @@ analyzer: add `plugin/plugin.go` to this module calling
 `register.Plugin("chansize", New)` with `BuildAnalyzers` returning
 `analyzer.Analyzer` and `GetLoadMode` returning
 `register.LoadModeTypesInfo`; list
-`example.com/guards/chan-size/plugin` in `.custom-gcl.yml`; enable
+`github.com/gaqzi/bjornstack/guards/go/chan-size/plugin` in `.custom-gcl.yml`; enable
 `chansize` under `linters.settings.custom` with `type: module`. Not run
 for this analyzer.
 

@@ -4,7 +4,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/conv-err-attr/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-err-attr/analyzer"
 )
 
 func main() {

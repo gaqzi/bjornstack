@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"example.com/fixture/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/identities/testdata/fixture/store"
 )
 
 func TestGet(t *testing.T) {

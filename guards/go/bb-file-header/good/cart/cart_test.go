@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/bb-file-header/good/cart"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/good/cart"
 )
 
 // Unit tests are outside the black-box path, so this file needs no

@@ -93,7 +93,7 @@ $ bin/t-scope ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/t-scope/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/t-scope/analyzer
 (exit status 0)
 ```
 
@@ -164,7 +164,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/t-scope/bad"
+	"github.com/gaqzi/bjornstack/guards/go/t-scope/bad"
 )
 
 // The subtest asserts through is, built from the parent's t, so its
@@ -250,7 +250,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/t-scope/good"
+	"github.com/gaqzi/bjornstack/guards/go/t-scope/good"
 )
 
 // The subtest asserts with its own t, and the cleanup detaches its ctx
@@ -273,7 +273,7 @@ func TestStore_Add(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/t-scope/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/t-scope/analyzer`.
 
 ### Both traps at run time
 
@@ -297,7 +297,7 @@ for the scratch directory removed from the trace path):
 --- FAIL: TestDemo (0.00s)
     --- PASS: TestDemo/fails (0.00s)
 FAIL
-FAIL	example.com/guards/t-scope/bad	0.006s
+FAIL	github.com/gaqzi/bjornstack/guards/go/t-scope/bad	0.006s
 FAIL
 ```
 
@@ -336,7 +336,7 @@ analyzer: add `plugin/plugin.go` to this module calling
 `register.Plugin("tscope", New)` with `BuildAnalyzers` returning
 `analyzer.Analyzer` and `GetLoadMode` returning
 `register.LoadModeTypesInfo`; list
-`example.com/guards/t-scope/plugin` in `.custom-gcl.yml`; enable
+`github.com/gaqzi/bjornstack/guards/go/t-scope/plugin` in `.custom-gcl.yml`; enable
 `tscope` under `linters.settings.custom` with `type: module`. Not run
 for this analyzer.
 

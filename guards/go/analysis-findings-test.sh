@@ -43,8 +43,8 @@ chan-size chansize: chan-size/bad/pool.go:20:12: channel buffer is not 0 or 1: a
 chan-size goroutinegroups: chan-size/bad/pool.go:23:3: bare go statement: start the goroutine with a sync.WaitGroup or errgroup.Group Go and Wait for it (v-goroutine-groups)"
 
 run with-error.json
-expect "error entries print an analyzer error line and exit 1" 1 "analyzer error: example.com/guards/chan-size/bad goroutinegroups: analysis failed: internal error
-analyzer error: example.com/guards/ctx-keys/bad ctxkeys: failed prerequisites: [inspect]
+expect "error entries print an analyzer error line and exit 1" 1 "analyzer error: github.com/gaqzi/bjornstack/guards/go/chan-size/bad goroutinegroups: analysis failed: internal error
+analyzer error: github.com/gaqzi/bjornstack/guards/go/ctx-keys/bad ctxkeys: failed prerequisites: [inspect]
 chan-size chansize: chan-size/bad/pool.go:19:12: channel buffer is not 0 or 1: add a comment on how the size was chosen and what writers do when it is full (chan-size)"
 
 exit "$status"

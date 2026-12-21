@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"example.com/guards/forbidigo/bad"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/bad"
 	"github.com/stretchr/testify/require"
 )
 

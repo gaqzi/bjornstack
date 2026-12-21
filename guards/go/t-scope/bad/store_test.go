@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/t-scope/bad"
+	"github.com/gaqzi/bjornstack/guards/go/t-scope/bad"
 )
 
 // The subtest asserts through is, built from the parent's t, so its

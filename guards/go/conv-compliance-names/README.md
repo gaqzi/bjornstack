@@ -114,16 +114,16 @@ exit status 1
 
 ```
 $ go test ./...
-ok  	example.com/guards/conv-compliance-names/bad/file
-ok  	example.com/guards/conv-compliance-names/bad/memory
-?   	example.com/guards/conv-compliance-names/bad/order	[no test files]
-?   	example.com/guards/conv-compliance-names/bad/order/ordertest	[no test files]
-?   	example.com/guards/conv-compliance-names/cmd/conv-compliance-names	[no test files]
-ok  	example.com/guards/conv-compliance-names/good/file
-ok  	example.com/guards/conv-compliance-names/good/memory
-?   	example.com/guards/conv-compliance-names/good/order	[no test files]
-?   	example.com/guards/conv-compliance-names/good/order/ordertest	[no test files]
-ok  	example.com/guards/conv-compliance-names/suites
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/file
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/memory
+?   	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order/ordertest	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/cmd/conv-compliance-names	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/file
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/memory
+?   	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order/ordertest	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites
 (exit status 0)
 ```
 
@@ -150,7 +150,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"example.com/guards/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
 )
 
 // Repository keeps each order in <dir>/<id>.json.
@@ -206,8 +206,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-compliance-names/bad/file"
-	"example.com/guards/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/file"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
 )
 
 // Flagged: compliance-suite ("Each implementation wires its factory in
@@ -235,7 +235,7 @@ package memory
 import (
 	"fmt"
 
-	"example.com/guards/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
 )
 
 // Repository keeps orders in a map. It is not safe for concurrent use.
@@ -271,9 +271,9 @@ package memory_test
 import (
 	"testing"
 
-	"example.com/guards/conv-compliance-names/bad/memory"
-	"example.com/guards/conv-compliance-names/bad/order"
-	"example.com/guards/conv-compliance-names/bad/order/ordertest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/memory"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order/ordertest"
 )
 
 func TestRepository(t *testing.T) {
@@ -330,7 +330,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
 )
 
 // RepositoryTest runs the Repository scenarios against a fresh
@@ -374,7 +374,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"example.com/guards/conv-compliance-names/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order"
 )
 
 // Repository keeps each order in <dir>/<id>.json.
@@ -432,9 +432,9 @@ package file_test
 import (
 	"testing"
 
-	"example.com/guards/conv-compliance-names/good/file"
-	"example.com/guards/conv-compliance-names/good/order"
-	"example.com/guards/conv-compliance-names/good/order/ordertest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/file"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order/ordertest"
 )
 
 func TestRepository(t *testing.T) {
@@ -461,7 +461,7 @@ package memory
 import (
 	"fmt"
 
-	"example.com/guards/conv-compliance-names/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order"
 )
 
 // Repository keeps orders in a map. It is not safe for concurrent use.
@@ -497,9 +497,9 @@ package memory_test
 import (
 	"testing"
 
-	"example.com/guards/conv-compliance-names/good/memory"
-	"example.com/guards/conv-compliance-names/good/order"
-	"example.com/guards/conv-compliance-names/good/order/ordertest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/memory"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order/ordertest"
 )
 
 func TestRepository(t *testing.T) {
@@ -556,7 +556,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-compliance-names/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order"
 )
 
 // RepositoryTest runs the Repository scenarios against a fresh
@@ -598,7 +598,7 @@ func NotifierTest(t *testing.T, factory func(t *testing.T) order.Notifier) {
 
 ## Run notes
 
-`go test ./...` prints `ok  	example.com/guards/conv-compliance-names/suites`.
+`go test ./...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites`.
 Emptying the fixture's `test/a/a_test.go` made it fail with an extra
 "a.Store implements store.Store, but no test of package a calls
 storetest.StoreTest", so the double half is pinned.

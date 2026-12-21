@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/ruleguard/errwrap"
+	"github.com/gaqzi/bjornstack/guards/go/ruleguard/errwrap"
 )
 
 func TestAnalyzer(t *testing.T) {

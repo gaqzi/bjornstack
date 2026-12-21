@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/enum-start/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/enum-start/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

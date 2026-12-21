@@ -50,18 +50,18 @@ $ ./check.sh ./bad
 gofmt would reformat:
 bad/gofmt.go
 == go vet ./bad/...
-bad/vet.go:15:9: Value passes lock by value: example.com/guards/baseline/bad.Counter contains sync.Mutex
+bad/vet.go:15:9: Value passes lock by value: github.com/gaqzi/bjornstack/guards/go/baseline/bad.Counter contains sync.Mutex
 == go test ./bad/...
-ok  	example.com/guards/baseline/bad
+ok  	github.com/gaqzi/bjornstack/guards/go/baseline/bad
 == go test -race ./bad/...
 ==================
 WARNING: DATA RACE
 Access at 0xADDR by goroutine N:
-  example.com/guards/baseline/bad_test.TestUnguardedCounter.func1()
+  github.com/gaqzi/bjornstack/guards/go/baseline/bad_test.TestUnguardedCounter.func1()
       ./bad/race_test.go:16
 
 Previous access at 0xADDR by goroutine N:
-  example.com/guards/baseline/bad_test.TestUnguardedCounter.func1()
+  github.com/gaqzi/bjornstack/guards/go/baseline/bad_test.TestUnguardedCounter.func1()
       ./bad/race_test.go:16
 
 Goroutine N (STATE) created at:
@@ -83,7 +83,7 @@ Goroutine N (STATE) created at:
 --- FAIL: TestUnguardedCounter
     testing.go:1867: race detected during execution of test
 FAIL
-FAIL	example.com/guards/baseline/bad
+FAIL	github.com/gaqzi/bjornstack/guards/go/baseline/bad
 FAIL
 (exit status 1)
 ```
@@ -97,9 +97,9 @@ $ ./check.sh ./good
 == gofmt_clean
 == go vet ./good/...
 == go test ./good/...
-ok  	example.com/guards/baseline/good
+ok  	github.com/gaqzi/bjornstack/guards/go/baseline/good
 == go test -race ./good/...
-ok  	example.com/guards/baseline/good
+ok  	github.com/gaqzi/bjornstack/guards/go/baseline/good
 (exit status 0)
 ```
 <!-- /generated:output-good -->

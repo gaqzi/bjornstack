@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/conv-scrub-shape/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-scrub-shape/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

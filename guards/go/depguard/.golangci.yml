@@ -43,8 +43,8 @@ linters:
           files:
             - "**/test/**"
           allow:
-            - example.com/guards/depguard/bad/test
-            - example.com/guards/depguard/good/test
+            - github.com/gaqzi/bjornstack/guards/go/depguard/bad/test
+            - github.com/gaqzi/bjornstack/guards/go/depguard/good/test
           deny:
-            - pkg: example.com/guards/depguard
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard
               desc: drive the system through its binary or API (go.md bb-package)

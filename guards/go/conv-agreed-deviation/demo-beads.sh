@@ -11,6 +11,11 @@
 
 set -eu
 
+# The scratch repository must not inherit a repository from the caller
+# (a rebase --exec exports GIT_DIR, which would make git init and bd
+# act on the caller's repository).
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+
 dir=$(mktemp -d)
 cd "$dir"
 git init -q

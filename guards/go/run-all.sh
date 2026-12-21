@@ -345,7 +345,7 @@ fi
 all=false
 if [ "$#" -eq 0 ]; then
 	all=true
-	set -- $(cd "$here" && for d in */; do [ -f "$d/go.mod" ] && [ -d "$d/good" ] && echo "${d%/}"; done)
+	set -- $(cd "$here" && for d in */; do [ -d "$d/good" ] && echo "${d%/}"; done)
 fi
 
 passed=0 failed=0
@@ -365,8 +365,8 @@ fi
 # and its own tests run only with the full list.
 if $all; then
 	log="$logs/multichecker.test.log"
-	cd "$here/multichecker" || exit 2
-	if GOWORK="$here/cross-check.work" go test ./... >"$log" 2>&1; then
+	cd "$here/cmd/bs-guards-go" || exit 2
+	if GOWORK=off go test ./... >"$log" 2>&1; then
 		echo "ok   multichecker (tests of the combined analyzer binary)"
 	else
 		echo "FAIL multichecker: tests fail, see $log"

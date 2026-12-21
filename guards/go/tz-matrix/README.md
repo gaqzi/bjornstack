@@ -66,7 +66,7 @@ $ sh check.sh ./good/...
 ```
 $ sh check.sh ./bad/...
 == TZ=UTC
-ok  	example.com/guards/tz-matrix/bad
+ok  	github.com/gaqzi/bjornstack/guards/go/tz-matrix/bad
 == TZ=Pacific/Auckland
 --- FAIL: TestDayKey_LateEveningUTC
     daykey_test.go:19: 
@@ -83,7 +83,7 @@ ok  	example.com/guards/tz-matrix/bad
         	            	+2026-12-16
         	Test:       	TestDayKey_LateEveningUTC
 FAIL
-FAIL	example.com/guards/tz-matrix/bad
+FAIL	github.com/gaqzi/bjornstack/guards/go/tz-matrix/bad
 FAIL
 == TZ=America/Los_Angeles
 --- FAIL: TestDayKey_EarlyMorningUTC
@@ -101,7 +101,7 @@ FAIL
         	            	+2026-12-15
         	Test:       	TestDayKey_EarlyMorningUTC
 FAIL
-FAIL	example.com/guards/tz-matrix/bad
+FAIL	github.com/gaqzi/bjornstack/guards/go/tz-matrix/bad
 FAIL
 b-tz-matrix: tests fail with TZ set to: Pacific/Auckland America/Los_Angeles (strategies/utc-computation.md run-tests-in-other-zones)
 (exit status 1)
@@ -114,11 +114,11 @@ b-tz-matrix: tests fail with TZ set to: Pacific/Auckland America/Los_Angeles (st
 ```
 $ sh check.sh ./good/...
 == TZ=UTC
-ok  	example.com/guards/tz-matrix/good
+ok  	github.com/gaqzi/bjornstack/guards/go/tz-matrix/good
 == TZ=Pacific/Auckland
-ok  	example.com/guards/tz-matrix/good
+ok  	github.com/gaqzi/bjornstack/guards/go/tz-matrix/good
 == TZ=America/Los_Angeles
-ok  	example.com/guards/tz-matrix/good
+ok  	github.com/gaqzi/bjornstack/guards/go/tz-matrix/good
 b-tz-matrix: tests pass in every zone: UTC Pacific/Auckland America/Los_Angeles
 (exit status 0)
 ```
@@ -157,7 +157,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/tz-matrix/bad"
+	"github.com/gaqzi/bjornstack/guards/go/tz-matrix/bad"
 )
 
 // b-tz-matrix: 23:30 UTC is already the next day east of UTC
@@ -213,7 +213,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/tz-matrix/good"
+	"github.com/gaqzi/bjornstack/guards/go/tz-matrix/good"
 )
 
 func TestDayKey_LateEveningUTC(t *testing.T) {

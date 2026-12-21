@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-pointer-identity/bad"
+	"github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/bad"
 )
 
 // Breaks err-as-pointer in a test: require.ErrorAs into a value.

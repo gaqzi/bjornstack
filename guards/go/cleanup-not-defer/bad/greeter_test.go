@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/cleanup-not-defer/bad"
+	"github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/bad"
 )
 
 func startServer(t *testing.T) string {

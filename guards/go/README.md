@@ -1,9 +1,10 @@
 # Go guard examples
 
-One directory per guard from `guards/go/catalog.md`. Each is its
-own Go module with a `bad/` the guard flags, a `good/` it passes, and a
-README with the commands to run, their output, and what the guard
-misses.
+One directory per guard from `guards/go/catalog.md`. Each holds a
+`bad/` the guard flags, a `good/` it passes, and a README with the
+commands to run, their output, and what the guard misses. All the
+guards are one Go module, `github.com/gaqzi/bjornstack/guards/go`
+(`go.mod` here); the multichecker is its `cmd/bs-guards-go`.
 
 ## Run everything
 
@@ -20,10 +21,10 @@ finding, so a build error is not mistaken for one. It exits non-zero
 when any `bad/` is not flagged or any `good/` is not clean. Name guards
 to run only those: `./run-all.sh chan-size forbidigo`.
 
-`cross-check.sh` runs, over every `good/`, once for all of them through
-the workspace `cross-check.work`:
+`cross-check.sh` runs, over every `good/`, once for all of them:
 
-- every go/analysis analyzer, as the one multichecker `bin/guards`
+- every go/analysis analyzer, as the one multichecker
+  `bin/bs-guards-go`
   (`-json`; the analyzer's name is the checker in a finding);
 - `gofmt -l` and `go vet` (checker `baseline`);
 - `go test` in three time zones (tz-matrix) and once under
@@ -33,8 +34,7 @@ the workspace `cross-check.work`:
 These report as the target `all`. Per target it runs:
 
 - golangci-lint with `.golangci.yml` here, every guard's golangci-lint
-  config merged into one, two targets at a time and without a
-  workspace;
+  config merged into one, two targets at a time;
 - the script guards cmd-layout, goleak-present, test-sections and
   `go fix -diff`;
 - the conv-* tools and scripts that take any module (the header of
@@ -46,9 +46,7 @@ A `good/` that another guard flags is a conflict. Where the rules
 agreed, the `good/` code was changed. Where two guards contradict each
 other, both stay on: `CONFLICTS.md` records the conflict and a proposed
 resolution, and `known-conflicts.txt` lists the findings it explains,
-which the run counts but does not fail on. The multichecker build and
-the runs over every `good/` use `cross-check.work`, a workspace of every
-module; golangci-lint does not.
+which the run counts but does not fail on.
 
 Both scripts take `LOGS=<dir>` to keep their logs. Neither clears the
 test cache. `run-all.sh` passes `-count=1` only where a replayed result
@@ -86,14 +84,14 @@ From inside a project, run the guards beside `go test`:
 guards/go/check [package pattern...]   # default ./...
 ```
 
-`check` builds the multichecker into `guards/go/bin/guards`, runs
-`go vet -vettool=guards/go/bin/guards` and then
+`check` builds the multichecker into `guards/go/bin/bs-guards-go`, runs
+`go vet -vettool=guards/go/bin/bs-guards-go` and then
 `golangci-lint run -c guards/go/.golangci.yml`, both over the patterns,
 and exits 0 only when both are clean, 1 when either has findings, and 2
 when the build, a config or a package load fails. `bin/` is git-ignored; `check`
 builds it, and go's build cache makes a rebuild fast when nothing
 changed. To run only the analyzers, build once with `check` and run
-`go vet -vettool=guards/go/bin/guards ./...`.
+`go vet -vettool=guards/go/bin/bs-guards-go ./...`.
 
 tz-matrix and paralleltest's shuffle are CI-only: they cannot use the
 test cache, so `check` leaves them out (`check -h`).

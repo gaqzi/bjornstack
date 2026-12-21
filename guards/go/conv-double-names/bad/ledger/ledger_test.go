@@ -3,8 +3,8 @@ package ledger_test
 import (
 	"testing"
 
-	"example.com/guards/conv-double-names/bad/ledger"
-	"example.com/guards/conv-double-names/bad/ledger/ledgertest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger/ledgertest"
 )
 
 func TestFakeLedger(t *testing.T) {

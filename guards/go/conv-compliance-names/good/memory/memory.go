@@ -4,7 +4,7 @@ package memory
 import (
 	"fmt"
 
-	"example.com/guards/conv-compliance-names/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/good/order"
 )
 
 // Repository keeps orders in a map. It is not safe for concurrent use.

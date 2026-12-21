@@ -197,7 +197,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-cover-script/good/price"
+	"github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price"
 )
 
 func TestPrice_Gross(t *testing.T) {
@@ -217,16 +217,16 @@ the black-box-only package as uncovered,
 
 ```
 $ go test -cover ./good/...
-	example.com/guards/conv-cover-script/good/price		coverage: 0.0% of statements
-ok  	example.com/guards/conv-cover-script/good/test	0.008s	coverage: [no statements]
+	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price		coverage: 0.0% of statements
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/test	0.008s	coverage: [no statements]
 ```
 
 and the script counts it:
 
 ```
 $ good/script/cover ./good/...
-	example.com/guards/conv-cover-script/good/price		coverage: 0.0% of statements
-ok  	example.com/guards/conv-cover-script/good/test	0.006s	coverage: 100.0% of statements in ./...
+	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price		coverage: 0.0% of statements
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/test	0.006s	coverage: 100.0% of statements in ./...
 ```
 
 ## Measured on real modules

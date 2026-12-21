@@ -8,7 +8,7 @@ A go/analysis analyzer, `bbsuiterequire`, that reports a testify suite
 assertion not made through `s.Require()`: `s.Equal(...)`,
 `s.NoError(...)` and the rest, and `s.Assert().X(...)`. Catalog row
 `b-bb-suite-require`, build order 27, in `guards/go/catalog.md`. It is
-built into the multichecker (`guards/go/multichecker`) and runnable
+built into the multichecker (`guards/go/cmd/bs-guards-go`) and runnable
 alone from `cmd/bb-suite-require`.
 
 It was ported from a gocritic ruleguard rules file: gocritic's
@@ -100,7 +100,7 @@ $ bin/bb-suite-require ./bad/...
 
 ```
 $ go test ./bbsuiterequire/...
-ok  	example.com/guards/bb-suite-require/bbsuiterequire
+ok  	github.com/gaqzi/bjornstack/guards/go/bb-suite-require/bbsuiterequire
 (exit status 0)
 ```
 
@@ -212,7 +212,7 @@ func TestStoreSuite(t *testing.T) {
 
 ## Run notes
 
-The multichecker runs it too: `go vet -vettool=guards/go/bin/guards ./...`.
+The multichecker runs it too: `go vet -vettool=guards/go/bin/bs-guards-go ./...`.
 
 ## Known false positives and negatives
 

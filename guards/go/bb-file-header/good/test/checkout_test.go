@@ -14,7 +14,7 @@ import (
 func TestCheckout_Total(t *testing.T) {
 	t.Parallel()
 
-	out, err := exec.CommandContext(t.Context(), "go", "run", "example.com/guards/bb-file-header/good/cmd/checkout", "500", "250").CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), "go", "run", "github.com/gaqzi/bjornstack/guards/go/bb-file-header/good/cmd/checkout", "500", "250").CombinedOutput()
 
 	require.NoError(t, err, "expected checkout to run, output:\n%s", out)
 	require.Equal(t, "750\n", string(out), "expected the total in cents")

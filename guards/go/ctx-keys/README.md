@@ -129,7 +129,7 @@ package auth
 import (
 	"context"
 
-	"example.com/guards/ctx-keys/bad/keys"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/bad/keys"
 )
 
 // PrincipalKey is an exported key type: b-ctx-key-unexported
@@ -232,8 +232,8 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/ctx-keys/good/auth"
-	"example.com/guards/ctx-keys/good/store"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/good/auth"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/good/store"
 )
 
 func main() {
@@ -294,7 +294,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/ctx-keys/good/store"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/good/store"
 )
 
 // TestMain may start from context.Background() (ctx-sources).

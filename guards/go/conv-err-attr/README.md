@@ -86,7 +86,7 @@ $ bin/conv-err-attr ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-err-attr/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-err-attr/analyzer
 (exit status 0)
 ```
 
@@ -185,7 +185,7 @@ func Handle(ctx context.Context, log *slog.Logger, s Store, id string) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/conv-err-attr/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-err-attr/analyzer`.
 Renaming the `slog.Any` match in `analyzer/analyzer.go` made it fail
 with "no diagnostic was reported matching", so the test pins it.
 

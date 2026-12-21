@@ -1462,13 +1462,13 @@ github.com/google/go-cmp/cmp.(*state).compareAny(0xADDR, {0xADDR, 0xADDR})
 	$GOMODCACHE/github.com/google/go-cmp@v0.7.0/cmp/compare.go:295
 github.com/google/go-cmp/cmp.Diff({0xADDR, 0xADDR}, {0xADDR, 0xADDR}, {0xADDR?, 0xADDR?, 0xADDR?})
 	$GOMODCACHE/github.com/google/go-cmp@v0.7.0/cmp/compare.go:122
-example.com/guards/proto-compare/bad_test.TestStamp_Diff(0xADDR)
+github.com/gaqzi/bjornstack/guards/go/proto-compare/bad_test.TestStamp_Diff(0xADDR)
 	./bad/event_test.go:33
 testing.tRunner(0xADDR, 0xADDR)
 	$GOROOT/src/testing/testing.go:2195
 created by testing.(*T).Run in goroutine N
 	$GOROOT/src/testing/testing.go:2260
-FAIL	example.com/guards/proto-compare/bad
+FAIL	github.com/gaqzi/bjornstack/guards/go/proto-compare/bad
 FAIL
 (exit status 1)
 ```
@@ -1479,7 +1479,7 @@ FAIL
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/proto-compare/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/proto-compare/analyzer
 (exit status 0)
 ```
 
@@ -1490,7 +1490,7 @@ $ bin/proto-compare ./good/...
 
 ```
 $ go test ./good/...
-ok  	example.com/guards/proto-compare/good
+ok  	github.com/gaqzi/bjornstack/guards/go/proto-compare/good
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -1540,7 +1540,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"example.com/guards/proto-compare/bad"
+	"github.com/gaqzi/bjornstack/guards/go/proto-compare/bad"
 )
 
 func TestStamp(t *testing.T) {
@@ -1608,7 +1608,7 @@ import (
 	"google.golang.org/protobuf/testing/protocmp"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"example.com/guards/proto-compare/good"
+	"github.com/gaqzi/bjornstack/guards/go/proto-compare/good"
 )
 
 func TestStamp(t *testing.T) {
@@ -1623,7 +1623,7 @@ func TestStamp(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/proto-compare/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/proto-compare/analyzer`.
 
 ## What the flagged code does
 

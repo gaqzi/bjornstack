@@ -115,7 +115,7 @@ bad/test/a/review.go:20:14: use of `uuid.NewV7` forbidden because "b-builders-st
 
 ```
 $ go test ./builders/...
-?   	example.com/guards/builders-a/builders	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/builders-a/builders	[no test files]
 (exit status 0)
 ```
 
@@ -163,7 +163,7 @@ import (
 	"time"
 	"uuid"
 
-	"example.com/guards/builders-a/bad/review"
+	"github.com/gaqzi/bjornstack/guards/go/builders-a/bad/review"
 )
 
 // ReviewBuilder builds a review.Review.
@@ -227,7 +227,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/builders-a/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/builders-a/good/test/a"
 )
 
 // A random id outside test/a, as a test's scope identity, is not
@@ -255,7 +255,7 @@ import (
 	"time"
 	"uuid"
 
-	"example.com/guards/builders-a/good/review"
+	"github.com/gaqzi/bjornstack/guards/go/builders-a/good/review"
 )
 
 // ReviewBuilder builds a review.Review.

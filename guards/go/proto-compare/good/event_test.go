@@ -14,7 +14,7 @@ import (
 	"google.golang.org/protobuf/testing/protocmp"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"example.com/guards/proto-compare/good"
+	"github.com/gaqzi/bjornstack/guards/go/proto-compare/good"
 )
 
 func TestStamp(t *testing.T) {

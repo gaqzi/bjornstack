@@ -6,7 +6,7 @@ package bad_test
 import (
 	"testing"
 
-	"example.com/guards/depguard/bad"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 )

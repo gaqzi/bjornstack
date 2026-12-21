@@ -4,7 +4,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/conv-panic-shape/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-panic-shape/analyzer"
 )
 
 func main() {

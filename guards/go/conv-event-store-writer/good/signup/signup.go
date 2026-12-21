@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"example.com/guards/conv-event-store-writer/good/eventstore"
+	"github.com/gaqzi/bjornstack/guards/go/conv-event-store-writer/good/eventstore"
 )
 
 // Handler signs users up.

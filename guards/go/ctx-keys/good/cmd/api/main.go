@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/ctx-keys/good/auth"
-	"example.com/guards/ctx-keys/good/store"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/good/auth"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/good/store"
 )
 
 func main() {

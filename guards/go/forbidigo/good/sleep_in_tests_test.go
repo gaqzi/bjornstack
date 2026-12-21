@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"example.com/guards/forbidigo/good"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good"
 	"github.com/stretchr/testify/require"
 )
 

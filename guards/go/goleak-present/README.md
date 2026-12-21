@@ -71,7 +71,7 @@ $ go test ./good/...
 
 ```
 $ sh check.sh ./bad/...
-example.com/guards/goleak-present/bad/worker: starts a goroutine (worker.go:15) but no test calls goleak.VerifyTestMain or goleak.VerifyNone (b-goleak-present, languages/go.md tool-guards)
+github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/worker: starts a goroutine (worker.go:15) but no test calls goleak.VerifyTestMain or goleak.VerifyNone (b-goleak-present, languages/go.md tool-guards)
 (exit status 1)
 ```
 
@@ -79,14 +79,14 @@ example.com/guards/goleak-present/bad/worker: starts a goroutine (worker.go:15) 
 $ go test ./bad/...
 PASS
 goleak: Errors on successful test run: found unexpected goroutines:
-[Goroutine N in state select, with example.com/guards/goleak-present/bad/leaky.(*Worker).run on top of the stack:
-example.com/guards/goleak-present/bad/leaky.(*Worker).run(...)
+[Goroutine N in state select, with github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/leaky.(*Worker).run on top of the stack:
+github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/leaky.(*Worker).run(...)
 	./bad/leaky/leaky.go:28
-created by example.com/guards/goleak-present/bad/leaky.Start in goroutine N
+created by github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/leaky.Start in goroutine N
 	./bad/leaky/leaky.go:15
 ]
-FAIL	example.com/guards/goleak-present/bad/leaky
-ok  	example.com/guards/goleak-present/bad/worker
+FAIL	github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/leaky
+ok  	github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/worker
 FAIL
 (exit status 1)
 ```
@@ -102,8 +102,8 @@ $ sh check.sh ./good/...
 
 ```
 $ go test ./good/...
-ok  	example.com/guards/goleak-present/good/pricing
-ok  	example.com/guards/goleak-present/good/worker
+ok  	github.com/gaqzi/bjornstack/guards/go/goleak-present/good/pricing
+ok  	github.com/gaqzi/bjornstack/guards/go/goleak-present/good/worker
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -161,7 +161,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
-	"example.com/guards/goleak-present/bad/leaky"
+	"github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/leaky"
 )
 
 // a-goleak: goleak is present, so check.sh passes this package, and
@@ -230,7 +230,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/goleak-present/bad/worker"
+	"github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/worker"
 )
 
 // b-goleak-present: no goleak.VerifyTestMain or goleak.VerifyNone in
@@ -277,7 +277,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/goleak-present/good/pricing"
+	"github.com/gaqzi/bjornstack/guards/go/goleak-present/good/pricing"
 )
 
 func TestTotal_TwoPrices(t *testing.T) {
@@ -352,7 +352,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
-	"example.com/guards/goleak-present/good/worker"
+	"github.com/gaqzi/bjornstack/guards/go/goleak-present/good/worker"
 )
 
 func TestMain(m *testing.M) {

@@ -216,7 +216,7 @@ package bad_test
 import (
 	"testing"
 
-	"example.com/guards/forbidigo/bad"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/bad"
 	"github.com/stretchr/testify/require"
 )
 
@@ -267,7 +267,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"example.com/guards/forbidigo/bad"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/bad"
 	"github.com/stretchr/testify/require"
 )
 
@@ -307,7 +307,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"example.com/guards/forbidigo/bad"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/bad"
 	"github.com/stretchr/testify/require"
 )
 
@@ -370,7 +370,7 @@ import (
 	"testing"
 	"time"
 
-	"example.com/guards/forbidigo/bad"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/bad"
 	"github.com/stretchr/testify/require"
 )
 
@@ -528,7 +528,7 @@ package good_test
 import (
 	"testing"
 
-	"example.com/guards/forbidigo/good"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good"
 	"github.com/stretchr/testify/require"
 )
 
@@ -580,7 +580,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"example.com/guards/forbidigo/good"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good"
 	"github.com/stretchr/testify/require"
 )
 
@@ -638,7 +638,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"example.com/guards/forbidigo/good"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good"
 	"github.com/stretchr/testify/require"
 )
 
@@ -666,7 +666,7 @@ package good
 import (
 	"time"
 
-	"example.com/guards/forbidigo/good/clock"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good/clock"
 )
 
 // IsExpired reports whether deadline has passed.
@@ -694,8 +694,8 @@ import (
 	"testing"
 	"time"
 
-	"example.com/guards/forbidigo/good"
-	"example.com/guards/forbidigo/good/clock"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good/clock"
 	"github.com/stretchr/testify/require"
 )
 
@@ -720,7 +720,7 @@ import (
 	"testing"
 	"time"
 
-	"example.com/guards/forbidigo/good"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good"
 	"github.com/stretchr/testify/require"
 )
 

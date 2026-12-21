@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-role-directives/good/web"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/web"
 )
 
 func TestHandler_ServeHTTP(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"example.com/guards/conv-role-directives/bad/prices"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices"
 )
 
 type fakeDoer struct{ price string }

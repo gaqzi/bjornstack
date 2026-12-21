@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-external-tests/bad/cart"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/bad/cart"
 )
 
 func TestCart_Add(t *testing.T) {

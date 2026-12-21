@@ -4,7 +4,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/bb-file-header/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/analyzer"
 )
 
 func main() {

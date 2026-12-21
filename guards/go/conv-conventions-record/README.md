@@ -112,7 +112,7 @@ bad/.bjornstack/conventions.md:19: entry does not start with "- old-form: <subje
 
 ```
 $ go test ./record/...
-ok  	example.com/guards/conv-conventions-record/record
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-conventions-record/record
 (exit status 0)
 ```
 
@@ -178,7 +178,7 @@ fixed fields and a review date still ahead.
 ## Run notes
 
 `go test ./record/...` prints
-`ok  	example.com/guards/conv-conventions-record/record`; the table pins
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-conventions-record/record`; the table pins
 each problem's line and text.
 
 `-today` pins the date so the output above reproduces; CI leaves it out and gets today in UTC.

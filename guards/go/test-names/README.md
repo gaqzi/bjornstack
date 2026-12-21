@@ -74,7 +74,7 @@ $ bin/test-names ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/test-names/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/test-names/analyzer
 (exit status 0)
 ```
 
@@ -121,7 +121,7 @@ package bad_test
 import (
 	"testing"
 
-	"example.com/guards/test-names/bad"
+	"github.com/gaqzi/bjornstack/guards/go/test-names/bad"
 )
 
 func TestTotal(t *testing.T) {
@@ -192,7 +192,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/test-names/good"
+	"github.com/gaqzi/bjornstack/guards/go/test-names/good"
 )
 
 func TestCart_Total(t *testing.T) {
@@ -217,7 +217,7 @@ func TestCart_Total(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/test-names/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/test-names/analyzer`.
 
 Why `/` matters, seen on `bad/`: `go test -run 'TestTotal/^one_item$' -v`
 runs `TestTotal/one_item/no_discount`, because `-run` reads the `/` in

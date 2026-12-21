@@ -191,9 +191,9 @@ func TestRun_NormalisesCommandsAndOutput(t *testing.T) {
 				"main.run(0xc000012345)\n" +
 				"\t@GUARD@/bad/x.go:12 +0x1d\n" +
 				"--- FAIL: TestX (0.00s)\n" +
-				"FAIL\texample.com/guards/alpha/bad\t0.003s\n" +
-				"ok  \texample.com/guards/alpha/good\t(cached)\n" +
-				"ok  \texample.com/guards/alpha/good\t0.012s\n" +
+				"FAIL\tgithub.com/gaqzi/bjornstack/guards/go/alpha/bad\t0.003s\n" +
+				"ok  \tgithub.com/gaqzi/bjornstack/guards/go/alpha/good\t(cached)\n" +
+				"ok  \tgithub.com/gaqzi/bjornstack/guards/go/alpha/good\t0.012s\n" +
 				"args: @LOGS@/bin/check -test.shuffle 1797343072854370891\n" +
 				"\n  \n",
 			exit: 1,
@@ -211,9 +211,9 @@ func TestRun_NormalisesCommandsAndOutput(t *testing.T) {
 		"main.run(0xADDR)\n" +
 		"\t./bad/x.go:12\n" +
 		"--- FAIL: TestX\n" +
-		"FAIL\texample.com/guards/alpha/bad\n" +
-		"ok  \texample.com/guards/alpha/good\n" +
-		"ok  \texample.com/guards/alpha/good\n" +
+		"FAIL\tgithub.com/gaqzi/bjornstack/guards/go/alpha/bad\n" +
+		"ok  \tgithub.com/gaqzi/bjornstack/guards/go/alpha/good\n" +
+		"ok  \tgithub.com/gaqzi/bjornstack/guards/go/alpha/good\n" +
 		"args: bin/check -test.shuffle N\n" +
 		"(exit status 1)\n" +
 		"```\n" +
@@ -758,4 +758,18 @@ func TestRun_GuardWhoseRunAllDiedNamesItsStderr(t *testing.T) {
 	equal(t, 1, r.code, "expected exit 1 for a guard run-all died on; it printed: "+r.output())
 	contains(t, r.output(), "FAIL gamma: run-all printed no ok line", "expected the guard named with the reason")
 	contains(t, r.output(), "boom from child", "expected the FAIL line to carry the stderr of run-all")
+}
+
+func TestRun_AGuardIsADirectoryHoldingGoodAndNothingElseDecidesIt(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	put(t, dir, "tools/go.mod", "module example.com/tools\n\ngo 1.27\n")
+	put(t, dir, "tools/README.md", "# tools\n")
+	newFixture().buildIn(t, dir)
+
+	r := generate(dir)
+
+	equal(t, 0, r.code, "expected generate to exit 0; it printed: "+r.output())
+	contains(t, read(t, dir, "alpha/README.md"), "<!-- generated:run -->", "expected alpha, holding good/ and no go.mod, to be a guard and get its generated blocks")
+	equal(t, "# tools\n", read(t, dir, "tools/README.md"), "expected tools, holding a go.mod but no good/, to be no guard and keep its README untouched")
 }

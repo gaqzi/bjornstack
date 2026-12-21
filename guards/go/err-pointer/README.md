@@ -80,7 +80,7 @@ $ bin/err-pointer ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/err-pointer/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/err-pointer/analyzer
 (exit status 0)
 ```
 
@@ -150,7 +150,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/err-pointer/bad"
+	"github.com/gaqzi/bjornstack/guards/go/err-pointer/bad"
 )
 
 // Shows both traps at run time: Value returns a non-nil error for a key
@@ -217,7 +217,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/err-pointer/good"
+	"github.com/gaqzi/bjornstack/guards/go/err-pointer/good"
 )
 
 func TestStore_Get(t *testing.T) {
@@ -231,7 +231,7 @@ func TestStore_Get(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/err-pointer/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/err-pointer/analyzer`.
 `bad/store_test.go` passes because it pins both traps at run time:
 `Value("a")` returns a non-nil error for a key that exists (the nil
 `*NotFoundError` from `Get` became a non-nil `error`), and `IsNotFound`
@@ -271,7 +271,7 @@ analyzer: add `plugin/plugin.go` to this module calling
 `register.Plugin("errpointer", New)` with `BuildAnalyzers` returning
 `analyzer.Analyzer` and `GetLoadMode` returning
 `register.LoadModeTypesInfo` (the checks need types); list
-`example.com/guards/err-pointer/plugin` in `.custom-gcl.yml`; enable
+`github.com/gaqzi/bjornstack/guards/go/err-pointer/plugin` in `.custom-gcl.yml`; enable
 `errpointer` under `linters.settings.custom` with `type: module`. Not
 run for this analyzer. golangci-lint's `errorlint` and `errname`
 (catalog rows a-errorlint, a-errname) do not cover either check.

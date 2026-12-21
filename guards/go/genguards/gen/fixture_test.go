@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"example.com/guards/genguards/gen"
+	"github.com/gaqzi/bjornstack/guards/go/genguards/gen"
 )
 
 // bt turns every ~ in a literal into a backtick, so a raw string can
@@ -203,7 +203,6 @@ func (f fixture) buildIn(t *testing.T, dir string) string {
 	put(t, dir, "README.md", f.index)
 	put(t, dir, "catalog.md", f.catalog)
 	for _, g := range f.guards {
-		put(t, dir, g.name+"/go.mod", "module example.com/guards/"+g.name+"\n\ngo 1.27\n")
 		put(t, dir, g.name+"/README.md", g.render())
 		for p, text := range g.files {
 			put(t, dir, g.name+"/"+p, text)

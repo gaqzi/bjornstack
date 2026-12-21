@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-role-directives/good/prices"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/prices"
 )
 
 func TestClient_Price(t *testing.T) {

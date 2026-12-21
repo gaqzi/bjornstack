@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/err-pointer/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/err-pointer/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

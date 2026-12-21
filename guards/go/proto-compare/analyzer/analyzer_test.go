@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/proto-compare/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/proto-compare/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

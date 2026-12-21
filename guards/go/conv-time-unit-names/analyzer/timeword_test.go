@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-time-unit-names/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-time-unit-names/analyzer"
 )
 
 type match struct {

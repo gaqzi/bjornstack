@@ -54,7 +54,7 @@ were fixed in the code; they are listed at the end.
   depguard's rule applies to every file under a `test/` directory,
   `test/a` included. In depguard's own example `test/a` builds only
   command-line arguments, so the conflict did not show there.
-- In `.golangci.yml` the rule denies every `example.com/guards` package,
+- In `.golangci.yml` the rule denies every `github.com/gaqzi/bjornstack/guards/go` package,
   not only depguard's own module, so it applies to every guard's
   `good/test/`.
 - The same holds for every rule scoped to `test/`: paralleltest,

@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/ruleguard/bad"
+	"github.com/gaqzi/bjornstack/guards/go/ruleguard/bad"
 )
 
 // b-err-text-compare, guards/go/catalog.md; languages/go.md

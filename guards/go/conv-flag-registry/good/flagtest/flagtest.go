@@ -5,7 +5,7 @@ import (
 	"context"
 	"testing"
 
-	"example.com/guards/conv-flag-registry/good/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flags"
 )
 
 // Case is one flagged change: Act runs the code under test, Off

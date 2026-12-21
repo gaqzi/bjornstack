@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/testpackage/good"
+	"github.com/gaqzi/bjornstack/guards/go/testpackage/good"
 )
 
 func TestSum(t *testing.T) {

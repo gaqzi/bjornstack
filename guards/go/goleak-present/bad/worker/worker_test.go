@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/goleak-present/bad/worker"
+	"github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/worker"
 )
 
 // b-goleak-present: no goleak.VerifyTestMain or goleak.VerifyNone in

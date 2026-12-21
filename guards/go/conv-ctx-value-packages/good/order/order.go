@@ -6,7 +6,7 @@ import (
 	"context"
 	"log/slog"
 
-	"example.com/guards/conv-ctx-value-packages/good/logctx"
+	"github.com/gaqzi/bjornstack/guards/go/conv-ctx-value-packages/good/logctx"
 )
 
 // Place places an order for the customer.

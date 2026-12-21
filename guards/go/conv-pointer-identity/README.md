@@ -128,7 +128,7 @@ bad/store_test.go:15:2: error-is-as: second argument to require.ErrorAs must be 
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-pointer-identity/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/analyzer
 (exit status 0)
 ```
 
@@ -192,7 +192,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-pointer-identity/bad"
+	"github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/bad"
 )
 
 // Breaks err-as-pointer in a test: require.ErrorAs into a value.
@@ -250,7 +250,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-pointer-identity/good"
+	"github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/good"
 )
 
 func TestGet(t *testing.T) {
@@ -272,18 +272,18 @@ func TestIsNotFound(t *testing.T) {
 ## Run notes
 
 `errorsas` is in the vet set `go test` runs, so `go test ./bad/...`
-also fails: `FAIL example.com/guards/conv-pointer-identity/bad [build
+also fails: `FAIL github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/bad [build
 failed]`, with the same errorsas line.
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-pointer-identity/analyzer`. Removing the
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/analyzer`. Removing the
 `// want` on `Errno` in `analyzer/testdata/src/a/a.go` made it fail with
 "unexpected diagnostic", so the test pins the reports.
 
 On `good/`: the analyzer prints nothing, exit 0;
 `golangci-lint run ./good/...` prints `0 issues.`, exit 0;
 `go test -count=1 ./good/...` prints
-`ok  	example.com/guards/conv-pointer-identity/good`.
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-pointer-identity/good`.
 
 ## False positives and negatives
 

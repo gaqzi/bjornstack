@@ -6,7 +6,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/conv-role-directives/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/analyzer"
 )
 
 func TestAnalyzers(t *testing.T) {

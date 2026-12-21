@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-compliance-names/bad/file"
-	"example.com/guards/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/file"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
 )
 
 // Flagged: compliance-suite ("Each implementation wires its factory in

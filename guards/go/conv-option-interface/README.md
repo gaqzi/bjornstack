@@ -98,7 +98,7 @@ $ bin/conv-option-interface ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-option-interface/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-option-interface/analyzer
 (exit status 0)
 ```
 
@@ -198,7 +198,7 @@ func Start(_ string, opts ...Option) error {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/conv-option-interface/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-option-interface/analyzer`.
 
 ## Known false positives and negatives
 

@@ -6,7 +6,7 @@ package test
 import (
 	"testing"
 
-	"example.com/guards/bb-file-header/bad/cart"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/bad/cart"
 )
 
 func TestCheckout_Total(t *testing.T) {

@@ -208,7 +208,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"example.com/guards/conv-event-store-writer/bad/eventstore"
+	"github.com/gaqzi/bjornstack/guards/go/conv-event-store-writer/bad/eventstore"
 )
 
 // Projector writes the users table from events.
@@ -279,7 +279,7 @@ import (
 	"context"
 	"fmt"
 
-	"example.com/guards/conv-event-store-writer/good/eventstore"
+	"github.com/gaqzi/bjornstack/guards/go/conv-event-store-writer/good/eventstore"
 )
 
 // Handler signs users up.
@@ -310,7 +310,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	"example.com/guards/conv-event-store-writer/good/eventstore"
+	"github.com/gaqzi/bjornstack/guards/go/conv-event-store-writer/good/eventstore"
 )
 
 // Projector writes the users table from events.

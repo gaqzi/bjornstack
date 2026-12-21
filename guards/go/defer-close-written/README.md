@@ -71,7 +71,7 @@ $ bin/defer-close-written ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/defer-close-written/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/defer-close-written/analyzer
 (exit status 0)
 ```
 
@@ -197,7 +197,7 @@ func ReadReport(path string) (string, error) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/defer-close-written/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/defer-close-written/analyzer`.
 
 `good/report.go` keeps a bare
 `defer f.Close()` in `ReadReport`, on a file from `os.Open`, which is

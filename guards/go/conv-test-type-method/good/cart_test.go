@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-type-method/good"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/good"
 )
 
 func TestCart_Total(t *testing.T) {

@@ -4,7 +4,7 @@ package auth
 import (
 	"context"
 
-	"example.com/guards/ctx-keys/bad/keys"
+	"github.com/gaqzi/bjornstack/guards/go/ctx-keys/bad/keys"
 )
 
 // PrincipalKey is an exported key type: b-ctx-key-unexported

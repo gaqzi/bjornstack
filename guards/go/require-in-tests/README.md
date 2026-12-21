@@ -95,7 +95,7 @@ $ bin/require-in-tests ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/require-in-tests/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/require-in-tests/analyzer
 (exit status 0)
 ```
 
@@ -145,7 +145,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/require-in-tests/bad"
+	"github.com/gaqzi/bjornstack/guards/go/require-in-tests/bad"
 )
 
 // The test asserts with assert, so a failed check runs on into the
@@ -206,7 +206,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/require-in-tests/good"
+	"github.com/gaqzi/bjornstack/guards/go/require-in-tests/good"
 )
 
 var errUnexpectedCall = errors.New("unexpected call")
@@ -231,7 +231,7 @@ func TestSignup(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/require-in-tests/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/require-in-tests/analyzer`.
 The testdata uses stub `assert` and `require` packages under
 `analyzer/testdata/src/github.com/stretchr/testify/`, since
 analysistest loads testdata in GOPATH mode; `bad/` and `good/` use the
@@ -268,7 +268,7 @@ analyzer: add `plugin/plugin.go` to this module calling
 `register.Plugin("requireintests", New)` with `BuildAnalyzers`
 returning `analyzer.Analyzer` and `GetLoadMode` returning
 `register.LoadModeTypesInfo`; list
-`example.com/guards/require-in-tests/plugin` in `.custom-gcl.yml`;
+`github.com/gaqzi/bjornstack/guards/go/require-in-tests/plugin` in `.custom-gcl.yml`;
 enable `requireintests` under `linters.settings.custom` with `type:
 module`. Not run for this analyzer.
 

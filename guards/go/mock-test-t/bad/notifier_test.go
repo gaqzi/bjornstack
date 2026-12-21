@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/mock-test-t/bad"
+	"github.com/gaqzi/bjornstack/guards/go/mock-test-t/bad"
 )
 
 type mailer struct{ mock.Mock }

@@ -6,7 +6,7 @@ package bad_test
 import (
 	"testing"
 
-	"example.com/guards/paralleltest/bad"
+	"github.com/gaqzi/bjornstack/guards/go/paralleltest/bad"
 	"github.com/stretchr/testify/require"
 )
 

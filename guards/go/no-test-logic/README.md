@@ -89,7 +89,7 @@ $ bin/no-test-logic ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/no-test-logic/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/no-test-logic/analyzer
 (exit status 0)
 ```
 
@@ -136,7 +136,7 @@ import (
 	"errors"
 	"testing"
 
-	"example.com/guards/no-test-logic/bad"
+	"github.com/gaqzi/bjornstack/guards/go/no-test-logic/bad"
 )
 
 func TestFormat(t *testing.T) {
@@ -222,7 +222,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/no-test-logic/good"
+	"github.com/gaqzi/bjornstack/guards/go/no-test-logic/good"
 )
 
 func TestFormat(t *testing.T) {
@@ -283,7 +283,7 @@ func equals(want string) func(*testing.T, string) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/no-test-logic/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/no-test-logic/analyzer`.
 Removing one `// want` comment from `analyzer/testdata/src/a/a_test.go`
 made it fail with "unexpected diagnostic", so the test does pin the
 reports.
@@ -323,7 +323,7 @@ import (
 	"github.com/golangci/plugin-module-register/register"
 	"golang.org/x/tools/go/analysis"
 
-	"example.com/guards/no-test-logic/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/no-test-logic/analyzer"
 )
 
 func init() {
@@ -353,8 +353,8 @@ version: v2.16.0
 name: gcl-custom
 destination: ./bin
 plugins:
-  - module: example.com/guards/no-test-logic
-    import: example.com/guards/no-test-logic/plugin
+  - module: github.com/gaqzi/bjornstack/guards/go/no-test-logic
+    import: github.com/gaqzi/bjornstack/guards/go/no-test-logic/plugin
     path: .
 ```
 
@@ -410,7 +410,7 @@ Set `max-same-issues: 0` to see every one.
   directive does not build: `golangci-lint custom` adds a replace only
   for the module named in `.custom-gcl.yml`, and a dependency's own
   replace directives are ignored, so `go mod tidy` tried to fetch
-  `example.com/guards/no-test-logic` and got a 404. The registration
+  `github.com/gaqzi/bjornstack/guards/go/no-test-logic` and got a 404. The registration
   package has to live in the analyzer's own module (or the analyzer
   module has to be fetchable).
 - The analyzer's `Name` cannot be `no-test-logic`: go/analysis requires

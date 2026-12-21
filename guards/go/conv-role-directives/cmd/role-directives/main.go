@@ -5,7 +5,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/multichecker"
 
-	"example.com/guards/conv-role-directives/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/analyzer"
 )
 
 func main() {

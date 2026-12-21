@@ -16,7 +16,7 @@ import (
 	"slices"
 	"strings"
 
-	"example.com/guards/conv-bb-real-infra/infracheck"
+	"github.com/gaqzi/bjornstack/guards/go/conv-bb-real-infra/infracheck"
 )
 
 func main() {

@@ -1,7 +1,7 @@
 // Package a holds the test data builders.
 package a
 
-import "example.com/guards/conv-test-scope/good/orders"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-scope/good/orders"
 
 // OrderBuilder builds an orders.Order.
 type OrderBuilder struct{ o orders.Order }

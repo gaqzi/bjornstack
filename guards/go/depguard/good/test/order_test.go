@@ -10,7 +10,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"example.com/guards/depguard/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a"
 	"github.com/stretchr/testify/require"
 )
 

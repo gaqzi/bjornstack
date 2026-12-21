@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
-	"example.com/guards/goleak-present/bad/leaky"
+	"github.com/gaqzi/bjornstack/guards/go/goleak-present/bad/leaky"
 )
 
 // a-goleak: goleak is present, so check.sh passes this package, and

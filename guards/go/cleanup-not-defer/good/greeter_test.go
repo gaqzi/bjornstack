@@ -11,7 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/cleanup-not-defer/good"
+	"github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/good"
 )
 
 // startGreetingService stubs the greeting service across the boundary

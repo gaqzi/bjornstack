@@ -69,7 +69,7 @@ $ go test ./bad/...
         	Test:       	TestOrder_Validate
         	Messages:   	expected an order with no status to be invalid
 FAIL
-FAIL	example.com/guards/enum-start/bad
+FAIL	github.com/gaqzi/bjornstack/guards/go/enum-start/bad
 FAIL
 (exit status 1)
 ```
@@ -80,7 +80,7 @@ FAIL
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/enum-start/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/enum-start/analyzer
 (exit status 0)
 ```
 
@@ -91,7 +91,7 @@ $ bin/enum-start ./good/...
 
 ```
 $ go test ./good/...
-ok  	example.com/guards/enum-start/good
+ok  	github.com/gaqzi/bjornstack/guards/go/enum-start/good
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -147,7 +147,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/enum-start/bad"
+	"github.com/gaqzi/bjornstack/guards/go/enum-start/bad"
 )
 
 func TestOrder_Validate(t *testing.T) {
@@ -208,7 +208,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/enum-start/good"
+	"github.com/gaqzi/bjornstack/guards/go/enum-start/good"
 )
 
 func TestOrder_Validate(t *testing.T) {
@@ -221,7 +221,7 @@ func TestOrder_Validate(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/enum-start/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/enum-start/analyzer`.
 
 ## What the flagged code does
 

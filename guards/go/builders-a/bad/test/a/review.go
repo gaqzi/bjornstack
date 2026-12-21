@@ -8,7 +8,7 @@ import (
 	"time"
 	"uuid"
 
-	"example.com/guards/builders-a/bad/review"
+	"github.com/gaqzi/bjornstack/guards/go/builders-a/bad/review"
 )
 
 // ReviewBuilder builds a review.Review.

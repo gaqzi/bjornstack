@@ -107,7 +107,7 @@ $ bin/time-unit-names ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-time-unit-names/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-time-unit-names/analyzer
 (exit status 0)
 ```
 
@@ -188,7 +188,7 @@ func Schedule(attempt int, delay time.Duration) time.Duration {
 ## Run notes
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-time-unit-names/analyzer`.
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-time-unit-names/analyzer`.
 
 ## Measured on the standard library
 

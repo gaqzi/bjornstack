@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-compliance-names/suites"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites"
 )
 
 func TestMissing(t *testing.T) {

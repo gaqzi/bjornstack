@@ -129,7 +129,7 @@ $ bin/test-a-builders ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-test-a-builders/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/analyzer
 (exit status 0)
 ```
 
@@ -190,8 +190,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-a-builders/bad/order"
-	"example.com/guards/conv-test-a-builders/bad/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/test/a"
 )
 
 func TestSummarise_Cents(t *testing.T) {
@@ -231,7 +231,7 @@ func TestSummarise_NoGift(t *testing.T) {
 ```go
 package a
 
-import "example.com/guards/conv-test-a-builders/bad/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
 
 // Rule: languages/go.md builders-states, strategies/test-data-builders.md
 // declare-edge-cases; catalog row c-builders-states. LineBuilder
@@ -249,7 +249,7 @@ func (b *LineBuilder) Build() order.Line { return b.l }
 // Package a holds the shared test data builders.
 package a
 
-import "example.com/guards/conv-test-a-builders/bad/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
 
 type OrderBuilder struct{ o order.Order }
 
@@ -325,8 +325,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-a-builders/good/order"
-	"example.com/guards/conv-test-a-builders/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/test/a"
 )
 
 func TestSummarise_Cents(t *testing.T) {
@@ -365,7 +365,7 @@ func TestSummarise_Discount(t *testing.T) {
 ```go
 package a
 
-import "example.com/guards/conv-test-a-builders/good/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
 
 // LineBuilder builds an order.Line.
 type LineBuilder struct{ l order.Line }
@@ -390,7 +390,7 @@ func (b *LineBuilder) Build() order.Line { return b.l }
 // Package a holds the shared test data builders.
 package a
 
-import "example.com/guards/conv-test-a-builders/good/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
 
 // OrderBuilder builds an order.Order.
 type OrderBuilder struct{ o order.Order }
@@ -425,7 +425,7 @@ func (b *OrderBuilder) Build() order.Order { return b.o }
 ```go
 package a
 
-import "example.com/guards/conv-test-a-builders/good/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
 
 // SummaryBuilder builds an order.Summary.
 type SummaryBuilder struct{ s order.Summary }
@@ -453,7 +453,7 @@ row keeps its own analyzer name and, in golangci-lint, its own nolint id
 plugin's name, so each analyzer is registered as its own plugin).
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-test-a-builders/analyzer`. Removing the
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/analyzer`. Removing the
 `// want` on `testdata/src/modify/modify_test.go:19` made it fail with
 "unexpected diagnostic: field Note is set through OrderBuilder.Modify
 in 2 tests", so the tests pin the reports; the `builders` test pins the

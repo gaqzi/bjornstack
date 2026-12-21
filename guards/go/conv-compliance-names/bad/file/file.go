@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"example.com/guards/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
 )
 
 // Repository keeps each order in <dir>/<id>.json.

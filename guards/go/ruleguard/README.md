@@ -6,7 +6,7 @@ Summary: one `%w` at the end, no "failed to", no `err.Error()` compare, UTC test
 
 Catalog build-order entry 15 (`guards/go/catalog.md`, list b): one
 go/analysis analyzer, `errwrap`, built into the multichecker
-(`guards/go/multichecker`) and runnable alone from `cmd/errwrap`.
+(`guards/go/cmd/bs-guards-go`) and runnable alone from `cmd/errwrap`.
 
 It was ported from a gocritic ruleguard rules file: gocritic's
 ruleguard cost about two minutes per edit on a real repository. The
@@ -153,7 +153,7 @@ $ bin/errwrap ./bad/...
 
 ```
 $ go test ./errwrap/...
-ok  	example.com/guards/ruleguard/errwrap
+ok  	github.com/gaqzi/bjornstack/guards/go/ruleguard/errwrap
 (exit status 0)
 ```
 
@@ -227,7 +227,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/ruleguard/bad"
+	"github.com/gaqzi/bjornstack/guards/go/ruleguard/bad"
 )
 
 // b-err-text-compare, guards/go/catalog.md; languages/go.md
@@ -305,7 +305,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/ruleguard/good"
+	"github.com/gaqzi/bjornstack/guards/go/ruleguard/good"
 )
 
 func TestParseHeader_Empty(t *testing.T) {
@@ -324,7 +324,7 @@ func TestDeadline_UTC(t *testing.T) {
 
 ## Run notes
 
-The multichecker runs it too: `go vet -vettool=guards/go/bin/guards ./...`.
+The multichecker runs it too: `go vet -vettool=guards/go/bin/bs-guards-go ./...`.
 
 Recorded with go 1.27.5.
 

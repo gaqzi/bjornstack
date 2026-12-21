@@ -5,7 +5,7 @@ package checkout
 import (
 	"context"
 
-	"example.com/guards/conv-role-directives/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/order"
 )
 
 type pricer func(ctx context.Context, o order.Order) (map[string]int, error)

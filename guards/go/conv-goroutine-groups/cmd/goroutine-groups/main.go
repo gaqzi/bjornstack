@@ -5,7 +5,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/conv-goroutine-groups/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/analyzer"
 )
 
 func main() {

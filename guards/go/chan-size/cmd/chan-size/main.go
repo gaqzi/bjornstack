@@ -4,7 +4,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/chan-size/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/chan-size/analyzer"
 )
 
 func main() {

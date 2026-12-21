@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-conventions-record/record"
+	"github.com/gaqzi/bjornstack/guards/go/conv-conventions-record/record"
 )
 
 // today is the day every case checks on, after the default entry's

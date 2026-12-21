@@ -108,7 +108,7 @@ $ bin/test-writes ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-test-writes/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-writes/analyzer
 (exit status 0)
 ```
 
@@ -151,7 +151,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-writes/bad"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-writes/bad"
 )
 
 func TestRender_WritesPageForInspection(t *testing.T) {
@@ -205,7 +205,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-writes/good"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-writes/good"
 )
 
 func TestRender_WritesPageForInspection(t *testing.T) {
@@ -229,7 +229,7 @@ func TestRender_RoundTripsThroughAFile(t *testing.T) {
 ## Run notes
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-test-writes/analyzer`.
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-writes/analyzer`.
 
 Running `go test ./bad/...` once, while building the example, left
 `bad/render.html` in the source tree and `/tmp/render-runs/` behind,

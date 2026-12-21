@@ -5,7 +5,7 @@ package main
 import (
 	"os"
 
-	"example.com/guards/genguards/gen"
+	"github.com/gaqzi/bjornstack/guards/go/genguards/gen"
 )
 
 func main() {

@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/conv-errors-is-as/identities"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/identities"
 )
 
 func main() {

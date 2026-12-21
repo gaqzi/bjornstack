@@ -1,5 +1,5 @@
 {
-	"example.com/guards/chan-size/bad": {
+	"github.com/gaqzi/bjornstack/guards/go/chan-size/bad": {
 		"chansize": [
 			{
 				"posn": "/root/chan-size/bad/pool.go:19:12",

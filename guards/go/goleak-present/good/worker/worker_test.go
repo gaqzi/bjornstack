@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/goleak"
 
-	"example.com/guards/goleak-present/good/worker"
+	"github.com/gaqzi/bjornstack/guards/go/goleak-present/good/worker"
 )
 
 func TestMain(m *testing.M) {

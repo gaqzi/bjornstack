@@ -7,7 +7,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/conv-test-a-builders/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/analyzer"
 )
 
 func TestAnalyzers(t *testing.T) {

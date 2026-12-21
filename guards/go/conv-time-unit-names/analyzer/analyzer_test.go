@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/conv-time-unit-names/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-time-unit-names/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

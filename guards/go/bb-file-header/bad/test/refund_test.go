@@ -3,7 +3,7 @@ package test
 import (
 	"testing"
 
-	"example.com/guards/bb-file-header/bad/cart"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/bad/cart"
 )
 
 // Rule: languages/go.md bb-file-header, catalog b-bb-file-header. This

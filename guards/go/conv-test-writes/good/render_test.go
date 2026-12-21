@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-test-writes/good"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-writes/good"
 )
 
 func TestRender_WritesPageForInspection(t *testing.T) {

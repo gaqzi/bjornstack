@@ -125,7 +125,7 @@ bad/test/orders/orders_test.go:10:2: import 'github.com/DATA-DOG/go-sqlmock' is 
 
 ```
 $ go test ./infracheck/...
-ok  	example.com/guards/conv-bb-real-infra/infracheck
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-bb-real-infra/infracheck
 (exit status 0)
 ```
 
@@ -295,7 +295,7 @@ prints `0 issues.`, exit 0. The good tests were compiled (`go vet
 ./...`) but not run: they need Docker.
 
 `go test ./infracheck/...` prints
-`ok  	example.com/guards/conv-bb-real-infra/infracheck`.
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-bb-real-infra/infracheck`.
 
 ## Measured on real modules
 

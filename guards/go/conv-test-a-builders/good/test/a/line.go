@@ -1,6 +1,6 @@
 package a
 
-import "example.com/guards/conv-test-a-builders/good/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
 
 // LineBuilder builds an order.Line.
 type LineBuilder struct{ l order.Line }

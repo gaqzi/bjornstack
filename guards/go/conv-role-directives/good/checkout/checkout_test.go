@@ -6,8 +6,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-role-directives/good/checkout"
-	"example.com/guards/conv-role-directives/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/checkout"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/order"
 )
 
 func TestCheckout_Total(t *testing.T) {

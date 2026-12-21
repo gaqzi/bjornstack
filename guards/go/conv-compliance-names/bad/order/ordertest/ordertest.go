@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-compliance-names/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/bad/order"
 )
 
 // RepositoryTest runs the Repository scenarios against a fresh

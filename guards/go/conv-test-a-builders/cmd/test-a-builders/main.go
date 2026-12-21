@@ -5,7 +5,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/multichecker"
 
-	"example.com/guards/conv-test-a-builders/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/analyzer"
 )
 
 func main() {

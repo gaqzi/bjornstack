@@ -7,7 +7,7 @@ package good
 import (
 	"time"
 
-	"example.com/guards/forbidigo/good/clock"
+	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good/clock"
 )
 
 // IsExpired reports whether deadline has passed.

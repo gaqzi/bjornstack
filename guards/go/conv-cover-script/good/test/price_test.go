@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-cover-script/good/price"
+	"github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price"
 )
 
 func TestPrice_Gross(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/t-scope/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/t-scope/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

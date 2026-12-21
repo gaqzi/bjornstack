@@ -3,9 +3,9 @@ package a_test
 import (
 	"testing"
 
-	"example.com/fixture/store"
-	"example.com/fixture/store/storetest"
-	"example.com/fixture/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites/testdata/fixture/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites/testdata/fixture/store/storetest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites/testdata/fixture/test/a"
 )
 
 func TestStore(t *testing.T) {

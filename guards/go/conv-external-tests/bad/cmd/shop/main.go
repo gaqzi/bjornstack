@@ -4,7 +4,7 @@ package main
 import (
 	"fmt"
 
-	"example.com/guards/conv-external-tests/bad/cart"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/bad/cart"
 )
 
 func main() {

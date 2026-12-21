@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/conv-compliance-names/suites"
+	"github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites"
 )
 
 func main() {

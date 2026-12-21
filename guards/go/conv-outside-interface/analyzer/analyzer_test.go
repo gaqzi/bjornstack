@@ -12,11 +12,11 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/conv-outside-interface/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-outside-interface/analyzer"
 )
 
 func TestIfaceConsumer(t *testing.T) {
-	analysistest.Run(t, filepath.Join(analysistest.TestData(), "mod"), analyzer.IfaceConsumer, "./...")
+	analysistest.Run(t, filepath.Join("..", ".."), analyzer.IfaceConsumer, "./conv-outside-interface/analyzer/testdata/mod/...")
 }
 
 func TestGrown(t *testing.T) {

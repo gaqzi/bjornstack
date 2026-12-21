@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/bb-suite-require/bbsuiterequire"
+	"github.com/gaqzi/bjornstack/guards/go/bb-suite-require/bbsuiterequire"
 )
 
 func TestAnalyzer(t *testing.T) {

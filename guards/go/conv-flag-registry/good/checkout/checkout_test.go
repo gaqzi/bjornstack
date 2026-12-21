@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-flag-registry/good/checkout"
-	"example.com/guards/conv-flag-registry/good/flags"
-	"example.com/guards/conv-flag-registry/good/flagtest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/checkout"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flagtest"
 )
 
 func total(cents, shipping int64) func(context.Context) int64 {

@@ -9,7 +9,7 @@
 #        multichecker does not build, golangci-lint cannot load its
 #        config, or a package does not load or type-check.
 # Env:   GUARDS_CONFIG (default $here/.golangci.yml) and
-#        GUARDS_MULTICHECKER_DIR (default $here/multichecker).
+#        GUARDS_MULTICHECKER_DIR (default $here/cmd/bs-guards-go).
 
 set -u
 
@@ -20,16 +20,16 @@ usage() {
 Usage: check [package pattern...]   (default ./...)
 
 Run from inside a project. check:
-  1. builds the guards multichecker into $here/bin/guards
+  1. builds the guards multichecker into $here/bin/bs-guards-go
      (go's build cache makes this fast when nothing changed);
-  2. runs: go vet -vettool=$here/bin/guards <patterns>
+  2. runs: go vet -vettool=$here/bin/bs-guards-go <patterns>
   3. runs: golangci-lint run -c $here/.golangci.yml <patterns>
 Both run even when the first finds something; each one's output is
 headed by a "== vet" or "== golangci-lint" line.
 
 Environment:
   GUARDS_CONFIG            golangci-lint config (default $here/.golangci.yml)
-  GUARDS_MULTICHECKER_DIR  multichecker source (default $here/multichecker)
+  GUARDS_MULTICHECKER_DIR  multichecker source (default $here/cmd/bs-guards-go)
 
 Exit: 0 when both are clean, 1 when either has findings, 2 when the
 multichecker does not build, golangci-lint cannot load its config, or a
@@ -60,14 +60,10 @@ mkdir -p "$GOTMPDIR"
 [ "$#" -eq 0 ] && set -- ./...
 
 config=${GUARDS_CONFIG:-$here/.golangci.yml}
-mcdir=${GUARDS_MULTICHECKER_DIR:-$here/multichecker}
-# The default multichecker is built through the workspace that holds
-# the analyzers; another directory is its own module.
-workspace=off
-[ -z "${GUARDS_MULTICHECKER_DIR:-}" ] && workspace="$here/cross-check.work"
+mcdir=${GUARDS_MULTICHECKER_DIR:-$here/cmd/bs-guards-go}
 
 mkdir -p "$here/bin"
-if ! out=$(cd "$mcdir" && GOWORK="$workspace" go build -o "$here/bin/guards" . 2>&1); then
+if ! out=$(cd "$mcdir" && GOWORK=off go build -o "$here/bin/bs-guards-go" . 2>&1); then
 	echo "check: building the multichecker in $mcdir failed:" >&2
 	echo "$out" >&2
 	exit 2
@@ -77,7 +73,7 @@ status=0
 broken=false
 
 echo "== vet"
-vetout=$(go vet -vettool="$here/bin/guards" "$@" 2>&1)
+vetout=$(go vet -vettool="$here/bin/bs-guards-go" "$@" 2>&1)
 vetcode=$?
 [ -z "$vetout" ] || echo "$vetout"
 [ "$vetcode" -eq 0 ] || status=1

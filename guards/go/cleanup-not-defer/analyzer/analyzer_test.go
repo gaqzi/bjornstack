@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/cleanup-not-defer/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

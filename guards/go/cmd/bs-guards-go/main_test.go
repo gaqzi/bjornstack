@@ -44,7 +44,7 @@ func TestAnalyzers_Validate(t *testing.T) {
 }
 
 func TestAnalyzers_EveryCheckerGuardImported(t *testing.T) {
-	mains, err := filepath.Glob("../*/cmd/*/main.go")
+	mains, err := filepath.Glob("../../*/cmd/*/main.go")
 	require.NoError(t, err)
 	src, err := os.ReadFile("main.go")
 	require.NoError(t, err)
@@ -55,8 +55,8 @@ func TestAnalyzers_EveryCheckerGuardImported(t *testing.T) {
 		if !strings.Contains(string(body), "checker.Main") {
 			continue
 		}
-		module := strings.Split(filepath.ToSlash(m), "/")[1]
-		if !strings.Contains(string(src), "example.com/guards/"+module+"/") {
+		module := strings.Split(filepath.ToSlash(m), "/")[2]
+		if !strings.Contains(string(src), "github.com/gaqzi/bjornstack/guards/go/"+module+"/") {
 			missing = append(missing, module)
 		}
 	}

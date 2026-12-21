@@ -74,7 +74,7 @@ $ bin/bb-file-header ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/bb-file-header/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/bb-file-header/analyzer
 (exit status 0)
 ```
 
@@ -115,7 +115,7 @@ package test
 import (
 	"testing"
 
-	"example.com/guards/bb-file-header/bad/cart"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/bad/cart"
 )
 
 func TestCheckout_Total(t *testing.T) {
@@ -135,7 +135,7 @@ package test
 import (
 	"testing"
 
-	"example.com/guards/bb-file-header/bad/cart"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/bad/cart"
 )
 
 // Rule: languages/go.md bb-file-header, catalog b-bb-file-header. This
@@ -181,7 +181,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/bb-file-header/good/cart"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/good/cart"
 )
 
 // Unit tests are outside the black-box path, so this file needs no
@@ -205,7 +205,7 @@ import (
 	"os"
 	"strconv"
 
-	"example.com/guards/bb-file-header/good/cart"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/good/cart"
 )
 
 func main() {
@@ -243,7 +243,7 @@ import (
 func TestCheckout_Total(t *testing.T) {
 	t.Parallel()
 
-	out, err := exec.CommandContext(t.Context(), "go", "run", "example.com/guards/bb-file-header/good/cmd/checkout", "500", "250").CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), "go", "run", "github.com/gaqzi/bjornstack/guards/go/bb-file-header/good/cmd/checkout", "500", "250").CombinedOutput()
 
 	require.NoError(t, err, "expected checkout to run, output:\n%s", out)
 	require.Equal(t, "750\n", string(out), "expected the total in cents")
@@ -253,7 +253,7 @@ func TestCheckout_Total(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/bb-file-header/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/bb-file-header/analyzer`.
 
 `good/cart/cart_test.go` has
 no header and is not reported, since it is outside `test/`.

@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"testing"
 
-	"example.com/guards/conv-role-directives/bad/checkout"
-	"example.com/guards/conv-role-directives/bad/order"
-	"example.com/guards/conv-role-directives/bad/prices"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/checkout"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices"
 )
 
 func TestCheckout_Total(t *testing.T) {

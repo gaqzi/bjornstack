@@ -139,12 +139,12 @@ $ env TODAY=2026-12-15 sh check.sh good
 
 ```
 $ go test ./...
-ok  	example.com/guards/conv-flag-registry/bad/checkout
-?   	example.com/guards/conv-flag-registry/bad/flags	[no test files]
-?   	example.com/guards/conv-flag-registry/bad/flagtest	[no test files]
-ok  	example.com/guards/conv-flag-registry/good/checkout
-?   	example.com/guards/conv-flag-registry/good/flags	[no test files]
-?   	example.com/guards/conv-flag-registry/good/flagtest	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/bad/checkout
+?   	github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/bad/flags	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/bad/flagtest	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/checkout
+?   	github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flags	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flagtest	[no test files]
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -161,7 +161,7 @@ package checkout
 import (
 	"context"
 
-	"example.com/guards/conv-flag-registry/bad/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/bad/flags"
 )
 
 // Total returns the order total in öre: with VAT when VATIncluded is
@@ -188,9 +188,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-flag-registry/bad/checkout"
-	"example.com/guards/conv-flag-registry/bad/flags"
-	"example.com/guards/conv-flag-registry/bad/flagtest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/bad/checkout"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/bad/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/bad/flagtest"
 )
 
 func total(cents, shipping int64) func(context.Context) int64 {
@@ -291,7 +291,7 @@ import (
 	"context"
 	"testing"
 
-	"example.com/guards/conv-flag-registry/bad/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/bad/flags"
 )
 
 // Case is one flagged change: Act runs the code under test, Off
@@ -327,7 +327,7 @@ package checkout
 import (
 	"context"
 
-	"example.com/guards/conv-flag-registry/good/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flags"
 )
 
 // Total returns the order total in öre: with VAT when VATIncluded is
@@ -354,9 +354,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-flag-registry/good/checkout"
-	"example.com/guards/conv-flag-registry/good/flags"
-	"example.com/guards/conv-flag-registry/good/flagtest"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/checkout"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flagtest"
 )
 
 func total(cents, shipping int64) func(context.Context) int64 {
@@ -443,7 +443,7 @@ import (
 	"context"
 	"testing"
 
-	"example.com/guards/conv-flag-registry/good/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flags"
 )
 
 // Case is one flagged change: Act runs the code under test, Off

@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/goleak-present/good/pricing"
+	"github.com/gaqzi/bjornstack/guards/go/goleak-present/good/pricing"
 )
 
 func TestTotal_TwoPrices(t *testing.T) {

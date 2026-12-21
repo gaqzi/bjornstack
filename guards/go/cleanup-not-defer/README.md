@@ -72,7 +72,7 @@ $ go test ./bad/...
         	Test:       	TestGreeter_ServeHTTP
         	Messages:   	expected the server to answer
 FAIL
-FAIL	example.com/guards/cleanup-not-defer/bad
+FAIL	github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/bad
 FAIL
 (exit status 1)
 ```
@@ -83,7 +83,7 @@ FAIL
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/cleanup-not-defer/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/analyzer
 (exit status 0)
 ```
 
@@ -94,7 +94,7 @@ $ bin/cleanup-not-defer ./good/...
 
 ```
 $ go test ./good/...
-ok  	example.com/guards/cleanup-not-defer/good
+ok  	github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/good
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -140,7 +140,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/cleanup-not-defer/bad"
+	"github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/bad"
 )
 
 func startServer(t *testing.T) string {
@@ -218,7 +218,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/cleanup-not-defer/good"
+	"github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/good"
 )
 
 // startGreetingService stubs the greeting service across the boundary
@@ -246,7 +246,7 @@ func TestGreeting(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/cleanup-not-defer/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/cleanup-not-defer/analyzer`.
 
 In `good/` the code under
 test is a client of a greeting service, and the helper stubs that

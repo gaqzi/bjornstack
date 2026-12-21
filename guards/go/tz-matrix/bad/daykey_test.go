@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/tz-matrix/bad"
+	"github.com/gaqzi/bjornstack/guards/go/tz-matrix/bad"
 )
 
 // b-tz-matrix: 23:30 UTC is already the next day east of UTC

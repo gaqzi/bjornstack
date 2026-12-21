@@ -132,7 +132,7 @@ bad/scrub.go:46:36: G115: integer overflow conversion int -> int32 (gosec)
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/conv-scrub-shape/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-scrub-shape/analyzer
 (exit status 0)
 ```
 
@@ -294,7 +294,7 @@ func scrubOrder(in orderIn) (Order, error) {
 ## Run notes
 
 `go test ./analyzer/...` prints
-`ok  	example.com/guards/conv-scrub-shape/analyzer`. Removing the
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-scrub-shape/analyzer`. Removing the
 `// want` on `Notes` in `analyzer/testdata/src/a/a.go` made it fail with
 "unexpected diagnostic", so the test pins the reports.
 

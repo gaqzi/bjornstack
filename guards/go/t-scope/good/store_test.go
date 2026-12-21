@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/t-scope/good"
+	"github.com/gaqzi/bjornstack/guards/go/t-scope/good"
 )
 
 // The subtest asserts with its own t, and the cleanup detaches its ctx

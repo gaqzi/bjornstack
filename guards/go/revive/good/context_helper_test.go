@@ -7,7 +7,7 @@ import (
 	"context"
 	"testing"
 
-	"example.com/guards/revive/good"
+	"github.com/gaqzi/bjornstack/guards/go/revive/good"
 )
 
 func fetch(t *testing.T, ctx context.Context, id string) {

@@ -4,7 +4,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/mock-test-t/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/mock-test-t/analyzer"
 )
 
 func main() {

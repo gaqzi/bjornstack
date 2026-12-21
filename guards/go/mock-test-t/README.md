@@ -67,7 +67,7 @@ $ bin/mock-test-t ./bad/...
 
 ```
 $ go test ./analyzer/...
-ok  	example.com/guards/mock-test-t/analyzer
+ok  	github.com/gaqzi/bjornstack/guards/go/mock-test-t/analyzer
 (exit status 0)
 ```
 
@@ -78,7 +78,7 @@ $ bin/mock-test-t ./good/...
 
 ```
 $ go test ./good/...
-ok  	example.com/guards/mock-test-t/good
+ok  	github.com/gaqzi/bjornstack/guards/go/mock-test-t/good
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -125,7 +125,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/mock-test-t/bad"
+	"github.com/gaqzi/bjornstack/guards/go/mock-test-t/bad"
 )
 
 type mailer struct{ mock.Mock }
@@ -186,7 +186,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/mock-test-t/good"
+	"github.com/gaqzi/bjornstack/guards/go/mock-test-t/good"
 )
 
 type mailer struct{ mock.Mock }
@@ -226,7 +226,7 @@ func TestWelcome_Inline(t *testing.T) {
 
 ## Run notes
 
-`go test ./analyzer/...` prints `ok  	example.com/guards/mock-test-t/analyzer`.
+`go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/mock-test-t/analyzer`.
 
 `good/` has both forms: a
 `newMailer(t)` helper and an inline `m.Test(t)`.

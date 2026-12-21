@@ -7,7 +7,7 @@ import (
 	"os"
 	"strconv"
 
-	"example.com/guards/bb-file-header/good/cart"
+	"github.com/gaqzi/bjornstack/guards/go/bb-file-header/good/cart"
 )
 
 func main() {

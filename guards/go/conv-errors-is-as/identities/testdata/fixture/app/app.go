@@ -4,7 +4,7 @@ package app
 import (
 	"errors"
 
-	"example.com/fixture/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/identities/testdata/fixture/store"
 )
 
 // Status maps store failures to a status code.

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/paralleltest/good"
+	"github.com/gaqzi/bjornstack/guards/go/paralleltest/good"
 )
 
 func main() {

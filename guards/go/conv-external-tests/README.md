@@ -90,11 +90,11 @@ bad/cart/cart.go:35:6: Discount is exported, but only tests reach it; reshape th
 
 ```
 $ go test ./...
-ok  	example.com/guards/conv-external-tests
-ok  	example.com/guards/conv-external-tests/bad/cart
-?   	example.com/guards/conv-external-tests/bad/cmd/shop	[no test files]
-ok  	example.com/guards/conv-external-tests/good/cart
-?   	example.com/guards/conv-external-tests/good/cmd/shop	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-external-tests
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/bad/cart
+?   	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/bad/cmd/shop	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/cart
+?   	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/cmd/shop	[no test files]
 (exit status 0)
 ```
 
@@ -157,7 +157,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-external-tests/bad/cart"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/bad/cart"
 )
 
 func TestCart_Add(t *testing.T) {
@@ -182,7 +182,7 @@ package main
 import (
 	"fmt"
 
-	"example.com/guards/conv-external-tests/bad/cart"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/bad/cart"
 )
 
 func main() {
@@ -236,7 +236,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-external-tests/good/cart"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/cart"
 )
 
 func TestCart_Total(t *testing.T) {
@@ -259,7 +259,7 @@ import (
 	"fmt"
 	"os"
 
-	"example.com/guards/conv-external-tests/good/cart"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/cart"
 )
 
 func main() {
@@ -276,7 +276,7 @@ func main() {
 
 `go test ./...` runs `check_test.go`, which runs the script on both
 directories and compares its output and exit code:
-`ok  	example.com/guards/conv-external-tests	63.572s`. The script is
+`ok  	github.com/gaqzi/bjornstack/guards/go/conv-external-tests	63.572s`. The script is
 slow: one run of `deadcode -test` on `bad/` took 18 s of wall time,
 most of it loading the standard library from source.
 

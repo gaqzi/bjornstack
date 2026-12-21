@@ -4,7 +4,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"example.com/guards/conv-time-unit-names/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-time-unit-names/analyzer"
 )
 
 func main() {

@@ -19,7 +19,7 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"example.com/guards/conv-outside-interface/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-outside-interface/analyzer"
 )
 
 func main() {

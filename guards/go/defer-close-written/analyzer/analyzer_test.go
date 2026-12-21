@@ -5,7 +5,7 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/defer-close-written/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/defer-close-written/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

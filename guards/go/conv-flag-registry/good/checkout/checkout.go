@@ -4,7 +4,7 @@ package checkout
 import (
 	"context"
 
-	"example.com/guards/conv-flag-registry/good/flags"
+	"github.com/gaqzi/bjornstack/guards/go/conv-flag-registry/good/flags"
 )
 
 // Total returns the order total in öre: with VAT when VATIncluded is

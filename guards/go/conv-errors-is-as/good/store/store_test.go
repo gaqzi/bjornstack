@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-errors-is-as/good/store"
+	"github.com/gaqzi/bjornstack/guards/go/conv-errors-is-as/good/store"
 )
 
 func TestStore_Reserve(t *testing.T) {

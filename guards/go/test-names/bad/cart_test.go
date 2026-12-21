@@ -9,7 +9,7 @@ package bad_test
 import (
 	"testing"
 
-	"example.com/guards/test-names/bad"
+	"github.com/gaqzi/bjornstack/guards/go/test-names/bad"
 )
 
 func TestTotal(t *testing.T) {

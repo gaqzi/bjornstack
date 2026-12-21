@@ -168,7 +168,7 @@ import (
 	"os"
 	"time"
 
-	"example.com/guards/flag-names/good/internal/retry"
+	"github.com/gaqzi/bjornstack/guards/go/flag-names/good/internal/retry"
 )
 
 func main() {

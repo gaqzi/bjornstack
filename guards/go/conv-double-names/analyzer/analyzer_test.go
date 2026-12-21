@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"example.com/guards/conv-double-names/analyzer"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/analyzer"
 )
 
 func TestAnalyzer(t *testing.T) {

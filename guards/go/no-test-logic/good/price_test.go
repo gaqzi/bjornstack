@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/no-test-logic/good"
+	"github.com/gaqzi/bjornstack/guards/go/no-test-logic/good"
 )
 
 func TestFormat(t *testing.T) {

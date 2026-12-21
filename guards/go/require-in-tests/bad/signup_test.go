@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/require-in-tests/bad"
+	"github.com/gaqzi/bjornstack/guards/go/require-in-tests/bad"
 )
 
 // The test asserts with assert, so a failed check runs on into the

@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"example.com/guards/conv-bb-real-infra/infracheck"
+	"github.com/gaqzi/bjornstack/guards/go/conv-bb-real-infra/infracheck"
 )
 
 // mainFile is a TestMain file that starts Postgres through the
