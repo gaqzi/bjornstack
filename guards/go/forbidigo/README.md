@@ -466,22 +466,11 @@ package clock
 
 import "time"
 
-// Clock tells the current instant.
-type Clock interface {
-	Now() time.Time
-}
-
 // System is the real clock.
 type System struct{}
 
 // Now returns the current instant in UTC.
 func (System) Now() time.Time { return time.Now().UTC() }
-
-// Fixed is a clock stopped at one instant, for tests.
-type Fixed time.Time
-
-// Now returns the fixed instant.
-func (f Fixed) Now() time.Time { return time.Time(f) }
 ```
 
 ### good/config.go
@@ -670,24 +659,25 @@ func TestReadName(t *testing.T) {
 // Package good is the compliant form of each bad/ file.
 package good
 
-import (
-	"time"
+import "time"
 
-	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good/clock"
-)
+// nower tells the current instant.
+type nower interface {
+	Now() time.Time
+}
 
 // IsExpired reports whether deadline has passed.
-func IsExpired(c clock.Clock, deadline time.Time) bool {
+func IsExpired(c nower, deadline time.Time) bool {
 	return c.Now().After(deadline)
 }
 
 // Age is how long ago start was.
-func Age(c clock.Clock, start time.Time) time.Duration {
+func Age(c nower, start time.Time) time.Duration {
 	return c.Now().Sub(start)
 }
 
 // Remaining is how long until deadline.
-func Remaining(c clock.Clock, deadline time.Time) time.Duration {
+func Remaining(c nower, deadline time.Time) time.Duration {
 	return deadline.Sub(c.Now())
 }
 ```
@@ -702,12 +692,16 @@ import (
 	"time"
 
 	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good"
-	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good/clock"
 	"github.com/stretchr/testify/require"
 )
 
+// fixedClock is a clock stopped at one instant.
+type fixedClock time.Time
+
+func (f fixedClock) Now() time.Time { return time.Time(f) }
+
 func TestIsExpired(t *testing.T) {
-	now := clock.Fixed(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
+	now := fixedClock(time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC))
 
 	got := good.IsExpired(now, time.Date(2026, 12, 15, 11, 0, 0, 0, time.UTC))
 
@@ -825,7 +819,7 @@ The same config with the `exclusions:` block removed, run on a copy of
 `good/` plus a file `p/p.go` of known gaps (see below):
 
 ```text
-good/clock/clock.go:17:40: use of `time.Now` forbidden because "take a clock (go.md clock-inject)" (forbidigo)
+good/clock/clock.go:12:40: use of `time.Now` forbidden because "take a clock (go.md clock-inject)" (forbidigo)
 func (System) Now() time.Time { return time.Now().UTC() }
                                        ^
 good/config.go:14:9: use of `os.Chdir` forbidden because "use t.Chdir (go.md test-isolation)" (forbidigo)

@@ -4,23 +4,24 @@
 // Package good is the compliant form of each bad/ file.
 package good
 
-import (
-	"time"
+import "time"
 
-	"github.com/gaqzi/bjornstack/guards/go/forbidigo/good/clock"
-)
+// nower tells the current instant.
+type nower interface {
+	Now() time.Time
+}
 
 // IsExpired reports whether deadline has passed.
-func IsExpired(c clock.Clock, deadline time.Time) bool {
+func IsExpired(c nower, deadline time.Time) bool {
 	return c.Now().After(deadline)
 }
 
 // Age is how long ago start was.
-func Age(c clock.Clock, start time.Time) time.Duration {
+func Age(c nower, start time.Time) time.Duration {
 	return c.Now().Sub(start)
 }
 
 // Remaining is how long until deadline.
-func Remaining(c clock.Clock, deadline time.Time) time.Duration {
+func Remaining(c nower, deadline time.Time) time.Duration {
 	return deadline.Sub(c.Now())
 }

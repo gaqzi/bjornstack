@@ -1,7 +1,7 @@
 # Conflicts between guards
 
 `cross-check.sh` runs every guard over every guard's `good/`. This file
-records each case where two guards contradict each other (C2 to C14):
+records each case where two guards contradict each other (C2 to C13):
 both stay on, and the findings the conflict explains are listed in
 `known-conflicts.txt` under the same id, so the run counts them without
 failing. Each entry proposes a resolution; none is applied to a guard's
@@ -153,21 +153,6 @@ were fixed in the code; they are listed at the end.
 - Proposed: the owner decides whether an edge is a package or a
   function. If a package, move each example's `%v` function into an
   edge package of its own.
-
-## C14: forbidigo's clock interface is one the interface conventions reject
-
-- Guards: forbidigo (clock-inject) against conv-outside-interface and
-  conv-compliance-names.
-- forbidigo's good declares `clock.Clock` beside its implementations
-  `System` and `Fixed`, the shape clock-inject describes.
-  conv-outside-interface wants the consumer to declare the interface;
-  conv-compliance-names wants a `clocktest.ClockTest` suite for its two
-  implementations.
-- Findings: `forbidigo/good/clock/clock.go`.
-- Proposed: the clock package returns concrete types and each consumer
-  declares a one-method interface, as conv-outside-interface's own good
-  does with `clock.System`; the owner decides, as clock-inject names
-  the interface.
 
 ## N1: conventions a good/ has not adopted
 

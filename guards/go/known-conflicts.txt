@@ -20,5 +20,4 @@ H2 ^conv-flag-registry doublenames: [^ ]*good/flagtest/
 N1 test-scope: [^ ]+: Test[A-Za-z_]* never calls newScope
 N1 errors-is-as: [^ ]+: [a-z]+\.[A-Za-z]+ is an error identity that no errors\.Is
 N1 ^[^ ]+ edgecases: [^ ]+: builder [A-Za-z]+ has no EdgeCases\(\) method
-N1 ^forbidigo (ifaceconsumer|compliance-names): forbidigo/good/clock/clock\.go
 N1 ^revive golangci-lint: revive/good/[^ ]+: use of `context\.WithValue` forbidden
