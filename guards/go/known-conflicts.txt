@@ -7,7 +7,6 @@
 # C<n> two guards contradict each other, N1 a convention a good/ has
 # not adopted, H<n> a limit of running a checker outside its own guard.
 
-C1 golangci-lint: [^ ]*good/[^ ]+: Error return value of `(f|resp\.Body)\.Close` is not checked \(errcheck\)$
 C2 golangci-lint: [^ ]*good/test/a/[^ ]+: exported: exported method [A-Za-z]+\.[A-Za-z]+ should have comment or be unexported \(revive\)$
 C3 golangci-lint: [^ ]*good/test/a/[^ ]+: (import '[^']+' is not allowed from list 'black-box-no-production-import'|Function [A-Za-z_]+ missing the call to method parallel)
 C3 (bbfileheader|bb-real-infra|external-tests): [^ ]*good/test/a/

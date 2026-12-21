@@ -11,3 +11,19 @@ func Clean(a, b string) {
 	os.Remove(a)
 	_ = os.Remove(b)
 }
+
+// ReadFirstByte reads one byte and drops the read-side Close error with
+// a bare defer.
+func ReadFirstByte(path string) (byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+
+	b := make([]byte, 1)
+	if _, err := f.Read(b); err != nil {
+		return 0, err
+	}
+	return b[0], nil
+}

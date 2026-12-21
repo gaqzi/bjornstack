@@ -12,7 +12,8 @@ linters:
     - nolintlint
   settings:
     errcheck:
-      # `_ = f()` also needs //nolint:errcheck // <why>.
+      # `_ = f()` also needs //nolint:errcheck // <why>, except a
+      # read-side `_ = x.Close()` (see exclusions).
       check-blank: true
     embeddedstructfieldcheck:
       forbid-mutex: true
@@ -38,3 +39,12 @@ linters:
       require-explanation: true
       require-specific: true
       allow-unused: false
+
+  exclusions:
+    rules:
+      # errcheck: a read-side Close discarded in so many words
+      # (`_ = f.Close()`, also in a deferred closure) is accepted. A bare
+      # `defer f.Close()` and any other `_ =` are still reported; the
+      # written-file case is defer-close-written.
+      - linters: [errcheck]
+        source: '^\s*(defer func\(\) \{ )?_ = [\w.]+\.Close\(\)( \}\(\))?$'

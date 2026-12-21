@@ -1,7 +1,8 @@
 // Package good follows languages/go.md err-check (catalog row
 // b-defer-close-written, guards/go/catalog.md): a written file is
 // closed on the success path, or in a deferred function that returns
-// the error; a bare defer f.Close() is kept for a file only read.
+// the error; a file only read may discard the error of Close with
+// defer func() { _ = f.Close() }().
 package good
 
 import (
@@ -42,14 +43,14 @@ func AppendLog(path, line string) (err error) {
 	return err
 }
 
-// ReadReport returns the report at path. The file is only read, so a
-// bare deferred Close loses nothing.
+// ReadReport returns the report at path. The file is only read, so
+// discarding the error of Close loses nothing.
 func ReadReport(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("open report: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	body, err := io.ReadAll(f)
 	if err != nil {

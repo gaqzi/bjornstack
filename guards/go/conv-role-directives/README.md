@@ -629,7 +629,7 @@ func (c *Client) Price(ctx context.Context, sku string) (int, error) {
 	if err != nil {
 		return 0, &PriceError{SKU: sku, Reason: fmt.Errorf("call: %v", err).Error()}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	return strconv.Atoi(resp.Header.Get("X-Price"))
 }
 

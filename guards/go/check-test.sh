@@ -281,4 +281,97 @@ lacks "installed: the module graph has no testcontainers" "$out" "testcontainers
 lacks "installed: the module graph has no moby" "$out" "moby"
 lacks "installed: the module graph has no otel" "$out" "otel"
 
+# A discarded Close: errcheck reports a bare defer on a read-side value,
+# and the explicit `_ = x.Close()` passes; defer-close-written reports
+# any discarded Close on a file the function opened for writing. Each
+# case is its own module whose only content is the function; the close
+# is on line 12 (lines 12 to 14 for a closure over three lines).
+#
+# close_project <name> <import> <opener> <value> <close>: <close> may
+# span lines.
+close_project() {
+	project "$1" <<GO
+// Package tiny is a throwaway package.
+package tiny
+
+import "$2"
+
+// Use opens its argument and closes it.
+func Use(p string) error {
+	$4, err := $3
+	if err != nil {
+		return err
+	}
+	$5
+	return nil
+}
+GO
+}
+
+errcheck_close='Error return value of `f.Close` is not checked (errcheck)'
+errcheck_body='Error return value of `resp.Body.Close` is not checked (errcheck)'
+written_tail='discards the error of closing a file opened with os.Create: close it on the success path and return the error (err-check)'
+
+c_open_bare=$(close_project close-open-bare os 'os.Open(p)' f 'defer f.Close()')
+c_get_bare=$(close_project close-get-bare net/http 'http.Get(p)' resp 'defer resp.Body.Close()')
+c_create_closure=$(close_project close-create-closure os 'os.Create(p)' w 'defer func() { _ = w.Close() }()')
+c_create_blank=$(close_project close-create-blank os 'os.Create(p)' w '_ = w.Close()')
+c_create_stmt=$(close_project close-create-stmt os 'os.Create(p)' w 'w.Close()')
+c_create_defer=$(close_project close-create-defer os 'os.Create(p)' w 'defer w.Close()')
+
+scenario "a bare defer Close on an os.Open file is reported" 1 "$c_open_bare" '"$BIN" check' "BIN=$bin"
+contains "the bare defer f.Close is an errcheck finding" "$out" "$errcheck_close"
+scenario "a bare defer Close on a response body is reported" 1 "$c_get_bare" '"$BIN" check' "BIN=$bin"
+contains "the bare defer resp.Body.Close is an errcheck finding" "$out" "$errcheck_body"
+scenario "an explicit discard on an os.Create file in a closure is reported" 1 "$c_create_closure" '"$BIN" check' "BIN=$bin"
+contains "the closure's _ = w.Close() is a defer-close-written finding" "$out" "tiny.go:12:17: _ = w.Close() $written_tail"
+scenario "an explicit discard on an os.Create file is reported" 1 "$c_create_blank" '"$BIN" check' "BIN=$bin"
+contains "the _ = w.Close() is a defer-close-written finding" "$out" "tiny.go:12:2: _ = w.Close() $written_tail"
+scenario "a Close statement on an os.Create file is reported" 1 "$c_create_stmt" '"$BIN" check' "BIN=$bin"
+contains "the w.Close() statement is a defer-close-written finding" "$out" "tiny.go:12:2: w.Close() $written_tail"
+scenario "a bare defer Close on an os.Create file is reported" 1 "$c_create_defer" '"$BIN" check' "BIN=$bin"
+contains "the defer w.Close() is a defer-close-written finding" "$out" "tiny.go:12:2: defer w.Close() $written_tail"
+
+p_open_closure=$(close_project close-open-closure os 'os.Open(p)' f 'defer func() { _ = f.Close() }()')
+p_open_multiline=$(close_project close-open-multiline os 'os.Open(p)' f 'defer func() {
+		_ = f.Close()
+	}()')
+p_open_blank=$(close_project close-open-blank os 'os.Open(p)' f '_ = f.Close()')
+p_get_closure=$(close_project close-get-closure net/http 'http.Get(p)' resp 'defer func() { _ = resp.Body.Close() }()')
+
+# on_close_lines <name> <text> <first> <last>: pass when no finding sits
+# on a line from <first> to <last> of tiny.go.
+on_close_lines() {
+	n=$3
+	while [ "$n" -le "$4" ]; do
+		lacks "$1 (tiny.go line $n)" "$2" "tiny.go:$n:"
+		n=$((n + 1))
+	done
+}
+
+scenario "an explicit discard of an os.Open file's Close exits 0" 0 "$p_open_closure" '"$BIN" check' "BIN=$bin"
+on_close_lines "an explicit discard in a closure passes" "$out" 12 12
+scenario "an explicit discard in a three-line closure exits 0" 0 "$p_open_multiline" '"$BIN" check' "BIN=$bin"
+on_close_lines "an explicit discard in a three-line closure passes" "$out" 12 14
+scenario "an explicit discard statement on an os.Open file exits 0" 0 "$p_open_blank" '"$BIN" check' "BIN=$bin"
+on_close_lines "an explicit discard statement passes" "$out" 12 12
+scenario "an explicit discard of a response body's Close exits 0" 0 "$p_get_closure" '"$BIN" check' "BIN=$bin"
+on_close_lines "an explicit discard of a response body passes" "$out" 12 12
+
+remove=$(project remove-blank <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+import "os"
+
+// Drop removes p and ignores the result.
+func Drop(p string) {
+	_ = os.Remove(p)
+}
+GO
+)
+
+scenario "a discarded os.Remove error exits 1" 1 "$remove" '"$BIN" check' "BIN=$bin"
+contains "the _ = os.Remove is still an errcheck finding" "$out" 'Error return value of `os.Remove` is not checked (errcheck)'
+
 exit "$status"

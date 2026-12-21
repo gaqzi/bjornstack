@@ -2,45 +2,46 @@
 
 Kind: analyzer
 Status: works
-Summary: no bare `defer f.Close()` on a file opened for writing
+Summary: no discarded `Close` on a file opened for writing
 
-A go/analysis analyzer that reports a bare `defer f.Close()` on a file
-the same function opened for writing. Catalog row
+A go/analysis analyzer that reports a discarded `Close` on a file the
+same function opened for writing. Catalog row
 `b-defer-close-written`, build order 29, in
 `guards/go/catalog.md`.
 
 ## Rule enforced
 
-`languages/go.md`, rule **err-check**, under "Go pitfalls": a bare
-`defer f.Close()` discards Close's error, which for a file that was
-written can be the only report that the write failed; use it only for
-a file that was only read, and close a written file explicitly on the
-success path or in a deferred function that returns the error.
+`languages/go.md`, rule **err-check**, under "Go pitfalls": Close's
+error, which for a file that was written can be the only report that
+the write failed, is not discarded; close a written file on the success
+path or in a deferred function that returns the error. A file that was
+only read is closed with `defer func() { _ = f.Close() }()`, which
+errcheck lets through.
 
 ## What it reports
 
-`defer x.Close()` (no arguments) where `x` is a local variable assigned
-in the same function from `os.Create`, `os.CreateTemp`, or `os.OpenFile`
-whose flag is a constant with `O_WRONLY` or `O_RDWR` set. A deferred
-closure that checks Close's error, and any file from `os.Open`, are
-not reported.
+A discarded `x.Close()` (no arguments) where `x` is a local variable
+assigned in the same function from `os.Create`, `os.CreateTemp`, or
+`os.OpenFile` whose flag is a constant with `O_WRONLY` or `O_RDWR` set:
+a bare `defer x.Close()`, a bare `x.Close()` statement, or
+`_ = x.Close()`, deferred, inside a deferred closure or not. A `Close`
+whose error is used, and any file from `os.Open`, are not reported.
 
 ## Protocol handoff
 
 - **Rule ids:**
   - b-defer-close-written: `languages/go.md` err-check § Go pitfalls.
 - **Guard covers:**
-  - b-defer-close-written: a bare `defer x.Close()` where `x` is a
-    local assigned in the same function from `os.Create`,
-    `os.CreateTemp`, or `os.OpenFile` with a constant `O_WRONLY` or
-    `O_RDWR` flag.
+  - b-defer-close-written: a discarded `Close` (a bare `defer
+    x.Close()`, a bare `x.Close()`, or `_ = x.Close()`, deferred or not)
+    where `x` is a local assigned in the same function from
+    `os.Create`, `os.CreateTemp`, or `os.OpenFile` with a constant
+    `O_WRONLY` or `O_RDWR` flag.
 - **Protocol keeps:**
   - b-defer-close-written: files opened elsewhere (a parameter, a
     helper's result, a struct field, a flag computed at run time); a
-    deferred closure that discards `Close`'s error
-    (`defer func() { _ = f.Close() }()`); a non-deferred discarded
-    `Close`, which errcheck reports today but would not under C1's
-    proposal until this guard is widened.
+    written writer that is not an `os` file, such as a `gzip.Writer`,
+    closed with `_ = zw.Close()`.
 
 <!-- generated:run -->
 ## Run
@@ -136,7 +137,8 @@ func AppendLog(path, line string) error {
 // Package good follows languages/go.md err-check (catalog row
 // b-defer-close-written, guards/go/catalog.md): a written file is
 // closed on the success path, or in a deferred function that returns
-// the error; a bare defer f.Close() is kept for a file only read.
+// the error; a file only read may discard the error of Close with
+// defer func() { _ = f.Close() }().
 package good
 
 import (
@@ -177,14 +179,14 @@ func AppendLog(path, line string) (err error) {
 	return err
 }
 
-// ReadReport returns the report at path. The file is only read, so a
-// bare deferred Close loses nothing.
+// ReadReport returns the report at path. The file is only read, so
+// discarding the error of Close loses nothing.
 func ReadReport(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("open report: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	body, err := io.ReadAll(f)
 	if err != nil {
@@ -199,8 +201,8 @@ func ReadReport(path string) (string, error) {
 
 `go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/defer-close-written/analyzer`.
 
-`good/report.go` keeps a bare
-`defer f.Close()` in `ReadReport`, on a file from `os.Open`, which is
+`good/report.go` closes the file in `ReadReport` with
+`defer func() { _ = f.Close() }()`, on a file from `os.Open`, which is
 not reported.
 
 ## Known false positives and negatives
@@ -208,9 +210,9 @@ not reported.
 - False negative: files opened elsewhere are not traced (catalog
   "med"): a file passed in as a parameter, returned by a helper, held
   in a struct field, or opened with a flag computed at run time.
-- False negative: `defer func() { f.Close() }()` and
-  `defer func() { _ = f.Close() }()` discard the error just as well
-  but are not matched; only the bare form is.
+- False negative: a writer that is not an `os` file opened in the same
+  function (a `gzip.Writer` over a file, a file from a parameter)
+  closed with `_ = zw.Close()` passes.
 - False positive: a file opened for writing but, on that path, never
   written to (say, created only to reserve a name) is reported.
 - The write-flag test uses the `os.O_WRONLY|os.O_RDWR` values of the
@@ -240,7 +242,7 @@ in `.custom-gcl.yml`, enable `deferclosewritten` under
   * errcheck: 1
   ```
 
-  So errcheck cannot express "only for a written file": with it on,
-  the read-only case the rule allows needs `_ =` in a closure or a
-  `//nolint:errcheck // <why>`. This analyzer is the narrow half that
-  stays useful where errcheck's `Close` reports are excluded.
+  So errcheck cannot express "only for a written file". The guards'
+  `.golangci.yml` instead lets `_ = x.Close()` through errcheck by its
+  source line and this analyzer reports the
+  discarded `Close` on a written file, in any of the three forms.

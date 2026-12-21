@@ -40,7 +40,8 @@ the `_ =` escape hatch must name errcheck and a reason.
     named `...Error`.
   - a-nilerr: returning nil while a checked error is non-nil.
   - a-errcheck: every unchecked error, and every `_` for one, unless it
-    carries `//nolint:errcheck // <why>`.
+    carries `//nolint:errcheck // <why>`; except `_ = x.Close()`, alone
+    or as `defer func() { _ = x.Close() }()`, which passes without one.
   - a-wire-tags: an untagged exported field of a struct passed to
     `json` (v1 and v2), `yaml` or `xml` Marshal and Unmarshal.
   - a-no-mutex-embed: an embedded `sync.Mutex`.
@@ -49,9 +50,9 @@ the `_ =` escape hatch must name errcheck and a reason.
   - a-errname: nothing.
   - a-nilerr: nothing.
   - a-errcheck: whether a `_`'s reason is a real one; a bare
-    `defer f.Close()` on a read-only file, which err-check allows but
-    errcheck reports, takes a nolint (C1), and the written-file half is
-    b-defer-close-written.
+    `_ = x.Close()` (also as `defer func() { _ = x.Close() }()`) is
+    let through by an exclusion on the source line, so a written file
+    closed that way is b-defer-close-written's to report.
   - a-wire-tags: structs marshalled through jsontext streams
     (`MarshalEncode`, `UnmarshalDecode`) or any call musttag does not
     list.
@@ -83,6 +84,9 @@ bad/errcheck.go:11:11: Error return value of `os.Remove` is not checked (errchec
 bad/errcheck.go:12:2: Error return value of `os.Remove` is not checked (errcheck)
 	_ = os.Remove(b)
 	^
+bad/errcheck.go:22:15: Error return value of `f.Close` is not checked (errcheck)
+	defer f.Close()
+	             ^
 bad/errname.go:9:5: the sentinel error name `NotFound` should conform to the `ErrXxx` format (errname)
 var NotFound = errors.New("not found")
     ^
@@ -98,9 +102,9 @@ bad/nilerr.go:13:3: error is not nil (line 11) but it returns nil (nilerr)
 bad/sloglint.go:15:23: message should be a string literal or a constant (sloglint)
 	log.InfoContext(ctx, fmt.Sprintf("user %s logged in", user))
 	                     ^
-8 issues:
+9 issues:
 * embeddedstructfieldcheck: 1
-* errcheck: 2
+* errcheck: 3
 * errname: 2
 * musttag: 1
 * nilerr: 1
@@ -163,6 +167,22 @@ import "os"
 func Clean(a, b string) {
 	os.Remove(a)
 	_ = os.Remove(b)
+}
+
+// ReadFirstByte reads one byte and drops the read-side Close error with
+// a bare defer.
+func ReadFirstByte(path string) (byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer f.Close()
+
+	b := make([]byte, 1)
+	if _, err := f.Read(b); err != nil {
+		return 0, err
+	}
+	return b[0], nil
 }
 ```
 
@@ -311,6 +331,22 @@ func Clean(a, b string) error {
 func CleanBoth(a, b string) error {
 	return errors.Join(os.Remove(a), os.Remove(b))
 }
+
+// ReadFirstByte reads one byte and discards the read-side Close in so
+// many words.
+func ReadFirstByte(path string) (byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = f.Close() }()
+
+	b := make([]byte, 1)
+	if _, err := f.Read(b); err != nil {
+		return 0, err
+	}
+	return b[0], nil
+}
 ```
 
 ### good/errname.go
@@ -403,13 +439,16 @@ func Login(ctx context.Context, log *slog.Logger, user string) {
   `MarshalWrite`, `Unmarshal` and `UnmarshalRead` from json/v2; with it
   all three probed calls were reported. `MarshalEncode`/`UnmarshalDecode`
   (jsontext streams) are not listed and stay unchecked.
-- **errcheck reports a bare `defer f.Close()` on a file that was only
-  read**, which go.md err-check allows. There is no setting that tells a
-  read-only file from a written one (that is catalog
-  b-defer-close-written); such a close takes
-  `//nolint:errcheck // read-only file` or an exclusion. The v2
-  `std-error-handling` exclusion preset would hide it, but also hides
-  the written-file case, so it stays off as the catalog row says.
+- **errcheck reports a bare `defer f.Close()` on every file**, read or
+  written. There is no setting that tells a read-only file from a
+  written one (that is catalog b-defer-close-written). One
+  `linters.exclusions.rules` entry with a `source:` regex lets
+  `_ = x.Close()` and `defer func() { _ = x.Close() }()` through
+  (golangci-lint v2 matches `source` against the reported line), so a
+  read-side close is discarded in so many words; a bare `defer
+  f.Close()` and any other `_` are still reported. The v2
+  `std-error-handling` exclusion preset would hide them all, so it
+  stays off as the catalog row says.
 - go.md's own example `n, _ := b.Write(p) // bytes.Buffer.Write never
   fails` passes with `check-blank: true`: errcheck's built-in exclude
   list already covers `bytes.Buffer.Write`. A `_` on a call that can

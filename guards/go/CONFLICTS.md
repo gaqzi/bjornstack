@@ -1,7 +1,7 @@
 # Conflicts between guards
 
 `cross-check.sh` runs every guard over every guard's `good/`. This file
-records each case where two guards contradict each other (C1 to C14):
+records each case where two guards contradict each other (C2 to C14):
 both stay on, and the findings the conflict explains are listed in
 `known-conflicts.txt` under the same id, so the run counts them without
 failing. Each entry proposes a resolution; none is applied to a guard's
@@ -11,24 +11,6 @@ of running a checker outside its own guard.
 
 Findings where the rules agreed and only the `good/` code was wrong
 were fixed in the code; they are listed at the end.
-
-## C1: errcheck reports the bare `defer f.Close()` that err-check allows
-
-- Guards: errcheck (golangci-core, one-line-enables, nolint-reason)
-  against defer-close-written.
-- `languages/go.md` err-check allows a bare `defer f.Close()` for a
-  file that was only read, and defer-close-written reports it only for
-  a file opened for writing. errcheck reports every unchecked `Close`,
-  read-only or not.
-- Findings: `defer-close-written/good/report.go` (`ReadReport` defers
-  `f.Close()` on a file opened with `os.Open`) and
-  `conv-xxx-context/good/fetch.go` (`defer resp.Body.Close()` on a body
-  it does not read).
-- Proposed: exclude `(*os.File).Close` and `(io.ReadCloser).Close` from
-  errcheck with `exclude-functions`, and widen defer-close-written to
-  report a discarded `Close` of a file opened for writing whether or not
-  it is deferred, so the error errcheck stops reporting is still caught
-  where err-check says it matters.
 
 ## C2: revive `exported` asks for the doc comments builders-a forbids
 

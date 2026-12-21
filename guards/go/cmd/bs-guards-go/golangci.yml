@@ -273,6 +273,13 @@ linters:
         linters: [gosec]
         text: G115
 
+      # errcheck: a read-side Close discarded in so many words
+      # (`_ = f.Close()`, also in a deferred closure) is accepted. A bare
+      # `defer f.Close()` and any other `_ =` are still reported; the
+      # written-file case is defer-close-written.
+      - linters: [errcheck]
+        source: '^\s*(defer func\(\) \{ )?_ = [\w.]+\.Close\(\)( \}\(\))?$'
+
 # A guard that shows a sample hides findings: report every one.
 issues:
   max-same-issues: 0

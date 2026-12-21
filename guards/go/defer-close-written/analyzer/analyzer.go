@@ -1,10 +1,11 @@
-// Package analyzer reports a bare defer f.Close() on a file opened for
+// Package analyzer reports a discarded Close on a file opened for
 // writing.
 //
-// Rule: languages/go.md err-check (heading "Go pitfalls"). A bare
-// defer f.Close() discards Close's error, which for a file that was
-// written can be the only report that the write failed: use it only
-// for a file that was only read.
+// Rule: languages/go.md err-check (heading "Go pitfalls"). A Close
+// whose error is dropped, as in defer f.Close(), f.Close() or
+// _ = f.Close(), hides what can be the only report that a write
+// failed: close a written file on the success path and return the
+// error. A file that was only read may discard it.
 package analyzer
 
 import (
@@ -17,12 +18,14 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 )
 
-// Analyzer reports defer x.Close() where x is a local variable assigned,
-// in the same function, from os.Create, os.CreateTemp, or os.OpenFile
-// with a constant flag that opens for writing.
+// Analyzer reports a discarded x.Close() where x is a local variable
+// assigned, in the same function, from os.Create, os.CreateTemp, or
+// os.OpenFile with a constant flag that opens for writing. The discard
+// is a bare defer x.Close(), a bare x.Close() statement, or
+// _ = x.Close(), also inside a function literal.
 var Analyzer = &analysis.Analyzer{
 	Name: "deferclosewritten",
-	Doc:  "reports a bare defer f.Close() on a file opened for writing in the same function (languages/go.md err-check)",
+	Doc:  "reports a discarded Close on a file opened for writing in the same function: defer f.Close(), f.Close() or _ = f.Close() (languages/go.md err-check)",
 	Run:  run,
 }
 
@@ -39,6 +42,13 @@ func run(pass *analysis.Pass) (any, error) {
 
 func checkFunc(pass *analysis.Pass, body *ast.BlockStmt) {
 	written := map[types.Object]string{}
+	report := func(stmt ast.Node, text string, call *ast.CallExpr) {
+		obj := closedObj(pass, call)
+		if obj == nil || written[obj] == "" {
+			return
+		}
+		pass.Reportf(stmt.Pos(), "%s discards the error of closing a file opened with %s: close it on the success path and return the error (err-check)", text, written[obj])
+	}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.AssignStmt:
@@ -50,17 +60,43 @@ func checkFunc(pass *analysis.Pass, body *ast.BlockStmt) {
 					written[obj] = opener
 				}
 			}
-		case *ast.DeferStmt:
-			sel, ok := n.Call.Fun.(*ast.SelectorExpr)
-			if !ok || sel.Sel.Name != "Close" || len(n.Call.Args) != 0 {
-				return true
+			if call, ok := n.Rhs[0].(*ast.CallExpr); ok && len(n.Lhs) == 1 && isBlank(n.Lhs[0]) {
+				report(n, "_ = "+closeText(call), call)
 			}
-			if obj := identObj(pass, sel.X); obj != nil && written[obj] != "" {
-				pass.Reportf(n.Pos(), "defer %s.Close() discards the error of closing a file opened with %s: close it on the success path and return the error (err-check)", obj.Name(), written[obj])
+		case *ast.DeferStmt:
+			report(n, "defer "+closeText(n.Call), n.Call)
+		case *ast.ExprStmt:
+			if call, ok := n.X.(*ast.CallExpr); ok {
+				report(n, closeText(call), call)
 			}
 		}
 		return true
 	})
+}
+
+// closedObj returns the variable x of a call x.Close() with no
+// arguments, or nil for any other call.
+func closedObj(pass *analysis.Pass, call *ast.CallExpr) types.Object {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Close" || len(call.Args) != 0 {
+		return nil
+	}
+	return identObj(pass, sel.X)
+}
+
+// closeText spells a call x.Close() as it reads in a statement. It is
+// only used for a call closedObj has accepted.
+func closeText(call *ast.CallExpr) string {
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return ""
+	}
+	return types.ExprString(sel) + "()"
+}
+
+func isBlank(expr ast.Expr) bool {
+	id, ok := expr.(*ast.Ident)
+	return ok && id.Name == "_"
 }
 
 // writeOpener names the os call that opens a file for writing, or
