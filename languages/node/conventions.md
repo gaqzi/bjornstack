@@ -6,8 +6,7 @@ Read this before writing or reviewing a Node or browser test. Deeper
 references:
 
 - `browser-spec.md`: a complete Playwright spec showing factories,
-  observer, driver, scenarios, and a table. Read when writing a browser
-  test.
+  observer, driver, and scenarios. Read when writing a browser test.
 
 Test files match `*.test.{js,ts}` for `node --test` and `*.spec.{js,ts}`
 for Playwright.
@@ -48,7 +47,8 @@ for Playwright.
    });
    ```
 2. **Browser specs use `expect.poll` for the comparison** so it keeps the
-   auto-retry per-element matchers have. One `poll` per test.
+   auto-retry per-element matchers have. One `poll` per test, or per
+   named step.
 3. **The observer is one `page.evaluate`** returning the whole state in
    the factory's shape, with floats rounded inside it.
 4. **The driver goes through the UI**, never through `page.evaluate` that

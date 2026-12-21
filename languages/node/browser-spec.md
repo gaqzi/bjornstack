@@ -1,4 +1,4 @@
-Unreviewed: copied as-is from workflow:test-design at 6614cf315bd6ced0b3b9509d13947380512b2cd2; not yet checked against bjornstack's tenets and strategies.
+Unreviewed: not yet checked against bjornstack's tenets and strategies.
 # Browser spec
 
 A Playwright spec for a page with three sliders, a results card, and URL
@@ -8,9 +8,14 @@ observer, driver, and opener are left out because they are page-specific.
 ```js
 // water-mixer.browser.spec.js
 //
-// Wiring and rendering only: each visual state once, each interaction
-// path once, persistence once. The rules about the numbers are pinned in
-// the solitary tests of mixing.js and remembered-settings.js.
+// Wiring only: each interaction on the page once, end to end in a real
+// browser, plus what only a browser shows (focus, scroll, layout,
+// persistence). Each visual state is pinned in the view's unit tests;
+// the rules about the numbers in the solitary tests of mixing.js and
+// remembered-settings.js.
+//
+// Follows testing__web-ui#browser-test-per-interaction and
+// testing__web-ui#rest-as-unit-rows.
 import { test, expect } from "@playwright/test";
 
 // --- Factories: one per nested group, flat overrides at every layer ---
@@ -80,42 +85,71 @@ async function openMixer(page, { params, stored } = {}) {
   // Seeds localStorage via addInitScript and navigates with the params.
 }
 
-// --- Tests: the invariant first, then one comparison per test ---
+// --- Tests: one per interaction, one comparison per named step ---
 
-test.describe("opening the mixer with no saved state", () => {
-  test("a clean load matches the defaults", async ({ page }) => {
-    await openMixer(page);
-    await expect.poll(() => readMixer(page)).toEqual(mixer());
-  });
-});
-
-test.describe("rendering a mix", () => {
-  test("shows the rounded amounts and the exact amounts when they differ", async ({ page }) => {
-    await openMixer(page);
-    await setMixer(page, greenTea());
-    await expect.poll(() => readMixer(page)).toEqual(greenTea());
-  });
-});
-
-// A table: the same component in three places.
-const fields = [
-  { name: "target temperature", slider: "targetTemp", pill: "Green tea · 70°", afterPill: greenTea() },
-  // ... total water, cold water temperature
-];
-for (const f of fields) {
-  test.describe(`keeping the ${f.name} pills, slider and readout in sync`, () => {
-    test("clicking a pill sets the slider and readout and highlights the pill", async ({ page }) => {
+test.describe("moving the sliders", () => {
+  test("shows the new mix", async ({ page }) => {
+    await test.step("the mix follows the sliders", async () => {
       await openMixer(page);
-      await page.getByRole("button", { name: f.pill }).click();
-      await expect.poll(() => readMixer(page)).toEqual(f.afterPill);
+      await setMixer(page, greenTea());
+      await expect.poll(() => readMixer(page)).toEqual(greenTea());
+    });
+    await test.step("the mix is kept across a reload", async () => {
+      await page.reload();
+      await expect.poll(() => readMixer(page)).toEqual(greenTea());
     });
   });
-}
+});
 
-test.describe("remembering the settings", () => {
-  test("lets URL parameters override localStorage", async ({ page }) => {
-    await openMixer(page, { stored: settings({ temp: 80 }), params: { temp: 70 } });
-    await expect.poll(() => readMixer(page)).toEqual(greenTea());
+// One test that drives the three components on one page; their per-component cases are unit tests.
+// The three pill clicks in turn; each step of that test compares with one.
+const after750Pill = () =>
+  mixer({
+    total: 750,
+    sliders: sliders({ total: 750 }),
+    highlighted: highlighted({ total: "750 mL" }),
+    results: results({ boiling: 530, cold: 220, boilingExact: 529, coldExact: 221 }),
+    remembered: rememberedEverywhere({ ml: 750 }),
+  });
+const afterGreenTeaPill = () =>
+  greenTea({
+    total: 750,
+    sliders: sliders({ total: 750, target: 70 }),
+    highlighted: highlighted({ total: "750 mL", target: "Green tea · 70°" }),
+    results: results({
+      boiling: 490, cold: 260, boilingExact: 485, coldExact: 265,
+      mixingFor: "Mixing for 70 °C", hotPct: 64.71, labelPct: 64.71, barLabel: "70 °C",
+    }),
+    remembered: rememberedEverywhere({ ml: 750, temp: 70 }),
+  });
+const afterThreePills = () =>
+  greenTea({
+    total: 750,
+    room: 10,
+    sliders: sliders({ total: 750, target: 70, room: 10 }),
+    highlighted: highlighted({ total: "750 mL", target: "Green tea · 70°", room: "Cold · 10°" }),
+    results: results({
+      boiling: 500, cold: 250, boilingExact: 500, coldExact: 250,
+      mixingFor: "Mixing for 70 °C", hotPct: 66.67, labelPct: 66.67, barLabel: "70 °C",
+    }),
+    remembered: rememberedEverywhere({ ml: 750, temp: 70, room: 10 }),
+  });
+
+test.describe("keeping the pills, sliders and readouts in sync", () => {
+  test("clicking a pill in each field sets all three and highlights them", async ({ page }) => {
+    await openMixer(page);
+    await test.step("the 750 mL pill sets the total", async () => {
+      await page.getByRole("button", { name: "750 mL" }).click();
+      await expect.poll(() => readMixer(page)).toEqual(after750Pill());
+    });
+    await test.step("the Green tea pill sets the target", async () => {
+      await page.getByRole("button", { name: "Green tea · 70°" }).click();
+      await expect.poll(() => readMixer(page)).toEqual(afterGreenTeaPill());
+    });
+    await test.step("the Cold pill sets the room", async () => {
+      await page.getByRole("button", { name: "Cold · 10°" }).click();
+      await expect.poll(() => readMixer(page)).toEqual(afterThreePills());
+    });
   });
 });
 ```
