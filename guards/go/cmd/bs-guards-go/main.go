@@ -90,5 +90,8 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "ci" {
 		os.Exit(runCI(os.Args[2:], os.Stdout, os.Stderr))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "-version" {
+		os.Exit(runVersion(os.Stdout))
+	}
 	multichecker.Main(analyzers()...)
 }

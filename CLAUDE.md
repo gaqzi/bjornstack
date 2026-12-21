@@ -101,6 +101,15 @@ semver:
 - major: a change that breaks what worked before; below 1.0, bump
   minor instead.
 
+The Go guards (guards/go) have their own version, starting at 0.1.0,
+recorded only as the tag guards/go/vX.Y.Z. Tag it only with
+`script/bump --target go major|minor|patch`, once per session during
+"land the plane", before main is pushed, and only when a change landed
+on main since the last guards tag touches guards/go outside its .md
+files. The semver levels above apply; whoever lands such a change names
+its guards level, or no tag, in their report. A guards change alone
+needs no plugin bump.
+
 <!-- workflow:project-setup -->
 ## BEADS WITH DECISIONS
 
