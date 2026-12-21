@@ -4,8 +4,7 @@ description: Write failing Go tests. Load only in the test-writer agent.
 ---
 ## When you start a unit test file
 1. Use `package foo_test`; reach the code only through exports (go.md test-pkg).
-2. Classify the code as computation or coordinator
-   (testing__unit#classify-code-under-test).
+2. Is it computation or coordinator? (testing__unit#classify-code-under-test).
 3. Use a builder in `internal/testsetup/a`, else write one in the file; move it
    there once a second file needs it (test-data-builders#single-entry-point).
 4. Build the code under test with an options function in the file where a
@@ -27,8 +26,7 @@ description: Write failing Go tests. Load only in the test-writer agent.
    limit at its first and next value, as 2 and 3 (testing#adds-something-new).
 2. Only a table's `for` or `f.Add` seeding loops in a test body; move `if`,
    `switch`, `select` to an assertion function or helper (go.md no-test-logic).
-3. Write each expected value out, as literals or values the test set up; never
-   compute it (testing#no-test-logic).
+3. Expect literals or values you set up, never computed (testing#no-test-logic).
 4. Separate setup, action and assertion with blank lines; no comment names a
    section (go.md test-body-sections).
 5. Name it `Test<Type>_<Method>`, each case a sentence (go.md test-names).
@@ -49,8 +47,7 @@ description: Write failing Go tests. Load only in the test-writer agent.
 14. Build times with `time.Date(..., time.UTC)` (go.md test-time).
 15. Pass a fixed clock to code that reads the time, falling back in the rule's
     order; never `time.Sleep` (go.md clock-inject).
-16. Expect nil for an empty result unless its contract needs `[]`
-    (go.md nil-slice-want).
+16. Expect nil if empty unless its contract needs `[]` (go.md nil-slice-want).
 17. Give cleanup a ctx from `context.WithoutCancel` (go.md t-context-cleanup).
 18. Put a file for a person to read in `t.ArtifactDir()` (go.md test-artifacts).
 19. Give two implementations of an interface one suite (go.md compliance-suite).
@@ -63,15 +60,12 @@ description: Write failing Go tests. Load only in the test-writer agent.
 1. Test it with real inputs, no doubles (testing__unit#real-inputs-no-doubles).
 2. Add a fuzz test for a function that parses untrusted input (go.md test-fuzz).
 ## When the code under test is a coordinator
-1. Double every direct collaborator, in memory where the coordinator relies on
-   its state; a stateless double has every response set and fails a call not
-   set up (testing__unit#double-every-collaborator).
-2. A stateless double checks each non-ctx argument with `t.Errorf`; a table
-   stub records them for the body to compare; one method: an inline func
-   (go.md coord-doubles).
-3. Write one error-path test per call whose failure the coordinator checks,
-   and one happy path, which is the invariant test where builders apply; N+1
-   is guidance (testing__unit#n-plus-one-tests).
+1. Double each direct collaborator, in memory if code relies on state; else set
+   all responses, fail any other call (testing__unit#double-every-collaborator).
+2. A stateless double checks each non-ctx argument with `t.Errorf`; a table stub
+   records them to compare; one method: an inline func (go.md coord-doubles).
+3. Aim for a separate error test per call whose failure it checks and one happy
+   path, the invariant test if builders apply (testing__unit#n-plus-one-tests).
 4. Fail a call to nothing outside the coordinator by input (go.md coord-count).
 5. Compare the output with a value built from the responses set up; a call
    check only beside it (testing__unit#compare-output).
@@ -90,9 +84,8 @@ description: Write failing Go tests. Load only in the test-writer agent.
 3. Write one happy, one worst-blast-radius unhappy test (go.md proto-bb-budget).
 4. Set up state only through the public interface (go.md bb-setup).
 5. Run the service's own infrastructure for real (go.md tool-bb-infra).
-6. Start it once per package in `TestMain` or `SetupSuite`, seeding nothing a
-   test changes; never clear it between tests; assert via `s.Require()`
-   (go.md bb-infra).
+6. Start it once per package in `TestMain` or `SetupSuite`; seed nothing a test
+   changes; never clear it between tests; use `s.Require()` (go.md bb-infra).
 7. Wait for an async outcome with `require.Eventually` (go.md test-eventually).
 ## Guard list
 - none
