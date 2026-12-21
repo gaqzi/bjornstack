@@ -579,8 +579,8 @@ entry, as Land stories says.
 
 Main landed. Majordomo's message "main landed at <head>, close out",
 acted on only when `from` is the human's session, as Answer says, means
-main has fast-forwarded to the rebased branch, which the suite passed in
-step 3. First check that main's head is `<head>` and contains the head
+main has fast-forwarded to the rebased branch, whose head passed the
+test command in step 2 or 3. First check that main's head is `<head>` and contains the head
 last reported ready to land, when the feature ledger records one; if
 not, reply that it does not match and change nothing. Then write state
 `landed`, run Land the feature steps 7-8
@@ -1307,28 +1307,37 @@ in the human's session after the human's yes.
    rebase that stopped otherwise) is aborted by the script, so the
    branch is back at the head step 1 checked, and goes to step 4.
    Exit 2 is input it cannot act on: stop and report its stderr, no
-   fix round. Then run the test command on every commit, from wherever you are:
-   `<this skill's dir>/script/rebase-and-exec-per-commit --worktree <feature worktree> --log <ledger dir>/feature/rebase.log <recorded main head> '<test command>'`,
+   fix round. Then run the test command on what the squash left
+   unproven, from wherever you are:
+   `<this skill's dir>/script/rebase-and-exec-per-commit --tested <the head step 1 checked> --worktree <feature worktree> --log <ledger dir>/feature/rebase.log <recorded main head> '<test command>'`,
    with `<ledger dir>` the absolute path of `.dispatch/<feature-name>/`.
+   The script runs the command on every commit when a commit changed
+   (a squashed fixup, say), once on the head when nothing changed but
+   the head moved, and not at all when nothing moved.
    Read its one summary line on stdout, not the log; the log holds the
    run's output if you need it;
-   exit 1 (a failing commit) and exit 3 (a conflict, or a rebase that
+   exit 1 (a failing commit or head) and exit 3 (a conflict, or a rebase that
    stopped otherwise) are aborted by the script, which leaves the
    branch at the squashed head, and go to step 4. Exit 2 is input it
    cannot act on: stop and report its stderr, no fix round. Exit 4 is
    a rebase that ran the command on no commit or not on every one:
    stop and report the summary line and the log, which holds git's
-   error (often a sandbox refusing a write), no fix round. Skip this run when main has
-   moved past the recorded head; step 3 runs it.
+   error (often a sandbox refusing a write), no fix round. When the
+   run passes, record the feature branch's head (`git rev-parse
+   <feature branch>`) in the feature ledger as the head that passed.
+   Skip this run when main has moved past the recorded head; step 3
+   runs it.
 3. If main has moved past the recorded head, record main's head in
    the chain ledger, the base for any later feature review, and
    rebase the feature branch onto it with the test command run on
-   every commit:
-   `<this skill's dir>/script/rebase-and-exec-per-commit --worktree <feature worktree> --log <ledger dir>/feature/rebase.log <main head> '<test command>'`,
+   what the rebase left unproven:
+   `<this skill's dir>/script/rebase-and-exec-per-commit --tested <the head step 1 checked> --worktree <feature worktree> --log <ledger dir>/feature/rebase.log <main head> '<test command>'`,
    and read its summary line, not the log;
    exit 1 and exit 3 are aborted by the script, which leaves the
    branch at the squashed head, and go to step 4; exit 2 and exit 4
-   stop as in step 2. Then run the full test command in the feature's worktree.
+   stop as in step 2. When the run passes, record the feature
+   branch's head in the feature ledger as the head that passed, as in
+   step 2. No further full test run follows.
 4. On a squash or rebase conflict or a failing suite, hand the branch
    to the feature's fix-round implementer, resumed, or spawned with a
    fix round brief as in Feature review if none ran, to squash the
@@ -1350,11 +1359,12 @@ in the human's session after the human's yes.
    or the branch is not ahead: stop and report it. Exit 2 or 3
    stops and reports the summary line and stderr to the user, with no
    fix round.
-6. Run the full test command on main. A failure here stops everything:
-   report it with the output and wait. Never revert on your own. A
-   dispatcher does not run this step: the suite ran on the rebased
-   branch before the fast-forward.
-7. Once that suite passes, leave each deferred story the ledgers do
+6. Run no test command. Check that the head step 5's fast-forward
+   printed is the head that passed, as the feature ledger records it,
+   and stop and report when it is not. A dispatcher does not run this
+   step: Main landed checks main against the head last reported ready
+   to land.
+7. Once step 6's check passes, leave each deferred story the ledgers do
    not record landed as it is, and the epic unclosed while one is
    left; when such stories are all the epic has unclosed after the
    closes below, the final report says so, names them, and asks

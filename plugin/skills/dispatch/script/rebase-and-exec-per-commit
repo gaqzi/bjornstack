@@ -13,10 +13,22 @@ exit 2
 '''
 """Run a command on every commit of the current branch, replayed onto <onto>.
 
-Usage: rebase-and-exec-per-commit [--worktree <path>] [--log <file>] <onto> <command>
+Usage: rebase-and-exec-per-commit [--worktree <path>] [--log <file>] [--tested <head>] <onto> <command>
 
 With --worktree the run acts on that work tree. With --log the output of
 the run goes to the file (replaced), and stdout gets one summary line.
+
+With --tested <head>, the command already passed on <head>. The script
+first rebases the branch onto <onto> with no command, then compares the
+patch ids of the commits from the merge base of <head> and <onto> up to
+<head> with those of the commits now on top of <onto>:
+- the head did not move and no commit changed: the command is not run
+  (exit 0);
+- the head moved but no commit changed: the command runs once, on the new
+  head (exit 0 if it passes, 1 if it fails);
+- a commit changed (or <head> and <onto> share no history): the branch goes
+  back to its head before the run and the command runs on every commit, as
+  without --tested.
 
 Exit 0: the command passed on every commit.
 Exit 1: the command failed on a commit; stderr names its subject.
@@ -36,7 +48,7 @@ import sys
 
 USAGE = (
     "usage: rebase-and-exec-per-commit [--worktree <path>] [--log <file>] "
-    "<onto> <command>"
+    "[--tested <head>] <onto> <command>"
 )
 HANDLED_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 # These are the repository-location variables that git lists in
@@ -66,13 +78,13 @@ class Interrupted(SystemExit):
 
 
 def parse_args(argv):
-    """Return (worktree, log, onto, command); worktree and log are None when not given."""
+    """Return (worktree, log, tested, onto, command); the options are None when not given."""
     options = {}
     positionals = []
     args = iter(argv)
     for arg in args:
         if len(positionals) < 2 and arg.startswith("--"):
-            if arg not in ("--worktree", "--log") or arg in options:
+            if arg not in ("--worktree", "--log", "--tested") or arg in options:
                 raise Refusal(USAGE)
             value = next(args, None)
             if value is None:
@@ -83,13 +95,23 @@ def parse_args(argv):
     if len(positionals) != 2:
         raise Refusal(USAGE)
     onto, command = positionals
-    return options.get("--worktree"), options.get("--log"), onto, command
+    return (
+        options.get("--worktree"),
+        options.get("--log"),
+        options.get("--tested"),
+        onto,
+        command,
+    )
 
 
 def summary_line(code, *, branch, head, onto, log, passed=0, count=0, subject="",
-                 commit=""):
+                 commit="", ran="each", new_head=""):
     """The one stdout line for a run that wrote a log; a code above 128 is a signal."""
     tail = "%s kept at %s; log %s" % (branch, head, log)
+    if code == 0 and ran == "nothing":
+        return "ran nothing: %s at %s already on %s; log %s" % (branch, head, onto, log)
+    if code == 0 and ran == "head":
+        return "passed on head %s of %s onto %s; log %s" % (new_head, branch, onto, log)
     if code == 0:
         return "passed %d commits of %s onto %s; log %s" % (count, branch, onto, log)
     if code == 1:
@@ -113,14 +135,26 @@ def stopped_on_command(done_lines, command):
     return bool(lines) and lines[-1].strip() == "exec " + exec_line_command(command)
 
 
+def replay_choice(before, after, tested, new_head):
+    """How to run the command: "each" commit, on the "head" only, or "nothing".
+
+    before and after are the patch ids of the tested and the replayed
+    commits, None when they could not be read.
+    """
+    if before is None or after is None or before != after:
+        return "each"
+    return "nothing" if new_head == tested else "head"
+
+
 def ran_on_every_commit(passed_count, commit_count):
     """True when the command passed on exactly the commits being replayed."""
     return passed_count == commit_count
 
 
-def git(*args, env=None):
+def git(*args, env=None, input=None):
     return subprocess.run(
-        ["git", *args], capture_output=True, text=True, check=False, env=env
+        ["git", *args], capture_output=True, text=True, check=False, env=env,
+        input=input,
     )
 
 
@@ -167,7 +201,16 @@ def input_refusals(command, worktree, log):
     return reasons, repo_usable
 
 
-def repo_state_refusals(onto):
+def unknown_tested(tested):
+    """The refusal for a tested head that is no commit, as a list."""
+    if tested is None:
+        return []
+    if git("rev-parse", "--verify", "--quiet", tested + "^{commit}").returncode != 0:
+        return ["unknown tested head " + tested]
+    return []
+
+
+def repo_state_refusals(onto, tested=None):
     reasons = []
     if rebase_in_progress():
         reasons.append(
@@ -182,13 +225,13 @@ def repo_state_refusals(onto):
         reasons.append("working tree has changes; commit or stash them first")
     if git("rev-parse", "--verify", "--quiet", onto + "^{commit}").returncode != 0:
         reasons.append("unknown base " + onto)
-        return reasons
+        return reasons + unknown_tested(tested)
     if git("merge-base", onto, "HEAD").returncode != 0:
         reasons.append("%s shares no history with %s" % (onto, branch))
     count = git("rev-list", "--count", onto + "..HEAD").stdout.strip()
     if count == "0":
         reasons.append("no commits on top of " + onto)
-    return reasons
+    return reasons + unknown_tested(tested)
 
 
 def read_done_lines():
@@ -259,11 +302,53 @@ def run_rebase(onto, command, out, stderr):
             proc.wait()
 
 
-def refusals(onto, command, worktree, log):
+def patch_ids(rev_range):
+    """The patch id of each commit in rev_range, oldest first; None when they cannot all be read."""
+    listed = git("rev-list", "--reverse", rev_range)
+    if listed.returncode != 0:
+        return None
+    patch = git(
+        "diff-tree", "--stdin", "-p", "--root", "--full-index", "--no-color",
+        "--no-ext-diff", "--no-textconv", "--no-relative", input=listed.stdout,
+    )
+    if patch.returncode != 0:
+        return None
+    ided = git("patch-id", "--verbatim", input=patch.stdout)
+    if ided.returncode != 0:
+        return None
+    ids = {}
+    for line in ided.stdout.splitlines():
+        patch_id, commit = line.split()
+        ids[commit] = patch_id
+    commits = listed.stdout.split()
+    if set(ids) - set(commits) or any(commit not in ids for commit in commits):
+        return None
+    return [ids[commit] for commit in commits]
+
+
+def tested_patch_ids(tested, onto, new_head, log_file):
+    """The patch ids before and after the replay; None for a side that cannot be read.
+
+    Writes one line to the log (or stderr) for each side that cannot.
+    """
+    base = git("merge-base", tested, onto)
+    before = None
+    if base.returncode == 0:
+        before = patch_ids("%s..%s" % (base.stdout.strip(), tested))
+    after = patch_ids("%s..%s" % (onto, new_head))
+    sink = log_file or sys.stderr
+    if before is None:
+        print("cannot read the patch ids of the commits up to %s; running on each commit" % tested, file=sink)
+    if after is None:
+        print("cannot read the patch ids of the commits up to %s; running on each commit" % new_head, file=sink)
+    return before, after
+
+
+def refusals(onto, command, worktree, log, tested=None):
     """Every reason to refuse, in the order they are reported."""
     reasons, repo_usable = input_refusals(command, worktree, log)
     if repo_usable:
-        reasons += repo_state_refusals(onto)
+        reasons += repo_state_refusals(onto, tested)
     return reasons
 
 
@@ -282,16 +367,70 @@ def replay(onto, command, out, report, stderr, values):
     return code
 
 
+def plain_rebase(onto, out, log_file):
+    """Rebase onto onto with no command, sending git's output to out; return its exit code."""
+    done = git("rebase", onto)
+    out.write(done.stdout)
+    out.flush()
+    (log_file or sys.stderr).write(done.stderr)
+    return done.returncode
+
+
+def run_on_head(command, out, stderr):
+    """Run command once at the top of the work tree; return its exit code."""
+    out.flush()
+    top = git("rev-parse", "--show-toplevel").stdout.strip()
+    return subprocess.run(
+        ["sh", "-c", command], stdout=out, stderr=stderr, cwd=top
+    ).returncode
+
+
+def restore_head(head):
+    """Leave no rebase running and put the branch back at head."""
+    abort_rebase_if_running()
+    git("reset", "--hard", head)
+
+
+def replay_tested(tested, onto, command, out, report, log_file, stderr, values):
+    """Run the command the cheapest way the commits allow; return the exit code.
+
+    Adds what the run learned (ran, new_head, passed, subject, commit, count)
+    to values. The caller puts the branch back on a non-zero code.
+    """
+    if plain_rebase(onto, out, log_file) != 0:
+        code, values["subject"], values["commit"] = report_stop(command, report)
+        return code
+    new_head = git("rev-parse", "HEAD").stdout.strip()
+    before, after = tested_patch_ids(tested, onto, new_head, log_file)
+    choice = replay_choice(before, after, tested, new_head)
+    if choice == "each":
+        restore_head(values["head"])
+        values["count"] = count_commits(onto)
+        return replay(onto, command, out, report, stderr, values)
+    if choice == "nothing":
+        values["ran"] = "nothing"
+        values["head"] = tested
+        return 0
+    values["ran"] = "head"
+    values["new_head"] = new_head
+    if run_on_head(command, out, stderr) == 0:
+        return 0
+    subject = subject_of("HEAD")
+    print("command failed on '%s': %s" % (subject, command), file=report)
+    values["subject"], values["commit"] = subject, new_head
+    return 1
+
+
 def main(argv):
     for name in GIT_ENV_TO_DROP.split():
         os.environ.pop(name, None)
     try:
-        worktree, log, onto, command = parse_args(argv)
+        worktree, log, tested, onto, command = parse_args(argv)
     except Refusal as refusal:
         print(str(refusal), file=sys.stderr)
         return 2
     log_path = os.path.abspath(log) if log is not None else None
-    reasons = refusals(onto, command, worktree, log)
+    reasons = refusals(onto, command, worktree, log, tested)
     log_file = None
     if not reasons and log_path is not None:
         try:
@@ -304,14 +443,14 @@ def main(argv):
     for sig in HANDLED_SIGNALS:
         signal.signal(sig, raise_exit_on_signal)
     try:
-        return run(onto, command, log, log_file)
+        return run(onto, command, log, log_file, tested)
     finally:
         abort_rebase_if_running()
         if log_file is not None:
             log_file.close()
 
 
-def run(onto, command, log, log_file):
+def run(onto, command, log, log_file, tested=None):
     """Run the rebase; with a log file, send everything to it and print the summary line."""
     out = log_file if log_file is not None else sys.stdout
     report = log_file if log_file is not None else sys.stderr
@@ -323,13 +462,23 @@ def run(onto, command, log, log_file):
         "log": log,
         "count": count_commits(onto),
     }
+    head_before = values["head"]
     try:
-        code = replay(onto, command, out, report, stderr, values)
+        if tested is None:
+            code = replay(onto, command, out, report, stderr, values)
+        else:
+            code = replay_tested(
+                tested, onto, command, out, report, log_file, stderr, values
+            )
     except Interrupted as interrupted:
+        if tested is not None:
+            restore_head(head_before)
         abort_rebase_if_running()
         if log_file is not None:
             print(summary_line(interrupted.code, **values))
         raise
+    if code != 0 and tested is not None:
+        restore_head(head_before)
     if log_file is not None:
         print(summary_line(code, **values))
     return code

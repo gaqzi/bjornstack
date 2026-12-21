@@ -30,18 +30,18 @@ from dispatch_scripts.script_shim import REBASE_SCRIPT, load_script
 SCRIPT = load_script(REBASE_SCRIPT)
 USAGE = (
     "usage: rebase-and-exec-per-commit [--worktree <path>] [--log <file>] "
-    "<onto> <command>"
+    "[--tested <head>] <onto> <command>"
 )
 
 
 @pytest.mark.parametrize(
     "argv,expected",
     [
-        (["main", "true"], (None, None, "main", "true")),
-        (["--worktree", "w", "main", "true"], ("w", None, "main", "true")),
-        (["--log", "l", "main", "true"], (None, "l", "main", "true")),
-        (["--worktree", "w", "--log", "l", "main", "true"], ("w", "l", "main", "true")),
-        (["--log", "l", "--worktree", "w", "main", "true"], ("w", "l", "main", "true")),
+        (["main", "true"], (None, None, None, "main", "true")),
+        (["--worktree", "w", "main", "true"], ("w", None, None, "main", "true")),
+        (["--log", "l", "main", "true"], (None, "l", None, "main", "true")),
+        (["--worktree", "w", "--log", "l", "main", "true"], ("w", "l", None, "main", "true")),
+        (["--log", "l", "--worktree", "w", "main", "true"], ("w", "l", None, "main", "true")),
     ],
     ids=[
         "no options",

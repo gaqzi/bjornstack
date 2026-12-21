@@ -22,7 +22,8 @@ branch>", rebases it there with the test command run on every commit
 (each fixup was squashed when made); the coordinator fast-forward
 merges it there. Landing a feature means: feature
 review clean, main unmoved, fixups squashed, fast-forward merged
-to main, suite green on main.
+to main, and main taking the head that passed (checked by step 6, or by
+Main landed).
 
 ## Brief template
 

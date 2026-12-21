@@ -216,6 +216,38 @@ def feature_repo(
     )
 
 
+def subdir_feature(
+    git,
+    base,
+    *,
+    readme="line\n",
+    first=("one.txt", "1\n", "add one"),
+    second=("two.txt", "2\n", "add two"),
+    m2_file=("other.txt", "other\n"),
+):
+    """feature_repo with a directory d in M, so a run can start in base/feature/d."""
+    root = base / "repo"
+    root.mkdir()
+    git.must(root, "init", "-q", "-b", "main")
+    (root / "d").mkdir()
+    (root / "d" / "keep.txt").write_text("keep\n")
+    git.must(root, "add", "d/keep.txt")
+    commit_file(git, root, "README", readme, "M")
+    worktree = base / "feature"
+    git.must(root, "worktree", "add", "-q", "-b", "F", str(worktree), "main")
+    commit_file(git, worktree, *first)
+    (worktree / "d").mkdir(exist_ok=True)
+    (worktree / second[0]).parent.mkdir(exist_ok=True)
+    commit_file(git, worktree, *second)
+    commit_file(git, root, *m2_file, "M2")
+    return Feature(
+        root=root,
+        worktree=worktree,
+        m2=git.must(root, "rev-parse", "main"),
+        head=git.must(worktree, "rev-parse", "F"),
+    )
+
+
 @dataclass(frozen=True)
 class FixupFeature:
     root: Path
@@ -258,6 +290,45 @@ def feature_with_fixups(
         root=root,
         worktree=worktree,
         base=m,
+        head=git.must(worktree, "rev-parse", "F"),
+    )
+
+
+@dataclass(frozen=True)
+class SquashedFeature:
+    root: Path
+    worktree: Path
+    m2: str
+    tested_head: str
+    head: str
+
+
+def squashed_fixup_feature(git, base, *, lexer=None):
+    """main at M2 in base/repo; worktree base/feature on F at H2: "add parser" with its fixup squashed in, on M.
+
+    `tested_head` is H, F's head before the squash: "add parser", then (when
+    `lexer` is a (file, text, subject)) the lexer commit, then "fixup! add parser".
+    H is no longer a branch, only a commit the repository still holds.
+    """
+    root = base / "repo"
+    root.mkdir()
+    git.must(root, "init", "-q", "-b", "main")
+    commit_file(git, root, "README", "M\n", "M")
+    m = git.must(root, "rev-parse", "main")
+    worktree = base / "feature"
+    git.must(root, "worktree", "add", "-q", "-b", "F", str(worktree), "main")
+    commit_file(git, worktree, "parser.txt", "parser\n", "add parser")
+    if lexer:
+        commit_file(git, worktree, *lexer)
+    commit_file(git, worktree, *PARSER_FIXUP)
+    tested_head = git.must(worktree, "rev-parse", "F")
+    git.must(worktree, "rebase", "-q", "-i", "--autosquash", m, env=SEQUENCE_EDITOR)
+    commit_file(git, root, "other.txt", "other\n", "M2")
+    return SquashedFeature(
+        root=root,
+        worktree=worktree,
+        m2=git.must(root, "rev-parse", "main"),
+        tested_head=tested_head,
         head=git.must(worktree, "rev-parse", "F"),
     )
 

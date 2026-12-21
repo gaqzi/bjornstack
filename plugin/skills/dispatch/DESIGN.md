@@ -357,14 +357,15 @@ ticket is added; a fix worth tracking gets a comment on its story's
 ticket. The stories' own implementers are not resumed for it: one agent
 in one worktree owns the round. After a clean review any fixup left is
 autosquashed on the feature branch (decision wf-irj), main takes it by
-fast-forward, the full suite runs on main, and the branch and worktree
-are removed. Review fixes then never become stories of their own, and
+fast-forward, the head main took is checked against the head that
+passed the test command, and the branch and worktree are removed. Review fixes then never become stories of their own, and
 main holds only reviewed features. Main's head is recorded when the
 branch is made, and the feature review diffs from it, so it sees only
 the epic's own commits even when main moved between two dispatches of
 the epic. Landing checks that the branch's head is the one the clean
 review saw, squashes the fixups, rebases onto main if main moved, and
-runs the full suite; a clean rebase with a passing suite lands without
+runs the test command on what the squash and the rebase left unproven
+(`--tested`, below); a clean rebase with a passing run lands without
 another review, since it changes no reviewed line. A rebase conflict
 or a failing suite goes to the feature's implementer to fix, since the
 coordinator edits no code; the feature review then runs again and
@@ -391,10 +392,10 @@ or failed resume (a failed resume waits for the user, per wf-yiz), a
 landing fix included. Story wf-mid.3.
 
 **A feature's stories and its epic close when the feature reaches
-main.** After main's full suite passes at landing, the coordinator
+main.** After main's head is checked at landing, the coordinator
 closes every story of the epic and then the epic in the project's
 tracker, the way the project's instructions say, each with a reason
-naming main's new head. Closing only after that suite means a failing
+naming main's new head. Closing only after that check means a failing
 merge leaves every bead in progress, so the tracker says done only for
 what main holds; closing a story when it lands on the feature branch
 would mark done code main does not have. A close the tracker refuses
@@ -562,12 +563,16 @@ commit or a conflict, refuses input it cannot act on with exit 2, and
 exits 4 when git exits 0 without running the command on every commit,
 as git 2.53 does in the sandbox when it cannot create its rebase
 state; counting the "passed" lines against the commits catches it),
-rebase onto main if it moved (again with the test command on every commit) and run the full
-suite, fast-forward merge, full suite on main, then remove the
-feature's worktree. A failing suite on main is a stop, not an
-automatic revert. The per-commit run keeps every commit green, so git
-bisect stays cheap (tenet 3) and a squash that left a broken commit
-mid-history is caught before main (user ruling). With nothing to
+rebase onto main if it moved (again with the test command, in both runs only where
+the rebase left commits unproven: `--tested <the head checked>` runs it on every
+commit when a commit's patch id or the commit count changed, once on the new
+head when only the head moved, and not at all when nothing moved; a feature
+landing is not followed by another full run), fast-forward merge, check
+that main took the head that passed, then remove the feature's worktree. The
+per-commit run proves every commit passed on some base, so a squash
+that left a broken commit mid-history is caught before main (user ruling).
+On the landed base only the head is proven when no commit changed, so git
+bisect may meet a commit that was never run there (tenet 3). With nothing to
 replay, `git rebase --exec` rewrites no commit (see Sources); a
 failing commit goes back as a fix round like a conflict.
 
@@ -1047,9 +1052,10 @@ escalated is replied to once the fix lands, with no second entry.
 Majordomo fast-forwards main, and "main landed" runs steps 7-9 and
 close-out.
 
-**Step 6 is skipped in a dispatcher session.** The suite ran on the
-rebased branch before majordomo moved main, so a second run on main buys
-nothing; other dispatches keep it.
+**Step 6 is skipped in a dispatcher session.** Step 6 runs no test
+command: it checks that the head the fast-forward printed is the head
+that passed. In a dispatcher session majordomo moved main, and Main
+landed checks main against the head last reported ready to land.
 
 **After a reboot the ledger, not `status`, says where the chain
 stands.** "Continue wf-X from <ledger path>" is a new opening message,
