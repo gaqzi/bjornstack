@@ -39,6 +39,9 @@ Over every package the run loads, with tests:
   included) whose package's `_test.go` files, internal or external,
   never reference it.
 
+An interface whose methods are all unexported (embedded ones included)
+is skipped: no suite in another package could exercise it.
+
 An implementation is a named non-interface type, in any loaded package
 but a `<pkg>test` one, whose value or pointer has the interface's
 method set. A package counts as `<pkg>test` only when a loaded
@@ -55,7 +58,8 @@ importers.
 - **Convention:** When an interface has two implementations, or one
   and a stateful double under `test/a`, write its suite as
   `<Iface>Test(t, factory)` in the test-only package `<pkg>test`, and
-  call it from a test in each implementation's package.
+  call it from a test in each implementation's package. An interface
+  whose methods are all unexported needs no suite.
 
   ```go
   // ordertest/repository.go
@@ -72,7 +76,8 @@ importers.
     mappings > Compliance suites; `strategies/compliance-test-suites.md`
     (all steps) § Compliance Test Suites.
 - **Guard covers:**
-  - c-compliance-suite: an exported interface of the module with two
+  - c-compliance-suite: an exported interface of the module, with at
+    least one exported method, that has two
     implementations, or one and a `test/a` type, and no
     `<pkg>test.<Iface>Test`; an implementation whose package's tests
     never reference the suite.

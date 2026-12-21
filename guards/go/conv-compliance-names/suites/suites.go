@@ -64,7 +64,8 @@ type impl struct {
 // Missing returns, sorted by position, each exported interface with
 // two implementations, or one and a test/a double, that has no
 // <pkg>test.<Iface>Test, and each implementation (double included)
-// whose package's tests never call the suite that exists.
+// whose package's tests never call the suite that exists. An interface
+// whose methods are all unexported is skipped.
 func Missing(pkgs []*packages.Package) []Finding {
 	var plain []*packages.Package
 	called := map[string]map[string]bool{} // tested package path -> suite keys
@@ -104,7 +105,7 @@ func Missing(pkgs []*packages.Package) []Finding {
 				continue
 			}
 			iface := obj.Type().Underlying().(*types.Interface)
-			if iface.NumMethods() == 0 {
+			if iface.NumMethods() == 0 || sealed(iface) {
 				continue
 			}
 			impls := implementations(plain, iface, isSuitePackage)
@@ -142,6 +143,17 @@ func Missing(pkgs []*packages.Package) []Finding {
 		return a.Line < b.Line
 	})
 	return found
+}
+
+// sealed reports whether it has methods and all of them, embedded ones
+// included, are unexported, so no suite in another package could exercise it.
+func sealed(it *types.Interface) bool {
+	for m := range it.Methods() {
+		if m.Exported() {
+			return false
+		}
+	}
+	return it.NumMethods() > 0
 }
 
 func isDoublePackage(p *packages.Package) bool {

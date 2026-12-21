@@ -40,6 +40,10 @@ proposal the owner has not decided.
 - a marker on a type that is not an interface, and a marker in no type
   doc comment (a blank line before the declaration detaches it).
 
+The first two skip an interface that has methods, all of them
+unexported (embedded ones included), such as func-options' `Option`: no
+other package can declare it.
+
 `ifacegrow -baseline <dir> -current <dir> [packages]` loads the
 packages in both trees, pairs them by directory relative to each root,
 and reports every method of a marked interface in the current tree
@@ -56,7 +60,8 @@ skips because they are under `testdata`.
   `//bs:implemented-outside` in its doc comment. Every unmarked
   interface belongs to its consumer: the implementing package returns
   its concrete type, and a consumer interface lists only the methods its
-  package calls.
+  package calls. An interface whose methods are all unexported, such as
+  func-options' `Option`, needs no marker and may be returned.
 
   ```go
   // Sink receives exported records. Exporters in other modules
@@ -78,6 +83,7 @@ skips because they are under `testdata`.
   - c-iface-consumer: an unmarked exported interface its own package
     implements; an exported function returning an unmarked interface of
     this module; an unexported interface method its package never calls.
+    The first two skip an interface whose methods are all unexported.
   - c-iface-grow: a method added to a marked interface since the
     baseline (the last release), by name.
 - **Protocol keeps:**

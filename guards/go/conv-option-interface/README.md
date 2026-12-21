@@ -65,9 +65,7 @@ no option structs".
     `//nolint:optioniface // <why>`; option structs with other names or
     not in last place; option func types not named `Option`; that
     `apply` points at the package's own settings struct; no ctx or
-    collaborators as options, and `WithX(bool)` over `EnableX()`. C11:
-    conv-outside-interface and conv-compliance-names report the
-    `Option` interface this convention asks for.
+    collaborators as options, and `WithX(bool)` over `EnableX()`.
 
 <!-- generated:run -->
 ## Run

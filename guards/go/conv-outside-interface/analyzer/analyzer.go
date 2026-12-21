@@ -36,6 +36,8 @@ const Marker = "//bs:implemented-outside"
 //     interfaces pass);
 //   - an unexported interface's method that its package never calls
 //     through it fails.
+//
+// The first two skip an interface whose methods are all unexported.
 var IfaceConsumer = &analysis.Analyzer{
 	Name:      "ifaceconsumer",
 	Doc:       "checks interfaces against //bs:implemented-outside (c-iface-consumer)",
@@ -173,7 +175,7 @@ func checkImplementedHere(pass *analysis.Pass, ifaces []*types.TypeName, marked 
 	}
 	for _, iface := range ifaces {
 		it := iface.Type().Underlying().(*types.Interface)
-		if !iface.Exported() || marked[iface] || it.NumMethods() == 0 || !it.IsMethodSet() {
+		if !iface.Exported() || marked[iface] || it.NumMethods() == 0 || !it.IsMethodSet() || sealed(it) {
 			continue
 		}
 		for _, c := range concrete {
@@ -201,13 +203,24 @@ func checkReturns(pass *analysis.Pass, marked map[*types.TypeName]bool) {
 					continue
 				}
 				obj := named.Obj()
-				if marked[obj] || pass.ImportObjectFact(obj, new(Outside)) || !inModule(pass, obj.Pkg()) {
+				if marked[obj] || pass.ImportObjectFact(obj, new(Outside)) || !inModule(pass, obj.Pkg()) || sealed(named.Underlying().(*types.Interface)) {
 					continue
 				}
 				pass.Reportf(field.Type.Pos(), "%s returns interface %s, which is not marked %s: return the concrete type (ifaceconsumer)", fd.Name.Name, types.TypeString(named, packageName(pass.Pkg)), Marker)
 			}
 		}
 	}
+}
+
+// sealed reports whether it has methods and all of them, embedded ones
+// included, are unexported, so no consumer elsewhere could declare it.
+func sealed(it *types.Interface) bool {
+	for m := range it.Methods() {
+		if m.Exported() {
+			return false
+		}
+	}
+	return it.NumMethods() > 0
 }
 
 // inModule reports whether pkg is the package under analysis or, when

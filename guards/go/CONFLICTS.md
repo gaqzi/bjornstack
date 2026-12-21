@@ -118,21 +118,6 @@ were fixed in the code; they are listed at the end.
 - Proposed: the roles check validates only its own directives and
   leaves other `//bs:` names alone.
 
-## C11: conv-outside-interface and conv-compliance-names report option interfaces
-
-- Guards: conv-option-interface against conv-outside-interface and
-  conv-compliance-names.
-- conv-option-interface's `Option` is an interface with an unexported
-  method, implemented in its own package and returned by `WithRetries`
-  and `WithTimeout`. conv-outside-interface wants an exported
-  interface implemented in its own package to be marked
-  `//bs:implemented-outside` or replaced by the concrete type;
-  conv-compliance-names wants a compliance suite for an interface with
-  two implementations.
-- Findings: `conv-option-interface/good/server.go`.
-- Proposed: both skip an interface with an unexported method, which no
-  other package can implement.
-
 ## C13: conv-role-directives wants %v only in a //bs:edge package
 
 - Guards: conv-role-directives' edgeverb check against errorlint,

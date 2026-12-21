@@ -20,6 +20,8 @@ func TestMissing(t *testing.T) {
 
 	require.Equal(t, []string{
 		"disk/disk.go:5: disk.Store implements store.Store, but no test of package disk calls storetest.StoreTest (compliance-suite)",
+		"store/sealed.go:22: store.Shape has 2 implementations (store.circle, store.square) but no storetest.ShapeTest (compliance-suite)",
+		"store/sealed.go:28: store.Labelled has 2 implementations (store.circle, store.square) but no storetest.LabelledTest (compliance-suite)",
 		"store/store.go:9: store.Clock has 2 implementations (latest.Version, mem.Ticker) but no storetest.ClockTest (compliance-suite)",
 		"store/store.go:12: store.Lonely has 2 implementations (mem.Ticker, a.Lonely) but no storetest.LonelyTest (compliance-suite)",
 	}, relative(t, dir, found), "expected the missing suites and the implementation that skips one")

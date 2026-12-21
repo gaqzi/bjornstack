@@ -9,3 +9,6 @@ func Wrap() sink.Store { return sink.NewStore() } // want `Wrap returns interfac
 // Pick returns another package's marked interface; the mark arrives as
 // a fact.
 func Pick() sink.Picker { return sink.NewPicker() }
+
+// Retries returns another package's sealed interface.
+func Retries() sink.Option { return sink.WithRetries(1) }
