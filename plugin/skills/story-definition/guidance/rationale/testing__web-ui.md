@@ -47,19 +47,6 @@ strategy's step 4 cuts. This strategy's step 6 still reproduces the
 bug in the browser when its place is unclear, but keeps that step only
 for wiring or what only a browser shows.
 
-### Where the neighbouring strategies point here
-
-Besides the steps this strategy refines, the neighbouring strategies
-point a web page here in the sentences that assume every escaped bug
-keeps a black-box test: testing#escaped-bug-lowest-layer itself,
-testing#push-tests-down's sentence on an escaped bug's test, Test
-Layer Selection's outcome on bug fixes, and
-Black Box Integration Testing's outcome on new integration tests and
-its Rationale on testing#escaped-bug-lowest-layer. Black Box
-Integration Testing's Rationale also points here for a page's feature
-boundary, which is each interaction rather than each user flow. For
-the server behind the page, all of them hold as written.
-
 ### Relationship to the meta-strategy
 
 This sub-strategy refines Test Layer Selection's layer-by-what-you-verify,

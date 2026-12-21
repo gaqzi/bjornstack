@@ -16,9 +16,9 @@ TENET: Don't Fly Blind
    proves wiring: the user's action reaches the code that handles it,
    any request reaches the server, and the result reaches the screen.
    Each case of the interaction that needs the browser is a named step
-   of that one test: the run end to end, each case only a browser
-   shows (focus, scroll, layout and computed CSS, what persists across
-   a reload or restart), and the failure of step 3. A named step
+   of that one test: the run end to end, each case or view state only a
+   browser shows (focus, scroll, layout and computed CSS, what persists
+   across a reload or restart), and the failure of step 3. A named step
    states its case and fails under that name; cases run one after
    another without names are a plain merge, which this step never
    makes.
@@ -41,19 +41,17 @@ TENET: Don't Fly Blind
    most often as a unit row; an interaction with no failure through
    wiring has its unhappy path as a unit row. Either way, each
    interaction keeps one happy and one unhappy path at some layer.
-4. **rest-as-unit-rows.** Test everything else about the page as unit
-   rows: named cases of a unit test, in one table where they share a
-   body (parameterized-test-structure). Each state of a view that is a
+4. **rest-as-unit-rows.** Test everything else about the page below
+   the browser, at the cheapest layer that shows it
+   (testing#push-tests-down), most often as unit rows: named cases of a
+   unit test, in one table where they share a body
+   (parameterized-test-structure). Each state of a view that is a
    pure function of state is a row of the view: given the state, what
    the user sees. Each rule and case of an interaction, such as
    validation, sorting or what the user's action does to the state, is
-   a row of the code that holds it. A view that is not a pure function
-   of state is tested at the cheapest layer that renders it
-   (testing#push-tests-down); where that is the browser, each such
-   state is a named step of the browser test of the interaction that
-   reaches it. Cut a browser test that is a second browser run of an
-   interaction already run end to end, or that tests a rule and adds
-   no wiring; its case becomes a unit row.
+   a row of the code that holds it. Cut a browser test that is a second
+   browser run of an interaction already run end to end, or that tests
+   a rule and adds no wiring; its case becomes a unit row.
    - Good: the browser suite holds the interactions, the unit rows hold
      the cases; such as six view states as six rows of one view test,
      or the rules of a discount field as rows of the function that
@@ -61,32 +59,21 @@ TENET: Don't Fly Blind
    - Bad: a browser test per view state, each loading the page and
      checking what it shows.
 5. **story-adds-interaction.** When a story changes a page that has
-   tests, take the first that fits:
-   1. The story adds an interaction the page did not have: add its
-      browser test, per steps 2 and 3; it replaces a test that only
-      opens the page.
-   2. The story adds to an existing interaction a case that steps 2 to
-      4 put in the browser: add it as a named step of that
-      interaction's browser test.
-   3. Any other change, such as an existing interaction's rules, cases
-      or pure view states: add or change unit rows, and nothing in the
-      browser beyond changing a browser test whose wiring the story
-      changes.
+   tests, it adds a browser test only for an interaction the page did
+   not have.
 6. **escaped-bug-where-it-lived.** On a page, when a bug escapes the
-   tests, give it its test where it lived. Take the first that fits:
+   tests, give it its test where it lived. A bug in the server behind
+   the page gets its test in the server's own tests (step 1). For any
+   other bug, or when it is not clear where the bug lived, take the
+   first that fits:
    1. It is not clear where the bug lived: reproduce it as a step of
-      the interaction's browser test to find out, then take the first
-      case below that fits; the step stays only under case 2.
+      the interaction's browser test to find out, then start this
+      step again; the browser step stays only under case 2.
    2. A bug in the wiring, or in what only a browser shows: a named
       step of the browser test of the interaction it broke.
    3. A bug in the page's own rules or view: a test where step 4
       places it; for a pure view or a rule, the unit row that should
       have caught it, and nothing in the browser.
-   4. A bug in the server behind the page: testing#escaped-bug-lowest-layer,
-      its black-box test entering at the server's interface.
-
-   This takes the place of testing#escaped-bug-lowest-layer for the
-   page; everywhere else that step applies as written.
    - Good: the test sits where the bug was; such as a unit row of the
      table's view for rows shown in the wrong order, or a browser step
      for a button whose click reached no handler.
@@ -94,9 +81,9 @@ TENET: Don't Fly Blind
 
 OUTCOMES:
 - The page's browser suite has one test per interaction, or one that
-  opens a page with none, and no more.
-- Each browser-only case, and the one failure through wiring that step
-  3 picks, is a named step of its interaction's browser test.
+  opens a page with none, and no more; each browser-only case, and the
+  one failure through wiring that step 3 picks, is a named step of its
+  interaction's test.
 - Every state of a pure view, and every rule and case of an interaction
   that a browser does not need to show, has a unit row.
 - Each interaction has one happy and one unhappy path, at some layer.
