@@ -277,6 +277,11 @@ linters:
         linters: [gosec]
         text: G115
 
+# A guard that shows a sample hides findings: report every one.
+issues:
+  max-same-issues: 0
+  max-issues-per-linter: 0
+
 formatters:
   enable:
     # golangci-core

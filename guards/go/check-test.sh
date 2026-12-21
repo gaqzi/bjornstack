@@ -101,6 +101,19 @@ lacks() {
 	esac
 }
 
+# count_lines <name> <text> <want> <pattern>: pass when <text> holds
+# exactly <want> lines that contain the fixed string <pattern>.
+count_lines() {
+	got=$(printf '%s\n' "$2" | grep -cF -- "$4")
+	if [ "$got" -eq "$3" ]; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want $3 lines containing: $4 (got $got)"
+		echo "$2" | tail -n 15
+		status=1
+	fi
+}
+
 clean=$(project clean <<'GO'
 // Package tiny is a throwaway package.
 package tiny
@@ -164,6 +177,70 @@ scenario "a broken golangci-lint config exits 2" 2 "$clean" '"$BIN" check' "BIN=
 scenario "a package that does not type-check exits 2" 2 "$syntax" '"$BIN" check' "BIN=$bin"
 scenario "golangci-lint missing from PATH exits 2" 2 "$clean" 'env PATH="$NOLINT" "$BIN" check' "BIN=$bin" "NOLINT=$nolint"
 contains "the missing golangci-lint is named on stderr" "$err" "golangci-lint"
+
+# golangci-lint shows at most 3 findings with the same text and 50 per
+# linter unless the config lifts both caps.
+same_text=$(project same-text <<'GO'
+// Package tiny is a throwaway package.
+package tiny
+
+import "os"
+
+// A opens a file and defers its Close.
+func A() {
+	f, _ := os.Open("a")
+	defer f.Close()
+}
+
+// B opens a file and defers its Close.
+func B() {
+	f, _ := os.Open("b")
+	defer f.Close()
+}
+
+// C opens a file and defers its Close.
+func C() {
+	f, _ := os.Open("c")
+	defer f.Close()
+}
+
+// D opens a file and defers its Close.
+func D() {
+	f, _ := os.Open("d")
+	defer f.Close()
+}
+
+// E opens a file and defers its Close.
+func E() {
+	f, _ := os.Open("e")
+	defer f.Close()
+}
+GO
+)
+
+many_texts=$(
+	{
+		printf '// Package tiny is a throwaway package.\npackage tiny\n\n'
+		printf '// T has methods that return an error.\ntype T struct{}\n\n'
+		i=1
+		while [ "$i" -le 60 ]; do
+			printf '// M%d returns an error.\nfunc (T) M%d() error { return nil }\n\n' "$i" "$i"
+			i=$((i + 1))
+		done
+		printf '// Run calls every method and drops each error.\nfunc Run(t T) {\n'
+		i=1
+		while [ "$i" -le 60 ]; do
+			printf '\tt.M%d()\n' "$i"
+			i=$((i + 1))
+		done
+		printf '}\n'
+	} | project many-texts
+)
+
+scenario "five findings with the same text exit 1" 1 "$same_text" '"$BIN" check' "BIN=$bin"
+count_lines "all five same-text errcheck findings are shown" "$out" 5 'Error return value of `f.Close` is not checked (errcheck)'
+scenario "sixty errcheck findings exit 1" 1 "$many_texts" '"$BIN" check' "BIN=$bin"
+count_lines "all sixty errcheck findings are shown" "$out" 60 '(errcheck)'
 
 # The install: a project with the tool directive and a replace that
 # points at this checkout, no network.
