@@ -2,18 +2,20 @@
 
 script/bootstrap finds the repo root from its own path, so each case copies
 the real script (keeping its executable bit) and the real inputs.sh, and runs
-it as an executable from an unrelated directory. nix, uv and claude are stubs
-on PATH, and FLAKE_DEV_SHELL is bjornstack unless the case is outside the
-flake shell (the re-run and no-nix cases); a stub holds state in files the case
-sets up and fails any call the case did not set up (decision bs-jsqm). No
-real claude, login or trust prompt ever runs. The stub claude simulates the
-owner: `claude auth login` logs in, and `claude` with no arguments writes the
-case's trust config, each only when the case says the prompt takes.
+it as an executable from an unrelated directory. nix, uv, claude and direnv
+are stubs on PATH, and FLAKE_DEV_SHELL is bjornstack unless the case is outside
+the flake shell (the re-run and no-nix cases). direnv has four modes: loading
+(the default for every case), blocked, failing, and absent (no direnv on PATH
+at all). A stub holds state in files the case sets up and fails any call the
+case did not set up (decision bs-jsqm). No real claude, login or trust
+prompt ever runs. The stub claude simulates the owner: `claude auth login` logs
+in, and `claude` with no arguments writes the case's trust config, each only
+when the case says the prompt takes.
 
 Every case is one run compared as one value, an Outcome. The default case is
 a fresh machine: no login, no trust, so both prompts run. Other
 cases override only what differs. The file is small because there is no lower
-layer: the script is a thin coordinator over three tools. The "no eval arm"
+layer: the script is a thin coordinator over four tools. The "no eval arm"
 scenario is the default case's calls and repo_tree (setup.sh never runs, no
 tmp/evals), so it has no case of its own.
 """
@@ -38,6 +40,13 @@ NIX_NOT_FOUND = (
     "bootstrap: nix not found; install it from https://nixos.org/download"
     " and enable flakes\n"
 )
+DIRENV_NOT_FOUND = (
+    "bootstrap: direnv not found; install it and hook it into your shell"
+    " so cd loads the dev shell\n"
+)
+DIRENV_NOT_LOADING = "bootstrap: direnv does not load the dev shell; run: direnv allow\n"
+DIRENV_NOISE = "direnv-noise"
+DIRENV_PROBE = "direnv probe"
 REPO_TREE = (
     f"{HARNESS}/inputs.sh",
     f"{HARNESS}/setup.sh",
@@ -81,6 +90,34 @@ case "$*" in
   fi
   ;;
 *) echo "claude stub: unexpected call: $*" >&2; exit 99 ;;
+esac
+"""
+
+# Unlike the others, DIRENV logs unexpected calls to @LOG@, not stderr: the
+# script discards the probe's stderr. It logs the probe only when blocked or
+# failing, so the loading default leaves every other case's calls unchanged.
+DIRENV = """#!/bin/sh
+case "$*" in
+"exec . printenv FLAKE_DEV_SHELL")
+  read -r mode < @STATE@/direnv_mode
+  echo "direnv: direnv-noise" >&2
+  case "$mode" in
+  blocked)
+    echo "direnv probe" >> @LOG@
+    echo "direnv: error .envrc is blocked, run direnv allow" >&2
+    echo "direnv-noise"
+    exit 1
+    ;;
+  failing)
+    echo "direnv probe" >> @LOG@
+    echo "direnv-noise"
+    echo "direnv: error loading .envrc" >&2
+    exit 0
+    ;;
+  esac
+  [ -z "${FLAKE_DEV_SHELL+x}" ] && echo bjornstack
+  ;;
+*) echo "direnv stub: unexpected call: $*" >> @LOG@; exit 99 ;;
 esac
 """
 
@@ -140,13 +177,16 @@ def lay_out(tmp_path):
     return root
 
 
-def lay_out_stubs(tmp_path, log, state, nix):
+def lay_out_stubs(tmp_path, log, state, nix, direnv):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name, text in (("uv", UV), ("claude", CLAUDE)):
         write_exec(bin_dir / name, text, log, state)
     if nix:
         write_exec(bin_dir / "nix", NIX, log, state)
+    if direnv != "absent":
+        write_exec(bin_dir / "direnv", DIRENV, log, state)
+        (state / "direnv_mode").write_text(direnv)
     return bin_dir
 
 
@@ -159,6 +199,15 @@ def lay_out_tools_without_nix(tmp_path):
     tools = tmp_path / "tools"
     tools.mkdir()
     (tools / "dirname").symlink_to(shutil.which("dirname"))
+    return tools
+
+
+def lay_out_tools_without_direnv(tmp_path):
+    """A directory holding the tools the script and stubs run, and no direnv."""
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name in ("dirname", "mkdir", "cat", "touch", "env", "printenv", "jq"):
+        (tools / name).symlink_to(shutil.which(name))
     return tools
 
 
@@ -177,6 +226,7 @@ def run_bootstrap(
     login_aborts=False,
     trust_aborts=False,
     nix=True,
+    direnv="loading",
     flake_dev_shell="bjornstack",
     live_exists=False,
     evals_home=EVALS_REL,
@@ -205,7 +255,7 @@ def run_bootstrap(
         (home / ".claude.json").write_text(trust_json(home / trusted_dir))
     root = lay_out(tmp_path)
     write_exec(root / HARNESS / "setup.sh", SETUP, log, state)
-    bin_dir = lay_out_stubs(tmp_path, log, state, nix)
+    bin_dir = lay_out_stubs(tmp_path, log, state, nix, direnv)
     (tmp_path / "elsewhere").mkdir()
     base = {
         k: v
@@ -220,10 +270,16 @@ def run_bootstrap(
         )
         and not k.startswith("BJORNSTACK_")
     }
+    if not nix:
+        path = lay_out_tools_without_nix(tmp_path)
+    elif direnv == "absent":
+        path = lay_out_tools_without_direnv(tmp_path)
+    else:
+        path = os.environ["PATH"]
     run_env = {
         **base,
         "HOME": str(home),
-        "PATH": f"{bin_dir}:{os.environ['PATH'] if nix else lay_out_tools_without_nix(tmp_path)}",
+        "PATH": f"{bin_dir}:{path}",
         # Any nix shell sets IN_NIX_SHELL; only this flake sets FLAKE_DEV_SHELL.
         "IN_NIX_SHELL": "impure",
         **({"FLAKE_DEV_SHELL": flake_dev_shell} if flake_dev_shell else {}),
@@ -478,4 +534,74 @@ def test_outside_the_flake_shell_it_reruns_itself_through_nix_develop(
         tmp_path,
         calls=(f"nix develop -c script/bootstrap cwd={root}",),
         home={},
+    )
+
+
+def test_with_direnv_not_installed_it_finishes_normally_then_says_how_to_install_it(
+    tmp_path,
+):
+    _, done, calls, after, root = run_bootstrap(tmp_path, direnv="absent")
+
+    got = observed(done, calls, after, root)
+
+    assert (got, done.returncode, done.stderr) == (
+        outcome(tmp_path, home=fresh_home(live_of(tmp_path))),
+        0,
+        DIRENV_NOT_FOUND,
+    )
+
+
+@pytest.mark.parametrize("direnv", ["blocked", "failing"])
+def test_with_direnv_not_loading_the_dev_shell_it_finishes_normally_then_says_to_allow_it(
+    tmp_path, direnv
+):
+    _, done, calls, after, root = run_bootstrap(tmp_path, direnv=direnv)
+
+    got = observed(done, calls, after, root)
+
+    assert (got, done.returncode, done.stderr, DIRENV_NOISE in done.stdout) == (
+        outcome(
+            tmp_path,
+            home=fresh_home(live_of(tmp_path)),
+            calls=outcome(tmp_path, home={}).calls + (DIRENV_PROBE,),
+        ),
+        0,
+        DIRENV_NOT_LOADING,
+        False,
+    )
+
+
+def test_with_direnv_loading_the_dev_shell_it_says_nothing_about_direnv(tmp_path):
+    live = live_of(tmp_path)
+
+    _, done, _, _, _ = run_bootstrap(tmp_path)
+
+    assert (done.returncode, done.stderr, done.stdout) == (
+        0,
+        "",
+        "bootstrap: claude is not logged in; running 'claude auth login'\n"
+        f"bootstrap: Claude Code does not trust {live};"
+        " choose 'Yes, I trust this folder', then /exit\n",
+    )
+
+
+@pytest.mark.parametrize("direnv", ["blocked", "absent"])
+def test_a_step_that_failed_prints_no_direnv_warning(tmp_path, direnv):
+    live = live_of(tmp_path)
+
+    _, done, calls, after, root = run_bootstrap(
+        tmp_path, logged_in=True, trust_takes=False, direnv=direnv
+    )
+
+    got = observed(done, calls, after, root)
+
+    assert (got, "direnv" in done.stderr.lower()) == (
+        outcome(
+            tmp_path,
+            failed=True,
+            named=("trust",),
+            calls=INSTALL + (STATUS, f"claude cwd={live}"),
+            home=LIVE_DIRS,
+        ),
+        False,
     )

@@ -5,7 +5,8 @@
 # uv.lock. Last, it makes the eval home's live/ folder
 # ($BJORNSTACK_EVALS_HOME, default ~/workspace/bjornstack-evals), logs
 # claude in and has Claude Code trust live/, asking the owner only for
-# what is missing. It builds no eval arm.
+# what is missing. It builds no eval arm. At the very end it warns, without
+# failing, when direnv is missing or does not load the dev shell.
 # It needs nix with flakes installed first.
 # Safe to rerun. Run it from anywhere; it works from the repo root.
 set -e
@@ -48,3 +49,9 @@ live_trusted "$live" || {
 		exit 1
 	}
 }
+
+if ! command -v direnv >/dev/null; then
+	echo "bootstrap: direnv not found; install it and hook it into your shell so cd loads the dev shell" >&2
+elif [ "$(env -u FLAKE_DEV_SHELL direnv exec . printenv FLAKE_DEV_SHELL 2>/dev/null)" != bjornstack ]; then
+	echo "bootstrap: direnv does not load the dev shell; run: direnv allow" >&2
+fi
