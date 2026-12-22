@@ -2,6 +2,7 @@ package infracheck
 
 import (
 	"fmt"
+	"strings"
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -11,6 +12,8 @@ import (
 // the clients of infrastructure a black-box test has to start: database
 // drivers, Redis clients and queue clients. SQLite drivers and fakes have
 // nothing to start and are left out. README.md lists the same paths.
+// A //bs:edge package that imports one of these calls a network service,
+// so conv-role-directives' testhttp checks its tests (see IsClient).
 var clients = map[string]bool{
 	// Databases.
 	"github.com/jackc/pgx":                          true,
@@ -59,6 +62,17 @@ var clients = map[string]bool{
 	"github.com/aws/aws-sdk-go-v2/service/sqs":                     true,
 	"cloud.google.com/go/pubsub":                                   true,
 	"github.com/Azure/azure-sdk-for-go/sdk/messaging/azservicebus": true,
+}
+
+// IsClient reports whether importPath is an infrastructure client's
+// module or a package below it.
+func IsClient(importPath string) bool {
+	for client := range clients {
+		if importPath == client || strings.HasPrefix(importPath, client+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // RequiresClient reports whether the go.mod with the content goMod

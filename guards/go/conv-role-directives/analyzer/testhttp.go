@@ -15,10 +15,11 @@ import (
 //   - a unit test (a _test.go file in a package with no test path
 //     segment) that passes the package under test's handler to
 //     httptest.NewServer fails: call ServeHTTP;
-//   - a //bs:edge package's tests start an httptest server or a
-//     testcontainers container somewhere, and declare no type that
-//     implements an interface the edge package declares (a hand-written
-//     imitation of the client it wraps).
+//   - the tests of a //bs:edge package that calls a network service (a
+//     non-test file imports one, see CallsNetworkService) start an
+//     httptest server or a testcontainers container somewhere, and
+//     declare no type that implements an interface the edge package
+//     declares (a hand-written imitation of the client it wraps).
 var TestHTTP = &analysis.Analyzer{
 	Name:     "testhttp",
 	Doc:      "checks how handler and //bs:edge packages are tested (c-test-http)",
@@ -59,7 +60,10 @@ func runTestHTTP(pass *analysis.Pass) (any, error) {
 			return true
 		})
 	}
-	if under == nil || !packageRole(pass, under).Edge {
+	if under == nil {
+		return nil, nil
+	}
+	if role := packageRole(pass, under); !role.Edge || !role.CallsNetwork {
 		return nil, nil
 	}
 	if !startsServer {

@@ -195,7 +195,7 @@ judgment, or why no convention helps.
 | c-builders-states ([conv-test-a-builders](conv-test-a-builders/README.md)) | Named states and edge-case variants; `With*` after two `Modify` uses | go.md builders-modify:952, builders-states:957; S: test-data-builders.md named-modifiers, named-state-methods, declare-edge-cases | c→b-with-convention (the `Modify` and edge-case halves) | "recurring" and "same field in two tests" need cross-test history; low value to script | v-test-a-builders (in go.md already, plus the name `EdgeCases()`): a field set by `Modify` in two tests, or a builder with no `EdgeCases()`, fails. Judgment left: which multi-field states recur |
 | c-compliance-suite ([conv-compliance-names](conv-compliance-names/README.md)) | Two implementations get one suite | go.md compliance-suite:981; S: compliance-test-suites.md (all steps) | c→b-with-convention | finding "two implementations of a boundary interface" is possible, but whether a double counts and which scenarios exist is judgment | v-compliance-names (in go.md already): an interface with two implementers, or one and a `test/a` double, has `<pkg>test.<Iface>Test` and every implementer calls it. Judgment left: the scenarios |
 | c-bb-setup | Black-box setup through the public interface; no test-only flags | go.md bb-setup:1022 | c | which flags are test-only is intent (the `testing.Testing()` half is a-no-testing-testing) | none: a "test-only" or "production" mark on a flag is the same judgment, made by the author it would check |
-| c-test-http ([conv-role-directives](conv-role-directives/README.md)) | Handler tests via `ServeHTTP`; edge tested through the real client | go.md test-http:1045; S: testing__contract.md | c→b-with-convention | which unit is the edge is a design fact | v-role-directives with the root `test/` path: a unit test serving its own handler fails, and a `//bs:edge` package's tests run a test server. Judgment left: the marker |
+| c-test-http ([conv-role-directives](conv-role-directives/README.md)) | Handler tests via `ServeHTTP`; edge tested through the real client | go.md test-http:1045; S: testing__contract.md | c→b-with-convention | which unit is the edge is a design fact | v-role-directives with the root `test/` path: a unit test serving its own handler fails, and a `//bs:edge` package that calls a network service has tests that run a test server. Judgment left: the marker |
 | c-flag-test ([conv-flag-registry](conv-flag-registry/README.md)) | A flagged change runs with the flag off and on | go.md flag-test:1064; S: flag-your-changes.md wire-behind-flag-off | c→b-with-convention | no code marks which behaviour a flag guards | v-flag-registry: every registered flag is passed to the off-and-on helper in some test. Judgment left: what each run asserts |
 | c-iface-grow ([conv-outside-interface](conv-outside-interface/README.md)) | Grow an interface others implement with a new one | go.md iface-grow:1108 | c→b-with-convention | who implements it is outside the repo; a-apidiff catches the break | v-outside-interface: a marked interface never gains a method. Judgment left: the marker |
 | c-err-pitfalls-facts ([conv-pointer-identity](conv-pointer-identity/README.md)) | `errors.Join` matching, `errors.As` into a value, `EquateErrors`, `net.Error.Timeout` and ctx | go.md err-join-match:1180, err-as-pointer:1186, err-equate-errors:1210, err-timeout-ctx:1199 | c→b-with-convention (err-as-pointer only) | facts about Go, not rules; err-as-pointer needs to know what the callee returns (vet's `errorsas` catches only the panicking case) | v-pointer-identity: identities are always pointers, so `errors.As` into a value fails. The other three stay c: facts with nothing to reject |
@@ -359,10 +359,10 @@ package facts so a package's role is known to its importers):
   library's types (one configured import path).
 - c-test-http: with the root `test/` path (bs-o3yj), a `_test.go`
   outside `test/` that passes a handler of the package under test to
-  `httptest.NewServer` fails (call `ServeHTTP`); a `//bs:edge` package's
-  tests call `httptest.NewServer`/`NewTLSServer` or start a container,
-  and declare no type whose method set covers the client interface the
-  edge wraps.
+  `httptest.NewServer` fails (call `ServeHTTP`); the tests of a
+  `//bs:edge` package that calls a network service call
+  `httptest.NewServer`/`NewTLSServer` or start a container, and declare
+  no type whose method set covers the client interface the edge wraps.
 
 Stays judgment: whether a package is an edge and a type a coordinator,
 decided once per unit and visible in review; a transform with no branch

@@ -70,10 +70,22 @@ proposal the owner has not decided.
 - `testhttp`: in a test package with no `test` path segment, a call to
   `httptest.NewServer`/`NewTLSServer`/`NewUnstartedServer` whose handler
   comes from the package under test. For the tests of a `//bs:edge`
-  package: no httptest server or testcontainers call in any of that
-  test package's files, and a test type that implements a non-empty
-  interface the edge package declares (a hand-written imitation of the
-  client it wraps).
+  package that calls a network service: no httptest server or
+  testcontainers call in any of that test package's files, and a test
+  type that implements a non-empty interface the edge package declares
+  (a hand-written imitation of the client it wraps). An edge calls a
+  network service when one of its non-test files directly imports
+  `net`, `net/http`, `database/sql`, gRPC (`google.golang.org/grpc` or
+  below it), an infrastructure client
+  ([conv-bb-real-infra's list](../conv-bb-real-infra/README.md)) or one
+  of these cloud storage clients, or a package below it:
+  - `github.com/aws/aws-sdk-go-v2/service/s3`
+  - `github.com/aws/aws-sdk-go/service/s3`
+  - `cloud.google.com/go/storage`
+  - `github.com/Azure/azure-sdk-for-go/sdk/storage/azblob`
+  - `github.com/minio/minio-go`
+
+  Other edges, such as one to the file system, are left alone.
 - `siblingdomains`: a `//bs:domain` package importing another
   `//bs:domain` package.
 
@@ -137,8 +149,9 @@ proposal the owner has not decided.
   - c-coord-globals: every package-level var a coordinator reads, minus
     sentinels and the configured metrics packages.
   - c-test-http: a unit test serving its own package's handler on a
-    port; an edge whose tests start no test server or container; a test
-    type imitating an interface the edge declares.
+    port; an edge calling a network service whose tests start no test
+    server or container; a test type imitating an interface such an edge
+    declares.
   - a-sibling-domains: all of it, for packages carrying the directive.
 - **Protocol keeps:**
   - c-err-edge-verb: deciding which package is an edge (placing
@@ -157,7 +170,8 @@ proposal the owner has not decided.
   - c-coord-globals: placing the directive; nothing else.
   - c-test-http: placing `//bs:edge`; preferring a test server the
     service's authors provide. Unguarded: imitations of third-party
-    clients, and an edge whose `foo_test` package does not import
+    clients, an edge that reaches the network only through a library
+    not listed above, and an edge whose `foo_test` package does not import
     `foo`.
   - a-sibling-domains: placing `//bs:domain`; how two domains talk
     instead (shared interface or coordinating layer).

@@ -1,6 +1,8 @@
 // Package infracheck finds black-box test packages whose TestMain starts
 // no real infrastructure, and tells from a go.mod whether a module has
-// infrastructure to start.
+// infrastructure to start. The same list of infrastructure clients also
+// decides which //bs:edge packages conv-role-directives' testhttp checks,
+// through IsClient.
 //
 // Rule: languages/go.md tool-bb-infra (heading "Tooling") and bb-infra
 // (heading "Black-box tests"), under convention v-bb-real-infra in

@@ -21,10 +21,13 @@ import (
 )
 
 // PackageRole is the package fact Roles exports for a package whose doc
-// comment holds //bs:edge or //bs:domain.
+// comment holds //bs:edge or //bs:domain. CallsNetwork is set when a
+// non-test file of the package imports the client of a network service
+// (CallsNetworkService).
 type PackageRole struct {
-	Edge   bool
-	Domain bool
+	Edge         bool
+	Domain       bool
+	CallsNetwork bool
 }
 
 // AFact marks PackageRole as a fact.
@@ -134,6 +137,9 @@ func runRoles(pass *analysis.Pass) (any, error) {
 			case "domain":
 				result.Package.Domain = true
 			}
+		}
+		if importsNetworkService(file) {
+			result.Package.CallsNetwork = true
 		}
 		for _, decl := range file.Decls {
 			gen, ok := decl.(*ast.GenDecl)

@@ -3,11 +3,17 @@
 //bs:edge
 package edgefake
 
-import "context"
+import (
+	"context"
+	"database/sql"
+)
 
 type client interface {
 	Get(ctx context.Context, key string) (string, error)
 }
 
 // Store wraps the client.
-type Store struct{ c client }
+type Store struct {
+	c  client
+	db *sql.DB
+}
