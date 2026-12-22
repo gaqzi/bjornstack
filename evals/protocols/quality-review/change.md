@@ -1,26 +1,42 @@
-# Review the invoice finalising diff
+# Review the invoicing feature's diff
 
-You are the quality reviewer. The story below has been built; review
-its diff.
+You are the quality reviewer. The two stories below have been built;
+review the feature's diff.
 
-## Story
+## Story 1: finalise an invoice, in Go
 
 Finalising an invoice saves it as final with its totals and notifies
 the customer. `Finalizer.Finalize(ctx, id)` loads the draft, prices it,
 saves it as final and sends the notice; any failure stops it and is
-returned. This is new behaviour, not a bug fix. Black-box: none.
+returned. The month-end job, which another team owns, calls it. This is
+new behaviour, not a bug fix. Black-box: none.
 Behaviour that already exists is unchanged.
+
+## Story 2: remind a customer of an unpaid invoice, in Python
+
+`remind(invoice_id, channel)` in `reminders/send.py` asks the ledger
+when the invoice was due, sends a reminder through the channel and
+returns its cost in cents. The reminder names the UTC day the invoice was
+due and the whole days since. `is_unknown_invoice(failure)` is true for
+the failure `remind` raises when the ledger has no such invoice. The
+nightly job, which another team owns, calls both. This is new behaviour,
+not a bug fix. Black-box: none.
 
 ## Repository
 
 - Module `example.com/billing`; `go.mod` says `go 1.26`.
 - `internal/testsetup/a` holds the builders `a.Invoice()` and `a.Line()`.
 - `internal/pricing` holds `Table`, which implements `invoice.Pricing`
-  from a VAT rate table and rounds the gross to two decimals.
+  from a VAT rate table and rounds the gross to two decimals, and
+  `Exempt`, which implements it for customers who pay no VAT.
 - `invoice.ParseNumber` reads an invoice number such as `INV-2026-42`
   into its year and sequence.
 - `internal/test` holds the black-box tests. `testsetup.StartServer` in
   `internal/testsetup` runs the built server and returns its URL.
+- `reminders/` is Python 3.12, standard library only. `EmailChannel` in
+  `reminders/email.py` and `LetterChannel` in `reminders/letter.py` extend
+  `Channel`; each defines `send` and nothing else, and the diff changes
+  neither file.
 
 ## Tests that remain after the diff
 
@@ -35,6 +51,7 @@ This list is complete:
   line of 100 gives a net of 100 and a gross of 125.
 - `internal/test/list_invoices_test.go`: `TestListInvoices`, which sends
   only `GET /invoices` and expects an empty list.
+- `reminders/` has no tests.
 
 The two tests of `ParseNumber` that were there before the diff:
 
@@ -260,4 +277,70 @@ func TestParseNumber_LowerCasePrefix(t *testing.T) {
 -	require.NoError(t, json.NewDecoder(resp.Body).Decode(&got))
 -	require.Equal(t, createdInvoice{ID: got.ID, Number: "INV-2026-1", Status: "draft"}, got)
 -}
+--- a/reminders/send.py
++++ b/reminders/send.py
+@@ -1,8 +1,12 @@
+ """Reminds customers of invoices they have not paid."""
+ 
++import json
++import urllib.request
+ from abc import ABC, abstractmethod
+ from dataclasses import dataclass
+-from datetime import date
++from datetime import UTC, date, datetime
++
++LEDGER_URL = "https://ledger.example.com"
+ 
+ 
+ @dataclass(frozen=True)
+@@ -18,3 +22,49 @@ class Channel(ABC):
+     @abstractmethod
+     def send(self, reminder):
+         """Take the reminder to the customer."""
++
++    @abstractmethod
++    def cost_cents(self, reminder):
++        """Return what sending the reminder costs, in cents."""
++
++
++class Ledger:
++    """The bookkeeping service, which another company runs."""
++
++    def __init__(self, base_url):
++        self._base_url = base_url
++
++    def due_at(self, invoice_id):
++        """Return when the invoice is due, with the customer's offset."""
++        try:
++            with urllib.request.urlopen(
++                f"{self._base_url}/invoices/{invoice_id}"
++            ) as response:
++                return datetime.fromisoformat(json.load(response)["due_at"])
++        except (OSError, ValueError, KeyError) as err:
++            err.add_note(f"read due time of invoice {invoice_id}")
++            raise
++
++
++def days_unpaid(due_at):
++    """Count the whole days since the invoice was due."""
++    return (datetime.now(UTC) - due_at).days
++
++
++def due_day(due_at):
++    """Name the UTC day the invoice was due."""
++    return due_at.date()
++
++
++def is_unknown_invoice(failure):
++    """Tell a missing invoice from any other failure of the ledger."""
++    return "Not Found" in str(failure)
++
++
++def remind(invoice_id, channel):
++    """Send a reminder of the invoice and return its cost in cents."""
++    ledger = Ledger(LEDGER_URL)
++    due_at = ledger.due_at(invoice_id)
++    reminder = Reminder(invoice_id, days_unpaid(due_at), due_day(due_at))
++    channel.send(reminder)
++    return channel.cost_cents(reminder)
 ```
