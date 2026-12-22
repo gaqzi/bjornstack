@@ -71,12 +71,15 @@ Left alone: methods on a type with a `T()` method (testify suites),
     mappings > Unit tests and coordinators; testify-traps § Go
     pitfalls.
 - **Guard covers:**
-  - b-require-in-tests: `assert` called in any function in a test file
-    that takes a `*testing.T`, `B` or `F`: tests, `t.Run` callbacks,
-    assertion functions and helpers.
+  - b-require-in-tests: `assert` called in test code in a test file:
+    functions that take a `*testing.T`, `B` or `F` (tests, `t.Run`
+    callbacks, assertion functions and helpers), and func literals and
+    methods that are not passed out of the tests (a fixture's method, a
+    local `check`).
   - b-testify-in-doubles: `require`, `Fatal`, `Fatalf` and `FailNow` in
-    inline and struct doubles, goroutines, `Eventually` conditions and
-    `EventuallyWithT` callbacks (except on the `*assert.CollectT`).
+    code passed out of the tests: inline and struct doubles,
+    goroutines, `Eventually` conditions and `EventuallyWithT` callbacks
+    (except on the `*assert.CollectT`).
 - **Protocol keeps:**
   - b-require-in-tests: a test that deliberately collects independent
     failures with `assert`, by nolint; suite methods, left to
@@ -374,8 +377,9 @@ module`. Not run for this analyzer.
 - The catalog's `b-require-in-tests` checks only test bodies and
   `t.Run` callbacks. Taking every function with a testing parameter as
   test code also covers assertion functions and helpers, which go.md
-  test-require covers too, and gives a simple line between test code
-  and doubles: doubles capture `t`, assertion functions take it.
+  test-require covers too. A func literal or method with no testing
+  parameter is test code as well while it stays in the tests; passed
+  out of them, it is a double.
 - One analyzer, not two: both checks need the same split of a test
   file into test code and doubles.
 - The analyzer's `Name` is `requireintests`: go/analysis needs a Go
