@@ -21,7 +21,7 @@ func TestAnalyzers(t *testing.T) {
 		{name: "coordlogic allows only err and ok branches", analyzer: analyzer.CoordLogic, packages: []string{"coordlogic"}},
 		{name: "coordglobals allows sentinels and metrics", analyzer: analyzer.CoordGlobals, packages: []string{"coordglobals"}},
 		{name: "coorddoubles checks fields and test constructor arguments", analyzer: analyzer.CoordDoubles, packages: []string{"coorddoubles"}},
-		{name: "testhttp checks handler and edge tests", analyzer: analyzer.TestHTTP, packages: []string{"web", "test/web", "edgefake", "edgeserved", "edgefile"}},
+		{name: "testhttp checks handler and edge tests", analyzer: analyzer.TestHTTP, packages: []string{"web", "internal/test/web", "handlers/internal/test/web", "handlers/legacy/test/web", "edgefake", "edgeserved", "edgefile"}},
 		{name: "siblingdomains reads the imported package's fact", analyzer: analyzer.SiblingDomains, packages: []string{"shop"}},
 	}
 

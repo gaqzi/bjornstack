@@ -10,7 +10,7 @@
 // row c-bb-infra-real. Black-box infrastructure starts in TestMain
 // through testcontainers-go, or its compose module, only. The other
 // half of the convention, no in-process imitation imported under
-// test/, is depguard's (.golangci.yml).
+// internal/test/, is depguard's (.golangci.yml).
 package infracheck
 
 import (

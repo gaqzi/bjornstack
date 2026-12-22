@@ -32,9 +32,9 @@ them.
   - a-golangci-core: one `.golangci.yml` enabling errcheck,
     forcetypeassert, nilerr, govet, staticcheck, thelper, paralleltest,
     testifylint, revive and goimports, at their defaults except
-    paralleltest, which with tparallel is scoped to files under a
-    `test/` directory (black-box tests). revive's `exported` does not
-    ask for a doc comment on a method of a `*Builder` type in `test/a/`,
+    paralleltest, which with tparallel is scoped to files under an
+    `internal/test/` directory (black-box tests). revive's `exported` does not
+    ask for a doc comment on a method of a `*Builder` type in `internal/testsetup/a/`,
     which builders-a forbids.
   - a-forcetypeassert: every unchecked type assertion.
   - a-nilerr: returning nil while holding a non-nil error.

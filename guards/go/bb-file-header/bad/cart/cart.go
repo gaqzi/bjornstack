@@ -1,5 +1,5 @@
 // Package cart holds the checkout rules the black-box tests in
-// bad/test drive.
+// bad/internal/test drive.
 package cart
 
 // Total sums prices in cents.

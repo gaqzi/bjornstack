@@ -750,10 +750,10 @@ scenario "an edge wrapping other modules' errors exits 1" 1 "$edgemod" '"$BIN" c
 only_lines "edgeverb reports the os error and the nested modules' identities, not the type reached through svc" "$out" '(edgeverb)' "$edge_want"
 
 # The shipped import rules name the project's own module. shop is a
-# project example.com/shop whose test/ tree imports, one file each, a
-# production package, the module root, testify, the sibling module
-# example.com/shop-tools and the test tree's own helper. testify and
-# shop-tools are local stubs.
+# project example.com/shop with the layout they know: black-box tests in
+# internal/test, their helpers in internal/testsetup, builders in
+# internal/testsetup/a. Every file imports one package and calls its
+# Use. testify, shop-tools and the sqlite driver are local stubs.
 #
 # stub <dir> <module> <package>: a module holding one function, Use.
 stub() {
@@ -762,15 +762,29 @@ stub() {
 	printf '// Package %s is a stub.\npackage %s\n\n// Use does nothing.\nfunc Use() {}\n' "$3" "$3" >"$1/$3.go"
 }
 
-# uses <dir> <file> <name> <package> <import spec>: test/<file>_test.go,
-# a black-box test TestShop_<name> that imports <import spec> and calls
-# <package>.Use.
+# source_file <path> <package> <imported package> <import spec>: a file
+# of <package> that imports <import spec> and calls <imported
+# package>.Use.
+source_file() {
+	mkdir -p "$(dirname "$shop/$1")"
+	printf 'package %s\n\nimport %s\n\nfunc init() { %s.Use() }\n' "$2" "$4" "$3" >"$shop/$1"
+}
+
+# uses <file> <name> <package> <import spec>:
+# internal/test/<file>_test.go, a black-box test TestShop_<name> that
+# imports <import spec> and calls <package>.Use.
 uses() {
-	printf '// The shop cases are all here: each file imports one package.\n\npackage test_test\n\nimport (\n\t"testing"\n\n\t%s\n)\n\nfunc TestShop_%s(t *testing.T) {\n\tt.Parallel()\n\n\t%s.Use()\n}\n' "$5" "$3" "$4" >"$1/test/$2_test.go"
+	printf '// The shop cases are all here: each file imports one package.\n\npackage test_test\n\nimport (\n\t"testing"\n\n\t%s\n)\n\nfunc TestShop_%s(t *testing.T) {\n\tt.Parallel()\n\n\t%s.Use()\n}\n' "$4" "$2" "$3" >"$shop/internal/test/$1_test.go"
+}
+
+# package_file <path> <package> <comment>: a package holding Use.
+package_file() {
+	mkdir -p "$(dirname "$shop/$1")"
+	printf '// Package %s %s.\npackage %s\n\n// Use does nothing.\nfunc Use() {}\n' "$2" "$3" "$2" >"$shop/$1"
 }
 
 shop="$work/shop"
-mkdir -p "$shop/test/a"
+mkdir -p "$shop/internal/test" "$shop/test"
 cat >"$shop/go.mod" <<'MOD'
 module example.com/shop
 
@@ -779,43 +793,76 @@ go 1.27
 require (
 	example.com/shop-tools v0.0.0
 	github.com/stretchr/testify v0.0.0
+	modernc.org/sqlite v0.0.0
 )
 
 replace (
 	example.com/shop-tools => ./tools
 	github.com/stretchr/testify => ./testify
+	modernc.org/sqlite => ./sqlite
 )
 MOD
-printf '// Package shop is a throwaway package.\npackage shop\n\n// Use does nothing.\nfunc Use() {}\n' >"$shop/shop.go"
-mkdir -p "$shop/order"
-printf '// Package order is a throwaway package.\npackage order\n\n// Use does nothing.\nfunc Use() {}\n' >"$shop/order/order.go"
 stub "$shop/tools" example.com/shop-tools tools
 stub "$shop/testify" github.com/stretchr/testify testify
+stub "$shop/sqlite" modernc.org/sqlite sqlite
 mkdir -p "$shop/testify/require"
 printf '// Package require is a stub.\npackage require\n\n// Use does nothing.\nfunc Use() {}\n' >"$shop/testify/require/require.go"
-printf '// Package a helps the black-box tests.\npackage a\n\n// Use does nothing.\nfunc Use() {}\n' >"$shop/test/a/a.go"
-uses "$shop" order Order order '"example.com/shop/order"'
-uses "$shop" root Root shop '"example.com/shop"'
-uses "$shop" testify Testify require '"github.com/stretchr/testify/require"'
-uses "$shop" tools Tools tools 'tools "example.com/shop-tools"'
-uses "$shop" helper Helper a '"example.com/shop/test/a"'
 
-# black_box <text>: "<file> import '<path>'" of each finding of the
-# black-box rule in <text>, sorted.
-black_box() {
+package_file shop.go shop "is a throwaway package"
+package_file internal/order/order.go order "is a throwaway package"
+package_file internal/testsetup/testsetup.go testsetup "helps the black-box tests"
+package_file internal/testsetup/assert/assert.go assert "asserts for the black-box tests"
+package_file internal/testsetup/a/a.go a "builds the test data"
+package_file internal/test/helper/helper.go helper "sits below the black-box tests"
+package_file internal/web/web.go web "is production code"
+package_file internal/storage/storagetest/storagetest.go storagetest "is a published test helper"
+
+uses order Order order '"example.com/shop/internal/order"'
+uses helper Helper helper '"example.com/shop/internal/test/helper"'
+uses root Root shop '"example.com/shop"'
+uses builders Builders a '"example.com/shop/internal/testsetup/a"'
+uses setup Setup testsetup '"example.com/shop/internal/testsetup"'
+uses assert Assert assert '"example.com/shop/internal/testsetup/assert"'
+uses testify Testify require '"github.com/stretchr/testify/require"'
+uses tools Tools tools 'tools "example.com/shop-tools"'
+uses db DB sqlite '"modernc.org/sqlite"'
+printf '// Package test holds the black-box tests.\npackage test\n' >"$shop/internal/test/doc.go"
+source_file internal/test/support.go test testsetup '"example.com/shop/internal/testsetup"'
+
+source_file internal/testsetup/a/order.go a order '"example.com/shop/internal/order"'
+source_file internal/testsetup/builders.go testsetup a '"example.com/shop/internal/testsetup/a"'
+source_file internal/testsetup/order.go testsetup order '"example.com/shop/internal/order"'
+source_file internal/testsetup/root.go testsetup shop '"example.com/shop"'
+source_file internal/testsetup/asserting.go testsetup assert '"example.com/shop/internal/testsetup/assert"'
+
+source_file internal/web/setup.go web testsetup '"example.com/shop/internal/testsetup"'
+source_file internal/web/builders.go web a '"example.com/shop/internal/testsetup/a"'
+source_file internal/web/orders.go web order '"example.com/shop/internal/order"'
+source_file internal/web/db.go web sqlite '"modernc.org/sqlite"'
+
+source_file internal/storage/storagetest/setup.go storagetest testsetup '"example.com/shop/internal/testsetup"'
+source_file internal/storage/storagetest/builders.go storagetest a '"example.com/shop/internal/testsetup/a"'
+
+# The root test/ tree of the old layout.
+printf '// The old cases are all here: one import.\n\npackage test_test\n\nimport (\n\t"testing"\n\n\t"example.com/shop/internal/order"\n)\n\nfunc TestOld(t *testing.T) {\n\tt.Parallel()\n\n\torder.Use()\n}\n' >"$shop/test/old_test.go"
+source_file test/old.go test testsetup '"example.com/shop/internal/testsetup"'
+
+# imports <text>: "<list> <file> <path>" of each depguard finding of an
+# import rule about the layout in <text>, sorted.
+imports() {
 	printf '%s\n' "$1" |
-		sed -n "s|.*\<\([a-z]*_test\.go\):[0-9]*:[0-9]*: \(import '[^']*'\) is not allowed from list 'black-box-no-production-import'.*|\1 \2|p" |
+		sed -n "s#^\([^: ]*\.go\):[0-9]*:[0-9]*: import '\([^']*\)' is not allowed from list '\(black-box-no-production-import\|production-no-testsetup\|testsetup-no-production-import\|bb-real-infra\)'.*#\3 \1 \2#p" |
 		LC_ALL=C sort
 }
 
-# reports <name> <text> <want>: pass when the black-box rule's findings
-# in <text> are exactly <want>.
+# reports <name> <text> <want>: pass when the import rules' findings in
+# <text> are exactly <want>.
 reports() {
-	got=$(black_box "$2")
+	got=$(imports "$2")
 	if [ "$got" = "$3" ]; then
 		echo "ok $1"
 	else
-		echo "FAIL $1: want exactly these black-box findings:"
+		echo "FAIL $1: want exactly these import findings:"
 		echo "$3"
 		echo "got:"
 		echo "$got"
@@ -824,14 +871,65 @@ reports() {
 	fi
 }
 
-shop_want="order_test.go import 'example.com/shop/order'
-root_test.go import 'example.com/shop'"
+# reported <name> <text> <list> <file> <path>: pass when <list> reports
+# <file> importing <path>.
+reported() {
+	has_line "$1" "$(imports "$2")" "$3 $4 $5"
+}
+
+# unreported <name> <text> <file>: pass when no import rule reports
+# <file>.
+unreported() {
+	lacks "$1" "$(imports "$2")" "$3 "
+}
+
+black_box_want="bb-real-infra internal/test/db_test.go modernc.org/sqlite
+black-box-no-production-import internal/test/builders_test.go example.com/shop/internal/testsetup/a
+black-box-no-production-import internal/test/helper_test.go example.com/shop/internal/test/helper
+black-box-no-production-import internal/test/order_test.go example.com/shop/internal/order
+black-box-no-production-import internal/test/root_test.go example.com/shop"
+shop_want="$black_box_want
+production-no-testsetup internal/web/builders.go example.com/shop/internal/testsetup/a
+production-no-testsetup internal/web/setup.go example.com/shop/internal/testsetup
+production-no-testsetup test/old.go example.com/shop/internal/testsetup
+testsetup-no-production-import internal/testsetup/builders.go example.com/shop/internal/testsetup/a
+testsetup-no-production-import internal/testsetup/order.go example.com/shop/internal/order
+testsetup-no-production-import internal/testsetup/root.go example.com/shop"
 offline='GOWORK=off GOPROXY=off'
 
-scenario "a black-box test importing production packages exits 1" 1 "$shop" '"$BIN" check' "BIN=$bin" $offline
-reports "only the production package and the module root are reported" "$out" "$shop_want"
-scenario "check from below the go.mod exits 1" 1 "$shop/test" '"$BIN" check' "BIN=$bin" $offline
-reports "check from below the go.mod reports the same imports" "$out" "$shop_want"
+scenario "a project breaking the import rules exits 1" 1 "$shop" '"$BIN" check' "BIN=$bin" $offline
+reported "a black-box test importing a production package is reported" "$out" black-box-no-production-import internal/test/order_test.go example.com/shop/internal/order
+reported "a black-box test importing internal/testsetup/a is reported" "$out" black-box-no-production-import internal/test/builders_test.go example.com/shop/internal/testsetup/a
+reported "a black-box test importing internal/test/helper is reported" "$out" black-box-no-production-import internal/test/helper_test.go example.com/shop/internal/test/helper
+unreported "a black-box test may import internal/testsetup" "$out" internal/test/setup_test.go
+unreported "a black-box test may import a sibling of internal/testsetup/a" "$out" internal/test/assert_test.go
+reported "production code importing internal/testsetup is reported" "$out" production-no-testsetup internal/web/setup.go example.com/shop/internal/testsetup
+reported "production code importing internal/testsetup/a is reported" "$out" production-no-testsetup internal/web/builders.go example.com/shop/internal/testsetup/a
+unreported "internal/testsetup/a may import a production package" "$out" internal/testsetup/a/order.go
+reported "internal/testsetup importing internal/testsetup/a is reported" "$out" testsetup-no-production-import internal/testsetup/builders.go example.com/shop/internal/testsetup/a
+reported "internal/testsetup importing a production package is reported" "$out" testsetup-no-production-import internal/testsetup/order.go example.com/shop/internal/order
+reported "internal/testsetup importing the module root is reported" "$out" testsetup-no-production-import internal/testsetup/root.go example.com/shop
+unreported "internal/testsetup may import a package below it" "$out" internal/testsetup/asserting.go
+unreported "a published test package may import internal/testsetup" "$out" internal/storage/storagetest/setup.go
+unreported "a published test package may import internal/testsetup/a" "$out" internal/storage/storagetest/builders.go
+unreported "a non-test file in internal/test may import internal/testsetup" "$out" internal/test/support.go
+unreported "the root test/ tree of the old layout is not a black-box tree" "$out" test/old_test.go
+reported "the root test/ tree of the old layout is production code" "$out" production-no-testsetup test/old.go example.com/shop/internal/testsetup
+reports "nothing else is reported by the import rules" "$out" "$shop_want"
+scenario "check from below the go.mod exits 1" 1 "$shop/internal/test" '"$BIN" check' "BIN=$bin" $offline
+reports "check from below the go.mod reports the same imports" "$out" "$black_box_want"
+
+# The rules match paths below the module root, whatever the directories
+# above the checkout are called.
+under="$work/test/x/internal/test/y/internal/testsetup/z"
+mkdir -p "$under"
+cp -r "$shop" "$under/shop"
+
+scenario "a checkout below directories named as the layout's exits 1" 1 "$under/shop" '"$BIN" check' "BIN=$bin" $offline
+unreported "a test parent directory does not make production code black-box" "$out" internal/web/orders.go
+unreported "a test parent directory does not put production code under bb-real-infra" "$out" internal/web/db.go
+reported "a testsetup parent directory does not disable production-no-testsetup" "$out" production-no-testsetup internal/web/setup.go example.com/shop/internal/testsetup
+reports "parent directories change no import finding" "$out" "$shop_want"
 
 quoted="$work/shop-quoted"
 cp -r "$shop" "$quoted"
@@ -935,6 +1033,19 @@ contains "golangci-lint ran over the go.work root" "$out" 'Error return value of
 says_unchecked "a go.work root with findings"
 scenario "a go.work root with GOWORK=off exits 2" 2 "$ws_clean" "$work_check" "BIN=$bin" $offline
 contains "with GOWORK=off the missing go.mod is named on stderr" "$err" "go.mod"
+
+# bb-real-infra names no module path, so it holds at a go.work root too.
+ws_infra="$work/ws-infra"
+mkdir -p "$ws_infra/svc/internal/test"
+stub "$ws_infra/miniredis" github.com/alicebob/miniredis/v2 miniredis
+printf 'module example.com/svc\n\ngo 1.27\n\nrequire github.com/alicebob/miniredis/v2 v2.0.0\n\nreplace github.com/alicebob/miniredis/v2 => ../miniredis\n' >"$ws_infra/svc/go.mod"
+printf '// Package test holds the black-box tests.\npackage test\n' >"$ws_infra/svc/internal/test/doc.go"
+printf '// The cache cases are all here.\n\npackage test_test\n\nimport (\n\t"testing"\n\n\t"github.com/alicebob/miniredis/v2"\n)\n\nfunc TestCache(t *testing.T) {\n\tt.Parallel()\n\n\tminiredis.Use()\n}\n' >"$ws_infra/svc/internal/test/cache_test.go"
+printf 'go 1.27\n\nuse ./svc\n' >"$ws_infra/go.work"
+
+scenario "a black-box test importing miniredis at a go.work root exits 1" 1 "$ws_infra" '"$BIN" check ./svc/...' "BIN=$bin" $in_work
+matches "bb-real-infra reports it at the go.work root" "$out" "svc/internal/test/cache_test\.go:[0-9]+:[0-9]+: import 'github\.com/alicebob/miniredis/v2' is not allowed from list 'bb-real-infra'"
+says_unchecked "a go.work root with a black-box finding"
 
 # Inside a module of a workspace, that module's path fills the rules.
 ws_shop="$work/ws-shop"

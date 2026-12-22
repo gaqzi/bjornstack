@@ -5,9 +5,12 @@ Status: works
 Summary: no go-cmp in production, no cmpopts in tests, the new stdlib, black-box tests import no production code
 
 Catalog build order 19 (`a-depguard pack`) in `guards/go/catalog.md`
-on branch `guards/catalog`. Result: **works**. Four depguard rules cover
-the three catalog rows; black-box tests are taken to live in a `test/`
-directory (bs-o3yj; here `bad/test/` and `good/test/`).
+on branch `guards/catalog`. Result: **works**. Six
+depguard rules: four cover the three catalog rows and two keep the test
+helpers apart. Black-box tests are taken to live in an `internal/test/`
+directory (here `bad/internal/test/` and `good/internal/test/`), their
+helpers in `internal/testsetup` and the builders in
+`internal/testsetup/a`.
 
 ## What it enforces
 
@@ -17,6 +20,30 @@ directory (bs-o3yj; here `bad/test/` and `good/test/`).
 | `no-cmpopts-in-tests` | a-no-gocmp-prod | same: tests use go-cmp only for protobuf |
 | `new-stdlib` | a-new-stdlib | new-stdlib (`## Tooling`), old-forms (`### Old forms`); `strategies/recorded-old-forms.md` old-form-follows-record |
 | `black-box-no-production-import` | a-bb-no-prod-import | bb-package (`### Black-box tests`); `strategies/testing__black-box-integration.md` enter-through-public-interface |
+| `production-no-testsetup` | a-bb-no-prod-import | pkg-internal, builders-a |
+| `testsetup-no-production-import` | a-bb-no-prod-import | bb-package, builders-a |
+
+The last two sit beside the black-box rule, since Go lets any package of
+the module import `internal/`. `production-no-testsetup`: production code
+imports neither `internal/testsetup` nor anything below it; test files,
+`internal/test`, `internal/testsetup` and a published `<pkg>test`
+package's own files may. `testsetup-no-production-import`:
+`internal/testsetup`, its `a/` excepted, imports no package of the module
+outside `internal/testsetup`, and not `internal/testsetup/a`, so a
+black-box test reaches no production package through it. The file globs
+start with `${base-path}`, which `run.relative-path-mode: gomod` makes
+the module root. `check` runs inside the module it checks: at a `go.work`
+root without a `go.mod` it matches the globs below any directory and
+leaves the module's path out, so only the rules that name no module path
+apply. `check ../svc/...` from a sibling module is accepted, but the
+rules for the test layout (`black-box-no-production-import`,
+`production-no-testsetup`, `testsetup-no-production-import` and
+`bb-real-infra`) do not cover `svc` there, and no warning says so. The
+rules on go-cmp and the stdlib still apply.
+
+`production-no-testsetup` takes any directory matching `?*test` for a
+published `<pkg>test` package, so an `internal/latest` importing
+`internal/testsetup` is not reported: a glob cannot tell the two apart.
 
 One file per rule in `bad/` and `good/`, named after the rule; each
 file's first comment names it and the catalog row. `validate.go` is
@@ -26,8 +53,8 @@ shared production code. In `good/`:
   `new-stdlib` rule leaves `**/billing/**` out by path. In a project
   that path list comes from `.bjornstack/conventions.md`
   (b-old-forms-sync would generate it).
-- `test/order_test.go` runs the real binary (`cmd/order`) and imports
-  only `test/a`, the test tree's builders. `go test ./good/...` passes.
+- `internal/test/order_test.go` runs the real binary (`cmd/order`) and imports
+  only `internal/testsetup`, the black-box tests' helpers. `go test ./good/...` passes.
 
 ## Protocol handoff
 
@@ -48,19 +75,18 @@ shared production code. In `good/`:
     `github.com/google/uuid` and `github.com/gofrs/uuid` outside the
     paths listed as recorded old forms.
   - a-bb-no-prod-import: an import of the module's own packages from
-    any file under a `test/` directory, other than the black-box
-    helper package.
+    any file under an `internal/test/` directory, other than
+    `internal/testsetup`; an import of `internal/testsetup` from
+    production code; and a production import from `internal/testsetup`.
 - **Protocol keeps:**
   - a-no-gocmp-prod: whether a test's `cmp` use compares protobuf
     (b-proto-compare checks the `cmp.Diff` side).
   - a-new-stdlib: keeping the old-form path list in step with
     `.bjornstack/conventions.md` by hand (b-old-forms-sync is not
     built).
-  - a-bb-no-prod-import: writing the deny entry per module; nested
-    `test` directories, which `**/test/**` also matches; whether
-    `test/a` builders may import production types for black-box tests
-    (C3) and whether a module with no binary or API may import its
-    packages from `test/` (C9), both the owner's to decide.
+  - a-bb-no-prod-import: writing the module's entries; whether a module
+    with no binary or API may import its packages from `internal/test/`
+    (C9), the owner's to decide.
 
 <!-- generated:run -->
 ## Run
@@ -70,6 +96,8 @@ Catalog rows: [a-no-gocmp-prod](../catalog.md#a-installable-today), [a-new-stdli
 ```sh
 $ golangci-lint run --allow-parallel-runners ./bad/...
 $ golangci-lint run --allow-parallel-runners ./good/...
+$ golangci-lint run --allow-parallel-runners ./bad/...
+$ golangci-lint run --allow-parallel-runners ./bad/...
 $ go test ./good/...
 ```
 <!-- /generated:run -->
@@ -79,26 +107,94 @@ $ go test ./good/...
 
 ```
 $ golangci-lint run --allow-parallel-runners ./bad/...
-bad/cmpopts_in_tests_test.go:11:2: import 'github.com/google/go-cmp/cmp/cmpopts' is not allowed from list 'no-cmpopts-in-tests': compare with require.Equal; errors with require.ErrorIs (go.md test-protobuf, err-equate-errors) (depguard)
+depguard/bad/cmd/order/main.go:11:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup' is not allowed from list 'production-no-testsetup': only tests import the test helpers (go.md pkg-internal) (depguard)
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup"
+	^
+depguard/bad/cmpopts_in_tests_test.go:11:2: import 'github.com/google/go-cmp/cmp/cmpopts' is not allowed from list 'no-cmpopts-in-tests': compare with require.Equal; errors with require.ErrorIs (go.md test-protobuf, err-equate-errors) (depguard)
 	"github.com/google/go-cmp/cmp/cmpopts"
 	^
-bad/gocmp_in_production.go:7:8: import 'github.com/google/go-cmp/cmp' is not allowed from list 'no-gocmp-in-production': production code compares with == or its own Equal (go.md test-protobuf, err-equate-errors) (depguard)
+depguard/bad/gocmp_in_production.go:7:8: import 'github.com/google/go-cmp/cmp' is not allowed from list 'no-gocmp-in-production': production code compares with == or its own Equal (go.md test-protobuf, err-equate-errors) (depguard)
 import "github.com/google/go-cmp/cmp"
        ^
-bad/new_stdlib.go:7:2: import 'encoding/json' is not allowed from list 'new-stdlib': use encoding/json/v2 (go.md new-stdlib) (depguard)
-	"encoding/json"
-	^
-bad/new_stdlib.go:9:2: import 'github.com/gofrs/uuid/v5' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
-	gofrs "github.com/gofrs/uuid/v5"
-	^
-bad/new_stdlib.go:10:2: import 'github.com/google/uuid' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
-	"github.com/google/uuid"
-	^
-bad/test/order_test.go:9:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
+depguard/bad/internal/test/order_test.go:9:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
 	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
 	^
-6 issues:
-* depguard: 6
+depguard/bad/internal/testsetup/order.go:8:8: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad' is not allowed from list 'testsetup-no-production-import': internal/testsetup imports no production package; put what needs one in internal/testsetup/a (go.md builders-a) (depguard)
+import "github.com/gaqzi/bjornstack/guards/go/depguard/bad"
+       ^
+depguard/bad/new_stdlib.go:7:2: import 'encoding/json' is not allowed from list 'new-stdlib': use encoding/json/v2 (go.md new-stdlib) (depguard)
+	"encoding/json"
+	^
+depguard/bad/new_stdlib.go:9:2: import 'github.com/gofrs/uuid/v5' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
+	gofrs "github.com/gofrs/uuid/v5"
+	^
+depguard/bad/new_stdlib.go:10:2: import 'github.com/google/uuid' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
+	"github.com/google/uuid"
+	^
+8 issues:
+* depguard: 8
+(exit status 1)
+```
+
+```
+$ golangci-lint run --allow-parallel-runners ./bad/...
+depguard/bad/cmd/order/main.go:11:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup' is not allowed from list 'production-no-testsetup': only tests import the test helpers (go.md pkg-internal) (depguard)
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup"
+	^
+depguard/bad/cmpopts_in_tests_test.go:11:2: import 'github.com/google/go-cmp/cmp/cmpopts' is not allowed from list 'no-cmpopts-in-tests': compare with require.Equal; errors with require.ErrorIs (go.md test-protobuf, err-equate-errors) (depguard)
+	"github.com/google/go-cmp/cmp/cmpopts"
+	^
+depguard/bad/gocmp_in_production.go:7:8: import 'github.com/google/go-cmp/cmp' is not allowed from list 'no-gocmp-in-production': production code compares with == or its own Equal (go.md test-protobuf, err-equate-errors) (depguard)
+import "github.com/google/go-cmp/cmp"
+       ^
+depguard/bad/internal/test/order_test.go:9:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
+	^
+depguard/bad/internal/testsetup/order.go:8:8: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad' is not allowed from list 'testsetup-no-production-import': internal/testsetup imports no production package; put what needs one in internal/testsetup/a (go.md builders-a) (depguard)
+import "github.com/gaqzi/bjornstack/guards/go/depguard/bad"
+       ^
+depguard/bad/new_stdlib.go:7:2: import 'encoding/json' is not allowed from list 'new-stdlib': use encoding/json/v2 (go.md new-stdlib) (depguard)
+	"encoding/json"
+	^
+depguard/bad/new_stdlib.go:9:2: import 'github.com/gofrs/uuid/v5' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
+	gofrs "github.com/gofrs/uuid/v5"
+	^
+depguard/bad/new_stdlib.go:10:2: import 'github.com/google/uuid' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
+	"github.com/google/uuid"
+	^
+8 issues:
+* depguard: 8
+(exit status 1)
+```
+
+```
+$ golangci-lint run --allow-parallel-runners ./bad/...
+depguard/bad/cmd/order/main.go:11:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup' is not allowed from list 'production-no-testsetup': only tests import the test helpers (go.md pkg-internal) (depguard)
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup"
+	^
+depguard/bad/cmpopts_in_tests_test.go:11:2: import 'github.com/google/go-cmp/cmp/cmpopts' is not allowed from list 'no-cmpopts-in-tests': compare with require.Equal; errors with require.ErrorIs (go.md test-protobuf, err-equate-errors) (depguard)
+	"github.com/google/go-cmp/cmp/cmpopts"
+	^
+depguard/bad/gocmp_in_production.go:7:8: import 'github.com/google/go-cmp/cmp' is not allowed from list 'no-gocmp-in-production': production code compares with == or its own Equal (go.md test-protobuf, err-equate-errors) (depguard)
+import "github.com/google/go-cmp/cmp"
+       ^
+depguard/bad/internal/test/order_test.go:9:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
+	^
+depguard/bad/internal/testsetup/order.go:8:8: import 'github.com/gaqzi/bjornstack/guards/go/depguard/bad' is not allowed from list 'testsetup-no-production-import': internal/testsetup imports no production package; put what needs one in internal/testsetup/a (go.md builders-a) (depguard)
+import "github.com/gaqzi/bjornstack/guards/go/depguard/bad"
+       ^
+depguard/bad/new_stdlib.go:7:2: import 'encoding/json' is not allowed from list 'new-stdlib': use encoding/json/v2 (go.md new-stdlib) (depguard)
+	"encoding/json"
+	^
+depguard/bad/new_stdlib.go:9:2: import 'github.com/gofrs/uuid/v5' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
+	gofrs "github.com/gofrs/uuid/v5"
+	^
+depguard/bad/new_stdlib.go:10:2: import 'github.com/google/uuid' is not allowed from list 'new-stdlib': use the stdlib uuid package (go.md new-stdlib) (depguard)
+	"github.com/google/uuid"
+	^
+8 issues:
+* depguard: 8
 (exit status 1)
 ```
 <!-- /generated:output-bad -->
@@ -117,14 +213,37 @@ $ go test ./good/...
 ok  	github.com/gaqzi/bjornstack/guards/go/depguard/good
 ?   	github.com/gaqzi/bjornstack/guards/go/depguard/good/billing	[no test files]
 ?   	github.com/gaqzi/bjornstack/guards/go/depguard/good/cmd/order	[no test files]
-ok  	github.com/gaqzi/bjornstack/guards/go/depguard/good/test
-?   	github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/test
+?   	github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup	[no test files]
 (exit status 0)
 ```
 <!-- /generated:output-good -->
 
 <!-- generated:code-bad -->
 ## Code: bad/
+
+### bad/cmd/order/main.go
+
+```go
+// Breaks pkg-internal: production code imports a test helper (depguard rule production-no-testsetup).
+// Source go.md pkg-internal.
+
+// Command order validates an order of the helper's items.
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup"
+)
+
+func main() {
+	if _, err := fmt.Fprintln(os.Stdout, testsetup.Order().Items); err != nil {
+		os.Exit(1)
+	}
+}
+```
 
 ### bad/cmpopts_in_tests_test.go
 
@@ -174,6 +293,47 @@ func Changed(saved, current Order) bool {
 }
 ```
 
+### bad/internal/test/order_test.go
+
+```go
+// Breaks a-bb-no-prod-import: a black-box test imports the production package (depguard rule black-box-no-production-import).
+// Catalog row a-bb-no-prod-import (guards/go/catalog.md), source go.md bb-package.
+
+package test_test
+
+import (
+	"testing"
+
+	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
+)
+
+func TestOrder(t *testing.T) {
+	t.Parallel()
+
+	err := bad.Validate(bad.Order{ID: "o-1", Items: []string{"tea"}})
+
+	if err != nil {
+		t.Fatalf("expected a valid order, got %v", err)
+	}
+}
+```
+
+### bad/internal/testsetup/order.go
+
+```go
+// Breaks builders-a: a test helper outside a/ imports a production package (depguard rule testsetup-no-production-import).
+// Source go.md builders-a.
+
+// Package testsetup builds the inputs black-box tests send to the
+// system.
+package testsetup
+
+import "github.com/gaqzi/bjornstack/guards/go/depguard/bad"
+
+// Order is an order of one tea.
+func Order() bad.Order { return bad.Order{ID: "o-1", Items: []string{"tea"}} }
+```
+
 ### bad/new_stdlib.go
 
 ```go
@@ -202,31 +362,6 @@ func NewOrderID() string {
 // Encode writes an order as JSON.
 func Encode(o Order) ([]byte, error) {
 	return json.Marshal(o)
-}
-```
-
-### bad/test/order_test.go
-
-```go
-// Breaks a-bb-no-prod-import: a black-box test imports the production package (depguard rule black-box-no-production-import).
-// Catalog row a-bb-no-prod-import (guards/go/catalog.md), source go.md bb-package.
-
-package test_test
-
-import (
-	"testing"
-
-	"github.com/gaqzi/bjornstack/guards/go/depguard/bad"
-)
-
-func TestOrder(t *testing.T) {
-	t.Parallel()
-
-	err := bad.Validate(bad.Order{ID: "o-1", Items: []string{"tea"}})
-
-	if err != nil {
-		t.Fatalf("expected a valid order, got %v", err)
-	}
 }
 ```
 
@@ -350,6 +485,59 @@ func Changed(saved, current Order) bool {
 }
 ```
 
+### good/internal/test/order_test.go
+
+```go
+// Black-box tests for the order command: they run the real binary and
+// import only the test tree's own helpers (internal/testsetup), never the
+// production package. Passes a-bb-no-prod-import (depguard rule
+// black-box-no-production-import), catalog row a-bb-no-prod-import,
+// source go.md bb-package. Rules are unit-tested next to the code.
+
+package test_test
+
+import (
+	"os/exec"
+	"testing"
+
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup"
+	"github.com/stretchr/testify/require"
+)
+
+func TestOrder(t *testing.T) {
+	t.Parallel()
+
+	cmd := exec.CommandContext(t.Context(), "go", append([]string{"run", "../../cmd/order"}, testsetup.Order().WithItems("tea", "coffee").Args()...)...)
+	out, err := cmd.Output()
+
+	require.NoError(t, err, "expected the order command to succeed")
+	require.Equal(t, "valid order with 2 items\n", string(out), "expected the order to be valid")
+}
+```
+
+### good/internal/testsetup/order.go
+
+```go
+// Package testsetup builds the inputs black-box tests send to the
+// system.
+package testsetup
+
+// OrderBuilder builds the arguments of an order command.
+type OrderBuilder struct{ items []string }
+
+// Order is an order of one tea.
+func Order() *OrderBuilder { return &OrderBuilder{items: []string{"tea"}} }
+
+// WithItems sets the items of the order.
+func (b *OrderBuilder) WithItems(items ...string) *OrderBuilder {
+	b.items = items
+	return b
+}
+
+// Args returns the arguments of the order command.
+func (b *OrderBuilder) Args() []string { return b.items }
+```
+
 ### good/new_stdlib.go
 
 ```go
@@ -371,56 +559,6 @@ func NewOrder() Order {
 // Encode writes an order as JSON.
 func Encode(o Order) ([]byte, error) {
 	return json.Marshal(o)
-}
-```
-
-### good/test/a/order.go
-
-```go
-// Package a builds the inputs black-box tests send to the system.
-package a
-
-// OrderBuilder builds the arguments of an order command.
-type OrderBuilder struct{ items []string }
-
-// Order is an order of one tea.
-func Order() *OrderBuilder { return &OrderBuilder{items: []string{"tea"}} }
-
-func (b *OrderBuilder) WithItems(items ...string) *OrderBuilder {
-	b.items = items
-	return b
-}
-
-func (b *OrderBuilder) Args() []string { return b.items }
-```
-
-### good/test/order_test.go
-
-```go
-// Black-box tests for the order command: they run the real binary and
-// import only the test tree's own helpers (test/a), never the
-// production package. Passes a-bb-no-prod-import (depguard rule
-// black-box-no-production-import), catalog row a-bb-no-prod-import,
-// source go.md bb-package. Rules are unit-tested next to the code.
-
-package test_test
-
-import (
-	"os/exec"
-	"testing"
-
-	"github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a"
-	"github.com/stretchr/testify/require"
-)
-
-func TestOrder(t *testing.T) {
-	t.Parallel()
-
-	cmd := exec.CommandContext(t.Context(), "go", append([]string{"run", "../cmd/order"}, a.Order().WithItems("tea", "coffee").Args()...)...)
-	out, err := cmd.Output()
-
-	require.NoError(t, err, "expected the order command to succeed")
-	require.Equal(t, "valid order with 2 items\n", string(out), "expected the order to be valid")
 }
 ```
 
@@ -473,16 +611,16 @@ good/new_stdlib.go:7:2: import 'encoding/json/v2' is not allowed from list 'new-
   as it matches both lists. Without `list-mode: lax`, `good/` gives:
 
   ```text
-good/test/order_test.go:10:2: import 'os/exec' is not allowed from list 'black-box-no-production-import' (depguard)
+good/internal/test/order_test.go:10:2: import 'os/exec' is not allowed from list 'black-box-no-production-import' (depguard)
 	"os/exec"
 	^
-good/test/order_test.go:11:2: import 'testing' is not allowed from list 'black-box-no-production-import' (depguard)
+good/internal/test/order_test.go:11:2: import 'testing' is not allowed from list 'black-box-no-production-import' (depguard)
 	"testing"
 	^
-good/test/order_test.go:13:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
-	"github.com/gaqzi/bjornstack/guards/go/depguard/good/test/a"
+good/internal/test/order_test.go:13:2: import 'github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup' is not allowed from list 'black-box-no-production-import': drive the system through its binary or API (go.md bb-package) (depguard)
+	"github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup"
 	^
-good/test/order_test.go:14:2: import 'github.com/stretchr/testify/require' is not allowed from list 'black-box-no-production-import' (depguard)
+good/internal/test/order_test.go:14:2: import 'github.com/stretchr/testify/require' is not allowed from list 'black-box-no-production-import' (depguard)
 	"github.com/stretchr/testify/require"
 	^
 4 issues:
@@ -490,17 +628,17 @@ good/test/order_test.go:14:2: import 'github.com/stretchr/testify/require' is no
   ```
 
   `lax` allows anything not denied, and a denied import whose allow entry
-  is longer (`.../good/test` beats `github.com/gaqzi/bjornstack/guards/go/depguard`).
-- **The file glob must be `**/test/**`.** A relative `test/**` matched
-  nothing (0 black-box findings on `bad/`): depguard matches the glob
-  against the file's full path. `**/test/**` also matches any nested
-  `test` directory, such as `internal/foo/test/`; a project that has
-  one needs `${base-path}/test/**` (not tried here).
+  is longer (`.../good/internal/testsetup$` beats `github.com/gaqzi/bjornstack/guards/go/depguard`).
+- **The file globs are anchored with `${base-path}`.** depguard matches a
+  glob against the file's full path, so a relative `internal/test/**`
+  matches nothing and `**/internal/test/**` also matches a directory above
+  the checkout. `**/` does not match zero directories, so each tree is
+  listed twice: `${base-path}/internal/test/**` and
+  `${base-path}/**/internal/test/**`.
 - **The allow list names the helper packages by module path.** Here it
-  lists two (`bad/test` and `good/test`) because the example holds two
-  trees; a project lists `<module>/test`.
+  lists two (`bad/internal/testsetup$` and `good/internal/testsetup$`)
+  because the example holds two trees; a project lists
+  `<module>/internal/testsetup`, as `$` and `/` entries.
 - The deny list holds the module path itself, so the black-box rule
   must be written per module; depguard has no "this module" variable.
-- `$test` and `!$test` split test files from production files; a
-  production file in `test/a` is still under the black-box rule, which
-  is what we want.
+- `$test` and `!$test` split test files from production files.

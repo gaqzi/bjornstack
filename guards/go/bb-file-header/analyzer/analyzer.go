@@ -16,15 +16,15 @@ import (
 )
 
 // Analyzer checks the _test.go files of packages whose import path
-// matches -pkg, by default any package under a directory named test
-// (the black-box path, bs-o3yj).
+// matches -pkg, by default any package in or below an internal/test
+// directory (the black-box path, bs-o3yj).
 var Analyzer = &analysis.Analyzer{
 	Name: "bbfileheader",
 	Doc:  "reports black-box test files with no header comment set apart from the package clause by a blank line (languages/go.md bb-file-header)",
 	Run:  run,
 }
 
-var pkgPattern = `(^|/)test(/|$)`
+var pkgPattern = `(^|/)internal/test(/|$)`
 
 func init() {
 	Analyzer.Flags.StringVar(&pkgPattern, "pkg", pkgPattern, "regexp matching the import path of black-box test packages")

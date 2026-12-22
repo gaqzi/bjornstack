@@ -19,8 +19,8 @@ and why the file is small; a blank line separates the comment from the
 ## What it reports
 
 In `_test.go` files of a package whose import path (with a trailing
-`_test` dropped) matches `-pkg`, by default `(^|/)test(/|$)`, the root
-`test/` directory of bs-o3yj:
+`_test` dropped) matches `-pkg`, by default `(^|/)internal/test(/|$)`, the
+`internal/test/` directory:
 
 - a comment group attached to the `package` clause (`ast.File.Doc`
   is set): "the header comment is the package doc comment";
@@ -37,13 +37,13 @@ helpers), are not judged.
     mappings > Black-box tests.
 - **Guard covers:**
   - b-bb-file-header: a `_test.go` file under the black-box path
-    (`test/` by default, `-pkg` to change it) with no header comment
+    (`internal/test/` by default, `-pkg` to change it) with no header comment
     before `package`, or with one touching `package` so it becomes the
     package doc.
 - **Protocol keeps:**
   - b-bb-file-header: what the header says (where the cases went and
     why the file is small), since any comment passes; a black-box path
-    other than `test/` unless `-pkg` is set.
+    other than `internal/test/` unless `-pkg` is set.
 
 <!-- generated:run -->
 ## Run
@@ -63,8 +63,8 @@ $ bin/bb-file-header ./good/...
 
 ```
 $ bin/bb-file-header ./bad/...
-./bad/test/checkout_test.go:1:1: the header comment is the package doc comment: put a blank line between it and the package clause (bb-file-header)
-./bad/test/refund_test.go:1:1: black-box test file has no header comment saying where its cases went and why it is small (bb-file-header)
+./bad/internal/test/checkout_test.go:1:1: the header comment is the package doc comment: put a blank line between it and the package clause (bb-file-header)
+./bad/internal/test/refund_test.go:1:1: black-box test file has no header comment saying where its cases went and why it is small (bb-file-header)
 (exit status 3)
 ```
 <!-- /generated:output-bad -->
@@ -91,7 +91,7 @@ $ bin/bb-file-header ./good/...
 
 ```go
 // Package cart holds the checkout rules the black-box tests in
-// bad/test drive.
+// bad/internal/test drive.
 package cart
 
 // Total sums prices in cents.
@@ -104,7 +104,7 @@ func Total(prices ...int) int {
 }
 ```
 
-### bad/test/checkout_test.go
+### bad/internal/test/checkout_test.go
 
 ```go
 // Rule: languages/go.md bb-file-header, catalog b-bb-file-header. This
@@ -127,7 +127,7 @@ func TestCheckout_Total(t *testing.T) {
 }
 ```
 
-### bad/test/refund_test.go
+### bad/internal/test/refund_test.go
 
 ```go
 package test
@@ -158,7 +158,7 @@ func TestRefund_Total(t *testing.T) {
 
 ```go
 // Package cart holds the checkout rules the black-box tests in
-// good/test drive.
+// good/internal/test drive.
 package cart
 
 // Total sums prices in cents.
@@ -224,7 +224,7 @@ func main() {
 }
 ```
 
-### good/test/checkout_test.go
+### good/internal/test/checkout_test.go
 
 ```go
 // The checkout rules (sums, discounts, rounding) are unit tested in
@@ -256,17 +256,16 @@ func TestCheckout_Total(t *testing.T) {
 `go test ./analyzer/...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/bb-file-header/analyzer`.
 
 `good/cart/cart_test.go` has
-no header and is not reported, since it is outside `test/`.
+no header and is not reported, since it is outside `internal/test/`.
 
 ## Known false positives and negatives
 
 - False negative: any comment counts. Whether it says where the cases
   went and why the file is small stays with review.
-- False negative: a black-box path other than `test/` is not seen
+- False negative: a black-box path other than `internal/test/` is not seen
   unless `-pkg` is set, such as `-pkg '(^|/)e2e(/|$)'`.
-- False positive: a unit-test package that happens to be named `test`
-  or to sit under a `test/` directory (such as `internal/test/...`) is
-  judged as black-box.
+- False positive: a unit-test package that happens to be `internal/test`
+  or to sit under an `internal/test/` directory is judged as black-box.
 - `go doc` skips `_test.go` files, so a header that becomes the doc
   comment shows nowhere today; the rule still keeps it apart, and the
   analyzer reports it from `ast.File.Doc`.
@@ -291,6 +290,6 @@ calling `register.Plugin("bbfileheader", New)`, list the module in
   A `//go:build` group alone is not a header (testdata
   `build_test.go`).
 - Not tried, chosen against: a script (`grep` over
-  `test/**/*_test.go`), the catalog's other option. It needs
+  `internal/test/**/*_test.go`), the catalog's other option. It needs
   its own parser for build lines and block comments; the analyzer gets
   both from `go/parser`.

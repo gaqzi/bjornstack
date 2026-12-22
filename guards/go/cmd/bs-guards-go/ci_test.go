@@ -155,8 +155,8 @@ func TestFindProjectFacts_Conditions(t *testing.T) {
 			want:  projectFacts{HasMain: false, HasFlagsPackage: false, HasTestDir: false, HasConventionsRecord: false},
 		},
 		{
-			name:  "a test directory is a test dir",
-			files: map[string]string{"test/orders_test.go": "package test\n"},
+			name:  "an internal/test directory is a test dir",
+			files: map[string]string{"internal/test/orders_test.go": "package test\n"},
 			want:  projectFacts{HasMain: false, HasFlagsPackage: false, HasTestDir: true, HasConventionsRecord: false},
 		},
 		{
@@ -167,10 +167,10 @@ func TestFindProjectFacts_Conditions(t *testing.T) {
 		{
 			name: "every condition together sets every fact",
 			files: map[string]string{
-				"main.go":                    "package main\n\nfunc main() {}\n",
-				"flags/flags.go":             "package flags\n",
-				"test/orders_test.go":        "package test\n",
-				".bjornstack/conventions.md": "# Conventions\n",
+				"main.go":                      "package main\n\nfunc main() {}\n",
+				"flags/flags.go":               "package flags\n",
+				"internal/test/orders_test.go": "package test\n",
+				".bjornstack/conventions.md":   "# Conventions\n",
 			},
 			want: projectFacts{HasMain: true, HasFlagsPackage: true, HasTestDir: true, HasConventionsRecord: true},
 		},
@@ -218,15 +218,21 @@ func TestProjectFactsFrom_Rules(t *testing.T) {
 			want:         projectFacts{},
 		},
 		{
-			name:         "a test directory is a test dir",
+			name:         "an internal/test directory is a test dir",
 			packageNames: nil,
-			entries:      []string{"test/", "test/orders_test.go"},
+			entries:      []string{"internal/", "internal/test/", "internal/test/orders_test.go"},
 			want:         projectFacts{HasTestDir: true},
 		},
 		{
-			name:         "a plain file named test is no test dir",
+			name:         "a plain file named internal/test is no test dir",
 			packageNames: nil,
-			entries:      []string{"test"},
+			entries:      []string{"internal/", "internal/test"},
+			want:         projectFacts{},
+		},
+		{
+			name:         "the root test directory of the old layout is no test dir",
+			packageNames: nil,
+			entries:      []string{"test/", "test/orders_test.go"},
 			want:         projectFacts{},
 		},
 		{
@@ -292,7 +298,7 @@ func TestProjectFactsFrom_Rules(t *testing.T) {
 		{
 			name:         "every condition together sets every fact the pure rules decide",
 			packageNames: []string{"main"},
-			entries:      []string{"flags/", "flags/flags.go", "test/", "test/orders_test.go"},
+			entries:      []string{"flags/", "flags/flags.go", "internal/", "internal/test/", "internal/test/orders_test.go"},
 			want:         projectFacts{HasMain: true, HasFlagsPackage: true, HasTestDir: true},
 		},
 	}

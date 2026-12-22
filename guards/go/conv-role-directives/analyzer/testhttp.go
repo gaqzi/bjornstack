@@ -10,10 +10,10 @@ import (
 )
 
 // TestHTTP checks catalog row c-test-http (languages/go.md test-http,
-// under "Black-box tests"), with black-box tests under a test/ path:
+// under "Black-box tests"), with black-box tests under an internal/test path:
 //
-//   - a unit test (a _test.go file in a package with no test path
-//     segment) that passes the package under test's handler to
+//   - a unit test (a _test.go file in a package not under
+//     internal/test) that passes the package under test's handler to
 //     httptest.NewServer fails: call ServeHTTP;
 //   - the tests of a //bs:edge package that calls a network service (a
 //     non-test file imports one, see CallsNetworkService) start an
@@ -29,6 +29,18 @@ var TestHTTP = &analysis.Analyzer{
 
 var serverFuncs = []string{"NewServer", "NewTLSServer", "NewUnstartedServer"}
 
+// underInternalTest reports whether the import path has the element
+// internal followed by test, where the black-box tests live.
+func underInternalTest(path string) bool {
+	elems := strings.Split(path, "/")
+	for i := 1; i < len(elems); i++ {
+		if elems[i-1] == "internal" && elems[i] == "test" {
+			return true
+		}
+	}
+	return false
+}
+
 func runTestHTTP(pass *analysis.Pass) (any, error) {
 	var testFiles []*ast.File
 	for _, file := range pass.Files {
@@ -40,7 +52,7 @@ func runTestHTTP(pass *analysis.Pass) (any, error) {
 		return nil, nil
 	}
 	under := packageUnderTest(pass)
-	blackBox := slices.Contains(strings.Split(pass.Pkg.Path(), "/"), "test")
+	blackBox := underInternalTest(pass.Pkg.Path())
 	startsServer := false
 	for _, file := range testFiles {
 		ast.Inspect(file, func(n ast.Node) bool {

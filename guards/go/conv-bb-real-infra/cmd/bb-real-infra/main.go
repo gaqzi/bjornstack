@@ -1,5 +1,5 @@
 // Command bb-real-infra reports black-box test packages (a directory
-// with _test.go files under the root's test/ directory, the black-box
+// with _test.go files under the root's internal/test/ directory, the black-box
 // path of languages/go.md bb-package) whose TestMain starts no
 // infrastructure through testcontainers-go (catalog row
 // c-bb-infra-real).
@@ -113,8 +113,8 @@ func nearestGoMod(root string) (string, []byte, error) {
 	}
 }
 
-// underTest reports whether path is below root/test/.
+// underTest reports whether path is below root/internal/test/.
 func underTest(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
-	return err == nil && strings.HasPrefix(filepath.ToSlash(rel), "test/")
+	return err == nil && strings.HasPrefix(filepath.ToSlash(rel), "internal/test/")
 }

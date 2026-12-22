@@ -17,8 +17,8 @@ linters:
         - name: exported
   exclusions:
     rules:
-      # builders-a: builder methods in test/a carry no doc comments;
+      # builders-a: builder methods in testsetup/a carry no doc comments;
       # builders-a keeps every builder's name ending in Builder.
-      - path: (^|/)test/a/
+      - path: (^|/)testsetup/a/
         linters: [revive]
         text: 'exported method .*Builder\.'

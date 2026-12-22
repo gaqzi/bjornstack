@@ -42,5 +42,13 @@ func TestCheck_Bad(t *testing.T) {
 func TestCheck_Good(t *testing.T) {
 	got := checkScript(t, "./good/...")
 
-	require.Equal(t, run{exitCode: 0, lines: []string{""}}, got, "expected no report")
+	require.Equal(t, run{exitCode: 0, lines: []string{""}}, got, "expected no report, not of internal/testsetup or internal/testsetup/a either")
+}
+
+func TestCheck_OldLayout(t *testing.T) {
+	got := checkScript(t, "./testdata/legacy/...")
+
+	require.Equal(t, run{exitCode: 1, lines: []string{
+		"testdata/legacy/test/a/a.go:8:6: OnlyTests is exported, but only tests reach it; reshape the boundary or move it into an internal/ package (pkg-internal)",
+	}}, got, "expected test/a of the old layout to be reported like any package")
 }

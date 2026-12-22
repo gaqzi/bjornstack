@@ -1,5 +1,9 @@
 version: "2"
 
+# The import rules match file paths below the module root.
+run:
+  relative-path-mode: gomod
+
 linters:
   default: none
   enable:
@@ -7,13 +11,14 @@ linters:
   settings:
     depguard:
       rules:
-        # c-bb-infra-real under v-bb-real-infra: black-box tests (any test/
-        # directory) import no in-process imitation of their infrastructure.
+        # c-bb-infra-real under v-bb-real-infra: black-box tests
+        # (internal/test) import no in-process imitation of their infrastructure.
         # The list is the judgment the convention leaves; extend it here.
         bb-real-infra:
           list-mode: lax
           files:
-            - "**/test/**"
+            - "${base-path}/internal/test/**"
+            - "${base-path}/**/internal/test/**"
           deny:
             - pkg: github.com/alicebob/miniredis
               desc: start Redis with testcontainers-go (go.md tool-bb-infra)

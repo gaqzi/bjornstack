@@ -26,7 +26,7 @@ a "== <name>" line, and never stops at the first that finds something:
 and, when the project calls for it:
   external-tests     a main package is among the patterns
   flag-registry      a non-test .go file lies under a directory named flags
-  test-scope         ./test exists
+  test-scope         ./internal/test exists
   conventions-record .bjornstack/conventions.md exists
 
 golangci-lint v2 must be on PATH (see "bs-guards-go check -h").
@@ -122,7 +122,7 @@ func planSteps(facts projectFacts, patterns []string) []stepSpec {
 		steps = append(steps, script("flag-registry", "conv-flag-registry/check.sh", "."))
 	}
 	if facts.HasTestDir {
-		steps = append(steps, script("test-scope", "conv-test-scope/check.sh", "test"))
+		steps = append(steps, script("test-scope", "conv-test-scope/check.sh", "internal/test"))
 	}
 	if facts.HasConventionsRecord {
 		steps = append(steps, command("conventions-record", append(run("conv-conventions-record/cmd/conventions-record"), conventionsRecord)...))
@@ -279,7 +279,7 @@ func projectFactsFrom(packageNames []string, entries []string) projectFacts {
 		if underSkippedDir(entry) {
 			continue
 		}
-		if entry == "test/" {
+		if entry == "internal/test/" {
 			facts.HasTestDir = true
 		}
 		dir, file := path.Split(entry)

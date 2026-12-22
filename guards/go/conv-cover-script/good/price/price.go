@@ -1,4 +1,5 @@
-// Package price is reached only by the black-box tests in ../test, so
+// Package price is reached only by the black-box tests in ../internal/test,
+// so
 // plain -cover reports it at 0% and -coverpkg=./... reports it covered.
 package price
 

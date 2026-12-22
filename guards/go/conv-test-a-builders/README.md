@@ -2,14 +2,14 @@
 
 Kind: analyzer
 Status: works
-Summary: `test/a` builders have `With*`, `Modify` and `EdgeCases()`
+Summary: `internal/testsetup/a` builders have `With*`, `Modify` and `EdgeCases()`
 
 Guards for the convention **v-test-a-builders**: shared builders live in
-package `test/a`, each with `With*` methods and a `Modify` escape hatch,
+package `internal/testsetup/a`, each with `With*` methods and a `Modify` escape hatch,
 and every builder declares its edge cases in one method named
 `EdgeCases()`. Three go/analysis analyzers check the two catalog rows
 it unlocks, on top of a `builders` analyzer that finds the builders of
-a `test/a` package and exports them as a package fact.
+a `internal/testsetup/a` package and exports them as a package fact.
 
 Convention: `guards/go/catalog.md`, section "Conventions that
 unlock guards", subsection "Conventions already in go.md", entry
@@ -26,15 +26,15 @@ unlock guards", subsection "Conventions already in go.md", entry
 
 ## What each reports
 
-- `testabuilders` (no reports): in a package whose path is `test/a` or ends
-  in `/test/a`, a builder is a named type with a `Build()` method that
+- `testabuilders` (no reports): in a package whose path is `internal/testsetup/a` or ends
+  in `/testsetup/a`, a builder is a named type with a `Build()` method that
   takes nothing and returns one named type. It exports
   `builders(OrderBuilder->example.com/.../order.Order,...)` as a
   package fact, with each builder's method names.
-- `edgecases`: a builder in a `test/a` package with no method named
+- `edgecases`: a builder in a `internal/testsetup/a` package with no method named
   `EdgeCases`. The method's signature is not checked.
 - `wholevalue`, in `_test.go` files: a composite literal, elided ones
-  inside a slice included, of a type some imported `test/a` builder
+  inside a slice included, of a type some imported `internal/testsetup/a` builder
   builds; and `require.Equal` or `assert.Equal` whose expected and
   actual arguments select the same field (`want.Total, got.Total`)
   unless the field is a func or a float.
@@ -47,13 +47,13 @@ unlock guards", subsection "Conventions already in go.md", entry
 ## Protocol handoff
 
 - **Convention:** Build test data only through the builders in package
-  `test/a`, and compare whole values built from them. Give every
+  `internal/testsetup/a`, and compare whole values built from them. Give every
   builder an `EdgeCases()` method returning each edge case by name, and
   give a field a `With*` method once a second test sets it through
   `Modify`.
 
   ```go
-  // test/a/order.go
+  // internal/testsetup/a/order.go
   func Order() *OrderBuilder                                  { ... }
   func (b *OrderBuilder) WithNote(note string) *OrderBuilder   { ... }
   func (b *OrderBuilder) Modify(fns ...func(*order.Order)) *OrderBuilder { ... }
@@ -76,7 +76,7 @@ unlock guards", subsection "Conventions already in go.md", entry
     `strategies/test-data-builders.md` named-modifiers,
     named-state-methods, declare-edge-cases § Test Data Builders.
 - **Guard covers:**
-  - c-test-whole-value: struct literals of any type `test/a` builds, in
+  - c-test-whole-value: struct literals of any type `internal/testsetup/a` builds, in
     test files; `require.Equal`/`assert.Equal` on one field of two
     values, minus func and float fields.
   - c-builders-states: a builder without `EdgeCases()`; a field set
@@ -112,9 +112,9 @@ $ bin/test-a-builders ./good/...
 
 ```
 $ bin/test-a-builders ./bad/...
-./bad/test/a/line.go:8:6: builder LineBuilder has no EdgeCases() method: declare what is not the happy path (edgecases)
-./bad/order/order_test.go:15:7: struct literal of order.Order, which test/a builds: use a.Order() or add the With* method it lacks (wholevalue)
-./bad/order/order_test.go:15:54: struct literal of order.Line, which test/a builds: use a.Line() or add the With* method it lacks (wholevalue)
+./bad/internal/testsetup/a/line.go:8:6: builder LineBuilder has no EdgeCases() method: declare what is not the happy path (edgecases)
+./bad/order/order_test.go:15:7: struct literal of order.Order, which testsetup/a builds: use a.Order() or add the With* method it lacks (wholevalue)
+./bad/order/order_test.go:15:54: struct literal of order.Line, which testsetup/a builds: use a.Line() or add the With* method it lacks (wholevalue)
 ./bad/order/order_test.go:20:2: Equal compares one field, Cents: compare the whole value built from the same builder (wholevalue)
 ./bad/order/order_test.go:32:2: Equal compares one field, Gift: compare the whole value built from the same builder (wholevalue)
 ./bad/order/order_test.go:27:47: field Note is set through OrderBuilder.Modify in 2 tests: add WithNote to the builder (modifyfields)
@@ -141,6 +141,53 @@ $ bin/test-a-builders ./good/...
 
 <!-- generated:code-bad -->
 ## Code: bad/
+
+### bad/internal/testsetup/a/line.go
+
+```go
+package a
+
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
+
+// Rule: languages/go.md builders-states, strategies/test-data-builders.md
+// declare-edge-cases; catalog row c-builders-states. LineBuilder
+// declares no EdgeCases().
+type LineBuilder struct{ l order.Line }
+
+func Line() *LineBuilder { return &LineBuilder{l: order.Line{SKU: "apple", Qty: 1, Cents: 120}} }
+
+func (b *LineBuilder) Build() order.Line { return b.l }
+```
+
+### bad/internal/testsetup/a/order.go
+
+```go
+// Package a holds the shared test data builders.
+package a
+
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
+
+type OrderBuilder struct{ o order.Order }
+
+func Order() *OrderBuilder {
+	return &OrderBuilder{o: order.Order{ID: "order-1", Lines: []order.Line{Line().Build()}}}
+}
+
+func (b *OrderBuilder) Modify(fns ...func(*order.Order)) *OrderBuilder {
+	for _, fn := range fns {
+		fn(&b.o)
+	}
+	return b
+}
+
+func (b *OrderBuilder) NoLines() *OrderBuilder { b.o.Lines = nil; return b }
+
+func (b *OrderBuilder) EdgeCases() map[string]*OrderBuilder {
+	return map[string]*OrderBuilder{"NoLines": Order().NoLines()}
+}
+
+func (b *OrderBuilder) Build() order.Order { return b.o }
+```
 
 ### bad/order/order.go
 
@@ -190,13 +237,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/internal/testsetup/a"
 	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
-	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/test/a"
 )
 
 func TestSummarise_Cents(t *testing.T) {
 	// Rule: languages/go.md test-whole-value; catalog row
-	// c-test-whole-value. A struct literal of a type test/a builds.
+	// c-test-whole-value. A struct literal of a type testsetup/a builds.
 	o := order.Order{ID: "order-1", Lines: []order.Line{{SKU: "apple", Qty: 2, Cents: 120}}}
 
 	got := order.Summarise(o)
@@ -225,37 +272,54 @@ func TestSummarise_NoGift(t *testing.T) {
 	require.Equal(t, order.Summary{ID: "order-1", Cents: 120}, got, "expected no gift")
 }
 ```
+<!-- /generated:code-bad -->
 
-### bad/test/a/line.go
+<!-- generated:code-good -->
+## Code: good/
+
+### good/internal/testsetup/a/line.go
 
 ```go
 package a
 
-import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
 
-// Rule: languages/go.md builders-states, strategies/test-data-builders.md
-// declare-edge-cases; catalog row c-builders-states. LineBuilder
-// declares no EdgeCases().
+// LineBuilder builds an order.Line.
 type LineBuilder struct{ l order.Line }
 
+// Line starts from one apple at 1.20.
 func Line() *LineBuilder { return &LineBuilder{l: order.Line{SKU: "apple", Qty: 1, Cents: 120}} }
+
+func (b *LineBuilder) WithQty(qty int) *LineBuilder { b.l.Qty = qty; return b }
+
+func (b *LineBuilder) NoQty() *LineBuilder { b.l.Qty = 0; return b }
+
+func (b *LineBuilder) EdgeCases() map[string]*LineBuilder {
+	return map[string]*LineBuilder{"NoQty": Line().NoQty()}
+}
 
 func (b *LineBuilder) Build() order.Line { return b.l }
 ```
 
-### bad/test/a/order.go
+### good/internal/testsetup/a/order.go
 
 ```go
 // Package a holds the shared test data builders.
 package a
 
-import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
 
+// OrderBuilder builds an order.Order.
 type OrderBuilder struct{ o order.Order }
 
+// Order starts from an order of one Line.
 func Order() *OrderBuilder {
 	return &OrderBuilder{o: order.Order{ID: "order-1", Lines: []order.Line{Line().Build()}}}
 }
+
+func (b *OrderBuilder) WithNote(note string) *OrderBuilder { b.o.Note = note; return b }
+
+func (b *OrderBuilder) WithLines(lines ...order.Line) *OrderBuilder { b.o.Lines = lines; return b }
 
 func (b *OrderBuilder) Modify(fns ...func(*order.Order)) *OrderBuilder {
 	for _, fn := range fns {
@@ -272,10 +336,30 @@ func (b *OrderBuilder) EdgeCases() map[string]*OrderBuilder {
 
 func (b *OrderBuilder) Build() order.Order { return b.o }
 ```
-<!-- /generated:code-bad -->
 
-<!-- generated:code-good -->
-## Code: good/
+### good/internal/testsetup/a/summary.go
+
+```go
+package a
+
+import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
+
+// SummaryBuilder builds an order.Summary.
+type SummaryBuilder struct{ s order.Summary }
+
+// Summary starts from a summary of 1.20.
+func Summary() *SummaryBuilder { return &SummaryBuilder{s: order.Summary{ID: "order-1", Cents: 120}} }
+
+func (b *SummaryBuilder) WithCents(cents int) *SummaryBuilder { b.s.Cents = cents; return b }
+
+func (b *SummaryBuilder) Gift() *SummaryBuilder { b.s.Gift = true; return b }
+
+func (b *SummaryBuilder) EdgeCases() map[string]*SummaryBuilder {
+	return map[string]*SummaryBuilder{"Free": Summary().WithCents(0)}
+}
+
+func (b *SummaryBuilder) Build() order.Summary { return b.s }
+```
 
 ### good/order/order.go
 
@@ -325,8 +409,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/internal/testsetup/a"
 	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
-	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/test/a"
 )
 
 func TestSummarise_Cents(t *testing.T) {
@@ -359,90 +443,6 @@ func TestSummarise_Discount(t *testing.T) {
 	require.InDelta(t, 0.1, o.Discount, 0.001, "expected the discount kept")
 }
 ```
-
-### good/test/a/line.go
-
-```go
-package a
-
-import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
-
-// LineBuilder builds an order.Line.
-type LineBuilder struct{ l order.Line }
-
-// Line starts from one apple at 1.20.
-func Line() *LineBuilder { return &LineBuilder{l: order.Line{SKU: "apple", Qty: 1, Cents: 120}} }
-
-func (b *LineBuilder) WithQty(qty int) *LineBuilder { b.l.Qty = qty; return b }
-
-func (b *LineBuilder) NoQty() *LineBuilder { b.l.Qty = 0; return b }
-
-func (b *LineBuilder) EdgeCases() map[string]*LineBuilder {
-	return map[string]*LineBuilder{"NoQty": Line().NoQty()}
-}
-
-func (b *LineBuilder) Build() order.Line { return b.l }
-```
-
-### good/test/a/order.go
-
-```go
-// Package a holds the shared test data builders.
-package a
-
-import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
-
-// OrderBuilder builds an order.Order.
-type OrderBuilder struct{ o order.Order }
-
-// Order starts from an order of one Line.
-func Order() *OrderBuilder {
-	return &OrderBuilder{o: order.Order{ID: "order-1", Lines: []order.Line{Line().Build()}}}
-}
-
-func (b *OrderBuilder) WithNote(note string) *OrderBuilder { b.o.Note = note; return b }
-
-func (b *OrderBuilder) WithLines(lines ...order.Line) *OrderBuilder { b.o.Lines = lines; return b }
-
-func (b *OrderBuilder) Modify(fns ...func(*order.Order)) *OrderBuilder {
-	for _, fn := range fns {
-		fn(&b.o)
-	}
-	return b
-}
-
-func (b *OrderBuilder) NoLines() *OrderBuilder { b.o.Lines = nil; return b }
-
-func (b *OrderBuilder) EdgeCases() map[string]*OrderBuilder {
-	return map[string]*OrderBuilder{"NoLines": Order().NoLines()}
-}
-
-func (b *OrderBuilder) Build() order.Order { return b.o }
-```
-
-### good/test/a/summary.go
-
-```go
-package a
-
-import "github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/good/order"
-
-// SummaryBuilder builds an order.Summary.
-type SummaryBuilder struct{ s order.Summary }
-
-// Summary starts from a summary of 1.20.
-func Summary() *SummaryBuilder { return &SummaryBuilder{s: order.Summary{ID: "order-1", Cents: 120}} }
-
-func (b *SummaryBuilder) WithCents(cents int) *SummaryBuilder { b.s.Cents = cents; return b }
-
-func (b *SummaryBuilder) Gift() *SummaryBuilder { b.s.Gift = true; return b }
-
-func (b *SummaryBuilder) EdgeCases() map[string]*SummaryBuilder {
-	return map[string]*SummaryBuilder{"Free": Summary().WithCents(0)}
-}
-
-func (b *SummaryBuilder) Build() order.Summary { return b.s }
-```
 <!-- /generated:code-good -->
 
 ## Run notes
@@ -454,7 +454,7 @@ plugin's name, so each analyzer is registered as its own plugin).
 
 `go test ./analyzer/...` prints
 `ok  	github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/analyzer`. Removing the
-`// want` on `testdata/src/modify/modify_test.go:19` made it fail with
+`// want` on `testdata/src/shop/modify/modify_test.go:19` made it fail with
 "unexpected diagnostic: field Note is set through OrderBuilder.Modify
 in 2 tests", so the tests pin the reports; the `builders` test pins the
 exported fact.
@@ -462,12 +462,12 @@ exported fact.
 `go vet -vettool=<binary from cmd/test-a-builders> ./bad/...` printed
 the same eight reports, and on `./bad/order/` alone the four
 `wholevalue` ones, so the builder fact reaches the test package from
-`test/a` without `test/a` being in the run. The golangci-lint module
+`internal/testsetup/a` without `internal/testsetup/a` being in the run. The golangci-lint module
 plugin was not rebuilt for this module; the conv-role-directives trial
 showed facts crossing packages inside it.
 
 `good/` builds every value
-through `test/a`, adds `WithNote`, compares whole values, and keeps one
+through `internal/testsetup/a`, adds `WithNote`, compares whole values, and keeps one
 `Modify` for a field set in one test only (`Discount`, a float checked
 with `require.InDelta`).
 
@@ -490,7 +490,7 @@ with `require.InDelta`).
   got.Total` is reported, `want.Total, total` (a local holding the
   field) is not. Other testify functions (`EqualValues`, `Exactly`)
   and suite methods (`s.Equal`) are not checked.
-- A builder is found by shape: any type in `test/a` with `Build()`
+- A builder is found by shape: any type in `internal/testsetup/a` with `Build()`
   returning a named type, so a helper there with such a method counts.
   A builder whose `Build` takes `*testing.T` (which b-builders-a
   rejects) is not seen at all.
@@ -501,8 +501,8 @@ with `require.InDelta`).
 
 - Testdata packages shared between analyzers failed on each other's
   `// want` lines (analysistest checks only the analyzer under test),
-  so each analyzer has its own testdata package (`facts/test/a`,
-  `shop/test/a`, `shop`, `modify`).
+  so each analyzer has its own testdata package (`facts/internal/testsetup/a`,
+  `shop/internal/testsetup/a`, `shop`, `shop/modify`).
 - analysistest expects a package fact at the start of the package's
   first file in name order: with the want on `order.go` the test
   reported "unexpected fact" on `line.go:1:1`. The fact's testdata
@@ -511,5 +511,5 @@ with `require.InDelta`).
   built type. `ExportObjectFact` "panics ... if obj does not belong to
   the package being analyzed" (`go/analysis/analysis.go:149`, x/tools
   v0.53.0), and the built type lives in the domain package, not
-  `test/a`. The fact is a package fact on `test/a` keyed by the built
+  `internal/testsetup/a`. The fact is a package fact on `internal/testsetup/a` keyed by the built
   type's import path and name.

@@ -22,11 +22,15 @@ else
 	go -C "$here" build -o "$tmp/deadcode" golang.org/x/tools/cmd/deadcode
 fi
 [ $# -gt 0 ] || set -- ./...
-format='{{range .Funcs}}{{.Position}}: {{.Name}}{{"\n"}}{{end}}'
+# Each function's line is <package path><tab><position>: <name>.
+format='{{$path := .Path}}{{range .Funcs}}{{$path}}{{"\t"}}{{.Position}}: {{.Name}}{{"\n"}}{{end}}'
 "$tmp/deadcode" -f "$format" "$@" | sort > "$tmp/without"
 "$tmp/deadcode" -test -f "$format" "$@" | sort > "$tmp/with"
-# Keep the functions whose name after the last dot is exported.
+# Keep the functions whose name after the last dot is exported, leaving
+# out internal/testsetup and the packages below it: they are there for
+# tests to reach.
 comm -23 "$tmp/without" "$tmp/with" |
+	awk -F'\t' '$1 !~ /(^|\/)internal\/testsetup(\/|$)/ { print $2 }' |
 	awk -F': ' '{ n = split($2, p, "."); if (p[n] ~ /^[A-Z]/) print $1 ": " $2 " is exported, but only tests reach it; reshape the boundary or move it into an internal/ package (pkg-internal)" }' > "$tmp/found"
 cat "$tmp/found"
 [ ! -s "$tmp/found" ]

@@ -15,7 +15,7 @@ rank 8), in `guards/go/catalog.md`.
 `languages/go.md`, rule **compliance-suite**, under "Compliance
 suites": the suite is `<Interface>Test(t, factory)` in the test-only
 package `<pkg>test`; and rule **doubles-home**, under "Unit tests
-and coordinators": a stateful double lives under `test/a`. Both are
+and coordinators": a stateful double lives under `internal/testsetup/a`. Both are
 already in go.md; no other guard branch checks them. The fixed names
 make the suite and the doubles findable.
 
@@ -31,11 +31,11 @@ factory in a thin test." (`strategies/compliance-test-suites.md`.)
 Over every package the run loads, with tests:
 
 - an exported interface with at least one method, declared outside a
-  `<pkg>test` package and `test/a`, that has two implementations, or
-  one and a type under `test/a`, when no package named
+  `<pkg>test` package and `internal/testsetup/a`, that has two implementations, or
+  one and a type under `internal/testsetup/a`, when no package named
   `<pkg>test` (`<pkg>` being the interface's package name) declares
   `<Iface>Test`;
-- when that suite exists, each implementation (the `test/a` double
+- when that suite exists, each implementation (the `internal/testsetup/a` double
   included) whose package's `_test.go` files, internal or external,
   never reference it.
 
@@ -56,7 +56,7 @@ importers.
 ## Protocol handoff
 
 - **Convention:** When an interface has two implementations, or one
-  and a stateful double under `test/a`, write its suite as
+  and a stateful double under `internal/testsetup/a`, write its suite as
   `<Iface>Test(t, factory)` in the test-only package `<pkg>test`, and
   call it from a test in each implementation's package. An interface
   whose methods are all unexported needs no suite.
@@ -78,7 +78,7 @@ importers.
 - **Guard covers:**
   - c-compliance-suite: an exported interface of the module, with at
     least one exported method, that has two
-    implementations, or one and a `test/a` type, and no
+    implementations, or one and a `internal/testsetup/a` type, and no
     `<pkg>test.<Iface>Test`; an implementation whose package's tests
     never reference the suite.
 - **Protocol keeps:**
@@ -607,7 +607,7 @@ func NotifierTest(t *testing.T, factory func(t *testing.T) order.Notifier) {
 ## Run notes
 
 `go test ./...` prints `ok  	github.com/gaqzi/bjornstack/guards/go/conv-compliance-names/suites`.
-Emptying the fixture's `test/a/a_test.go` made it fail with an extra
+Emptying the fixture's `internal/testsetup/a/a_test.go` made it fail with an extra
 "a.Store implements store.Store, but no test of package a calls
 storetest.StoreTest", so the double half is pinned.
 
@@ -620,16 +620,16 @@ storetest.StoreTest", so the double half is pinned.
 - False positive: an implementation that is a thin adapter (a
   middleware wrapping another implementation) is held to the suite
   too. go.md does not exempt it, but a reader might.
-- False positive: a double whose package (`test/a`) runs the suite
+- False positive: a double whose package (`internal/testsetup/a`) runs the suite
   from a test elsewhere, say in `<pkg>test`'s own tests, is reported;
   the check wants the call in the double's package's tests. go.md
-  says a double moves to `test/a` "only after it passes that
+  says a double moves to `internal/testsetup/a` "only after it passes that
   interface's compliance suite" without saying where that test lives,
   so this is this guard's reading.
 - False negative: any reference to the suite in a test file counts,
   even one that passes another type's factory.
 - False negative: a stateful double kept in a `_test.go` file (before
-  it moves to `test/a`) is not loaded as a declaration, so "one
+  it moves to `internal/testsetup/a`) is not loaded as a declaration, so "one
   implementation plus a double" is not seen until the double moves.
 - False negative: interfaces from outside the module (`io.Reader`,
   `slog.Handler`) are not judged; go.md's `testing/slogtest` rule is
@@ -642,8 +642,8 @@ storetest.StoreTest", so the double half is pinned.
 - The first fixture run failed on order alone: the test expected
   `a.Lonely, mem.Ticker`, and the tool listed implementations in
   go/packages' load order, which is not promised. The tool now sorts
-  packages by import path first (so `mem.Ticker, a.Lonely`, as
-  `.../mem` sorts before `.../test/a`), and the test expects that.
+  packages by import path first, so the order is fixed, and the test
+  expects it.
 - The first draft, before any run, treated every package whose name
   ends in `test` as a suite package, which would drop `latest.Version`
   as an implementation. The check now asks for a loaded package named

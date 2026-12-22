@@ -1,7 +1,7 @@
 # Conflicts between guards
 
 `cross-check.sh` runs every guard over every guard's `good/`. This file
-records each case where two guards contradict each other (C3 to C9):
+records each case where two guards contradict each other (the C entries):
 both stay on, and the findings the conflict explains are listed in
 `known-conflicts.txt` under the same id, so the run counts them without
 failing. Each entry proposes a resolution; none is applied to a guard's
@@ -12,47 +12,18 @@ of running a checker outside its own guard.
 Findings where the rules agreed and only the `good/` code was wrong
 were fixed in the code; they are listed at the end.
 
-## C3: depguard's black-box rule forbids the production imports test/a builders need
-
-- Guards: builders-a against depguard's black-box-no-production-import.
-- `languages/go.md` says `test/a` holds the builders and shared doubles
-  tests import, and builders-a's `a.Review().Build()` returns the
-  production `review.Review`, so `test/a` imports production code.
-  depguard's rule applies to every file under a `test/` directory,
-  `test/a` included. In depguard's own example `test/a` builds only
-  command-line arguments, so the conflict did not show there.
-- In `.golangci.yml` the rule denies every `github.com/gaqzi/bjornstack/guards/go` package,
-  not only depguard's own module, so it applies to every guard's
-  `good/test/`.
-- The same holds for every rule scoped to `test/`: paralleltest,
-  bb-file-header, conv-bb-real-infra and conv-external-tests treat a
-  test in `test/a` (conv-double-names' `ledger_test.go`, which runs
-  the compliance suite against the shared double) or an export of
-  `test/a` (depguard's builder) as black-box test code.
-- Findings: `builders-a/good/test/a/review.go`,
-  `conv-test-scope/good/test/a/order.go` and
-  `conv-double-names/good/test/a/ledger_test.go` importing production
-  packages; paralleltest, bb-file-header and conv-bb-real-infra on that
-  `ledger_test.go`; conv-external-tests on depguard's `test/a` exports.
-- Proposed: leave `**/test/a/**` out of the rule's `files`, and out of
-  the other `test/`-scoped checks. A black-box
-  test then reaches production types only through the builders, which
-  bb-package does not settle; the owner decides whether that is allowed
-  or whether black-box builders belong in a separate package.
-
 ## C9: depguard's black-box rule forbids the imports other conventions' black-box tests need
 
 - Guards: depguard's black-box-no-production-import against
-  conv-cover-script, conv-role-directives and conv-test-scope.
+  conv-cover-script and conv-role-directives.
 - conv-cover-script's black-box test calls package `price` so that
-  `script/cover -coverpkg` counts it; conv-role-directives' `test/web`
-  serves the real handler; conv-test-scope's tests use the shared
-  `orders.Shared` store. Each imports production code, which the rule
-  denies for every file under `test/`.
-- Findings: the production imports in those three goods' `test/`.
+  `script/cover -coverpkg` counts it; conv-role-directives'
+  `internal/test/web` serves the real handler. Each imports production
+  code, which the rule denies for every file under `internal/test/`.
+- Findings: the production imports in those two goods' `internal/test/`.
 - Proposed: the owner decides whether a module with no binary or API
-  of its own may import its packages from `test/`; if so, the rule
-  applies only to modules with a `cmd/`.
+  of its own may import its packages from `internal/test/`; if so, the
+  rule applies only to modules with a `cmd/`.
 
 ## N1: conventions a good/ has not adopted
 
@@ -68,8 +39,7 @@ an unrelated example would only blur what the example shows.
   `errors.Is` or `errors.As` outside tests. An example module has no
   caller, so every identity it exports is reported.
 - conv-test-a-builders: every builder declares `EdgeCases()`. Reported
-  on builders-a's `ReviewBuilder` and conv-test-scope's
-  `OrderBuilder`.
+  on builders-a's `ReviewBuilder`.
 - ctx-scope's `context.WithValue` list on revive's good, which shows
   the context-key-type rule in a package that is not on the list.
 

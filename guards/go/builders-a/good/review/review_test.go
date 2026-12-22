@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/gaqzi/bjornstack/guards/go/builders-a/good/test/a"
+	"github.com/gaqzi/bjornstack/guards/go/builders-a/good/internal/testsetup/a"
 )
 
-// A random id outside test/a, as a test's scope identity, is not
+// A random id outside testsetup/a, as a test's scope identity, is not
 // flagged: b-builders-static-ids covers the builders only.
 func TestReview_BuildsAreIndependent(t *testing.T) {
 	scope := uuid.NewV7()

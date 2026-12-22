@@ -11,7 +11,7 @@ import (
 // test-whole-value, under "Unit tests and coordinators";
 // strategies/whole-object-assertion.md). In _test.go files:
 //
-//   - a composite literal of a type a test/a builder builds fails: use
+//   - a composite literal of a type a testsetup/a builder builds fails: use
 //     the builder, or add the missing With* method;
 //   - require.Equal or assert.Equal whose expected and actual arguments
 //     select the same field (want.Total, got.Total) fails, unless the
@@ -38,7 +38,7 @@ func runWholeValue(pass *analysis.Pass) (any, error) {
 			switch n := n.(type) {
 			case *ast.CompositeLit:
 				if b, ok := builders.ByBuilt[namedKey(pass.TypesInfo.TypeOf(n))]; ok {
-					pass.Reportf(n.Pos(), "struct literal of %s, which test/a builds: use a.%s or add the With* method it lacks (wholevalue)", typeName(pass.TypesInfo.TypeOf(n)), builderCall(b))
+					pass.Reportf(n.Pos(), "struct literal of %s, which testsetup/a builds: use a.%s or add the With* method it lacks (wholevalue)", typeName(pass.TypesInfo.TypeOf(n)), builderCall(b))
 				}
 			case *ast.CallExpr:
 				checkFieldEqual(pass, n)

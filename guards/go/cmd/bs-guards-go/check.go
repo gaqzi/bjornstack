@@ -32,8 +32,9 @@ The embedded config's import rules get the module path of the project,
 read from the nearest go.mod. With no go.mod but a go.work in effect,
 the tools run with the rules unfilled: check says on stderr that the
 project import rules were not checked (run check inside each module for
-them) and exits as the tools do. With neither file check exits 2, as it
-does when the module path is not a valid import path.
+them) and exits as the tools do; the rules that name no module path
+still apply. With neither file check exits 2, as it does when the module
+path is not a valid import path.
 
 Environment:
   GUARDS_CONFIG  golangci-lint config file (default: the config embedded
@@ -175,8 +176,9 @@ func configFile() (path, uncheckedWork string, cleanup func(), err error) {
 
 // embeddedFor returns the embedded config for the project in dir,
 // filled with its module path. With no go.mod at or above dir but a
-// go.work in effect, it returns the config unfilled and that go.work's
-// path as uncheckedWork.
+// go.work in effect, it returns the config without a module path, its
+// file globs matching below any directory, and that go.work's path as
+// uncheckedWork.
 func embeddedFor(dir string) (config []byte, uncheckedWork string, err error) {
 	module, err := projectModule(dir)
 	if err == nil {
@@ -192,7 +194,7 @@ func embeddedFor(dir string) (config []byte, uncheckedWork string, err error) {
 	if work == "" {
 		return nil, "", err
 	}
-	return embeddedConfig, work, nil
+	return belowAnyDirectory(embeddedConfig), work, nil
 }
 
 // goWork returns the path of the go.work in effect in dir, or "" when
@@ -217,6 +219,14 @@ func goWork(dir string) (string, error) {
 // guards' module path replaced by module.
 func fillModule(config []byte, module string) []byte {
 	return bytes.ReplaceAll(config, []byte(guardsModule), []byte(module))
+}
+
+// belowAnyDirectory returns a copy of config whose file globs, anchored
+// at the module root, match below any directory instead: at a go.work
+// root there is no module root to anchor them at.
+func belowAnyDirectory(config []byte) []byte {
+	config = bytes.ReplaceAll(config, []byte("${base-path}/**/"), []byte("**/"))
+	return bytes.ReplaceAll(config, []byte("${base-path}/"), []byte("**/"))
 }
 
 // projectModule returns the module path of the nearest go.mod at or

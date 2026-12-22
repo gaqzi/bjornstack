@@ -9,5 +9,5 @@ import (
 )
 
 func TestAnalyzer(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "a", "shop/test/a")
+	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "a", "shop/internal/testsetup/a", "testsetup/a", "shop/legacy/test/a", "test/a")
 }

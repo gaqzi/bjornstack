@@ -36,6 +36,8 @@ once from the module's `main` packages, once with `-test` so tests are
 roots too. A function in the first list but not the second is reached
 only by a test; it is reported when its name, after the last dot, is
 exported (`Discount`, `Cart.Lines`).
+Functions in `internal/testsetup` and the packages below it are not
+reported: they are there for tests to reach.
 
 ## Protocol handoff
 
@@ -59,7 +61,7 @@ exported (`Discount`, `Cart.Lines`).
   - c-export-for-test: libraries, whose callers are in other modules;
     exported types, variables, constants and fields; an export `main`
     reaches by any path, or through an interface; an export reached
-    only by a `<pkg>test` suite or a `test/a` builder before its
+    only by a `<pkg>test` suite or a `internal/testsetup/a` builder before its
     production caller ships.
 
 <!-- generated:run -->
@@ -95,6 +97,8 @@ ok  	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/bad/cart
 ?   	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/bad/cmd/shop	[no test files]
 ok  	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/cart
 ?   	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/cmd/shop	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/internal/testsetup	[no test files]
+?   	github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/internal/testsetup/a	[no test files]
 (exit status 0)
 ```
 
@@ -237,11 +241,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/cart"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/internal/testsetup"
+	"github.com/gaqzi/bjornstack/guards/go/conv-external-tests/good/internal/testsetup/a"
 )
 
 func TestCart_Total(t *testing.T) {
 	c := cart.New()
-	c.Add(100, 2)
+	c.Add(a.Price(), testsetup.Quantity())
 
 	total := c.Total()
 
@@ -270,6 +276,28 @@ func main() {
 	}
 }
 ```
+
+### good/internal/testsetup/a/a.go
+
+```go
+// Package a builds the tests' data. Only tests reach its exports,
+// which is what it is for.
+package a
+
+// Price is the price in cents the tests give a line.
+func Price() int { return 100 }
+```
+
+### good/internal/testsetup/testsetup.go
+
+```go
+// Package testsetup holds the helpers the tests share. Only tests
+// reach its exports, which is what it is for.
+package testsetup
+
+// Quantity is the number of items the tests add to a line.
+func Quantity() int { return 2 }
+```
 <!-- /generated:code-good -->
 
 ## Run notes
@@ -295,7 +323,7 @@ most of it loading the standard library from source.
   reaches is dead code, in both lists, and passes here.
 - False positive: an export called only from a test of another package
   that legitimately builds on it (a `<pkg>test` compliance suite or a
-  `test/a` builder) while `main` does not reach it yet. Ship the
+  `internal/testsetup/a` builder) while `main` does not reach it yet. Ship the
   caller first, or move the export.
 - An exported method on an unexported type counts as exported.
 - deadcode uses Rapid Type Analysis, which (by its documentation)

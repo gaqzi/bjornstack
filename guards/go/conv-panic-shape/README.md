@@ -40,7 +40,7 @@ func (p *parser) recoverErr(errp *error) { ... }
   constant (a literal, a named constant or a constant expression)
   equal to `unreachable` or starting `invariant: ` with text after it.
   It passes anyway when the enclosing top-level function is named
-  `Must*` (methods too), is marked `//bs:recover`, or is in a `test/a`
+  `Must*` (methods too), is marked `//bs:recover`, or is in a `internal/testsetup/a`
   package (a builder's panic for a state not written yet), or when the
   panic's value has a concrete type that a `//bs:recover` function of
   the package asserts the recovered value to (`r.(parseError)`, or a
@@ -74,7 +74,7 @@ A shadowing `panic := ...` is not the builtin and is left alone.
     tests and coordinators.
 - **Guard covers:**
   - c-fail-loud: every builtin `panic` whose argument is not such a
-    constant, outside `Must*`, `//bs:recover` functions and `test/a`
+    constant, outside `Must*`, `//bs:recover` functions and `internal/testsetup/a`
     builders (a parser's own unwinding panic passes when its
     `//bs:recover` function asserts that type); every `recover` outside
     a `//bs:recover` function. The `os.Exit` half is a-deep-exit.
@@ -318,7 +318,7 @@ pass, and 48 `Must*` functions.
 ## Tried / didn't work
 
 - The catalog's case list (`Must*`, re-panic in a `//bs:recover`
-  function, `test/a` builders) has no case for a parser's internal
+  function, `internal/testsetup/a` builders) has no case for a parser's internal
   unwinding panic, which fail-loud's first recover case relies on:
   `good/ledger.go`'s `panic(parseError{"empty input"})` was reported at
   first. The analyzer now also passes a panic whose value's concrete

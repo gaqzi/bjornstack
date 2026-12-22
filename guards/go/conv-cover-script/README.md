@@ -42,7 +42,7 @@ joins backslash-continued lines, and finds each `go test` command:
 | `bad/script/cover` | c-tool-coverage | the script lacks `-coverpkg` and `-covermode=atomic` |
 | `good/.github/workflows/ci.yml` | - | calls `script/cover`; the plain test run has no coverage flag |
 | `good/script/cover` | - | the one script, with the flags |
-| `good/price`, `good/test` | - | a package only a black-box test reaches |
+| `good/price`, `good/internal/test` | - | a package only a black-box test reaches |
 
 ## Protocol handoff
 
@@ -160,30 +160,7 @@ jobs:
       - run: script/cover
 ```
 
-### good/price/price.go
-
-```go
-// Package price is reached only by the black-box tests in ../test, so
-// plain -cover reports it at 0% and -coverpkg=./... reports it covered.
-package price
-
-// Gross adds VAT in basis points to a net amount in cents.
-func Gross(netCents, vatBasisPoints int) int {
-	return netCents + netCents*vatBasisPoints/10000
-}
-```
-
-### good/script/cover
-
-```
-#!/bin/sh
-# The one coverage script (v-cover-script): it holds the flags.
-# -coverpkg counts code that only other packages' tests reach, black-box
-# tests among them; -covermode=atomic since the run has no -race.
-exec go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out "${@:-./...}"
-```
-
-### good/test/price_test.go
+### good/internal/test/price_test.go
 
 ```go
 // One case, kept small on purpose: the example has no unit tests, and
@@ -208,6 +185,30 @@ func TestPrice_Gross(t *testing.T) {
 	require.Equal(t, 12500, got, "expected 25% VAT on 100.00 to make 125.00")
 }
 ```
+
+### good/price/price.go
+
+```go
+// Package price is reached only by the black-box tests in ../internal/test,
+// so
+// plain -cover reports it at 0% and -coverpkg=./... reports it covered.
+package price
+
+// Gross adds VAT in basis points to a net amount in cents.
+func Gross(netCents, vatBasisPoints int) int {
+	return netCents + netCents*vatBasisPoints/10000
+}
+```
+
+### good/script/cover
+
+```
+#!/bin/sh
+# The one coverage script (v-cover-script): it holds the flags.
+# -coverpkg counts code that only other packages' tests reach, black-box
+# tests among them; -covermode=atomic since the run has no -race.
+exec go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out "${@:-./...}"
+```
 <!-- /generated:code-good -->
 
 ## Run notes
@@ -217,16 +218,16 @@ the black-box-only package as uncovered,
 
 ```
 $ go test -cover ./good/...
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/internal/test	0.002s	coverage: [no statements]
 	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price		coverage: 0.0% of statements
-ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/test	0.008s	coverage: [no statements]
 ```
 
 and the script counts it:
 
 ```
 $ good/script/cover ./good/...
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/internal/test	0.003s	coverage: 100.0% of statements in ./...
 	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price		coverage: 0.0% of statements
-ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/test	0.006s	coverage: 100.0% of statements in ./...
 ```
 
 ## Measured on real modules

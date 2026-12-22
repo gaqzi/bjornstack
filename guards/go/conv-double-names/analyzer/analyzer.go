@@ -2,7 +2,7 @@
 //
 // Convention v-double-names (guards/go/catalog.md, "Conventions
 // that unlock guards"): a test double's type name starts fake, stub,
-// spy or mock, capitalised only under test/a. It makes one half of
+// spy or mock, capitalised only under testsetup/a. It makes one half of
 // languages/go.md doubles-home (heading "Unit tests and coordinators")
 // checkable: "No production package exports a test double", and a
 // package <pkg>test holds only its compliance suite and helpers
@@ -20,11 +20,11 @@ import (
 )
 
 // Analyzer reports an exported Fake/Stub/Spy/Mock type in a non-test
-// file outside test/a, and anything a <pkg>test package exports other
+// file outside testsetup/a, and anything a <pkg>test package exports other
 // than <Iface>Test suites and the names given to -helpers.
 var Analyzer = &analysis.Analyzer{
 	Name: "doublenames",
-	Doc:  "reports exported test doubles outside test/a and extra exports from <pkg>test packages (v-double-names, languages/go.md doubles-home)",
+	Doc:  "reports exported test doubles outside testsetup/a and extra exports from <pkg>test packages (v-double-names, languages/go.md doubles-home)",
 	Run:  run,
 }
 
@@ -37,7 +37,7 @@ func init() {
 var doubleName = regexp.MustCompile(`^(Fake|Stub|Spy|Mock)([A-Z0-9_]|$)`)
 
 func run(pass *analysis.Pass) (any, error) {
-	inTestA := strings.HasSuffix(pass.Pkg.Path(), "/test/a") || pass.Pkg.Path() == "test/a"
+	inTestA := strings.HasSuffix(pass.Pkg.Path(), "/testsetup/a") || pass.Pkg.Path() == "testsetup/a"
 	testPkg := isTestPackage(pass.Pkg.Name())
 	allowed := map[string]bool{}
 	for _, h := range strings.Split(helpers, ",") {
@@ -52,7 +52,7 @@ func run(pass *analysis.Pass) (any, error) {
 			for _, id := range exportedNames(decl) {
 				switch {
 				case !inTestA && doubleName.MatchString(id.Name):
-					pass.Reportf(id.Pos(), "%s is a test double exported from production code: keep it unexported in the test file that uses it, or move it to test/a (v-double-names)", id.Name)
+					pass.Reportf(id.Pos(), "%s is a test double exported from production code: keep it unexported in the test file that uses it, or move it to testsetup/a (v-double-names)", id.Name)
 				case testPkg && !allowed[id.Name] && !isSuite(pass, id):
 					pass.Reportf(id.Pos(), "%s exported from %s: a <pkg>test package exports only <Iface>Test suites and listed helpers (v-double-names)", id.Name, pass.Pkg.Name())
 				}

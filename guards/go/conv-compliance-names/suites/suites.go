@@ -6,7 +6,7 @@
 // stateful test double, one exported <Interface>Test in the test-only
 // package <pkg>test runs against each, and "each implementation wires
 // its factory in a thin test". With that name fixed, and doubles kept
-// under test/a (go.md doubles-home), both halves are binary checks.
+// under testsetup/a (go.md doubles-home), both halves are binary checks.
 // Catalog row c-compliance-suite, convention v-compliance-names.
 package suites
 
@@ -62,7 +62,7 @@ type impl struct {
 }
 
 // Missing returns, sorted by position, each exported interface with
-// two implementations, or one and a test/a double, that has no
+// two implementations, or one and a testsetup/a double, that has no
 // <pkg>test.<Iface>Test, and each implementation (double included)
 // whose package's tests never call the suite that exists. An interface
 // whose methods are all unexported is skipped.
@@ -157,7 +157,7 @@ func sealed(it *types.Interface) bool {
 }
 
 func isDoublePackage(p *packages.Package) bool {
-	return strings.HasSuffix(p.PkgPath, "/test/a")
+	return strings.HasSuffix(p.PkgPath, "/testsetup/a")
 }
 
 // implementations lists the named non-interface types, outside the

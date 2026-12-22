@@ -1,12 +1,12 @@
 // Package analyzer holds the guards that the v-test-a-builders
 // convention unlocks (guards/go/catalog.md, "Conventions that
 // unlock guards", "Conventions already in go.md"): shared builders live
-// in package test/a (languages/go.md builders-a), and every builder has
+// in package testsetup/a (languages/go.md builders-a), and every builder has
 // an EdgeCases() method (strategies/test-data-builders.md step 6
 // declare-edge-cases, "'Edge cases' is the one name").
 //
-// Builders finds the builders of a test/a package and exports them as
-// a package fact, so test packages that import test/a know which types
+// Builders finds the builders of a testsetup/a package and exports them as
+// a package fact, so test packages that import testsetup/a know which types
 // have a builder and which With* methods it has.
 package analyzer
 
@@ -20,7 +20,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// Builder describes one builder in a test/a package.
+// Builder describes one builder in a testsetup/a package.
 type Builder struct {
 	// Name is the builder type's name, such as OrderBuilder.
 	Name string
@@ -30,7 +30,7 @@ type Builder struct {
 	Methods []string
 }
 
-// BuilderSet is the package fact Builders exports on a test/a package.
+// BuilderSet is the package fact Builders exports on a testsetup/a package.
 type BuilderSet struct {
 	Builders []Builder
 }
@@ -55,10 +55,10 @@ type BuildersResult struct {
 	ByBuilder map[string]Builder
 }
 
-// Builders exports a test/a package's builders as a fact.
+// Builders exports a testsetup/a package's builders as a fact.
 var Builders = &analysis.Analyzer{
 	Name:       "testabuilders",
-	Doc:        "finds test/a builders and exports them as a package fact (v-test-a-builders)",
+	Doc:        "finds testsetup/a builders and exports them as a package fact (v-test-a-builders)",
 	Run:        runBuilders,
 	FactTypes:  []analysis.Fact{new(BuilderSet)},
 	ResultType: reflect.TypeFor[*BuildersResult](),
@@ -140,7 +140,7 @@ func namedKey(t types.Type) string {
 }
 
 func isTestA(path string) bool {
-	return path == "test/a" || strings.HasSuffix(path, "/test/a")
+	return path == "testsetup/a" || strings.HasSuffix(path, "/testsetup/a")
 }
 
 func isTestFile(pass *analysis.Pass, file *ast.File) bool {
@@ -149,10 +149,10 @@ func isTestFile(pass *analysis.Pass, file *ast.File) bool {
 
 // EdgeCases checks the edge-case half of catalog row c-builders-states
 // (languages/go.md builders-states; strategies/test-data-builders.md
-// declare-edge-cases): every test/a builder has an EdgeCases() method.
+// declare-edge-cases): every testsetup/a builder has an EdgeCases() method.
 var EdgeCases = &analysis.Analyzer{
 	Name:     "edgecases",
-	Doc:      "reports a test/a builder with no EdgeCases() method (c-builders-states)",
+	Doc:      "reports a testsetup/a builder with no EdgeCases() method (c-builders-states)",
 	Run:      runEdgeCases,
 	Requires: []*analysis.Analyzer{Builders},
 }

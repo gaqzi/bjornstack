@@ -1,4 +1,5 @@
-// Package shop is the service whose black-box tests are under test/. Its
+// Package shop is the service whose black-box tests are under internal/test/.
+// Its
 // Postgres driver in go.mod is why bb-real-infra checks their TestMain.
 package shop
 

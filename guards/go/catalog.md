@@ -40,7 +40,7 @@ Ground rules every row assumes:
   tool-guards:68). Custom analyzers are written with `go/analysis` so
   they can be loaded as golangci-lint module plugins and later
   upstreamed (owner, bs-1y3 comment 2026-11-17).
-- Black-box tests live in one known directory (root `test/`, bs-o3yj);
+- Black-box tests live in one known directory (`internal/test/`, bs-o3yj);
   several rows scope by that path.
 - Linter names and options were checked on 2026-12-15 against the
   golangci-lint linter settings page and the testifylint, sloglint and
@@ -88,7 +88,7 @@ Ground rules every row assumes:
 | a-no-gocmp-prod ([depguard](depguard/README.md)) | Production code never imports go-cmp; tests use it only for protobuf | go.md test-protobuf:109 [Tooling], err-equate-errors:1210 | a | `depguard` rule `files: ["!$test"]`, `deny: github.com/google/go-cmp`; also deny `github.com/google/go-cmp/cmp/cmpopts` in tests | high |
 | a-new-stdlib ([depguard](depguard/README.md)) | On go ≥1.27 new code uses `encoding/json/v2` and stdlib `uuid`; recorded old forms stay | go.md new-stdlib:125, old-forms:1072 [Old forms]; S: recorded-old-forms.md old-form-follows-record | a | `depguard` deny `encoding/json`, `github.com/google/uuid`, `github.com/gofrs/uuid`, with `files` allow-lists for the packages `.bjornstack/conventions.md` records | med (the allow-list is kept by hand; b-old-forms-sync generates it) |
 | a-typed-atomics | New code uses typed atomics, not untyped `sync/atomic` functions | go.md old-forms:1072 | a | `forbidigo` `^atomic\.(Add|Load|Store|Swap|CompareAndSwap)` with `analyze-types: true`, path exclusions for recorded old forms | med |
-| a-bb-no-prod-import ([depguard](depguard/README.md)) | Black-box tests import no production package | go.md bb-package:1006 [Black-box tests]; S: testing__black-box-integration.md enter-through-public-interface | a | `depguard` rule with `files: ["**/test/**"]`, `deny: <module path>` (allowing the black-box helpers' own package) | high once bs-o3yj fixes the path |
+| a-bb-no-prod-import ([depguard](depguard/README.md)) | Black-box tests import no production package | go.md bb-package:1006 [Black-box tests]; S: testing__black-box-integration.md enter-through-public-interface | a | `depguard` rule with `files: ["${base-path}/internal/test/**", "${base-path}/**/internal/test/**"]`, `deny: <module path>` and `internal/testsetup/a` (allowing `internal/testsetup`); two further rules keep production from importing `internal/testsetup` and `internal/testsetup` from importing production | high once bs-o3yj fixes the path |
 | a-sibling-domains ([conv-role-directives](conv-role-directives/README.md)) | Sibling domain packages never import each other | go.md proto-packages:1396 [For the protocols]; S: domain-first-packaging.md no-sibling-domain-imports | a | `depguard` one rule per domain package denying the others (or `go-arch-lint`, unverified) | med (per-project list of domains) |
 | a-wire-tags ([one-line-enables](one-line-enables/README.md)) | Every exported field of a marshalled struct has a tag | go.md wire-tags:469 [Wire formats]; S: boundary-communication.md explicit-contract | a | `musttag` (checks structs passed to `json`/`yaml`/`xml` Marshal/Unmarshal) | high |
 | a-omitzero | `omitzero` where zero means absent | go.md wire-tags:469 | a | modernize `omitzero` analyzer, via a-go-fix | med (it rewrites only struct-typed fields) |
@@ -123,11 +123,11 @@ Ground rules every row assumes:
 | b-t-context-in-cleanup ([t-scope](t-scope/README.md)) | Cleanup does not use `t.Context()`, which is already cancelled | go.md t-context-cleanup:1266 | b | analyzer: a func literal passed to `t.Cleanup` that calls `t.Context()` or `b.Context()` | high (a ctx captured from before is not seen) |
 | b-test-names ([test-names](test-names/README.md)) | Outer test is `Test<Type>_<Method>`; `t.Run` names have no `/` or non-printing characters | go.md test-names:484 | b | analyzer: `TestXxx` function names must match `^Test[A-Z][A-Za-z0-9]*(_[A-Z][A-Za-z0-9]*)?$`; string-literal first args to `t.Run` and table `name` fields must not contain `/` or `unicode.IsPrint == false` runes | med (a plain function is `TestFunc`; the rule names only types) |
 | b-test-messages | Every `require` assertion carries a message; it does not start with "should" | go.md test-messages:580 | b | analyzer: `require.Equal`, `require.ErrorIs` and the like called with no `msgAndArgs`; or a message literal matching `(?i)^should` | med (the rule's wording does not say every assertion; owner to confirm) |
-| b-test-time-utc ([ruleguard](ruleguard/README.md)) | Builder defaults and expected times use `time.Date(..., time.UTC)` | go.md test-time:1134 | b | `errwrap` analyzer over `_test.go` and `test/a`: `time.Date(..., loc)` where `loc` is not `time.UTC`, and `time.Local` passed to `time.Date`, `In` or `ParseInLocation` or compared with `==`/`!=` | high |
+| b-test-time-utc ([ruleguard](ruleguard/README.md)) | Builder defaults and expected times use `time.Date(..., time.UTC)` | go.md test-time:1134 | b | `errwrap` analyzer over `_test.go` and `internal/testsetup/a`: `time.Date(..., loc)` where `loc` is not `time.UTC`, and `time.Local` passed to `time.Date`, `In` or `ParseInLocation` or compared with `==`/`!=` | high |
 | b-proto-compare ([proto-compare](proto-compare/README.md)) | Protobuf messages compare with `cmp.Diff(..., protocmp.Transform())`, never `require.Equal` | go.md test-protobuf:109 | b | analyzer: `require.Equal`/`assert.Equal` whose argument type implements `proto.Message`; and `cmp.Diff` without a `protocmp.Transform()` argument | high |
 | b-mock-test-t ([mock-test-t](mock-test-t/README.md)) | A testify mock calls `.Test(t)` before use | go.md coord-doubles:684 | b | analyzer: in a test function, a value of a type embedding `mock.Mock` on which `.On(` is called with no `.Test(` call on it in the same function or in a `Build(t)` it came from | med |
-| b-builders-a ([builders-a](builders-a/README.md)) | `test/a` builders: `Build()` takes no `*testing.T`, returns a value, methods carry no doc comments, the type's name ends in `Builder` | go.md builders-a:941 [Test data builders] | b | analyzer limited to package path `*/test/a`: method `Build` with parameters or a pointer result; a doc comment on a method of a type with a `Build` method; such a type's name not ending in `Builder` | high |
-| b-builders-static-ids ([builders-a](builders-a/README.md)) | A builder sets a static UUID, never a random one | go.md builders-ids:969; S: isolated-test-execution.md realistic-deterministic-defaults | b | `forbidigo` `^uuid\.(New|NewV7|NewRandom)` scoped to `test/a` by path (an install once the path is known; listed here as it needs project layout) | high |
+| b-builders-a ([builders-a](builders-a/README.md)) | `internal/testsetup/a` builders: `Build()` takes no `*testing.T`, returns a value, methods carry no doc comments, the type's name ends in `Builder` | go.md builders-a:941 [Test data builders] | b | analyzer limited to package path `*/testsetup/a`: method `Build` with parameters or a pointer result; a doc comment on a method of a type with a `Build` method; such a type's name not ending in `Builder` | high |
+| b-builders-static-ids ([builders-a](builders-a/README.md)) | A builder sets a static UUID, never a random one | go.md builders-ids:969; S: isolated-test-execution.md realistic-deterministic-defaults | b | `forbidigo` `^uuid\.(New|NewV7|NewRandom)` scoped to `internal/testsetup/a` by path (an install once the path is known; listed here as it needs project layout) | high |
 | b-flag-names ([flag-names](flag-names/README.md)) | Command-line flag names are kebab-case | go.md flag-names:1381 | b | analyzer: first string argument of `flag.String`/`Int`/`Bool`/`Duration`/`Var` and the `pflag`/cobra `Flags().X` forms must match `^[a-z0-9]+(-[a-z0-9]+)*$` | high |
 | b-flags-in-main ([flag-names](flag-names/README.md)) | Only `package main` defines flags | go.md coord-globals:795 | b | analyzer: a call to `flag.String` and the like (or `flag.CommandLine`) in a package not named `main` | high |
 | b-cmd-layout ([cmd-layout](cmd-layout/README.md)) | Each `package main` is in `cmd/<name>/`; no `pkg/` directory | go.md layout-cmd:162, pkg-internal:149 | b | CI script over `go list -f '{{.Name}} {{.Dir}}' ./...`: a `main` package outside `cmd/*/` (unless `.bjornstack/conventions.md` records the root exception), or any `pkg/` directory | high |
@@ -162,7 +162,7 @@ judgment, or why no convention helps.
 |---|---|---|---|---|---|
 | c-go-conventions | Follow standard Go conventions | go.md go-conventions:38 | c | an umbrella; its checkable parts are the (a) linters | none: each checkable part is already its own row |
 | c-tool-coverage ([conv-cover-script](conv-cover-script/README.md)) | Coverage flags | go.md tool-coverage:88 | c→b-with-convention | a how-to for a coverage run, nothing to reject | v-cover-script: `-cover` without `-coverpkg=./...` outside the one coverage script fails. Judgment left: none |
-| c-bb-infra-real ([conv-bb-real-infra](conv-bb-real-infra/README.md)) | Black-box tests run real infrastructure | go.md tool-bb-infra:119, bb-infra:1032 | c→b-with-convention | "real" vs an imitation needs judgment; `TestMain` contents too | v-bb-real-infra: `test/` starts infrastructure only through testcontainers-go or compose, and imports no listed imitation. Judgment left: the imitation list |
+| c-bb-infra-real ([conv-bb-real-infra](conv-bb-real-infra/README.md)) | Black-box tests run real infrastructure | go.md tool-bb-infra:119, bb-infra:1032 | c→b-with-convention | "real" vs an imitation needs judgment; `TestMain` contents too | v-bb-real-infra: `internal/test/` starts infrastructure only through testcontainers-go or compose, and imports no listed imitation. Judgment left: the imitation list |
 | c-test-artifacts ([conv-test-writes](conv-test-writes/README.md)) | Inspection files go in `t.ArtifactDir()` | go.md test-artifacts:133 | c→b-with-convention | whether a written file is for a person to inspect is intent | v-test-writes: a test writes files only under `t.TempDir()` or `t.ArtifactDir()`. Judgment left: which of the two |
 | c-pkg-naming | Package named for the domain it owns | go.md pkg-naming:143; S: domain-first-packaging.md identify-domains | c | "domain noun" is judgment; only the deny-list half is b-grab-bag-pkg | none: a marker or allow-list of domain nouns restates the same judgment once per package, made by the author it would check |
 | c-export-for-test ([conv-external-tests](conv-external-tests/README.md)) | Never export a detail for a test | go.md pkg-internal:149; S: intentionally-public.md unexported-need-is-signal | c→b-with-convention | why a name was exported is intent | v-external-tests (in go.md already): an export whose only references are in `_test.go` files was exported for a test. Judgment left: none in an application module; a library's outside callers are not seen |
@@ -177,13 +177,13 @@ judgment, or why no convention helps.
 | c-time-add | `AddDate` vs `Add` by intent | go.md time-add:1146 | c | intent | none: both forms are right for some intent; a convention would rename the choice, not record it |
 | c-test-case-names ([conv-test-type-method](conv-test-type-method/README.md)) | Case names are sentences without the type and method | go.md test-names:484, test-case-names:493; T: be-your-name.md vague-test-names; S: parameterized-test-structure.md every-test-named-branch-free | c→b-with-convention | sentence quality is judgment (the character rules are b-test-names) | v-test-type-method (in go.md already): a case name holding the outer test's type or method word fails. Judgment left: sentence quality |
 | c-test-table-shape | Cases needing different setup are separate tests; 3+ cases become a table | go.md test-table:501; S: parameterized-test-structure.md individual-tests-for-few, encode-assertion-difference | c | "fundamentally different setup" is judgment | none: no code shape says two setups differ in kind |
-| c-test-whole-value ([conv-test-a-builders](conv-test-a-builders/README.md)) | Compare the whole value, `want` from the same builder | go.md test-whole-value:590; S: whole-object-assertion.md (all steps), test-data-builders.md builders-for-input-and-expected | c→b-with-convention | a field-by-field detector fires on legitimate fallbacks (step 2); testifylint `encoded-compare` covers only JSON strings | v-test-a-builders (in go.md already): a struct literal of a type `test/a` builds fails, and so does `require.Equal` on two fields. Judgment left: step 2 fallbacks, by nolint |
+| c-test-whole-value ([conv-test-a-builders](conv-test-a-builders/README.md)) | Compare the whole value, `want` from the same builder | go.md test-whole-value:590; S: whole-object-assertion.md (all steps), test-data-builders.md builders-for-input-and-expected | c→b-with-convention | a field-by-field detector fires on legitimate fallbacks (step 2); testifylint `encoded-compare` covers only JSON strings | v-test-a-builders (in go.md already): a struct literal of a type `internal/testsetup/a` builds fails, and so does `require.Equal` on two fields. Judgment left: step 2 fallbacks, by nolint |
 | c-test-sut-options | Options function for the code under test | go.md test-sut-options:608 | c | "more than the type needs" is judgment | none: nothing in code records whether a builder would be too much |
 | c-test-isolation-identity ([conv-test-scope](conv-test-scope/README.md)) | Each black-box test works under its own identity | go.md test-isolation:627; S: isolated-test-execution.md unique-identity-per-test, factories-not-fixtures | c→b-with-convention | needs runtime data flow; a-shuffle catches the failures it causes | v-test-scope: each black-box test calls the scope helper, and request ids come from it. Judgment left: whether all state is scoped |
 | c-test-eventually | Wait with `require.Eventually` | go.md test-eventually:667 | c | beyond a-no-sleep-in-tests, "asynchronous outcome" is judgment | none: a-no-sleep-in-tests and b-no-test-logic already reject the hand-written waits; what is left no convention marks |
 | c-coord-doubles ([conv-role-directives](conv-role-directives/README.md)) | Every direct collaborator doubled; doubles check arguments; mock only for step 3.3 case 2 | go.md coord-doubles:684, coord-inject:677; S: testing__unit.md double-every-collaborator, real-inputs-no-doubles, compare-output | c→b-with-convention (the doubled half) | which calls are direct collaborators needs classifying the code | v-role-directives: a `//bs:coordinator`'s constructor takes only doubles in its tests. Judgment left: whether doubles check arguments, and the fake or mock choice |
 | c-coord-doubles-story | Double builder methods named per call in call order | go.md coord-doubles-story:734 | c | naming and "hides what a test checks" are judgment | none: naming a method for an event is judgment |
-| c-doubles-home ([conv-double-names](conv-double-names/README.md)) | Where a double lives | go.md doubles-home:744 | c→b-with-convention (the "no production package exports a double" half) | "stateful" and "a second file in its domain needs it" are judgment | v-double-names: a double's name says it is one, so an exported one outside `test/a` fails. Judgment left: when a stateful double moves |
+| c-doubles-home ([conv-double-names](conv-double-names/README.md)) | Where a double lives | go.md doubles-home:744 | c→b-with-convention (the "no production package exports a double" half) | "stateful" and "a second file in its domain needs it" are judgment | v-double-names: a double's name says it is one, so an exported one outside `internal/testsetup/a` fails. Judgment left: when a stateful double moves |
 | c-coord-count | About N+1 tests | go.md coord-count:761; S: testing__unit.md n-plus-one-tests | c | guidance, not a count, by the rule's own words | none: the rule asks for no count to check |
 | c-coord-logic ([conv-role-directives](conv-role-directives/README.md)) | No business logic in a coordinator | go.md coord-logic:778; T: compute-or-coordinate.md logic-apart-from-collaborators, mapping-holds-no-business-rules; S: testing__unit.md classify-code-under-test | c→b-with-convention (the branching half) | coordination vs computation is the judgment the tenet asks for | v-role-directives: a `//bs:coordinator` type's methods branch only on `err`, `ok` or, when marked as handling failures, an error identity. Judgment left: the marker, and a branch-free transform that needs tests of its own |
 | c-coord-globals ([conv-role-directives](conv-role-directives/README.md)) | A coordinator reads no mutable global but metrics | go.md coord-globals:795 | c→b-with-convention | `gochecknoglobals` cannot tell metrics or sentinels from state; the flag half is b-flags-in-main | v-role-directives: a `//bs:coordinator` type's methods read no package-level var but `Err*` and metric types. Judgment left: the marker |
@@ -193,9 +193,9 @@ judgment, or why no convention helps.
 | c-fail-loud ([conv-panic-shape](conv-panic-shape/README.md)) | Panic only for broken invariants; recover only in two places | go.md fail-loud:853 | c→b-with-convention | why a panic or recover is there is intent; the exit half is a-deep-exit | v-panic-shape: a panic says which allowed case it is, and `recover` sits only in marked functions. Judgment left: whether the invariant is really broken |
 | c-doc-content ([conv-identity-documented](conv-identity-documented/README.md)) | Doc says what it takes, returns, how it fails; nothing obvious | go.md doc-comments:919; S: say-it-once.md (steps 1-5) | c→b-with-convention (the error-identity half) | content quality; presence is a-doc-exported | v-identity-documented (in go.md already): a function that returns its package's identity names it in its doc. Judgment left: the rest of the content |
 | c-builders-states ([conv-test-a-builders](conv-test-a-builders/README.md)) | Named states and edge-case variants; `With*` after two `Modify` uses | go.md builders-modify:952, builders-states:957; S: test-data-builders.md named-modifiers, named-state-methods, declare-edge-cases | c→b-with-convention (the `Modify` and edge-case halves) | "recurring" and "same field in two tests" need cross-test history; low value to script | v-test-a-builders (in go.md already, plus the name `EdgeCases()`): a field set by `Modify` in two tests, or a builder with no `EdgeCases()`, fails. Judgment left: which multi-field states recur |
-| c-compliance-suite ([conv-compliance-names](conv-compliance-names/README.md)) | Two implementations get one suite | go.md compliance-suite:981; S: compliance-test-suites.md (all steps) | c→b-with-convention | finding "two implementations of a boundary interface" is possible, but whether a double counts and which scenarios exist is judgment | v-compliance-names (in go.md already): an interface with two implementers, or one and a `test/a` double, has `<pkg>test.<Iface>Test` and every implementer calls it. Judgment left: the scenarios |
+| c-compliance-suite ([conv-compliance-names](conv-compliance-names/README.md)) | Two implementations get one suite | go.md compliance-suite:981; S: compliance-test-suites.md (all steps) | c→b-with-convention | finding "two implementations of a boundary interface" is possible, but whether a double counts and which scenarios exist is judgment | v-compliance-names (in go.md already): an interface with two implementers, or one and a `internal/testsetup/a` double, has `<pkg>test.<Iface>Test` and every implementer calls it. Judgment left: the scenarios |
 | c-bb-setup | Black-box setup through the public interface; no test-only flags | go.md bb-setup:1022 | c | which flags are test-only is intent (the `testing.Testing()` half is a-no-testing-testing) | none: a "test-only" or "production" mark on a flag is the same judgment, made by the author it would check |
-| c-test-http ([conv-role-directives](conv-role-directives/README.md)) | Handler tests via `ServeHTTP`; edge tested through the real client | go.md test-http:1045; S: testing__contract.md | c→b-with-convention | which unit is the edge is a design fact | v-role-directives with the root `test/` path: a unit test serving its own handler fails, and a `//bs:edge` package that calls a network service has tests that run a test server. Judgment left: the marker |
+| c-test-http ([conv-role-directives](conv-role-directives/README.md)) | Handler tests via `ServeHTTP`; edge tested through the real client | go.md test-http:1045; S: testing__contract.md | c→b-with-convention | which unit is the edge is a design fact | v-role-directives with the `internal/test/` path: a unit test serving its own handler fails, and a `//bs:edge` package that calls a network service has tests that run a test server. Judgment left: the marker |
 | c-flag-test ([conv-flag-registry](conv-flag-registry/README.md)) | A flagged change runs with the flag off and on | go.md flag-test:1064; S: flag-your-changes.md wire-behind-flag-off | c→b-with-convention | no code marks which behaviour a flag guards | v-flag-registry: every registered flag is passed to the off-and-on helper in some test. Judgment left: what each run asserts |
 | c-iface-grow ([conv-outside-interface](conv-outside-interface/README.md)) | Grow an interface others implement with a new one | go.md iface-grow:1108 | c→b-with-convention | who implements it is outside the repo; a-apidiff catches the break | v-outside-interface: a marked interface never gains a method. Judgment left: the marker |
 | c-err-pitfalls-facts ([conv-pointer-identity](conv-pointer-identity/README.md)) | `errors.Join` matching, `errors.As` into a value, `EquateErrors`, `net.Error.Timeout` and ctx | go.md err-join-match:1180, err-as-pointer:1186, err-equate-errors:1210, err-timeout-ctx:1199 | c→b-with-convention (err-as-pointer only) | facts about Go, not rules; err-as-pointer needs to know what the callee returns (vet's `errorsas` catches only the panicking case) | v-pointer-identity: identities are always pointers, so `errors.As` into a value fails. The other three stay c: facts with nothing to reject |
@@ -254,7 +254,7 @@ Two kinds:
 What the guard branches showed about such conventions:
 
 - A path convention works when it is fixed: `guards/depguard` scopes
-  its black-box rule by the root `test/` path (bs-o3yj) and its
+  its black-box rule by the `internal/test/` path (bs-o3yj) and its
   old-form exception by a package path, with no false positive on its
   examples. Its one trap was matching: a deny entry is a prefix, so
   `encoding/json` also denied `encoding/json/v2` until written
@@ -354,12 +354,12 @@ package facts so a package's role is known to its importers):
 - c-coord-doubles: the doubled half. A `//bs:coordinator` type's fields
   that are not settings are interface or func types; in its package's
   tests, each argument to its constructor is a func literal, a value of
-  a type declared in a `_test.go` file or `test/a`, or `t.Context()`.
+  a type declared in a `_test.go` file or `internal/testsetup/a`, or `t.Context()`.
 - c-coord-globals: methods of a `//bs:coordinator` type reference no
   package-level `var` except `Err*` values and values of the metrics
   library's types (one configured import path).
-- c-test-http: with the root `test/` path (bs-o3yj), a `_test.go`
-  outside `test/` that passes a handler of the package under test to
+- c-test-http: with the `internal/test/` path (bs-o3yj), a `_test.go`
+  outside `internal/test/` that passes a handler of the package under test to
   `httptest.NewServer` fails (call `ServeHTTP`); the tests of a
   `//bs:edge` package that calls a network service call
   `httptest.NewServer`/`NewTLSServer` or start a container, and declare
@@ -503,7 +503,7 @@ func (p *parser) recoverErr(errp *error) { ... }
 - c-fail-loud: analyzer. A `panic` whose argument is not a string
   constant starting `invariant: ` or equal to `unreachable` fails,
   unless it is in a function named `Must*`, re-panics the recovered
-  value in a `//bs:recover` function, or is a `test/a` builder's panic
+  value in a `//bs:recover` function, or is a `internal/testsetup/a` builder's panic
   for a state not written yet; a `recover()` call outside a
   `//bs:recover` function fails.
 
@@ -606,7 +606,7 @@ pointer.
 ### v-double-names
 
 A test double's type name starts `fake`, `stub`, `spy` or `mock`
-(capitalised only under `test/a`).
+(capitalised only under `internal/testsetup/a`).
 
 ```go
 type fakeLedger struct {
@@ -617,11 +617,11 @@ type fakeLedger struct {
 
 - c-doubles-home, the half "No production package exports a test
   double": analyzer: an exported type with such a prefix in a non-test
-  file outside `test/a` fails, and a `<pkg>test` package exporting
+  file outside `internal/testsetup/a` fails, and a `<pkg>test` package exporting
   anything but `<Iface>Test` functions and helpers listed for outside
   modules fails.
 
-Stays judgment: when a stateful double moves to `test/a`. Cost:
+Stays judgment: when a stateful double moves to `internal/testsetup/a`. Cost:
 renames. Conflict: none.
 
 ### v-test-scope
@@ -633,24 +633,24 @@ black-box package, and ids in requests come from it.
 func TestOrders_Create(t *testing.T) {
 	t.Parallel()
 	s := newScope(t) // fresh tenant
-	order := a.Order().WithID(s.ID("order")).Build()
+	order := testsetup.Order().WithID(s.ID("order")).Build()
 }
 ```
 
-- c-test-isolation-identity: script over `test/`: a `Test*` with no
+- c-test-isolation-identity: script over `internal/test/`: a `Test*` with no
   `newScope(t)` call fails, and so does a string literal passed as an
   id to a builder's `WithID`.
 
 Stays judgment: whether all state the test writes is under the scope.
 Cost: the helper and its use. Conflict: none; `languages/go.md`
 builders-ids ("Test data builders") already has ids "derived from its
-scope identity". The helper does not go in `test/a`, which holds only
+scope identity". The helper does not go in `internal/testsetup/a`, which holds only
 builders and shared doubles (go.md's opening terms).
 
 ### v-bb-real-infra
 
 Black-box infrastructure starts in `TestMain` through testcontainers-go
-or compose only, and `test/` imports no in-process imitation.
+or compose only, and `internal/test/` imports no in-process imitation.
 
 ```go
 func TestMain(m *testing.M) {
@@ -659,9 +659,9 @@ func TestMain(m *testing.M) {
 }
 ```
 
-- c-bb-infra-real: `depguard` under `**/test/**` denying a listed set
+- c-bb-infra-real: `depguard` under `internal/test/**` denying a listed set
   of imitations (in-memory SQL, `miniredis` and the like), plus a script
-  that fails a `test/` package whose `TestMain` calls no
+  that fails a `internal/test/` package whose `TestMain` calls no
   testcontainers or compose function.
 
 Stays judgment: the deny list. Cost: low. Conflict: none; it is
@@ -771,12 +771,12 @@ Each of these is a go.md rule today; the guard is the only cost.
 - **v-test-a-builders** (builders-a, builders-modify; one new name,
   `EdgeCases()`, from Test Data Builders step 6's "'Edge cases' is the
   one name"). c-test-whole-value: in `_test.go`, a composite literal of
-  a type with a `test/a` builder fails, and so does `require.Equal`
+  a type with a `internal/testsetup/a` builder fails, and so does `require.Equal`
   whose two value arguments are selectors of one field
   (`want.Total, got.Total`), unless the field is a func or float
   (Whole-Object Assertion step 2). c-builders-states: a script fails a
   field assigned inside `Modify(func(x *T){ x.F = ... })` in two
-  test functions when the builder has no `WithF`, and a `test/a`
+  test functions when the builder has no `WithF`, and a `internal/testsetup/a`
   builder with no `EdgeCases()` method.
 - **v-identity-documented** (doc-comments, err-identity). c-doc-content:
   an exported function whose body returns a package-level sentinel, or
@@ -784,7 +784,7 @@ Each of these is a go.md rule today; the guard is the only cost.
   comment does not name it, fails.
 - **v-compliance-names** (compliance-suite, doubles-home).
   c-compliance-suite: a type-aware script fails an interface with two
-  non-test implementations, or one and a `test/a` double, when no
+  non-test implementations, or one and a `internal/testsetup/a` double, when no
   `<pkg>test.<Iface>Test` exists or an implementation's package tests
   never call it.
 - **v-xxx-context** (ctx-retrofit). c-ctx-retrofit: where exported
@@ -826,7 +826,7 @@ break passes; effort counts new code and project config.
 19. a-depguard pack, list a: a-no-gocmp-prod, a-new-stdlib, a-bb-no-prod-import (after bs-o3yj).
 20. b-err-is-fresh-pointer and b-err-return-pointer, list b: small type-aware analyzers.
 21. b-parent-t-in-subtest and b-t-context-in-cleanup, list b: small analyzers.
-22. b-builders-a and b-builders-static-ids, list b: analyzer scoped to `test/a`.
+22. b-builders-a and b-builders-static-ids, list b: analyzer scoped to `internal/testsetup/a`.
 23. b-cmd-layout, b-grab-bag-pkg, list b: one `go list` script.
 24. b-flag-names, b-flags-in-main, list b: one analyzer.
 25. b-ctx-key-unexported, b-ctx-background, list b: analyzer (add `contextcheck`).

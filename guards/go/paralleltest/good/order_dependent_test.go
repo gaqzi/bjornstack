@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Unit tests outside test/ do not call t.Parallel by default (go.md
+// Unit tests outside internal/test/ do not call t.Parallel by default (go.md
 // test-isolation); the exclusion rule keeps paralleltest off them.
 func TestGreet(t *testing.T) {
 	got := good.Greet("ada")

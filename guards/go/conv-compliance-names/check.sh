@@ -1,6 +1,6 @@
 #!/bin/sh
 # check.sh reports interfaces with two implementations, or one and a
-# test/a double, that have no <pkg>test.<Iface>Test, and
+# testsetup/a double, that have no <pkg>test.<Iface>Test, and
 # implementations whose package tests never call it (catalog row
 # c-compliance-suite, convention v-compliance-names).
 #

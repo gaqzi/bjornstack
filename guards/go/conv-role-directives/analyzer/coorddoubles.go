@@ -14,7 +14,7 @@ import (
 // (a basic type such as string, int or time.Duration). In test files,
 // each argument to a coordinator's constructor (a New* function
 // returning the type) is a func value, a value of a type declared in
-// a _test.go file or in a test/a package, t.Context(), or a basic-typed
+// a _test.go file or in a testsetup/a package, t.Context(), or a basic-typed
 // setting (nil is not one).
 var CoordDoubles = &analysis.Analyzer{
 	Name:     "coorddoubles",
@@ -74,7 +74,7 @@ func checkConstructorCall(pass *analysis.Pass, call *ast.CallExpr) {
 	}
 	for _, arg := range call.Args {
 		if !isDoubleArg(pass, arg) {
-			pass.Reportf(arg.Pos(), "argument to coordinator constructor %s is not a double: pass a func literal, a type declared in a _test.go file or test/a, or t.Context() (coorddoubles)", fn.Name())
+			pass.Reportf(arg.Pos(), "argument to coordinator constructor %s is not a double: pass a func literal, a type declared in a _test.go file or testsetup/a, or t.Context() (coorddoubles)", fn.Name())
 		}
 	}
 }
@@ -119,7 +119,7 @@ func isDoubleArg(pass *analysis.Pass, arg ast.Expr) bool {
 		return false
 	}
 	obj := named.Obj()
-	if obj.Pkg() != nil && (strings.HasSuffix(obj.Pkg().Path(), "/test/a") || obj.Pkg().Path() == "test/a") {
+	if obj.Pkg() != nil && (strings.HasSuffix(obj.Pkg().Path(), "/testsetup/a") || obj.Pkg().Path() == "testsetup/a") {
 		return true
 	}
 	return isTestPos(pass, obj)

@@ -136,8 +136,10 @@ func TestFillModule_EmbeddedConfig(t *testing.T) {
 	require.NotContains(t, got, guardsModule, "expected no guards module path left in the filled config")
 	require.Contains(t, got, "pkg: example.com/shop$\n", "expected the filled config to deny the project's module root")
 	require.Contains(t, got, "pkg: example.com/shop/\n", "expected the filled config to deny the packages below the project's module")
-	require.Contains(t, got, "- example.com/shop/test$\n", "expected the filled config to allow the project's test package")
-	require.Contains(t, got, "- example.com/shop/test/\n", "expected the filled config to allow the packages below the project's test tree")
+	require.NotContains(t, got, "- example.com/shop/internal/test$\n", "expected no allowance for the black-box test package")
+	require.NotContains(t, got, "- example.com/shop/internal/test/\n", "expected no allowance for the packages below the black-box test tree")
+	require.Contains(t, got, "example.com/shop/internal/testsetup", "expected the filled config to name the project's test helpers")
+	require.NotContains(t, got, "example.com/shop/test", "expected nothing left of the root test tree")
 }
 
 // writeTree writes each file, keyed by its slash path, under a new
@@ -187,10 +189,10 @@ func TestProjectModule_NearestGoMod(t *testing.T) {
 		{
 			name: "a go.mod above the directory is found",
 			files: map[string]string{
-				"go.mod":          "module example.com/shop\n",
-				"test/a/order.go": "package a\n",
+				"go.mod":                        "module example.com/shop\n",
+				"internal/testsetup/a/order.go": "package a\n",
 			},
-			dir:  "test/a",
+			dir:  "internal/testsetup/a",
 			want: "example.com/shop",
 		},
 		{

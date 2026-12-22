@@ -37,7 +37,7 @@ Files:
 - **Protocol keeps:**
   - b-test-sections: a section word followed by prose (`// Given a
     user`), a trailing period (`// Act.`), block comments, and helpers
-    outside `_test.go` files (`test/a`).
+    outside `_test.go` files (`internal/testsetup/a`).
 
 <!-- generated:run -->
 ## Run
@@ -205,7 +205,7 @@ missing space after `//`. Checked on a scratch file:
   a legitimate comment, and that false positive would be common in
   test files. Telling `// Given a user` from `// When the cache misses`
   needs judgment, so the check takes the narrower pattern.
-- Not scanned: non-test `.go` files, and test helpers in `test/a` or
+- Not scanned: non-test `.go` files, and test helpers in `internal/testsetup/a` or
   other non-`_test.go` files.
 - False positive: a line inside a raw string literal in a test that
   looks like `// Act` is flagged; grep does not know Go syntax. An

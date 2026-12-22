@@ -24,7 +24,7 @@
 #   compliance-names, errors-is-as, cover-script and agreed-deviation
 #   (bs-guards-go agreed-deviation) everywhere; external-tests where
 #   good/ holds a main package, flag-registry where it has a flags
-#   package, test-scope where it has a test/ directory, and
+#   package, test-scope where it has a internal/test/ directory, and
 #   conventions-record where it has .bjornstack/conventions.md.
 #   conv-outside-interface's ifacegrow compares against a module's own
 #   release baseline and runs only in run-all.sh. conv-event-store-writer
@@ -138,8 +138,8 @@ conv() {
 	if [ -n "$(find "$here/$target/good" -path '*/flags/*.go' ! -name '*_test.go')" ]; then
 		check "$target" flag-registry 1 sh "$c-flag-registry/check.sh" good
 	fi
-	if [ -d "$here/$target/good/test" ]; then
-		check "$target" test-scope 1 sh "$c-test-scope/check.sh" good/test
+	if [ -d "$here/$target/good/internal/test" ]; then
+		check "$target" test-scope 1 sh "$c-test-scope/check.sh" good/internal/test
 	fi
 	if [ -f "$here/$target/good/.bjornstack/conventions.md" ]; then
 		check "$target" conventions-record 1 "$tools/conventions-record" good/.bjornstack/conventions.md

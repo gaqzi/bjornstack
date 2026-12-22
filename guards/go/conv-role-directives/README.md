@@ -72,9 +72,9 @@ proposal the owner has not decided.
   `time.Duration`). In test files, an argument to a coordinator's
   constructor (a `New*` function whose first result is a coordinator
   type, from this package or an imported one) that is not a func value,
-  a value of a type declared in a `_test.go` file or a `test/a` package,
+  a value of a type declared in a `_test.go` file or an `internal/testsetup/a` package,
   `t.Context()`, or a basic-typed setting. `nil` is not a setting.
-- `testhttp`: in a test package with no `test` path segment, a call to
+- `testhttp`: in a test package whose path has no `internal/test` elements, a call to
   `httptest.NewServer`/`NewTLSServer`/`NewUnstartedServer` whose handler
   comes from the package under test. For the tests of a `//bs:edge`
   package that calls a network service: no httptest server or
@@ -208,7 +208,7 @@ $ bin/role-directives ./bad/...
 ./bad/checkout/checkout.go:48:2: if in coordinator method Total branches on more than err or ok: extract the decision into a collaborator (coordlogic)
 ./bad/checkout/checkout.go:49:20: coordinator method Total reads package-level var checkout.discountPercent: inject it as a collaborator or argument (coordglobals)
 ./bad/checkout/checkout.go:27:2: coordinator Checkout field prices has concrete type *github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices.Client: declare an interface or func type so tests can double it (coorddoubles)
-./bad/checkout/checkout_test.go:15:20: argument to coordinator constructor New is not a double: pass a func literal, a type declared in a _test.go file or test/a, or t.Context() (coorddoubles)
+./bad/checkout/checkout_test.go:15:20: argument to coordinator constructor New is not a double: pass a func literal, a type declared in a _test.go file or testsetup/a, or t.Context() (coorddoubles)
 ./bad/prices/prices_test.go:4:9: tests of //bs:edge package prices start no httptest server or container: test it through the real client against a test server (testhttp)
 ./bad/prices/prices_test.go:16:6: test type fakeDoer imitates prices.doer, the client the edge wraps: test through the real client against a test server (testhttp)
 ./bad/web/web_test.go:15:9: unit test serves web's own handler with httptest: call ServeHTTP with httptest.NewRecorder (testhttp)
@@ -606,6 +606,38 @@ func TestCheckout_Total(t *testing.T) {
 }
 ```
 
+### good/internal/test/web/web_test.go
+
+```go
+// Black-box test of the web package: under internal/test/, serving the
+// real handler on a port is what the rule asks for. The handler's
+// cases are in web's own tests; this file keeps the path over HTTP.
+
+package web_test
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/web"
+)
+
+func TestServer(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(web.Handler{})
+	t.Cleanup(srv.Close)
+
+	resp, err := srv.Client().Get(srv.URL + "/abc")
+
+	require.NoError(t, err, "expected the server to answer")
+	require.NoError(t, resp.Body.Close(), "expected the body to close")
+	require.Equal(t, http.StatusOK, resp.StatusCode, "expected 200")
+}
+```
+
 ### good/order/order.go
 
 ```go
@@ -836,38 +868,6 @@ func TestClient_Price(t *testing.T) {
 }
 ```
 
-### good/test/web/web_test.go
-
-```go
-// Black-box test of the web package: under a test/ path, serving the
-// real handler on a port is what the rule asks for. The handler's
-// cases are in web's own tests; this file keeps the path over HTTP.
-
-package web_test
-
-import (
-	"net/http"
-	"net/http/httptest"
-	"testing"
-
-	"github.com/stretchr/testify/require"
-
-	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/web"
-)
-
-func TestServer(t *testing.T) {
-	t.Parallel()
-	srv := httptest.NewServer(web.Handler{})
-	t.Cleanup(srv.Close)
-
-	resp, err := srv.Client().Get(srv.URL + "/abc")
-
-	require.NoError(t, err, "expected the server to answer")
-	require.NoError(t, resp.Body.Close(), "expected the body to close")
-	require.Equal(t, http.StatusOK, resp.StatusCode, "expected 200")
-}
-```
-
 ### good/web/web.go
 
 ```go
@@ -988,9 +988,9 @@ process and passes facts between them as files.
   the in-package ones. The imitation check covers only interfaces the
   edge package declares; an imitation of a third-party client
   interface, or of a concrete client by embedding, passes.
-- The black-box path is any package path with a `test` segment, not
-  only the module's root `test/`, because an analyzer does not know the
-  module root; `.../cmd/test/...` would be treated as black-box.
+- The black-box path is any package path with an `internal` element
+  followed by `test`, not only the module's own `internal/test/`,
+  because an analyzer does not know the module root.
 - `siblingdomains` does not see a domain import reached through a
   non-domain package (that is allowed by the strategy too).
 
@@ -1071,7 +1071,7 @@ issues:
 bad/checkout/checkout.go:27:2: coordinator Checkout field prices has concrete type *github.com/gaqzi/bjornstack/guards/go/conv-role-directives/bad/prices.Client: declare an interface or func type so tests can double it (coorddoubles) (coorddoubles)
 	prices *prices.Client
 	^
-bad/checkout/checkout_test.go:15:20: argument to coordinator constructor New is not a double: pass a func literal, a type declared in a _test.go file or test/a, or t.Context() (coorddoubles) (coorddoubles)
+bad/checkout/checkout_test.go:15:20: argument to coordinator constructor New is not a double: pass a func literal, a type declared in a _test.go file or testsetup/a, or t.Context() (coorddoubles) (coorddoubles)
 	c := checkout.New(prices.New(http.DefaultClient, "http://localhost:1"))
 	                  ^
 bad/checkout/checkout.go:49:20: coordinator method Total reads package-level var checkout.discountPercent: inject it as a collaborator or argument (coordglobals) (coordglobals)
@@ -1086,7 +1086,10 @@ bad/checkout/checkout.go:48:2: if in coordinator method Total branches on more t
 bad/order/order.go:31:43: error passed with %v outside a //bs:edge package: wrap it with %w (edgeverb) (edgeverb)
 		return fmt.Errorf("order %s: %v", o.ID, ErrEmpty)
 		                                        ^
-bad/prices/prices.go:36:45: error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error or a caller-supplied collaborator's (edgeverb) (edgeverb)
+bad/orderfile/orderfile.go:18:51: error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error, an error identity this module declares or a caller-supplied collaborator's (edgeverb) (edgeverb)
+		return nil, fmt.Errorf("read order %s: %w", id, err)
+		                                                ^
+bad/prices/prices.go:36:45: error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error, an error identity this module declares or a caller-supplied collaborator's (edgeverb) (edgeverb)
 		return 0, fmt.Errorf("price %s: %w", sku, err)
 		                                          ^
 bad/prices/prices.go:52:22: error type *PriceError has an Unwrap method in a //bs:edge package: keep the outside message in Error() instead (edgeverb) (edgeverb)
@@ -1104,11 +1107,11 @@ type fakeDoer struct{ price string }
 bad/web/web_test.go:15:9: unit test serves web's own handler with httptest: call ServeHTTP with httptest.NewRecorder (testhttp) (testhttp)
 	srv := httptest.NewServer(web.Handler{})
 	       ^
-12 issues:
+13 issues:
 * coorddoubles: 2
 * coordglobals: 1
 * coordlogic: 2
-* edgeverb: 3
+* edgeverb: 4
 * siblingdomains: 1
 * testhttp: 3
 ```
@@ -1118,7 +1121,7 @@ was needed only because another golangci-lint run held the lock on this
 machine at the time.
 
 Adding `//nolint:edgeverb // trial` to `bad/order/order.go:31` dropped
-that report (11 issues). Required analyzers (`roles`) need no
+that report (12 issues). Required analyzers (`roles`) need no
 registration: golangci-lint runs them from `Requires`.
 
 ## Tried / didn't work

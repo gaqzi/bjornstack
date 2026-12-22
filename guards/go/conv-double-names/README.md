@@ -15,7 +15,7 @@ double".
 ## The convention
 
 A test double's type name starts `fake`, `stub`, `spy` or `mock`
-(capitalised only under `test/a`).
+(capitalised only under `internal/testsetup/a`).
 
 ## Rule enforced
 
@@ -31,7 +31,7 @@ In non-test files only:
 
 - An exported top-level name (type, func, var, const) matching
   `^(Fake|Stub|Spy|Mock)([A-Z0-9_]|$)`, in any package whose import path
-  does not end in `/test/a`. `Faker`, `Mockingbird` and `Spyglass` do
+  does not end in `/testsetup/a`. `Faker`, `Mockingbird` and `Spyglass` do
   not match.
 - In a package whose name ends in `test` (`ledgertest`), any exported
   top-level name other than a function named `<Iface>Test` whose first
@@ -42,14 +42,14 @@ In non-test files only:
 
 - **Convention:** Start a test double's type name with `fake`, `stub`,
   `spy` or `mock`, capitalised only for a shared double under
-  `test/a`. A `<pkg>test` package exports only its `<Iface>Test`
+  `internal/testsetup/a`. A `<pkg>test` package exports only its `<Iface>Test`
   suites and the helpers it publishes for outside modules.
 
   ```go
   // billing_test.go
   type stubLedger struct{ post func(Entry) error }
 
-  // test/a/ledger.go
+  // internal/testsetup/a/ledger.go
   type FakeLedger struct{ entries []Entry }
   ```
 
@@ -59,11 +59,11 @@ In non-test files only:
 - **Guard covers:**
   - c-doubles-home: the half "No production package exports a test
     double": an exported name with a double's prefix in a non-test
-    file outside `test/a`, and any export of a `<pkg>test` package but
+    file outside `internal/testsetup/a`, and any export of a `<pkg>test` package but
     its suites and the listed helpers.
 - **Protocol keeps:**
   - c-doubles-home: where a stateful double lives and when it moves to
-    `test/a`; naming a double as one (a double named `InMemoryLedger`
+    `internal/testsetup/a`; naming a double as one (a double named `InMemoryLedger`
     passes); which helpers a `<pkg>test` package publishes, kept in
     `-helpers`, one list for the whole run.
 
@@ -86,8 +86,8 @@ $ go test ./...
 
 ```
 $ bin/double-names ./bad/...
-./bad/ledger/ledger.go:17:6: FakeLedger is a test double exported from production code: keep it unexported in the test file that uses it, or move it to test/a (v-double-names)
-./bad/ledger/ledgertest/ledgertest.go:21:6: StubLedger is a test double exported from production code: keep it unexported in the test file that uses it, or move it to test/a (v-double-names)
+./bad/ledger/ledger.go:17:6: FakeLedger is a test double exported from production code: keep it unexported in the test file that uses it, or move it to testsetup/a (v-double-names)
+./bad/ledger/ledgertest/ledgertest.go:21:6: StubLedger is a test double exported from production code: keep it unexported in the test file that uses it, or move it to testsetup/a (v-double-names)
 ./bad/ledger/ledgertest/ledgertest.go:29:6: Seed exported from ledgertest: a <pkg>test package exports only <Iface>Test suites and listed helpers (v-double-names)
 (exit status 3)
 ```
@@ -114,9 +114,9 @@ ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger
 ?   	github.com/gaqzi/bjornstack/guards/go/conv-double-names/bad/ledger/ledgertest	[no test files]
 ?   	github.com/gaqzi/bjornstack/guards/go/conv-double-names/cmd/double-names	[no test files]
 ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/billing
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/internal/testsetup/a
 ?   	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger	[no test files]
 ?   	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger/ledgertest	[no test files]
-ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/test/a
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -259,6 +259,43 @@ func TestCharge(t *testing.T) {
 }
 ```
 
+### good/internal/testsetup/a/ledger.go
+
+```go
+// Package a holds the builders and the shared stateful doubles.
+package a
+
+// FakeLedger records postings in memory; it passes
+// ledgertest.LedgerTest. Capitalised because it lives under testsetup/a.
+type FakeLedger struct {
+	Posted []int64
+}
+
+// Post records cents.
+func (f *FakeLedger) Post(cents int64) error {
+	f.Posted = append(f.Posted, cents)
+	return nil
+}
+```
+
+### good/internal/testsetup/a/ledger_test.go
+
+```go
+package a_test
+
+import (
+	"testing"
+
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/internal/testsetup/a"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
+	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger/ledgertest"
+)
+
+func TestFakeLedger(t *testing.T) {
+	ledgertest.LedgerTest(t, func() ledger.Ledger { return &a.FakeLedger{} })
+}
+```
+
 ### good/ledger/ledger.go
 
 ```go
@@ -299,43 +336,6 @@ func LedgerTest(t *testing.T, newLedger func() ledger.Ledger) {
 	})
 }
 ```
-
-### good/test/a/ledger.go
-
-```go
-// Package a holds the builders and the shared stateful doubles.
-package a
-
-// FakeLedger records postings in memory; it passes
-// ledgertest.LedgerTest. Capitalised because it lives under test/a.
-type FakeLedger struct {
-	Posted []int64
-}
-
-// Post records cents.
-func (f *FakeLedger) Post(cents int64) error {
-	f.Posted = append(f.Posted, cents)
-	return nil
-}
-```
-
-### good/test/a/ledger_test.go
-
-```go
-package a_test
-
-import (
-	"testing"
-
-	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger"
-	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/ledger/ledgertest"
-	"github.com/gaqzi/bjornstack/guards/go/conv-double-names/good/test/a"
-)
-
-func TestFakeLedger(t *testing.T) {
-	ledgertest.LedgerTest(t, func() ledger.Ledger { return &a.FakeLedger{} })
-}
-```
 <!-- /generated:code-good -->
 
 ## Run notes
@@ -345,12 +345,12 @@ line goes and the two double lines stay.
 
 `go test -count=1 ./...` passes every package, the analyzer's included
 (`ok  	github.com/gaqzi/bjornstack/guards/go/conv-double-names/analyzer`). The test data
-covers the prefixes, near-miss names, `test/a`, a `<pkg>test` package
+covers the prefixes, near-miss names, `internal/testsetup/a`, a `<pkg>test` package
 with a suite, a listed helper, an unlisted helper, a const, a `Test`
 function with no `*testing.T`, and a bare `Test`.
 
 In `good/`, `FakeLedger`
-lives under `good/test/a` and passes `ledgertest.LedgerTest`, and the
+lives under `good/internal/testsetup/a` and passes `ledgertest.LedgerTest`, and the
 stateless `stubLedger` stays unexported in `billing_test.go`.
 
 ## False positives and negatives

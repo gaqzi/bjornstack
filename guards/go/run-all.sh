@@ -147,6 +147,9 @@ g_ctx_keys() {
 g_defer_close_written() { analyzer defer-close-written '(err-check)'; }
 g_depguard() {
 	lint '(depguard)'
+	# Each layout rule has a finding of its own in bad/.
+	bad 1 "from list 'production-no-testsetup'" golangci-lint run --allow-parallel-runners ./bad/...
+	bad 1 "from list 'testsetup-no-production-import'" golangci-lint run --allow-parallel-runners ./bad/...
 	good go test ./good/...
 }
 g_enum_start() {
@@ -310,8 +313,8 @@ g_conv_scrub_shape() {
 }
 g_conv_test_a_builders() { analyzer test-a-builders '(wholevalue)'; }
 g_conv_test_scope() {
-	bad 1 'c-test-isolation-identity' sh check.sh bad/test
-	good sh check.sh good/test
+	bad 1 'c-test-isolation-identity' sh check.sh bad/internal/test
+	good sh check.sh good/internal/test
 	bad 1 'order exists' go test -count=2 ./bad/...
 	good go test -count=2 ./good/...
 }
@@ -394,9 +397,9 @@ if $all; then
 		failed=$((failed + 1))
 	fi
 	if sh "$here/golangci-core/config-test.sh" >"$logs/golangci-core-config-test.log" 2>&1; then
-		echo "ok   golangci-core config (black-box scenarios)"
+		echo "ok   golangci-lint configs that match the test layout's paths (black-box scenarios)"
 	else
-		echo "FAIL golangci-core config: black-box scenarios fail, see $logs/golangci-core-config-test.log"
+		echo "FAIL golangci-lint configs that match the test layout's paths: black-box scenarios fail, see $logs/golangci-core-config-test.log"
 		failed=$((failed + 1))
 	fi
 fi

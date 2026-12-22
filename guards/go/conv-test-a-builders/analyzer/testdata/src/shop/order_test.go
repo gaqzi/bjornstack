@@ -7,11 +7,11 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"shop"
-	"shop/test/a"
+	"shop/internal/testsetup/a"
 )
 
 func TestOrder_Literals(t *testing.T) {
-	_ = shop.Order{ID: "x"}        // want `struct literal of shop.Order, which test/a builds: use a.Order\(\)`
+	_ = shop.Order{ID: "x"}        // want `struct literal of shop.Order, which testsetup/a builds: use a.Order\(\)`
 	_ = &shop.Order{}              // want `struct literal of shop.Order`
 	_ = []shop.Line{{SKU: "pear"}} // want `struct literal of shop.Line`
 	_ = shop.Receipt{Total: 1}

@@ -1,5 +1,9 @@
 version: "2"
 
+# The import rules match file paths below the module root.
+run:
+  relative-path-mode: gomod
+
 linters:
   default: none
   enable:
@@ -36,15 +40,62 @@ linters:
               desc: use the stdlib uuid package (go.md new-stdlib)
             - pkg: github.com/gofrs/uuid
               desc: use the stdlib uuid package (go.md new-stdlib)
-        # a-bb-no-prod-import: black-box tests (any test/ directory) import
-        # no production package; only the test tree's own helpers.
+        # a-bb-no-prod-import: black-box tests (internal/test) import no
+        # production package, only internal/testsetup. ${base-path}
+        # anchors the file globs at the module root.
         black-box-no-production-import:
           list-mode: lax
           files:
-            - "**/test/**"
+            - "${base-path}/internal/test/**"
+            - "${base-path}/**/internal/test/**"
           allow:
-            - github.com/gaqzi/bjornstack/guards/go/depguard/bad/test
-            - github.com/gaqzi/bjornstack/guards/go/depguard/good/test
+            - github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup$
+            - github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup$
           deny:
             - pkg: github.com/gaqzi/bjornstack/guards/go/depguard
               desc: drive the system through its binary or API (go.md bb-package)
+        # Production code imports no test helper.
+        production-no-testsetup:
+          list-mode: lax
+          files:
+            - "!$test"
+            - "!${base-path}/internal/testsetup/**"
+            - "!${base-path}/**/internal/testsetup/**"
+            - "!${base-path}/internal/test/**"
+            - "!${base-path}/**/internal/test/**"
+            # A published <pkg>test package: its own files only.
+            - "!${base-path}/?*test/*"
+            - "!${base-path}/**/?*test/*"
+          deny:
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup$
+              desc: only tests import the test helpers (go.md pkg-internal)
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup/
+              desc: only tests import the test helpers (go.md pkg-internal)
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup$
+              desc: only tests import the test helpers (go.md pkg-internal)
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup/
+              desc: only tests import the test helpers (go.md pkg-internal)
+        # internal/testsetup, without a/, imports no production package.
+        testsetup-no-production-import:
+          list-mode: lax
+          files:
+            - "${base-path}/internal/testsetup/**"
+            - "${base-path}/**/internal/testsetup/**"
+            - "!${base-path}/internal/testsetup/a/**"
+            - "!${base-path}/**/internal/testsetup/a/**"
+          allow:
+            - github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup$
+            - github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup/
+            - github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup$
+            - github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup/
+          deny:
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup/a$
+              desc: internal/testsetup imports no production package; put what needs one in internal/testsetup/a (go.md builders-a)
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard/bad/internal/testsetup/a/
+              desc: internal/testsetup imports no production package; put what needs one in internal/testsetup/a (go.md builders-a)
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup/a$
+              desc: internal/testsetup imports no production package; put what needs one in internal/testsetup/a (go.md builders-a)
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard/good/internal/testsetup/a/
+              desc: internal/testsetup imports no production package; put what needs one in internal/testsetup/a (go.md builders-a)
+            - pkg: github.com/gaqzi/bjornstack/guards/go/depguard
+              desc: internal/testsetup imports no production package; put what needs one in internal/testsetup/a (go.md builders-a)

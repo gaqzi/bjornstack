@@ -9,8 +9,7 @@
 #   newScope(<t>) fails;
 # - a string literal passed to a builder's WithID fails.
 #
-# Reads the _test.go files under the black-box directory, test/a
-# excluded (builders and their own tests). A body runs from the func
+# Reads the _test.go files under the black-box directory. A body runs from the func
 # line to the first line that is a lone "}", as gofmt writes it.
 #
 # Usage: check.sh <test dir>
@@ -21,7 +20,7 @@ set -u
 dir=${1:-}
 [ -n "$dir" ] && [ -d "$dir" ] || { echo "usage: check.sh <test dir>" >&2; exit 2; }
 
-files=$(find "$dir" -name '*_test.go' ! -path '*/test/a/*' | sort)
+files=$(find "$dir" -name '*_test.go' | sort)
 [ -n "$files" ] || exit 0
 
 out=$(awk '

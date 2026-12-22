@@ -56,9 +56,9 @@ func run(pass *analysis.Pass) (any, error) {
 }
 
 // inTestScope returns a func telling whether a position lies in a test
-// file or in a package whose path ends in /test/a.
+// file or in a package whose path ends in /testsetup/a.
 func inTestScope(pass *analysis.Pass) func(token.Pos) bool {
-	testA := strings.HasSuffix(pass.Pkg.Path(), "/test/a")
+	testA := strings.HasSuffix(pass.Pkg.Path(), "/testsetup/a")
 	return func(pos token.Pos) bool {
 		return testA || strings.HasSuffix(pass.Fset.File(pos).Name(), "_test.go")
 	}

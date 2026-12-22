@@ -21,7 +21,7 @@ type checker's constant value and by the regexes on its source text.
 | b-errorf-w-position | `%w` at the end of the format, or first for a category sentinel | `languages/go.md` err-wrap-where, under "Errors" |
 | b-errmsg-no-failed-to | no "failed to", "couldn't", "could not", "unable to" in `fmt.Errorf` or `errors.New` text | `languages/go.md` err-wrap-where, under "Errors" |
 | b-err-text-compare | no `require.Equal`/`assert.Equal` against `err.Error()` | `languages/go.md` err-test-identity, under "Errors"; `strategies/failure-identity.md` (Failure Identity step 6) |
-| b-test-time-utc | in `_test.go` files and `test/a`, `time.Date` takes `time.UTC`, and `time.Local` is not passed to `time.Date`, `In` or `ParseInLocation` or compared with `==` or `!=` | `languages/go.md` test-time, under "Time" |
+| b-test-time-utc | in `_test.go` files and `internal/testsetup/a`, `time.Date` takes `time.UTC`, and `time.Local` is not passed to `time.Date`, `In` or `ParseInLocation` or compared with `==` or `!=` | `languages/go.md` test-time, under "Time" |
 
 Files:
 
@@ -55,7 +55,7 @@ Files:
   - b-test-time-utc: `time.Date` without `time.UTC`, and
     `time.Local` as an argument to `time.Date`, `In` or
     `ParseInLocation` or as an operand of `==` or `!=`, in test files
-    and `test/a`.
+    and `internal/testsetup/a`.
 - **Protocol keeps:**
   - b-errorf-one-w: formats that are not constants: variables,
     concatenations with a variable, `fmt.Sprintf`, calls; a format held in
@@ -409,8 +409,8 @@ Recorded with go 1.27.5.
   own), even if `loc` holds
   `time.UTC`.
 - False negative, b-test-time-utc: `time.Unix(...)` (which returns
-  Local) and `t.In(loc)` are not checked. The `test/a` scope matches a
-  package path ending in `/test/a` (checked with a scratch builder
+  Local) and `t.In(loc)` are not checked. The `internal/testsetup/a` scope matches a
+  package path ending in `/testsetup/a` (checked with a scratch builder
   calling `time.Local`: flagged).
 - Overlap: `time.Date(..., time.Local)` reports once, with the
   `time.Local` message; the `time.Date` rule does not add a second.

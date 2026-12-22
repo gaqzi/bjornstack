@@ -1,7 +1,7 @@
 # conv-bb-real-infra
 
 Kind: tool + lint
-Status: partial: the TestMain half runs only for a module that directly requires a client from its table; `good/testdata/shop/test/orders` needs Docker and is only vetted
+Status: partial: the TestMain half runs only for a module that directly requires a client from its table; `good/testdata/shop/internal/test/orders` needs Docker and is only vetted
 Summary: black-box tests start real infrastructure in TestMain, never an in-memory fake
 
 The guard that convention **v-bb-real-infra** unlocks: rank 17 under
@@ -10,8 +10,8 @@ The guard that convention **v-bb-real-infra** unlocks: rank 17 under
 Result: **works** on its examples; the TestMain half runs only for a
 module whose `go.mod` directly requires an infrastructure client (see
 the table below). Mechanism, as the catalog names: `depguard` under
-`**/test/**` (the setup of `guards/depguard`), plus a check that a
-`test/` package's `TestMain` starts something through testcontainers-go,
+`internal/test/**` (the setup of `guards/depguard`), plus a check that an
+`internal/test/` package's `TestMain` starts something through testcontainers-go,
 written in Go (`infracheck/` is a pure function over the package's
 source with unit tests; `cmd/bb-real-infra/` walks the tree) rather than
 shell, since it parses Go.
@@ -19,7 +19,7 @@ shell, since it parses Go.
 ## The convention
 
 Black-box infrastructure starts in `TestMain` through testcontainers-go
-or its compose module only, and `test/` imports no in-process imitation.
+or its compose module only, and `internal/test/` imports no in-process imitation.
 
 ## Rule enforced
 
@@ -33,14 +33,14 @@ or its compose module only, and `test/` imports no in-process imitation.
 ## What it reports
 
 - depguard rule `bb-real-infra` (`.golangci.yml`): a file under any
-  `test/` directory importing a listed imitation: miniredis, go-sqlmock,
+  `internal/test/` directory importing a listed imitation: miniredis, go-sqlmock,
   go-sqlite3, modernc sqlite, ramsql, go-mysql-server's memory engine,
   gofakes3, the Pub/Sub `pstest` fake. The list is the judgment the
   convention leaves.
 - `cmd/bb-real-infra <root>`: nothing unless the nearest `go.mod` at or
   above `<root>` directly requires an infrastructure client (below). A
   `go.mod` that cannot be read or parsed exits 2. With a client, each
-  directory below `<root>/test/` with
+  directory below `<root>/internal/test/` with
   `_test.go` files (skipping `testdata`, `vendor` and dot directories)
   that has no `TestMain`, or whose `TestMain` neither uses a name
   imported from `github.com/testcontainers/testcontainers-go` (any
@@ -102,15 +102,15 @@ out. With no `go.mod` at or above the root, nothing is reported.
 | File | Reported by | Shows |
 |---|---|---|
 | `bad/go.mod` | - | the service requires pgx, so its TestMains are checked |
-| `bad/test/cache/main_test.go` | both | TestMain starts miniredis in-process |
-| `bad/test/orders/orders_test.go` | both | sqlmock, and no TestMain |
-| `good/testdata/shop/test/orders/main_test.go` | - | TestMain starts Postgres through a helper that calls the testcontainers postgres module |
+| `bad/internal/test/cache/main_test.go` | both | TestMain starts miniredis in-process |
+| `bad/internal/test/orders/orders_test.go` | both | sqlmock, and no TestMain |
+| `good/testdata/shop/internal/test/orders/main_test.go` | - | TestMain starts Postgres through a helper that calls the testcontainers postgres module |
 
 ## Protocol handoff
 
 - **Convention:** Start black-box infrastructure in `TestMain` through
   testcontainers-go or its compose module only. Import no in-process
-  imitation (an in-memory database, miniredis, sqlmock) under `test/`.
+  imitation (an in-memory database, miniredis, sqlmock) under `internal/test/`.
 
   ```go
   func TestMain(m *testing.M) {
@@ -124,9 +124,9 @@ out. With no `go.mod` at or above the root, nothing is reported.
   - c-bb-infra-real: `languages/go.md` tool-bb-infra § Tooling;
     `languages/go.md` bb-infra § Pattern mappings > Black-box tests.
 - **Guard covers:**
-  - c-bb-infra-real: a file under `test/` importing a listed imitation
+  - c-bb-infra-real: a file under `internal/test/` importing a listed imitation
     (depguard); in a module that directly requires a listed
-    infrastructure client, a black-box package under the root `test/`
+    infrastructure client, a black-box package under the `internal/test/`
     with no `TestMain`, or whose `TestMain` reaches no testcontainers-go
     call through functions of its own package.
 - **Protocol keeps:**
@@ -158,17 +158,17 @@ $ go -C good/testdata/shop vet ./...
 
 ```
 $ bin/bb-real-infra bad
-bad/test/cache/main_test.go:16: TestMain starts no infrastructure through testcontainers-go or its compose module (c-bb-infra-real, languages/go.md tool-bb-infra)
-bad/test/orders/orders_test.go: black-box test package has no TestMain; start its infrastructure there with testcontainers-go (c-bb-infra-real, languages/go.md bb-infra)
+bad/internal/test/cache/main_test.go:16: TestMain starts no infrastructure through testcontainers-go or its compose module (c-bb-infra-real, languages/go.md tool-bb-infra)
+bad/internal/test/orders/orders_test.go: black-box test package has no TestMain; start its infrastructure there with testcontainers-go (c-bb-infra-real, languages/go.md bb-infra)
 (exit status 1)
 ```
 
 ```
 $ sh -c 'cd bad && golangci-lint run --allow-parallel-runners ./...'
-bad/test/cache/main_test.go:11:2: import 'github.com/alicebob/miniredis/v2' is not allowed from list 'bb-real-infra': start Redis with testcontainers-go (go.md tool-bb-infra) (depguard)
+internal/test/cache/main_test.go:11:2: import 'github.com/alicebob/miniredis/v2' is not allowed from list 'bb-real-infra': start Redis with testcontainers-go (go.md tool-bb-infra) (depguard)
 	"github.com/alicebob/miniredis/v2"
 	^
-bad/test/orders/orders_test.go:10:2: import 'github.com/DATA-DOG/go-sqlmock' is not allowed from list 'bb-real-infra': start the database with testcontainers-go (go.md tool-bb-infra) (depguard)
+internal/test/orders/orders_test.go:10:2: import 'github.com/DATA-DOG/go-sqlmock' is not allowed from list 'bb-real-infra': start the database with testcontainers-go (go.md tool-bb-infra) (depguard)
 	"github.com/DATA-DOG/go-sqlmock"
 	^
 2 issues:
@@ -267,34 +267,7 @@ gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
 gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=
 ```
 
-### bad/store.go
-
-```go
-// Package shop is the service whose black-box tests are under test/. Its
-// Postgres driver in go.mod is why bb-real-infra checks their TestMain.
-package shop
-
-import (
-	"database/sql"
-	"fmt"
-
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
-)
-
-// Open returns a handle on the service's Postgres database at dsn. It
-// does not connect; it fails when dsn does not parse. The caller closes
-// the handle.
-func Open(dsn string) (*sql.DB, error) {
-	cfg, err := pgx.ParseConfig(dsn)
-	if err != nil {
-		return nil, fmt.Errorf("parse the database address: %w", err)
-	}
-	return stdlib.OpenDB(*cfg), nil
-}
-```
-
-### bad/test/cache/cache_test.go
+### bad/internal/test/cache/cache_test.go
 
 ```go
 package cache_test
@@ -306,7 +279,7 @@ func TestCache_Starts(t *testing.T) {
 }
 ```
 
-### bad/test/cache/main_test.go
+### bad/internal/test/cache/main_test.go
 
 ```go
 // Breaks c-bb-infra-real (guards/go/catalog.md, v-bb-real-infra):
@@ -336,7 +309,7 @@ func TestMain(m *testing.M) {
 }
 ```
 
-### bad/test/orders/orders_test.go
+### bad/internal/test/orders/orders_test.go
 
 ```go
 // Breaks c-bb-infra-real (guards/go/catalog.md, v-bb-real-infra):
@@ -357,6 +330,34 @@ func TestOrders_List(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+}
+```
+
+### bad/store.go
+
+```go
+// Package shop is the service whose black-box tests are under internal/test/.
+// Its
+// Postgres driver in go.mod is why bb-real-infra checks their TestMain.
+package shop
+
+import (
+	"database/sql"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+)
+
+// Open returns a handle on the service's Postgres database at dsn. It
+// does not connect; it fails when dsn does not parse. The caller closes
+// the handle.
+func Open(dsn string) (*sql.DB, error) {
+	cfg, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("parse the database address: %w", err)
+	}
+	return stdlib.OpenDB(*cfg), nil
 }
 ```
 <!-- /generated:code-bad -->
@@ -587,34 +588,7 @@ pgregory.net/rapid v1.2.0 h1:keKAYRcjm+e1F0oAuU5F5+YPAWcyxNNRK2wud503Gnk=
 pgregory.net/rapid v1.2.0/go.mod h1:PY5XlDGj0+V1FCq0o192FdRhpKHGTRIWBgqjDBTrq04=
 ```
 
-### good/testdata/shop/store.go
-
-```go
-// Package shop is the service whose black-box tests are under test/. Its
-// Postgres driver in go.mod is why bb-real-infra checks their TestMain.
-package shop
-
-import (
-	"database/sql"
-	"fmt"
-
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/stdlib"
-)
-
-// Open returns a handle on the service's Postgres database at dsn. It
-// does not connect; it fails when dsn does not parse. The caller closes
-// the handle.
-func Open(dsn string) (*sql.DB, error) {
-	cfg, err := pgx.ParseConfig(dsn)
-	if err != nil {
-		return nil, fmt.Errorf("parse the database address: %w", err)
-	}
-	return stdlib.OpenDB(*cfg), nil
-}
-```
-
-### good/testdata/shop/test/orders/main_test.go
+### good/testdata/shop/internal/test/orders/main_test.go
 
 ```go
 // Passes c-bb-infra-real (v-bb-real-infra): TestMain starts the
@@ -665,7 +639,7 @@ func startPostgres(ctx context.Context) (string, func() error, error) {
 }
 ```
 
-### good/testdata/shop/test/orders/orders_test.go
+### good/testdata/shop/internal/test/orders/orders_test.go
 
 ```go
 // The order rules are unit tested where they live. This file keeps
@@ -679,6 +653,34 @@ import "testing"
 func TestOrders_Started(t *testing.T) {
 	t.Parallel()
 	t.Log(dsn)
+}
+```
+
+### good/testdata/shop/store.go
+
+```go
+// Package shop is the service whose black-box tests are under internal/test/.
+// Its
+// Postgres driver in go.mod is why bb-real-infra checks their TestMain.
+package shop
+
+import (
+	"database/sql"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+)
+
+// Open returns a handle on the service's Postgres database at dsn. It
+// does not connect; it fails when dsn does not parse. The caller closes
+// the handle.
+func Open(dsn string) (*sql.DB, error) {
+	cfg, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("parse the database address: %w", err)
+	}
+	return stdlib.OpenDB(*cfg), nil
 }
 ```
 <!-- /generated:code-good -->
@@ -703,7 +705,7 @@ false positive: these are linters whose black-box tests run the binary
 and need no infrastructure at all. A first run that took any directory
 named `test` anywhere also reported logrus's `hooks/test` (a helper
 package named `test`) and `x/crypto/ssh/test`; the check now takes the
-root `test/` path only (bs-o3yj's black-box path).
+module's `internal/test` path only (the black-box path).
 
 ## Known false positives and negatives
 
@@ -722,7 +724,7 @@ root `test/` path only (bs-o3yj's black-box path).
   passes, even one that starts something unrelated while the real
   dependency is faked by a package not on the deny list.
 - False positive: a TestMain that starts infrastructure through a
-  helper in another package (`infra.Start(ctx)` from `test/infra`) is
+  helper in another package (`infra.Start(ctx)` from `internal/test/infra`) is
   reported; only functions of the same package are followed.
 - False positive: docker-compose run through `os/exec` is reported,
   though go.md tool-bb-infra allows docker-compose; the convention

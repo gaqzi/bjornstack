@@ -90,8 +90,8 @@ func TestBBRealInfra_CLI(t *testing.T) {
 	t.Parallel()
 
 	got := runIn(t, map[string]string{
-		"go.mod":                     cliGoMod,
-		"test/orders/orders_test.go": testWithoutTestMain,
+		"go.mod":                              cliGoMod,
+		"internal/test/orders/orders_test.go": testWithoutTestMain,
 	}, ".", ".")
 
 	require.Equal(t, result{exitCode: 0, stdout: "", errsOnGoMod: false}, got, "expected no report for a module with no infrastructure client")
@@ -101,11 +101,11 @@ func TestBBRealInfra_Service(t *testing.T) {
 	t.Parallel()
 
 	got := runIn(t, map[string]string{
-		"go.mod":                     serviceGoMod,
-		"test/orders/orders_test.go": testWithoutTestMain,
+		"go.mod":                              serviceGoMod,
+		"internal/test/orders/orders_test.go": testWithoutTestMain,
 	}, ".", ".")
 
-	require.Equal(t, result{exitCode: 1, stdout: "test/orders/orders_test.go: " + noTestMain, errsOnGoMod: false}, got, "expected the missing TestMain to be reported")
+	require.Equal(t, result{exitCode: 1, stdout: "internal/test/orders/orders_test.go: " + noTestMain, errsOnGoMod: false}, got, "expected the missing TestMain to be reported")
 }
 
 func TestBBRealInfra_GoMod(t *testing.T) {
@@ -121,18 +121,28 @@ func TestBBRealInfra_GoMod(t *testing.T) {
 		{
 			name: "a TestMain that starts nothing is reported in a module with a client",
 			files: map[string]string{
-				"go.mod":                   serviceGoMod,
-				"test/orders/main_test.go": testMainIdle,
+				"go.mod":                            serviceGoMod,
+				"internal/test/orders/main_test.go": testMainIdle,
 			},
 			dir:  ".",
 			args: []string{"."},
-			want: result{exitCode: 1, stdout: "test/orders/main_test.go:5: " + noStart, errsOnGoMod: false},
+			want: result{exitCode: 1, stdout: "internal/test/orders/main_test.go:5: " + noStart, errsOnGoMod: false},
 		},
 		{
 			name: "a TestMain that starts nothing passes in a module without a client",
 			files: map[string]string{
-				"go.mod":                   cliGoMod,
-				"test/orders/main_test.go": testMainIdle,
+				"go.mod":                            cliGoMod,
+				"internal/test/orders/main_test.go": testMainIdle,
+			},
+			dir:  ".",
+			args: []string{"."},
+			want: result{exitCode: 0, stdout: "", errsOnGoMod: false},
+		},
+		{
+			name: "a black-box package in the root test/ of the old layout is not read",
+			files: map[string]string{
+				"go.mod":                     serviceGoMod,
+				"test/orders/orders_test.go": testWithoutTestMain,
 			},
 			dir:  ".",
 			args: []string{"."},
@@ -141,29 +151,29 @@ func TestBBRealInfra_GoMod(t *testing.T) {
 		{
 			name: "a go.mod above the root counts",
 			files: map[string]string{
-				"go.mod":                         serviceGoMod,
-				"svc/test/orders/orders_test.go": testWithoutTestMain,
+				"go.mod": serviceGoMod,
+				"svc/internal/test/orders/orders_test.go": testWithoutTestMain,
 			},
 			dir:  ".",
 			args: []string{"svc"},
-			want: result{exitCode: 1, stdout: "svc/test/orders/orders_test.go: " + noTestMain, errsOnGoMod: false},
+			want: result{exitCode: 1, stdout: "svc/internal/test/orders/orders_test.go: " + noTestMain, errsOnGoMod: false},
 		},
 		{
 			name: "a go.mod above the default root counts",
 			files: map[string]string{
-				"go.mod":                         serviceGoMod,
-				"svc/test/orders/orders_test.go": testWithoutTestMain,
+				"go.mod": serviceGoMod,
+				"svc/internal/test/orders/orders_test.go": testWithoutTestMain,
 			},
 			dir:  "svc",
 			args: nil,
-			want: result{exitCode: 1, stdout: "test/orders/orders_test.go: " + noTestMain, errsOnGoMod: false},
+			want: result{exitCode: 1, stdout: "internal/test/orders/orders_test.go: " + noTestMain, errsOnGoMod: false},
 		},
 		{
 			name: "a nearer go.mod without a client wins over a farther one with it",
 			files: map[string]string{
-				"go.mod":                         serviceGoMod,
-				"svc/go.mod":                     cliGoMod,
-				"svc/test/orders/orders_test.go": testWithoutTestMain,
+				"go.mod":     serviceGoMod,
+				"svc/go.mod": cliGoMod,
+				"svc/internal/test/orders/orders_test.go": testWithoutTestMain,
 			},
 			dir:  ".",
 			args: []string{"svc"},
@@ -172,18 +182,18 @@ func TestBBRealInfra_GoMod(t *testing.T) {
 		{
 			name: "a nearer go.mod with a client wins over a farther one without it",
 			files: map[string]string{
-				"go.mod":                         cliGoMod,
-				"svc/go.mod":                     serviceGoMod,
-				"svc/test/orders/orders_test.go": testWithoutTestMain,
+				"go.mod":     cliGoMod,
+				"svc/go.mod": serviceGoMod,
+				"svc/internal/test/orders/orders_test.go": testWithoutTestMain,
 			},
 			dir:  ".",
 			args: []string{"svc"},
-			want: result{exitCode: 1, stdout: "svc/test/orders/orders_test.go: " + noTestMain, errsOnGoMod: false},
+			want: result{exitCode: 1, stdout: "svc/internal/test/orders/orders_test.go: " + noTestMain, errsOnGoMod: false},
 		},
 		{
 			name: "no go.mod at or above the root reports nothing",
 			files: map[string]string{
-				"test/orders/orders_test.go": testWithoutTestMain,
+				"internal/test/orders/orders_test.go": testWithoutTestMain,
 			},
 			dir:  ".",
 			args: []string{"."},
@@ -192,8 +202,8 @@ func TestBBRealInfra_GoMod(t *testing.T) {
 		{
 			name: "a go.mod that does not parse is a read error",
 			files: map[string]string{
-				"go.mod":                     cliGoMod + "\nrequire (\n",
-				"test/orders/orders_test.go": testWithoutTestMain,
+				"go.mod":                              cliGoMod + "\nrequire (\n",
+				"internal/test/orders/orders_test.go": testWithoutTestMain,
 			},
 			dir:  ".",
 			args: []string{"."},

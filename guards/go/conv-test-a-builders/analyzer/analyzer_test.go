@@ -16,10 +16,10 @@ func TestAnalyzers(t *testing.T) {
 		analyzer *analysis.Analyzer
 		packages []string
 	}{
-		{name: "builders exports the builders of a test/a package", analyzer: analyzer.Builders, packages: []string{"facts/test/a", "plain"}},
-		{name: "edgecases reports a builder with no EdgeCases method", analyzer: analyzer.EdgeCases, packages: []string{"shop/test/a", "plain"}},
+		{name: "builders exports the builders of a testsetup/a package", analyzer: analyzer.Builders, packages: []string{"facts/internal/testsetup/a", "testsetup/a", "legacy/test/a", "test/a", "plain"}},
+		{name: "edgecases reports a builder with no EdgeCases method", analyzer: analyzer.EdgeCases, packages: []string{"shop/internal/testsetup/a", "legacy/test/a", "test/a", "plain"}},
 		{name: "wholevalue reports builder literals and field compares in tests", analyzer: analyzer.WholeValue, packages: []string{"shop"}},
-		{name: "modifyfields reports a field modified in two tests", analyzer: analyzer.ModifyFields, packages: []string{"modify"}},
+		{name: "modifyfields reports a field modified in two tests", analyzer: analyzer.ModifyFields, packages: []string{"shop/modify"}},
 	}
 
 	for _, tc := range tests {

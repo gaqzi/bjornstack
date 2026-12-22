@@ -470,7 +470,7 @@ type Flag string
 // NewBanner has no expiry marker above it.
 const NewBanner Flag = "new-banner"
 GO
-with_file "$multi" test/orders_test.go <<'GO'
+with_file "$multi" internal/test/orders_test.go <<'GO'
 package test
 
 import "testing"

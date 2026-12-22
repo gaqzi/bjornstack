@@ -1,4 +1,4 @@
-// Package plain is not test/a, so its Build methods are not builders.
+// Package plain is not testsetup/a, so its Build methods are not builders.
 package plain
 
 // Thing builds nothing the analyzers care about.

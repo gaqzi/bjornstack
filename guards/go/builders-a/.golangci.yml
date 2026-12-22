@@ -13,7 +13,7 @@ linters:
           msg: 'b-builders-static-ids: a builder sets a static UUID with uuid.MustParse, never a random one (go.md builders-ids)'
   exclusions:
     rules:
-      # b-builders-static-ids applies to the test/a builders only.
-      - path-except: '(^|/)test/a/'
+      # b-builders-static-ids applies to the testsetup/a builders only.
+      - path-except: '(^|/)testsetup/a/'
         linters:
           - forbidigo

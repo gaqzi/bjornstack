@@ -1,6 +1,6 @@
 // Package builders is a go/analysis analyzer for b-builders-a
 // (guards/go/catalog.md, build order 22; languages/go.md
-// builders-a). In a package whose import path ends in /test/a:
+// builders-a). In a package whose import path ends in /testsetup/a:
 //
 //   - a method named Build takes no parameters (no *testing.T) and
 //     returns a value, not a pointer;
@@ -20,15 +20,15 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// Analyzer reports test/a builder methods that break builders-a.
+// Analyzer reports testsetup/a builder methods that break builders-a.
 var Analyzer = &analysis.Analyzer{
 	Name: "builders",
-	Doc:  "test/a builders: Build() takes nothing and returns a value; types with a Build method are named *Builder and their methods carry no doc comments",
+	Doc:  "testsetup/a builders: Build() takes nothing and returns a value; types with a Build method are named *Builder and their methods carry no doc comments",
 	Run:  run,
 }
 
 func run(pass *analysis.Pass) (any, error) {
-	if !strings.HasSuffix(pass.Pkg.Path(), "/test/a") {
+	if !strings.HasSuffix(pass.Pkg.Path(), "/testsetup/a") {
 		return nil, nil
 	}
 	for _, file := range pass.Files {

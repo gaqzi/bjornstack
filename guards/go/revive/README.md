@@ -45,7 +45,7 @@ a-doc-exported, a-stutter in `guards/go/catalog.md`).
     `*testing.T`, `*testing.B` or `testing.TB`.
   - a-ctx-key-type: a built-in type used as a ctx key.
   - a-doc-exported: an exported name with no doc comment, except a
-    method of a `*Builder` type in `test/a/`, which go.md builders-a
+    method of a `*Builder` type in `internal/testsetup/a/`, which go.md builders-a
     says has none.
   - a-stutter: an export that repeats its package name.
 - **Protocol keeps:**

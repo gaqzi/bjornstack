@@ -69,7 +69,7 @@ func run(pass *analysis.Pass) (any, error) {
 type enclosing struct {
 	must    bool // a Must* function: its panic is misuse at initialisation
 	marked  bool // a //bs:recover function: it may recover and re-panic
-	builder bool // a test/a builder: it panics for a state not written yet
+	builder bool // a testsetup/a builder: it panics for a state not written yet
 }
 
 func (e enclosing) allowsAnyPanic() bool {
@@ -162,5 +162,5 @@ func hasMarker(doc *ast.CommentGroup) bool {
 }
 
 func isBuilderPackage(path string) bool {
-	return path == "test/a" || strings.HasSuffix(path, "/test/a")
+	return path == "testsetup/a" || strings.HasSuffix(path, "/testsetup/a")
 }

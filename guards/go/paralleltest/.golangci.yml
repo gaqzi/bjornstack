@@ -11,8 +11,8 @@ linters:
       check-cleanup: true
   exclusions:
     rules:
-      # Only black-box tests (any test/ directory, bs-o3yj) run in
+      # Only black-box tests (internal/test) run in
       # parallel; unit and coordinator tests do not by default
       # (go.md test-isolation).
-      - path-except: (^|/)test/
+      - path-except: (^|/)internal/test/
         linters: [paralleltest, tparallel]

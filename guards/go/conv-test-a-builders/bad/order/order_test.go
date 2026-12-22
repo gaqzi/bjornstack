@@ -5,13 +5,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/internal/testsetup/a"
 	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/order"
-	"github.com/gaqzi/bjornstack/guards/go/conv-test-a-builders/bad/test/a"
 )
 
 func TestSummarise_Cents(t *testing.T) {
 	// Rule: languages/go.md test-whole-value; catalog row
-	// c-test-whole-value. A struct literal of a type test/a builds.
+	// c-test-whole-value. A struct literal of a type testsetup/a builds.
 	o := order.Order{ID: "order-1", Lines: []order.Line{{SKU: "apple", Qty: 2, Cents: 120}}}
 
 	got := order.Summarise(o)
