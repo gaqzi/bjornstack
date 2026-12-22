@@ -232,6 +232,22 @@ func startServerReturnsURL(t *testing.T) string {
 	return srv.URL
 }
 
+type conn struct{ events chan string }
+
+func (c *conn) Close() error {
+	close(c.events)
+	return nil
+}
+
+func dial() *conn { return &conn{events: make(chan string)} }
+
+func dialReturnsEvents(t *testing.T) chan string {
+	t.Helper()
+	c := dial()
+	defer c.Close() // want `defer in test helper dialReturnsEvents runs when the helper returns, before the test uses what it set up: register teardown with t.Cleanup \(test-helper\)`
+	return c.events
+}
+
 func scrapeReturnsRequest(t *testing.T, srv *httptest.Server) *http.Request {
 	t.Helper()
 	res, err := srv.Client().Get(srv.URL)
