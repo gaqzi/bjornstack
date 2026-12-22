@@ -13,7 +13,7 @@ to `test/a/` by path.
 
 | Rule | Enforces | Source |
 |---|---|---|
-| b-builders-a | in `test/a`, `Build()` takes no parameters (no `*testing.T`) and returns one value, not a pointer; no method has a doc comment | `languages/go.md` builders-a, under "Test data builders" |
+| b-builders-a | in `test/a`, `Build()` takes no parameters (no `*testing.T`) and returns one value, not a pointer; no method of a type with a `Build` method (its own or promoted) has a doc comment | `languages/go.md` builders-a, under "Test data builders" |
 | b-builders-static-ids | in `test/a`, no `uuid.New`, `uuid.NewV4`, `uuid.NewV7` (the standard library's `uuid`, go ≥1.27) | `languages/go.md` builders-ids, under "Test data builders"; `strategies/isolated-test-execution.md` realistic-deterministic-defaults |
 
 Files:
@@ -44,17 +44,17 @@ Files:
 - **Guard covers:**
   - b-builders-a: in a package whose path ends in `/test/a`, a `Build`
     method with parameters or a pointer (or more than one) result, and
-    any method with a doc comment.
+    a doc comment on any method of a type that has a `Build` method, its
+    own or promoted from an embedded type.
   - b-builders-static-ids: `uuid.New`, `uuid.NewV4` and `uuid.NewV7`
     of the standard library's `uuid` in `test/a/` files.
 - **Protocol keeps:**
   - b-builders-a: builders outside a `test/a` path; the parts of
     builders-a not checked (one file per type, `With*` per field,
     `Modify`, delegating to other builders, panics for unwritten
-    states); a `Build` or documented method on a non-builder type in
-    `test/a`, such as a shared double (C7), by nolint. C2: revive
-    `exported` reports the doc comments this rule forbids until it is
-    excluded for `test/a/`.
+    states); a `Build` on a non-builder type in `test/a`, by nolint. C2:
+    revive `exported` reports the doc comments this rule forbids until it
+    is excluded for `test/a/`.
   - b-builders-static-ids: random ids from a helper in another package
     or `crypto/rand`; `github.com/google/uuid` and
     `github.com/gofrs/uuid`, which need their own forbid entries.
@@ -115,7 +115,7 @@ bad/test/a/review.go:20:14: use of `uuid.NewV7` forbidden because "b-builders-st
 
 ```
 $ go test ./builders/...
-?   	github.com/gaqzi/bjornstack/guards/go/builders-a/builders	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/builders-a/builders
 (exit status 0)
 ```
 
@@ -300,6 +300,9 @@ Recorded with go 1.27.5, golang.org/x/tools v0.54.0, golangci-lint 2.16.0.
   a-new-stdlib's depguard keeps new code off them).
 - False negative: a builder outside a `test/a` package path (a
   `testutil` package of builders) is not checked by either rule.
+- False negative: a doc comment on a method of a type with no `Build`
+  method is not reported, including one a builder gets by embedding
+  that type.
 - False positive: a `Build` method on a non-builder helper type in
   `test/a` (a `Build` that compiles a fixture and needs `t`) is
   flagged; the analyzer cannot tell builders from other types.

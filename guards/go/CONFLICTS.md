@@ -55,16 +55,6 @@ were fixed in the code; they are listed at the end.
   bb-package does not settle; the owner decides whether that is allowed
   or whether black-box builders belong in a separate package.
 
-## C7: builders-a treats a shared double in test/a as a builder
-
-- Guards: builders-a against conv-double-names.
-- `languages/go.md` says `test/a` holds the builders and the shared
-  stateful doubles. builders-a reports a doc comment on any method in
-  `test/a`; conv-double-names' `FakeLedger.Post` is a double's method,
-  documented as a double's methods are elsewhere.
-- Findings: `conv-double-names/good/test/a/ledger.go` (`Post`).
-- Proposed: builders-a checks only types with a `Build` method.
-
 ## C9: depguard's black-box rule forbids the imports other conventions' black-box tests need
 
 - Guards: depguard's black-box-no-production-import against
