@@ -81,6 +81,7 @@ Catalog rows: [c-replay](../catalog.md#c-not-mechanically-checkable)
 ```sh
 $ sh check.sh bad
 $ sh check.sh good
+$ sh names-test.sh
 ```
 <!-- /generated:run -->
 
@@ -108,6 +109,16 @@ bad/userview/userview.go:9:2: import 'database/sql' is not allowed from list 'st
 $ sh check.sh good
 projector: good/userview
 0 issues.
+(exit status 0)
+```
+
+```
+$ sh names-test.sh
+ok a projector directory with only allowed characters is excluded
+ok a space in a projector directory exits 2
+ok a backslash-r in a projector directory exits 2
+ok a name that adds an exclusion through a quote exits 2
+ok a newline in a projector directory exits 2
 (exit status 0)
 ```
 <!-- /generated:output-good -->

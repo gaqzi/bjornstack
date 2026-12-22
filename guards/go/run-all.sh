@@ -278,6 +278,7 @@ g_conv_errors_is_as() {
 g_conv_event_store_writer() {
 	bad 1 '(depguard)' sh check.sh bad
 	good sh check.sh good
+	good sh names-test.sh
 }
 g_conv_external_tests() {
 	good go test ./...
