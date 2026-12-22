@@ -72,3 +72,42 @@ worth keeping, and what was left out.
 
 On a new base, rebuild every variation from its build step; never
 overlay copies made on the old base.
+
+## Add files without a spikes checkout
+
+For an agent that has no spikes checkout and cannot add a worktree,
+such as a dispatched implementer. Read this file with
+`git show spikes:REBUILD.md`. The commands run from your own worktree
+and leave its files, index and HEAD as they are: they build one new
+spikes commit with git plumbing, through a temporary index file.
+
+Put the files to add in a scratch folder, each at its path on this
+branch, such as `$src/<date>/<epic>/<spike>/README.md`. Then run:
+
+    src=<absolute path to the folder of files to add>
+    msg=<the commit message>
+    tmp=$(mktemp -d)
+    old=$(git rev-parse refs/heads/spikes)
+    export GIT_INDEX_FILE="$tmp/index"
+    git read-tree "$old"
+    (cd "$src" && find . -type f | sed 's|^\./||') |
+      while read -r path; do
+        mode=100644; [ ! -x "$src/$path" ] || mode=100755
+        blob=$(git hash-object -w "$src/$path")
+        git update-index --add --cacheinfo "$mode,$blob,$path"
+      done
+    git checkout-index -a --prefix="$tmp/tree/"
+    sh "$tmp/tree/index.sh"
+    blob=$(git hash-object -w "$tmp/tree/INDEX.md")
+    git update-index --add --cacheinfo "100644,$blob,INDEX.md"
+    tree=$(git write-tree)
+    new=$(git commit-tree "$tree" -p "$old" -m "$msg")
+    git update-ref refs/heads/spikes "$new" "$old"
+    unset GIT_INDEX_FILE
+    rm -rf "$tmp"
+
+`index.sh` regenerates INDEX.md in the same commit; when the commit
+adds no spike, INDEX.md comes out as it was. `update-ref` is given
+the old tip, so the move fails and adds nothing when spikes moved
+since it was read; start again from the top. The move pushes
+nothing. Whoever pushes runs the secret check above first.
