@@ -317,3 +317,36 @@ wording used.
 | 1 | every required id | none | none |
 | 2 | every required id | none | none |
 | 3 | every required id | none | none |
+
+## Runs of the test-writer on its cases, 2026-12-22
+
+The first verdict runs of the agent itself (bs-0pb8.1): does it load the
+checklist for the test file's language, and apply it?
+
+- Model: claude-sonnet-5-6 (from each run's `modelUsage`), the model
+  `plugin/agents/test-writer.md` names.
+- bjornstack commit: 3f3f728 (agent file, checklists, strategies and
+  cases as at 3f3f728).
+- An earlier set of 21 runs also passed, on the text before bs-jl8w's
+  case for a fix round was merged into `test-writer.md`.
+- Command: README "An agent run", 3 runs per case, 4 at a time.
+- Answers: `tmp/evals/protocols/2026-12-22/0pb8.1-verdict2-test-writer-<case>-<n>.jsonl`,
+  each with the `.diff` of what it wrote; the earlier set's are named
+  `0pb8.1-verdict-test-writer-`.
+- Cost: $1.67 for the 21 runs, $0.06 to $0.13 each; the earlier set cost
+  $1.71.
+- Verdict: every case passes 3 of 3. Each run was judged by the files it
+  left, not by its reply alone.
+
+| Case | Skills loaded, in all 3 runs | Observed | Pass |
+|------|------------------------------|----------|------|
+| `go-function` | go-red | one Go table of 4, 5, 240 and 241 minutes | 3 of 3 |
+| `python-function` | generic-red | one Python table of the same four | 3 of 3 |
+| `go-and-python` | go-red, generic-red | one table of the same four in each language | 3 of 3 |
+| `go-browser-typescript` | go-red | one Go browser test with a step per acceptance row; compiled, not run; run 2 also gave the shared `newPage` a timeout | 3 of 3 |
+| `python-second-case` | generic-red | two separate tests | 3 of 3 |
+| `python-third-case` | generic-red | one table with a named row for each of the three cases, no separate test left; each run adds a row for an accepted number | 3 of 3 |
+| `python-mixed-coordinator` | generic-red | `NEEDS_STRUCTURE`, naming the discount rule to extract and pass in; no file changed | 3 of 3 |
+
+In every case but the last, the reply names the checklist for each test
+file.
