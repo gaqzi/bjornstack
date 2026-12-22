@@ -1,10 +1,11 @@
-Waits for the owner's approval (bs-0pb8.2). The entries on the Go diff
-are those of the key of the Go checklist this one replaces, last
-approved by the owner on 2026-12-22 (docket c555), with
-`whole-object-assertion#assert-complete-object` in place of
-`go.md test-whole-value`, and the mocked `Notifier` under
-`testing__unit#double-every-collaborator` in place of
-`go.md coord-doubles`. The six entries marked "Python" are new.
+Approved by the owner, 2026-12-22 (docket c567, bs-0pb8.2).
+
+The entries on the Go diff are those of the key of the Go checklist this
+one replaces, last approved by the owner on 2026-12-22 (docket c555),
+with `whole-object-assertion#assert-complete-object` in place of `go.md
+test-whole-value`, and the mocked `Notifier` under
+`testing__unit#double-every-collaborator` in place of `go.md
+coord-doubles`. The six entries marked "Python" are new.
 
 # Key: quality-review, the invoicing feature's diff
 
