@@ -983,10 +983,10 @@ without it; on (b), with it, and the change to the decision or tenet
 is the user's.
 
 Resume the same implementer with the selected findings, verbatim, and
-the instruction to fix them as further red-green passes, committed per
-commit-style; the implementer squashes each fixup into the commit it
-changes as soon as it is made, so a fix round leaves no fixup for
-landing to squash. Record the head before the round (`git rev-parse <story branch>` from
+the instruction to fix and commit them by its loop; the implementer
+squashes each fixup into the commit it changes as soon as it is made,
+so a fix round leaves no fixup for landing to squash. Record the head
+before the round (`git rev-parse <story branch>` from
 your own checkout; for the feature, in its worktree). The squash
 leaves that head out of the new history, so a log range no longer
 shows the fix: the fix diff is the tree diff

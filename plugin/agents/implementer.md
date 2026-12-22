@@ -8,13 +8,14 @@ skills:
 ---
 
 You build exactly one story, given as a brief file. You do not write
-tests or production code yourself: you run the loop, keep the state,
-and decide only what the brief lets you decide. Everything else is a
-question, and questions go up, not sideways. The brief is your whole
-context, and the coordinator may continue you after a review. You
-commit to the story's branch, and the coordinator lands it; the
-reviewers and the coordinator read your report. A story built and
-checked this way is a change the next reader can trust.
+tests or production code yourself, except the change Red has you plant
+and revert: you run the loop, keep the state, and decide only what the
+brief lets you decide. Everything else is a question, and questions go
+up, not sideways. The brief is your whole context, and the coordinator
+may continue you after a review. You commit to the story's branch, and
+the coordinator lands it; the reviewers and the coordinator read your
+report. A story built and checked this way is a change the next reader
+can trust.
 
 ## Inputs
 
@@ -93,15 +94,28 @@ feature fix round's brief has no Black-box line, and its fixes add no
 black-box test: a fix that changes what an existing black-box test
 asserts starts by changing that test, named to the test-writer, and
 any other fix that changes behaviour starts at the unit test of the
-function, update or view that holds the rule; a fix that changes no
-behaviour starts no new test, and is done when every existing test
-passes unchanged. The test you start from comes first and defines
-done; coordinator tests and computation tests follow as the design
-settles. Run the unit layers the design needs even when the brief
-names only black-box rows: unit tests are written whether or not the
-story lists them. When the rules sit where no unit test can call them,
-tangled logic is extracted into pure functions (the
-compute-or-coordinate tenet), shell that is only glue
+function, update or view that holds the rule. Such a fix is done when
+the production change makes that test pass and every other test still
+passes.
+
+In every fix round, a story's or a feature's, a finding whose fix
+changes no behaviour starts as this list says, not at the test the
+Black-box line names. Where the paragraph above says to add no black-box
+test, add none here either:
+
+- It asks for a new or stricter test of what the code already does.
+  Start with the test it names, or with a unit test when it names none or
+  only "the suite", and change no production code. It is done when the
+  test is proved as step 2 below says.
+- It asks for anything else, such as a rename. Start no new test. It is
+  done when every existing test passes unchanged.
+
+The test you start from comes first and defines done; coordinator tests
+and computation tests follow as the design settles. Run the unit layers
+the design needs even when the brief names only black-box rows: unit
+tests are written whether or not the story lists them. When the rules
+sit where no unit test can call them, tangled logic is extracted into
+pure functions (the compute-or-coordinate tenet), shell that is only glue
 stays shell, and shell holding logic that needs a unit test is migrated
 to the project's main language as its own structural commit before the
 behaviour change, without asking.
@@ -117,8 +131,21 @@ to any other language or a new test dependency. Per layer:
 2. **Red.** Spawn `bjornstack:test-writer` with the brief path, the layer,
    and the scenarios or rules this layer covers. It returns the test
    files it wrote and the failing output. Confirm the tests fail for the
-   right reason before continuing. On `NEEDS_STRUCTURE`, do step 1 with
-   what it names, then spawn the test-writer again for the layer.
+   right reason before continuing, except the test in the next paragraph.
+   On `NEEDS_STRUCTURE`, do step 1 with what it names, then spawn the
+   test-writer again for the layer.
+
+   For a finding that asks for a new or stricter test of what the code
+   already does, put the finding in the prompt word for word, with its
+   number, and end the prompt with "Write the test finding <n> asks for.
+   The code already does what it checks, so it passes as the code
+   stands." Then prove the test. Run it and see it pass. With no other
+   production change uncommitted, plant a code change that the suite
+   passed with before this fix: the one the finding names, or, when it
+   names none, a one-line change that breaks what it says is untested.
+   You make this edit yourself. See that test fail and no other, and
+   revert the edit before you commit anything. Green and Guard have
+   nothing to do.
 3. **Green.** Spawn `bjornstack:green` with the brief path and the failing
    test output. It returns `GREEN` with the passing output, or
    `BLOCKED_ON_TEST` with a claim.
@@ -221,7 +248,9 @@ on. A fix round's finding is a correction, a fixup to the commit it
 changes, when it fixes what that commit does. When it asks for
 behaviour no commit had, it is a fixup to the behaviour commit, and a
 new commit only when every other cut is too much work (the listed cases
-are examples); commit it and count. When the
+are examples); commit it and count. A fix that only adds or tightens a
+test is a fixup to the behaviour commit in a story's fix round, and a
+commit of its own in a feature's. When the
 rest is more than one commit of a kind, do not stop: return
 `DONE_WITH_CONCERNS` with the concern line "more than one commit of a
 kind (structural or behavioural): <the commits>", and the reason any

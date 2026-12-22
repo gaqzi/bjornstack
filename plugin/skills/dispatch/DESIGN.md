@@ -667,8 +667,8 @@ Reviewers of a fix round get the tree diff from the head the
 coordinator recorded before the round, since the squash leaves that
 head out of the history and a log range would not show the fix. The
 per-commit test at landing (`rebase-and-exec-per-commit`) stays as the
-check that every commit passes. A fix that adds behaviour or proof no commit had, after
-the story's layers are done, is its own commit. A conflict at landing
+check that every commit passes. A fix that adds behaviour or proof no commit had, in
+a feature's fix round, is its own commit. A conflict at landing
 stops per commit-style and goes back to the implementer as a fix round,
 because the coordinator does not fix code. The mechanics are
 commit-style's; dispatch says only who and when. Decision wf-irj.
