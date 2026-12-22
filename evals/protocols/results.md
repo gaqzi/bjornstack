@@ -268,3 +268,27 @@ than the current text.
 | A | 8 of 10 | 1 run | that run also missed `parameterized-test-structure#individual-tests-for-few`; another listed only 9 ids and missed 14 required ones |
 | B | 5 of 10 | 5 runs | one of those 5 also cited `go.md test-ctx`, outside the key |
 | C | 10 of 10 | none | none |
+
+## Runs of go-review citing Review by Experiment, 2026-12-22
+
+go-review's first five steps cite the strategy's two ids in place of
+`go.md proto-mutants` and `go.md proto-break-claims`, and so does the key
+(bs-uf0p); a change to a run's input needs 3 fresh runs (bs-smkf).
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: 5a672d3 (protocol, change file, key and grader as at
+  5a672d3). The owner approved the key on 2026-12-22, before the runs.
+- Command: README "A run", 3 runs in parallel.
+- Answers: `tmp/evals/protocols/2026-12-22/uf0p-go-review-<n>.json`.
+- Cost: $0.011 for the 3 runs; 20 to 22 seconds each.
+- Verdict: go-review passes 3 of 3, with no bare id in any answer. Each
+  run cites `review-by-experiment#plant-mutants` and
+  `review-by-experiment#break-each-claim`.
+
+### go-review: 3 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |
+| 2 | every required id | none | none |
+| 3 | every required id | none | none |
