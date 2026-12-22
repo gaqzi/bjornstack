@@ -1,5 +1,4 @@
-Draft of 2026-12-22 (bs-0pb8.1): not yet approved by the owner. No run
-counts until this line names the approval and its date.
+Approved by the owner, 2026-12-22 (docket c558, bs-0pb8.1).
 
 # Key: generic-red, billing a visit
 
