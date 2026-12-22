@@ -58,10 +58,11 @@ mature candidates, obra/superpowers' subagent-driven-development and
 EveryInc's compound-engineering, both own brainstorm-to-ship and would
 fight story-definition, commit-style, and beads-workflow. Pieces are
 borrowed instead (see Sources). Same plugin rather than a separate one
-because the agents preload skills: test-writer `go-red`, green
-`go-green`, reviewer-quality `go-review`, and implementer
-`commit-style`; plugin-qualified names also resolve, so this is now a
-preference, not a constraint.
+because the agents load skills: green `go-green`, reviewer-quality
+`go-review` and implementer `commit-style` through their frontmatter,
+and test-writer `go-red` or `generic-red` with the Skill tool, by the
+language of the test file; plugin-qualified names also resolve, so this
+is now a preference, not a constraint.
 
 **Name: dispatch.** Pairs with story-definition as the verb that
 follows it, and does not say "code", because the loop is meant to take

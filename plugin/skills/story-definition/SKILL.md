@@ -873,16 +873,16 @@ A story there names another by its title.
 A scenario is an integration test at lower resolution: Given is the
 state with its overrides, When is the driver, and the Then steps are
 the comparisons on what that one action produced. The test-writer
-follows the language's protocol (go-red for Go), transcribes
-the black-box scenarios and rows into that layer, and turns each
-Examples table into a table test of the pure function that holds the
-rule. Unit tests are written for every rule whether or not the story
-names them; a story lists none. A row proven in a solitary test is
-not re-proven in the black-box layer. The skeleton story is the
-invariant test at system scale, and every later story is an override on
-it. If a scenario cannot be expressed as one state, one action and
-the observations that follow from it, the story is asking for two
-things.
+follows the protocol for the test file's language (go-red for Go,
+generic-red for a language without its own), transcribes the black-box
+scenarios and rows into that layer, and turns each Examples table into
+a table test of the pure function that holds the rule. Unit tests are
+written for every rule whether or not the story names them; a story
+lists none. A row proven in a solitary test is not re-proven in the
+black-box layer. The skeleton story is the invariant test at system
+scale, and every later story is an override on it. If a scenario cannot
+be expressed as one state, one action and the observations that follow
+from it, the story is asking for two things.
 
 ## Install / Update (`/story-definition install`)
 

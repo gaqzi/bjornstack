@@ -33,8 +33,8 @@ bjornstack makes my standards explicit, layered, and enforceable:
 
 - **Tenets** — WHY: what matters and why
 - **Strategies** — HOW: abstract, language-agnostic techniques
-- **Protocols** — WHAT: short, language-specific steps, one protocol per
-  agent role ([protocols/FORMAT.md](protocols/FORMAT.md))
+- **Protocols** — WHAT: short, concrete steps for one agent role, in one
+  language or in any ([protocols/FORMAT.md](protocols/FORMAT.md))
 - **Guards** — CHECK: mechanical enforcement, no judgment required
 
 The difference from a typical engineering standards doc is the focus on
@@ -87,7 +87,7 @@ Strategies describe a technique step-by-step in an idealized setting, without
 language-specific constraints. Most tenets get one.
 
 **Strategies are primarily an authoring tool.** They are consumed when
-generating language-specific protocols and are available as reference material
+generating protocols and are available as reference material
 when a generated protocol needs disambiguation. Their purpose is to express
 abstractly *what the technique is* before getting pulled into the specifics of
 a target language or stack. This matters for growth — when you add a second or
@@ -98,9 +98,10 @@ See [strategies/FORMAT.md](strategies/FORMAT.md) for the full format spec.
 
 ### Protocols — WHAT
 
-Short lists of concrete steps for one agent role in one language, such as
-the Go test-writer. Instead of one document per strategy per language, each
-protocol holds only the steps its role takes, grouped by the situation they
+Short lists of concrete steps for one agent role, such as the test-writer:
+`go-red` for Go, and `generic-red` for languages with no protocol of their
+own. Instead of one document per strategy per language, each protocol
+holds only the steps its role takes, grouped by the situation they
 apply to, and each step cites the one rule it applies.
 
 Protocols are compiled from the layers above plus language configuration.
@@ -127,8 +128,8 @@ automated checks over time.
 ## How things move between layers
 
 Tenets are discovered first. When a tenet needs an abstract technique
-to be actionable, it becomes a strategy. When strategies need language-specific
-steps, they are composed into protocols. When a protocol step can be checked
+to be actionable, it becomes a strategy. When a role needs concrete steps,
+strategies are composed into protocols. When a protocol step can be checked
 with zero human judgment, it becomes a guard.
 
 ```
@@ -138,12 +139,12 @@ Protocol     → WHAT    Go: table-driven tests with t.Run subtests        ← g
 Guard        → CHECK   testnoifs linter: rejects if/switch in tests      ← loaded into project, runs automatically
 ```
 
-Tenets flow through strategies to protocols for each target language.
-Protocols are generated from the layers above — they compose multiple
-strategies into stage-based workflows (design, implementation, review) for
-each language. Not everything reaches the guard layer — some protocol steps
-require judgment and can't be mechanized. And some tenets are pure
-judgment calls that stay tenets without strategies or protocols.
+Tenets flow through strategies to protocols, each for one language or for
+any. Protocols are generated from the layers above — they compose multiple
+strategies into stage-based workflows (design, implementation, review).
+Not everything reaches the guard layer — some protocol steps require
+judgment and can't be mechanized. And some tenets are pure judgment calls
+that stay tenets without strategies or protocols.
 
 ## Language support
 
@@ -151,8 +152,9 @@ judgment calls that stay tenets without strategies or protocols.
 |------------|-------------|
 | Go         | In progress |
 
-Tenets and strategies are shared across all languages. Protocols and
-guards are language-specific.
+Tenets and strategies are shared across all languages. A protocol is for
+one language, or for each language without its own. Guards are
+language-specific.
 
 ## Installation
 

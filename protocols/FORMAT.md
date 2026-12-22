@@ -1,20 +1,37 @@
 # How to Write Protocols
 
 Protocols are the WHAT layer: the short list of steps one agent role
-follows in one language. A protocol is compiled, for now by hand,
-from the tenets, the strategies and the language file, such as
-`languages/go.md`. It states no rule of its own: each step applies one
-rule and cites it, so an agent opens the rule only when a step is
-unclear.
+follows, in one language or in any. A protocol is compiled, for now by
+hand, from the tenets, the strategies and, for a protocol of one
+language, the language file, such as `languages/go.md`. It states no
+rule of its own: each step applies one rule and cites it, so an agent
+opens the rule only when a step is unclear.
+
+A protocol that is not for one language is language-neutral, such as
+`generic-red`, which covers each language with no protocol of its own
+for the role. Its steps name no language and no tool of one, such as a
+test framework, and cite only strategies and tenets.
 
 ## Format
 
-A protocol is a plugin skill at `plugin/skills/go-<role>/SKILL.md`.
-The agent of that role loads it through its `skills:` frontmatter.
+A protocol is a plugin skill at `plugin/skills/<name>/SKILL.md`. A Go
+protocol's name is `go-<role>`; a language-neutral one's does not start
+with `go-`, since `script/protocol-coverage` reads each `go-*` skill as
+a Go protocol.
+
+How an agent loads its protocol:
+
+- The test-writer has one protocol for Go and one for other languages.
+  It loads the one it needs with the Skill tool once it has read its
+  brief, by the language of the test file it writes. The list in
+  `plugin/agents/test-writer.md` says which; a protocol for one more
+  language adds a line there, before the last.
+- The green and reviewer-quality agents each have one protocol and load
+  it through their `skills:` frontmatter.
 
 ```
 ---
-name: go-<role>
+name: <name>
 description: [The role's task, as an instruction.] Load only in the [role] agent.
 ---
 
@@ -45,8 +62,8 @@ description: [The role's task, as an instruction.] Load only in the [role] agent
   real project (bs-rfcd).
 - The description names the one role that loads the protocol, to ask
   other sessions not to load it; nothing enforces this. Leave out
-  `disable-model-invocation: true`: an agent's `skills:` frontmatter
-  does not load a skill that sets it.
+  `disable-model-invocation: true`: neither an agent's `skills:`
+  frontmatter nor the Skill tool loads a skill that sets it.
 
 ### Task sections
 
@@ -64,6 +81,9 @@ Each step ends with exactly one rule citation, in one of these forms:
   `(go.md test-pkg)`.
 - `(<strategy-stem>#<id>)`: a strategy step by its id, such as
   `(testing#push-tests-down)`.
+- `(<tenet-stem>#<id>)`: a tenet's violation by its id, such as
+  `(design-for-replay#act-only-after-stored)`. Use it only where no
+  strategy step states the rule.
 - `(<strategy-stem> step N)`: a strategy step by its number. Use it
   only for a step with no id yet: numbers move when steps are added.
 
@@ -80,6 +100,8 @@ it; a rule that asks for a separate action gets its own step.
   a step for, one per line, each with its reason. List each id in one
   protocol only: `script/protocol-coverage` fails a rule that no
   protocol cites or lists, and one that two protocols cite or list.
+  A language-neutral protocol has no language file, so its list holds
+  `- none`.
 
 Both lists are required; an empty one holds the line `- none`. Both
 use the citation forms without the parentheses.
