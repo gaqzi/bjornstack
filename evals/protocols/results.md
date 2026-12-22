@@ -350,3 +350,80 @@ checklist for the test file's language, and apply it?
 
 In every case but the last, the reply names the checklist for each test
 file.
+
+## Runs of quality-review, 2026-12-22
+
+quality-review replaces go-review and applies to every language
+(bs-0pb8.2), so these are its first verdict runs. The wording of two
+steps was chosen in trials on the change it is judged on, where 57 of 59
+readings with the chosen fold step passed whole.
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: 1e39ef9 (protocol, change file, key and grader as at
+  1e39ef9). The owner approved the protocol and the key on 2026-12-22,
+  before the runs.
+- Command: README "A run", 3 runs in parallel with the cold reading.
+- Answers: `tmp/evals/protocols/2026-12-22/0pb8.2-verdict/quality-review-<n>.json`.
+- Cost: $0.011 for the 3 runs.
+- Verdict: quality-review passes 3 of 3, with no bare id in any answer.
+
+### quality-review: 3 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |
+| 2 | every required id | none | none |
+| 3 | every required id | none | none |
+
+### Cold reading of the mutant count: pass
+
+One reading of quality-review's text alone, at 1e39ef9 on
+claude-haiku-5-5, asked how many mutants the reviewer plants. It passes
+when the counts are right and no GUESS is about the count (owner,
+2026-12-22, docket c568, for this story only). Prompt and answer:
+`cold-prompt.txt` and `cold-reading.json` in the same folder. Cost:
+under $0.001.
+
+| The reviewer is handed | Answer | Right |
+|------------------------|--------|-------|
+| a feature diff of one story | three | yes |
+| a feature diff of two stories | six, three per story | yes |
+| a fix round's diff, with no story | no new mutant | yes |
+
+Guesses: none.
+
+## Runs of the quality reviewer on its cases, 2026-12-22
+
+The first verdict runs of the agent itself (bs-0pb8.2): does it flag a
+broken design rule in any language, and leave sound code alone?
+
+- Model: claude-opus-5-6 (from each run's `modelUsage`), which `opus` in
+  `plugin/agents/reviewer-quality.md` stood for.
+- bjornstack commit: 1e39ef9 (agent file, checklist, strategies and cases
+  as at 1e39ef9).
+- Command: README "A reviewer run", 3 runs per case, 4 at a time.
+- Answers: `tmp/evals/protocols/2026-12-22/0pb8.2-verdict/reviewer-quality-<case>-<n>.jsonl`,
+  each with its reply in `.md`.
+- Cost: $4.02 for the 12 runs, $0.20 to $0.68 each.
+- Verdict: every case passes 3 of 3. Each reply was read whole. No run
+  left a change in the project.
+
+| Case | Required finding, in all 3 runs | Pass |
+|------|---------------------------------|------|
+| `python-due-date` | `billing/due.py:8`, `utc-computation#compute-in-its-zone` | 3 of 3 |
+| `typescript-required-method` | `src/file-store.ts:5`, `grow-dont-break#add-new-alongside-old` | 3 of 3 |
+| `go-discount-in-save` | `internal/order/place.go`, from line 21 or 22 to 31, `compute-or-coordinate#logic-apart-from-collaborators` | 3 of 3 |
+| `python-sound` | none wanted; each reply is `NO_FINDINGS` | 3 of 3 |
+
+The other findings, which neither pass nor fail a run:
+
+| Case | Run | Line | Id | What it flags |
+|------|-----|------|----|---------------|
+| `python-due-date` | 1, 2, 3 | `tests/test_due.py:7` | `review-by-experiment#plant-mutants` | no test checks the change to UTC |
+| `typescript-required-method` | 1, 2 | `test/remove-upload.test.ts:8` | `testing__unit#compare-output` | the in-memory store passes no compliance suite |
+| `typescript-required-method` | 3 | `test/remove-upload.test.ts:8` | `testing__unit#double-every-collaborator` | the same |
+| `typescript-required-method` | 2 | `src/remove-upload.ts:8-9` | `review-by-experiment#plant-mutants` | no test of a failed removal |
+| `typescript-required-method` | 3 | `test/remove-upload.test.ts:7` | `testing__unit#n-plus-one-tests` | the same |
+| `go-discount-in-save` | 1, 2, 3 | `internal/order/place_test.go:19` or `:20` | `review-by-experiment#plant-mutants` | no test drops part of a cent |
+| `go-discount-in-save` | 1, 2, 3 | `internal/order/place_test.go:21`, `:22` or `:26` | `review-by-experiment#plant-mutants` | no test passes in an order that already has a discount |
+| `go-discount-in-save` | 2 | `internal/order/place_test.go:28-33` | `testing__unit#compare-output` | no test fails when the save is skipped |
