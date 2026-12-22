@@ -11,7 +11,8 @@
 # script, so the lines come out in no fixed order. A single guard runs
 # in-process. The test cache is kept: go test passes -count=1 only
 # where a replayed result is wrong (tz-matrix's zones, in its
-# check.sh, and the paralleltest -shuffle=<seed> replay).
+# check.sh, the paralleltest -shuffle=<seed> replay, and tests that
+# build the binary they drive).
 # Logs:  LOGS=<dir> keeps the per-check logs (default: a temp dir).
 # Exit:  0 when every guard passes, 1 when any fails.
 
@@ -260,6 +261,8 @@ g_conv_conventions_record() {
 g_conv_cover_script() {
 	bad 1 'c-tool-coverage' ./check.sh bad
 	good ./check.sh good
+	good sh cover-test.sh
+	good go test -count=1 ./good/...
 }
 g_conv_ctx_value_packages() { lint '(forbidigo)'; }
 g_conv_double_names() {
@@ -306,7 +309,10 @@ g_conv_pointer_identity() {
 	bad 1 '(testifylint)' golangci-lint run --allow-parallel-runners ./bad/...
 	good golangci-lint run --allow-parallel-runners ./good/...
 }
-g_conv_role_directives() { analyzer role-directives '(coorddoubles)'; }
+g_conv_role_directives() {
+	analyzer role-directives '(coorddoubles)'
+	good go test -count=1 ./good/...
+}
 g_conv_scrub_shape() {
 	analyzer scrub-shape '(v-scrub-shape)'
 	lint '(gosec)'

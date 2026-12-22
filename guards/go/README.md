@@ -58,10 +58,11 @@ which the run counts but does not fail on.
 
 Both scripts take `LOGS=<dir>` to keep their logs. Neither clears the
 test cache. `run-all.sh` passes `-count=1` only where a replayed result
-would be wrong: tz-matrix's zones (the cache ignores TZ) and the
-paralleltest `-shuffle=<seed>` replay. `cross-check.sh` passes it only
-for the two non-UTC zones of tz-matrix. `run-all.sh` runs two guards at
-a time, so its lines come out in no fixed order. Both put go's
+would be wrong: tz-matrix's zones (the cache ignores TZ), the
+paralleltest `-shuffle=<seed>` replay, and tests that build the binary
+they drive (the cache does not see its sources). `cross-check.sh` passes
+it only for the two non-UTC zones of tz-matrix. `run-all.sh` runs two
+guards at a time, so its lines come out in no fixed order. Both put go's
 temporary files under `$HOME/.cache/go-tmp` unless `GOTMPDIR` is set,
 since the larger builds overflow a small `/tmp`.
 
@@ -311,7 +312,7 @@ protocols can shrink to what the guards do not cover.
 | [a-no-gocmp-prod](catalog.md#a-installable-today) | `languages/go.md` test-protobuf § Tooling; err-equate-errors § Go pitfalls. | [depguard](depguard/README.md) | any go-cmp import in production code, and cmpopts in tests. | whether a test's `cmp` use compares protobuf (b-proto-compare checks the `cmp.Diff` side). |
 | [a-new-stdlib](catalog.md#a-installable-today) | `languages/go.md` new-stdlib § Tooling; old-forms § Pattern mappings > Old forms; `strategies/recorded-old-forms.md` old-form-follows-record § Recorded Old Forms. | [depguard](depguard/README.md) | imports of `encoding/json` v1, `github.com/google/uuid` and `github.com/gofrs/uuid` outside the paths listed as recorded old forms. | keeping the old-form path list in step with `.bjornstack/conventions.md` by hand (b-old-forms-sync is not built). |
 | [a-typed-atomics](catalog.md#a-installable-today) | go.md old-forms:1072 | none | - | - |
-| [a-bb-no-prod-import](catalog.md#a-installable-today) | `languages/go.md` bb-package § Pattern mappings > Black-box tests; `strategies/testing__black-box-integration.md` enter-through-public-interface § Black Box Integration Testing. | [depguard](depguard/README.md) | an import of the module's own packages from any file under an `internal/test/` directory, other than `internal/testsetup`; an import of `internal/testsetup` from production code; and a production import from `internal/testsetup`. | writing the module's entries; whether a module with no binary or API may import its packages from `internal/test/` (C9), the owner's to decide. |
+| [a-bb-no-prod-import](catalog.md#a-installable-today) | `languages/go.md` bb-package § Pattern mappings > Black-box tests; `strategies/testing__black-box-integration.md` enter-through-public-interface § Black Box Integration Testing. | [depguard](depguard/README.md) | an import of the module's own packages from any file under an `internal/test/` directory, other than `internal/testsetup`; an import of `internal/testsetup` from production code; and a production import from `internal/testsetup`. | writing the module's entries. |
 | [a-sibling-domains](catalog.md#a-installable-today) | `languages/go.md` proto-packages § For the protocols; `strategies/domain-first-packaging.md` no-sibling-domain-imports § Domain-First Packaging (step 5); with `//bs:domain` the hand-kept domain list goes away. | [conv-role-directives](conv-role-directives/README.md) | all of it, for packages carrying the directive. | placing `//bs:domain`; how two domains talk instead (shared interface or coordinating layer). |
 | [a-wire-tags](catalog.md#a-installable-today) | `languages/go.md` wire-tags § Pattern mappings > Wire formats; `strategies/boundary-communication.md` explicit-contract § Boundary Communication. | [one-line-enables](one-line-enables/README.md) | an untagged exported field of a struct passed to `json` (v1 and v2), `yaml` or `xml` Marshal and Unmarshal. | structs marshalled through jsontext streams (`MarshalEncode`, `UnmarshalDecode`) or any call musttag does not list. |
 | [a-omitzero](catalog.md#a-installable-today) | go.md wire-tags:469 | none | - | - |

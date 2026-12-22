@@ -1,5 +1,20 @@
 #!/bin/sh
 # The one coverage script (v-cover-script): it holds the flags.
-# -coverpkg counts code that only other packages' tests reach, black-box
-# tests among them; -covermode=atomic since the run has no -race.
-exec go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out "${@:-./...}"
+# -coverpkg counts code that only other packages' tests reach, and
+# -covermode=atomic since the run has no -race. Black-box tests reach code
+# in the built binary, which the flags do not count, so the script builds it
+# with -cover, gives it a data directory and appends the data to cover.out.
+set -eu
+cd "$(dirname "$0")/.."
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/data"
+go build -cover -covermode=atomic -coverpkg=./... -o "$tmp/price" ./cmd/price
+
+PRICE_BIN="$tmp/price" PRICE_COVERDIR="$tmp/data" \
+	go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out "${@:-./...}"
+
+go tool covdata textfmt -i="$tmp/data" -o="$tmp/binary.out"
+# cover.out already has the mode line.
+sed 1d "$tmp/binary.out" >>cover.out

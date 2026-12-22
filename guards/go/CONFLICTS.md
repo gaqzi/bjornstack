@@ -1,29 +1,16 @@
 # Conflicts between guards
 
 `cross-check.sh` runs every guard over every guard's `good/`. This file
-records each case where two guards contradict each other (the C entries):
-both stay on, and the findings the conflict explains are listed in
-`known-conflicts.txt` under the same id, so the run counts them without
-failing. Each entry proposes a resolution; none is applied to a guard's
-own config yet. Two more kinds of entry hold findings back the same
-way: N1, conventions a `good/` has not adopted, and H2, a limit
-of running a checker outside its own guard.
+records why some of its findings are expected: each entry's findings are
+listed in `known-conflicts.txt` under its id, so the run counts them
+without failing. N1 holds conventions a `good/` has not adopted, and H2
+a limit of running a checker outside its own guard.
+
+To record two guards that contradict each other, add a `C<n>` entry here
+and list its findings in `known-conflicts.txt` under the same id.
 
 Findings where the rules agreed and only the `good/` code was wrong
 were fixed in the code; they are listed at the end.
-
-## C9: depguard's black-box rule forbids the imports other conventions' black-box tests need
-
-- Guards: depguard's black-box-no-production-import against
-  conv-cover-script and conv-role-directives.
-- conv-cover-script's black-box test calls package `price` so that
-  `script/cover -coverpkg` counts it; conv-role-directives'
-  `internal/test/web` serves the real handler. Each imports production
-  code, which the rule denies for every file under `internal/test/`.
-- Findings: the production imports in those two goods' `internal/test/`.
-- Proposed: the owner decides whether a module with no binary or API
-  of its own may import its packages from `internal/test/`; if so, the
-  rule applies only to modules with a `cmd/`.
 
 ## N1: conventions a good/ has not adopted
 

@@ -84,9 +84,7 @@ shared production code. In `good/`:
   - a-new-stdlib: keeping the old-form path list in step with
     `.bjornstack/conventions.md` by hand (b-old-forms-sync is not
     built).
-  - a-bb-no-prod-import: writing the module's entries; whether a module
-    with no binary or API may import its packages from `internal/test/`
-    (C9), the owner's to decide.
+  - a-bb-no-prod-import: writing the module's entries.
 
 <!-- generated:run -->
 ## Run

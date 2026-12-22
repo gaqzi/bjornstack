@@ -7,7 +7,6 @@
 # C<n> two guards contradict each other, N1 a convention a good/ has
 # not adopted, H<n> a limit of running a checker outside its own guard.
 
-C9 ^(conv-cover-script|conv-role-directives) golangci-lint: [^ ]*good/internal/test/[^ ]+: import '[^']+' is not allowed from list 'black-box-no-production-import'
 H2 ^conv-flag-registry doublenames: [^ ]*good/flagtest/
 N1 test-scope: [^ ]+: Test[A-Za-z_]* never calls newScope
 N1 errors-is-as: [^ ]+: [a-z]+\.[A-Za-z]+ is an error identity that no errors\.Is

@@ -41,8 +41,21 @@ joins backslash-continued lines, and finds each `go test` command:
 | `bad/Makefile` | c-tool-coverage | correct flags, but outside the script, split over two lines |
 | `bad/script/cover` | c-tool-coverage | the script lacks `-coverpkg` and `-covermode=atomic` |
 | `good/.github/workflows/ci.yml` | - | calls `script/cover`; the plain test run has no coverage flag |
-| `good/script/cover` | - | the one script, with the flags |
-| `good/price`, `good/internal/test` | - | a package only a black-box test reaches |
+| `good/script/cover` | - | the one script, with the flags, merging the binary's coverage data |
+| `good/cmd/price` | - | the binary the black-box test runs |
+| `good/price`, `good/internal/test` | - | a package only a black-box test reaches, through the binary |
+
+## Why the script merges the binary's data in
+
+`-coverpkg=./...` counts only code run in the test's own process.
+A black-box test reaches code through the built binary, so the flag
+alone reports that code at 0%. `good/script/cover` therefore builds the
+binary with `-cover` and hands it to the test in `PRICE_BIN`. `go test`
+sets a `GOCOVERDIR` of its own, so the script gives the binary another
+directory in `PRICE_COVERDIR`, which the test passes on as the binary's
+`GOCOVERDIR`. After the run it converts that data with
+`go tool covdata textfmt` and appends it to `cover.out` without its
+`mode:` line.
 
 ## Protocol handoff
 
@@ -75,6 +88,8 @@ Catalog rows: [c-tool-coverage](../catalog.md#c-not-mechanically-checkable)
 ```sh
 $ ./check.sh bad
 $ ./check.sh good
+$ sh cover-test.sh
+$ go test -count=1 ./good/...
 ```
 <!-- /generated:run -->
 
@@ -96,6 +111,30 @@ script/cover:5: go test without -covermode=atomic or -race; parallel tests race 
 
 ```
 $ ./check.sh good
+(exit status 0)
+```
+
+```
+$ sh cover-test.sh
+ok script/cover exits 0
+ok script/cover exits 0, and leaves only cover.out
+ok script/cover exits 0 when run again
+ok script/cover exits 0 when run again, and leaves only cover.out
+ok price.Gross, reached only through the binary, is covered
+ok a function of price that nothing calls is uncovered
+ok a run without the black-box test exits 0
+ok a run without the black-box test exits 0, and leaves only cover.out
+ok a failing test run exits non-zero
+ok a failing test run exits non-zero, and leaves only cover.out
+ok the failure is the test run's
+(exit status 0)
+```
+
+```
+$ go test -count=1 ./good/...
+?   	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/cmd/price	[no test files]
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/internal/test
+?   	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price	[no test files]
 (exit status 0)
 ```
 <!-- /generated:output-good -->
@@ -160,43 +199,113 @@ jobs:
       - run: script/cover
 ```
 
-### good/internal/test/price_test.go
+### good/cmd/price/main.go
 
 ```go
-// One case, kept small on purpose: the example has no unit tests, and
-// this black-box case is the one script/cover counts towards package
-// price's coverage through -coverpkg.
-
-package test_test
+// Command price prints a net amount with VAT added.
+//
+// Usage: price <net-cents> <vat-basis-points>
+package main
 
 import (
-	"testing"
-
-	"github.com/stretchr/testify/require"
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
 
 	"github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price"
 )
 
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	if len(args) != 2 {
+		return errors.New("usage: price <net-cents> <vat-basis-points>")
+	}
+	netCents, err := strconv.Atoi(args[0])
+	if err != nil {
+		return fmt.Errorf("parse net cents %q: %w", args[0], err)
+	}
+	vatBasisPoints, err := strconv.Atoi(args[1])
+	if err != nil {
+		return fmt.Errorf("parse VAT basis points %q: %w", args[1], err)
+	}
+	_, err = fmt.Fprintln(os.Stdout, price.Gross(netCents, vatBasisPoints))
+	if err != nil {
+		return fmt.Errorf("print the gross price: %w", err)
+	}
+	return nil
+}
+```
+
+### good/internal/test/price_test.go
+
+```go
+// One case, kept small on purpose: the example has no unit tests, and
+// this black-box case is the path through the price binary, which
+// script/cover builds with coverage on and counts into cover.out.
+
+package test_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+)
+
 func TestPrice_Gross(t *testing.T) {
 	t.Parallel()
+	price := exec.CommandContext(t.Context(), priceBinary(t), "10000", "2500")
+	price.Env = append(os.Environ(), "GOCOVERDIR="+os.Getenv("PRICE_COVERDIR"))
 
-	got := price.Gross(10000, 2500)
+	out, err := price.CombinedOutput()
 
-	require.Equal(t, 12500, got, "expected 25% VAT on 100.00 to make 125.00")
+	require.NoError(t, err, "expected price to run, output:\n%s", out)
+	require.Equal(t, "12500\n", string(out), "expected 25% VAT on 100.00 to make 125.00")
+}
+
+// priceBinary returns the binary script/cover built, named by PRICE_BIN,
+// and builds one when the test runs without the script. Such a run needs
+// -count=1: Go's test cache does not see the sources of a binary built in
+// a subprocess, so it would replay a stale pass after they change.
+func priceBinary(t *testing.T) string {
+	t.Helper()
+	if built := os.Getenv("PRICE_BIN"); built != "" {
+		return built
+	}
+	built := filepath.Join(t.TempDir(), "price")
+	out, err := exec.CommandContext(t.Context(), "go", "build", "-o", built, "../../cmd/price").CombinedOutput()
+	require.NoError(t, err, "expected price to build, output:\n%s", out)
+	return built
 }
 ```
 
 ### good/price/price.go
 
 ```go
-// Package price is reached only by the black-box tests in ../internal/test,
-// so
-// plain -cover reports it at 0% and -coverpkg=./... reports it covered.
+// Package price is reached only by the black-box test in ../internal/test,
+// and only through the price binary, so -coverpkg=./... alone reports it at
+// 0%; script/cover merges the binary's coverage data in.
 package price
 
 // Gross adds VAT in basis points to a net amount in cents.
 func Gross(netCents, vatBasisPoints int) int {
 	return netCents + netCents*vatBasisPoints/10000
+}
+
+// Net removes VAT in basis points from a gross amount in cents, rounding
+// towards zero. Nothing calls it: it is here so that the coverage report
+// shows uncalled code at 0.0%.
+func Net(grossCents, vatBasisPoints int) int {
+	return grossCents * 10000 / (10000 + vatBasisPoints)
 }
 ```
 
@@ -205,29 +314,53 @@ func Gross(netCents, vatBasisPoints int) int {
 ```
 #!/bin/sh
 # The one coverage script (v-cover-script): it holds the flags.
-# -coverpkg counts code that only other packages' tests reach, black-box
-# tests among them; -covermode=atomic since the run has no -race.
-exec go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out "${@:-./...}"
+# -coverpkg counts code that only other packages' tests reach, and
+# -covermode=atomic since the run has no -race. Black-box tests reach code
+# in the built binary, which the flags do not count, so the script builds it
+# with -cover, gives it a data directory and appends the data to cover.out.
+set -eu
+cd "$(dirname "$0")/.."
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/data"
+go build -cover -covermode=atomic -coverpkg=./... -o "$tmp/price" ./cmd/price
+
+PRICE_BIN="$tmp/price" PRICE_COVERDIR="$tmp/data" \
+	go test -coverpkg=./... -covermode=atomic -coverprofile=cover.out "${@:-./...}"
+
+go tool covdata textfmt -i="$tmp/data" -o="$tmp/binary.out"
+# cover.out already has the mode line.
+sed 1d "$tmp/binary.out" >>cover.out
 ```
 <!-- /generated:code-good -->
 
 ## Run notes
 
-Why the flag matters, on `good/` (verbatim): plain `-cover` reports
-the black-box-only package as uncovered,
+Why the merge matters, on `good/` (verbatim): the flags alone report
+the code reached through the binary as uncovered,
 
 ```
-$ go test -cover ./good/...
-ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/internal/test	0.002s	coverage: [no statements]
+$ go test -coverpkg=./... -covermode=atomic ./good/...
+	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/cmd/price		coverage: 0.0% of statements
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/internal/test	0.124s	coverage: 0.0% of statements in ./...
 	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price		coverage: 0.0% of statements
 ```
 
-and the script counts it:
+and after the script, `cover.out` counts it. The percentages the script's
+own `go test` prints are from before the merge.
 
 ```
-$ good/script/cover ./good/...
-ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/internal/test	0.003s	coverage: 100.0% of statements in ./...
+$ good/script/cover
+	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/cmd/price		coverage: 0.0% of statements
+ok  	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/internal/test	0.004s	coverage: 0.0% of statements in ./...
 	github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price		coverage: 0.0% of statements
+$ go tool cover -func=good/cover.out
+github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/cmd/price/main.go:15:	main		33.3%
+github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/cmd/price/main.go:22:	run		66.7%
+github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price/price.go:7:		Gross		100.0%
+github.com/gaqzi/bjornstack/guards/go/conv-cover-script/good/price/price.go:14:		Net		0.0%
+total:											(statements)	58.8%
 ```
 
 ## Measured on real modules
