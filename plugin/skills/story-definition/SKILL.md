@@ -757,6 +757,10 @@ Per story:
 - Does it hand an agent a judgment (settling a question, taking a
   call, choosing an option)? It names every input the agent may settle
   it from, and who may write each.
+- When an acceptance item has an agent decide a case, is the agent
+  given the text the story changes and the texts that text points to?
+  Does the case state each fact its expected answer turns on that
+  those texts leave open when the case is silent?
 
 Across the set:
 
