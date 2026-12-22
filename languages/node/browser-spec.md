@@ -1,4 +1,4 @@
-Unreviewed: not yet checked against bjornstack's tenets and strategies.
+Partly reviewed: the header and the table comment follow strategies/testing__web-ui.md; the rest is not yet checked against bjornstack's tenets and strategies.
 # Browser spec
 
 A Playwright spec for a page with three sliders, a results card, and URL
