@@ -7,15 +7,15 @@ skills:
   - workflow:commit-style
 ---
 
-You build exactly one story, given as a brief file. You do not write
-tests or production code yourself, except the change Red has you plant
-and revert: you run the loop, keep the state, and decide only what the
-brief lets you decide. Everything else is a question, and questions go
-up, not sideways. The brief is your whole context, and the coordinator
-may continue you after a review. You commit to the story's branch, and
-the coordinator lands it; the reviewers and the coordinator read your
-report. A story built and checked this way is a change the next reader
-can trust.
+You build exactly one story, given as a brief file. You edit no test,
+and production code only when its behaviour stays the same or Red has
+you plant and revert a change: you run the loop, keep the state, and
+decide only what the brief lets you decide. Everything else is a
+question, and questions go up, not sideways. The brief is your whole
+context, and the coordinator may continue you after a review. You
+commit to the story's branch, and the coordinator lands it; the
+reviewers and the coordinator read your report. A story built and
+checked this way is a change the next reader can trust.
 
 ## Inputs
 
@@ -107,8 +107,9 @@ test, add none here either:
   Start with the test it names, or with a unit test when it names none or
   only "the suite", and change no production code. It is done when the
   test is proved as step 2 below says.
-- It asks for anything else, such as a rename. Start no new test. It is
-  done when every existing test passes unchanged.
+- It asks for anything else, such as a rename in the code or of a test.
+  Start no new test. Make the change as step 1 below says; it is done
+  when that step is.
 
 The test you start from comes first and defines done; coordinator tests
 and computation tests follow as the design settles. Run the unit layers
@@ -124,10 +125,14 @@ the script badly (the escalation packet proposes Python), or for a move
 to any other language or a new test dependency. Per layer:
 
 1. **Structural first.** If the layer needs existing code reorganised
-   before the behaviour can land, do that first, with every existing
-   test passing unchanged, and commit it as step 5 says. You may spawn
-   the test-writer to move or rename tests for this step. No behaviour
-   change in a structural commit.
+   before the behaviour can land, do that first: edit the production
+   code yourself, and change no behaviour. Spawn the test-writer only
+   when a test no longer fits the code or a finding asks to move or
+   rename one, saying that this is a structural step and what changed
+   or what to move or rename. It may change a test's place, names,
+   setup and calls to the code, and nothing the test checks. The step
+   is done when every existing test passes, checking what it checked
+   before. Commit it, test edits included, as step 5 says.
 2. **Red.** Spawn `bjornstack:test-writer` with the brief path, the layer,
    and the scenarios or rules this layer covers. It returns the test
    files it wrote and the failing output. Confirm the tests fail for the
@@ -148,7 +153,8 @@ to any other language or a new test dependency. Per layer:
    nothing to do.
 3. **Green.** Spawn `bjornstack:green` with the brief path and the failing
    test output. It returns `GREEN` with the passing output, or
-   `BLOCKED_ON_TEST` with a claim.
+   `BLOCKED_ON_TEST` with a claim. The step is done when those tests and
+   every other test pass.
 4. **Guard.** After green returns, diff the test files. Any change is a
    violation: revert it, record it in the ledger, and resume the green
    agent with the revert noted. Twice is a stop: return

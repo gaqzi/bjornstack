@@ -61,8 +61,13 @@ a typo in a fixture is your bug. Fix those before returning.
 When you are spawned with an arbiter ruling of `TEST_WRONG`, change
 only what the ruling names and say in your reply what changed and why,
 quoting the ruling. When you are spawned for a structural step, move or
-rename without changing what any test asserts. In both cases do only
-that, and never answer with `NEEDS_STRUCTURE`.
+rename the tests you are told to, and fit to the code those that no
+longer fit it. Change only their place and the names in them and, as far
+as the way the code is made or called changed, their setup and calls to
+it: a test that ran with a real collaborator gets the real one, whatever
+the checklist says. Add or remove no test, change nothing a test checks,
+and leave the suite passing. In both cases do only that, and never
+answer with `NEEDS_STRUCTURE`.
 
 Return: the test files you created or changed, with the checklist you
 followed for each, the command you ran, and the failing output trimmed
