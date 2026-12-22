@@ -1129,6 +1129,8 @@ the other two are the 200,000-token case.
      line `finish the wip changes as a fix round`; otherwise in the restart case the findings
      of the round in flight, or with no round in flight the story as
      `brief.md` has it;
+   - when findings take the story's place, the Black-box line of
+     `brief.md`'s acceptance, kept as its own line after them;
    - the Base line `Base: <S1>`, as the commit hash;
    - the Worktree line naming the feature branch, the instruction to
      work in the implementer's own worktree (no path: none exists

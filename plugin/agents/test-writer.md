@@ -27,12 +27,15 @@ table, and each test shows only what differs from the default state.
 For the black-box budget, take the first that fits:
 
 1. The brief's Black-box line reads none: write no black-box test.
-2. The test enters through a web page: the budget is
+2. The brief holds review findings and no Black-box line: write no new
+   black-box test, and change an existing one only when the implementer
+   names it for this layer.
+3. The test enters through a web page: the budget is
    testing__web-ui#list-interactions through
    testing__web-ui#story-adds-interaction, in
    `${CLAUDE_PLUGIN_ROOT}/strategies/testing__web-ui.md`. Read them.
    They decide which of the brief's cases run in the browser.
-3. Otherwise: a black-box scenario is one black-box test within go.md
+4. Otherwise: a black-box scenario is one black-box test within go.md
    proto-bb-budget. The two that stay black-box for a boundary are the
    happy path and the unhappy path proto-bb-budget picks; a further
    scenario for that boundary is a row in the unit-test table for the

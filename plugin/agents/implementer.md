@@ -88,13 +88,20 @@ than a story built on a guess.
 
 Work outside-in from the outermost test the brief's Black-box line
 names; when it names none, start at the unit test of the function,
-update or view that holds the rule, and add no black-box test. The test
-you start from comes first and defines done; coordinator tests and
-computation tests follow as the design settles. Run the unit layers the
-design needs even when the brief names only black-box rows: unit tests
-are written whether or not the story lists them. When the rules sit
-where no unit test can call them, tangled logic is extracted into pure
-functions (the compute-or-coordinate tenet), shell that is only glue
+update or view that holds the rule, and add no black-box test. A
+feature fix round's brief has no Black-box line, and its fixes add no
+black-box test: a fix that changes what an existing black-box test
+asserts starts by changing that test, named to the test-writer, and
+any other fix that changes behaviour starts at the unit test of the
+function, update or view that holds the rule; a fix that changes no
+behaviour starts no new test, and is done when every existing test
+passes unchanged. The test you start from comes first and defines
+done; coordinator tests and computation tests follow as the design
+settles. Run the unit layers the design needs even when the brief
+names only black-box rows: unit tests are written whether or not the
+story lists them. When the rules sit where no unit test can call them,
+tangled logic is extracted into pure functions (the
+compute-or-coordinate tenet), shell that is only glue
 stays shell, and shell holding logic that needs a unit test is migrated
 to the project's main language as its own structural commit before the
 behaviour change, without asking.
