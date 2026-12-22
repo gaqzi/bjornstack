@@ -4,6 +4,9 @@ grant of 2026-12-21 to land this work; the owner has not read them. They
 are the three required ids marked "added", the new reasons for
 `testing#budget-each-layer` and `testing__unit#real-inputs-no-doubles`,
 and "the smaller-invoice case" in place of "the two-line case".
+Change of 2026-12-22 (bs-uf0p): `review-by-experiment#plant-mutants` and
+`review-by-experiment#break-each-claim` in place of the two go.md ids they
+replace. Approved by the owner, 2026-12-22 (docket c555).
 
 # Key: go-review, invoice finalising diff
 
