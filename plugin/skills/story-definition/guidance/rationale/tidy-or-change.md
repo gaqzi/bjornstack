@@ -25,18 +25,22 @@ exploratory and you genuinely don't know what structural shape would help
 until you've written the new code. In that case, the behavioral change
 reveals the tidying opportunities, and you tidy after.
 
-### The tests-unchanged heuristic
+### The same-checks heuristic
 
-Step 5 gives structural changesets a concrete verification: tests pass
-without modification. This works because tests encode behavior. If a
-structural change requires test updates, it changed something observable —
+Step 5 gives structural changesets a concrete verification: every test
+passes, checking what it checked before. This works because what a test
+checks encodes behavior. If a structural change needs a different
+assertion or a different set of tests, it changed something observable —
 either intentionally (which makes it behavioral, not structural) or
-accidentally (which is a bug). The exception: renames and moves that
-propagate mechanically through test references. A renamed type updating
-its test references is structural — the test logic didn't change, only
-the names it uses. The signal is test *logic* changes (different
-assertions, different setup, different cases), not mechanical reference
-updates that mirror the structural change exactly.
+accidentally (which is a bug).
+
+A test also depends on the code's shape: where the code lives, what it is
+called, and how it is made and called. When that shape changes, the test
+follows it, though nothing the code does has changed: a collaborator that
+is now passed in changes the setup of every test that makes the code.
+Setup can also carry behavior, as starting data does, so a setup edit is
+structural only when the new way of making or calling the code requires
+it.
 
 ### Connection to Flag Your Changes
 

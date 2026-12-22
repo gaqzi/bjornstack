@@ -449,7 +449,7 @@ From /Users/ba/workspace/bjornstack:
   what consumers see; one happy and one unhappy per boundary; blast
   radius ranking.
 - strategies/tidy-or-change.md: structural changesets land first and
-  leave tests passing unchanged.
+  leave every test passing, checking what it checked before.
 - .claude/skills/strategy-editor/SKILL.md: "could you pause between
   steps and hand off to someone else?"; collapse steps that would be
   done simultaneously.

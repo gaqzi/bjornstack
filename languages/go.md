@@ -1444,9 +1444,11 @@ Rows: A 24.
 
 **proto-tidy.** Classify each changeset as structural or behavioural,
 commit structural ones first, and split pull requests along that line.
-A structural changeset passes `go test ./...` with no test file changed
-beyond renames that follow the code.
-Source: bs-jo0.
+A structural changeset passes `go test ./...` with the same tests, each
+checking what it checked before. A test changes only to follow the code:
+its place, the names in it, and its setup, calls to the code included,
+only as far as the way the code is made or called changed.
+Source: bs-jo0; owner, bs-xozy.
 Rows: A 34, 35, 36, 37.
 
 ## Sources

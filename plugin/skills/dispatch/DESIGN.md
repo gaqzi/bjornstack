@@ -118,11 +118,13 @@ the agent passing it are never the same mind.
 twice: the plugin's PreToolUse hook refuses Edit, Write, MultiEdit, and
 NotebookEdit on test paths when `agent_type` is `bjornstack:green`, and
 the implementer diffs test files after each green run and reverts any
-change. Legitimate test changes do not originate from green: a rename
-is part of the structural commit the implementer does before red, with
-the test-writer; an assertion change goes through the arbiter and is
-applied by the test-writer. Any request from green to change a test is
-a `BLOCKED_ON_TEST` claim and goes up. Confirmed by the user.
+change. Legitimate test changes do not originate from green: a change to
+a test's setup, calls to the code included, its place or the names in it,
+made to fit a structural change, is part of the structural commit the
+implementer does before red, with the test-writer; an assertion change
+goes through the arbiter and is applied by the test-writer. Any request
+from green to change a test is a `BLOCKED_ON_TEST` claim and goes up.
+Confirmed by the user.
 
 **Arbiter rules on facts; the human rules on deviations.** bjornstack's
 practicality-beats-purity says a self-approved deviation is a

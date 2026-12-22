@@ -895,11 +895,12 @@ unknown first and otherwise in the order the actor would notice.
 Each story is either structural (reorganising code that exists, no
 behaviour change) or behavioural (new or changed behaviour), never
 both. When a behaviour needs structural work first, that is a separate
-story that lands before it and leaves every existing test passing
-unchanged. The reviewer of a mixed change cannot tell which
-differences are intentional. A capability the story assumes, which
-the system lacks and no story in the set provides, is not structural
-work; it is a gap raised to the user, as The story in SKILL.md says.
+story that lands before it and leaves every existing test passing,
+checking what it checked before. The reviewer of a mixed change cannot
+tell which differences are intentional. A capability the story assumes,
+which the system lacks and no story in the set provides, is not
+structural work; it is a gap raised to the user, as The story in
+SKILL.md says.
 
 **What makes a story: one rule.** Phase 3's slice is one story and is
 never split by rule. Only a slice too large to review by the sizes in

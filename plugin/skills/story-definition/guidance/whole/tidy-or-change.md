@@ -15,12 +15,19 @@ TENET: Many More Much Smaller Steps
    behavior reveals the shape.
 4. **execute-changesets-separately.** Execute each changeset separately and sequentially — commit one before
    starting the next.
-5. **tests-pass-unmodified.** In a structural changeset, confirm tests pass without modification — if
-   a test needs updating, behavior changed.
-   - Good: the test logic stays the same; such as tests that pass
-     untouched, or tests whose only edits are references renamed along
-     with the type they name.
-   - Bad: a tidy changeset that changes an assertion or a test's setup.
+5. **tests-pass-unmodified.** In a structural changeset, confirm the same tests pass, each
+   checking what it checked before. A test may change only to follow the
+   code: its place, the names in it, and its setup, calls to the code
+   included, only as far as the way the code is made or called changed.
+   Any other edit, or a test added or removed, means behavior changed.
+   - Good: the edit mirrors the structural change and what the test checks
+     stays the same; such as references renamed along with the type they
+     name, or a test that now passes in the collaborator the code used to
+     make for itself.
+   - Bad: a tidy changeset that changes what a test asserts, adds or
+     removes a test, or changes setup beyond what the code's new shape
+     requires, such as a fake where the test used the real collaborator
+     before.
 6. **behavioral-minimal-structure.** In a behavioral changeset, limit structural changes to the minimum the
    new behavior requires — any structural diff beyond that should have been
    a separate tidy changeset.
