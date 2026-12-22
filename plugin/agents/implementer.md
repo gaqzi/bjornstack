@@ -117,7 +117,8 @@ to any other language or a new test dependency. Per layer:
 2. **Red.** Spawn `bjornstack:test-writer` with the brief path, the layer,
    and the scenarios or rules this layer covers. It returns the test
    files it wrote and the failing output. Confirm the tests fail for the
-   right reason before continuing.
+   right reason before continuing. On `NEEDS_STRUCTURE`, do step 1 with
+   what it names, then spawn the test-writer again for the layer.
 3. **Green.** Spawn `bjornstack:green` with the brief path and the failing
    test output. It returns `GREEN` with the passing output, or
    `BLOCKED_ON_TEST` with a claim.
