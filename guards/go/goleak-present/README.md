@@ -61,6 +61,7 @@ Catalog rows: [b-goleak-present](../catalog.md#b-implementable-ourselves), [a-go
 ```sh
 $ sh check.sh ./bad/...
 $ sh check.sh ./good/...
+$ sh names-test.sh
 $ go test ./bad/...
 $ go test ./good/...
 ```
@@ -97,6 +98,15 @@ FAIL
 
 ```
 $ sh check.sh ./good/...
+(exit status 0)
+```
+
+```
+$ sh names-test.sh
+ok a goroutine in a file with a space is flagged
+ok goleak in a test file with a space counts
+ok a newline in a Go file name exits 2
+ok a file go list cannot read exits 2
 (exit status 0)
 ```
 

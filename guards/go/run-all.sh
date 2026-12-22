@@ -138,6 +138,7 @@ g_cmd_layout() {
 	bad 1 'b-cmd-layout' sh check.sh bad
 	bad 1 'b-grab-bag-pkg' sh check.sh bad
 	good sh check.sh good
+	good sh names-test.sh
 }
 g_ctx_keys() {
 	bad 1 'b-ctx-key-unexported' sh check.sh ./bad/...
@@ -174,6 +175,7 @@ g_golangci_core() { lint 'issues:'; }
 g_goleak_present() {
 	bad 1 'b-goleak-present' sh check.sh ./bad/...
 	good sh check.sh ./good/...
+	good sh names-test.sh
 	bad 1 'goleak: Errors' go test ./bad/...
 	good go test ./good/...
 }
@@ -261,6 +263,7 @@ g_conv_conventions_record() {
 g_conv_cover_script() {
 	bad 1 'c-tool-coverage' ./check.sh bad
 	good ./check.sh good
+	good sh names-test.sh
 	good sh cover-test.sh
 	good go test -count=1 ./good/...
 }
@@ -289,6 +292,7 @@ g_conv_flag_registry() {
 	bad 1 'b-flag-expiry' env TODAY=2026-12-15 sh check.sh bad
 	bad 1 'c-flag-test' env TODAY=2026-12-15 sh check.sh bad
 	good env TODAY=2026-12-15 sh check.sh good
+	good sh names-test.sh
 	good go test ./...
 }
 g_conv_goroutine_groups() {
@@ -322,6 +326,7 @@ g_conv_test_a_builders() { analyzer test-a-builders '(wholevalue)'; }
 g_conv_test_scope() {
 	bad 1 'c-test-isolation-identity' sh check.sh bad/internal/test
 	good sh check.sh good/internal/test
+	good sh names-test.sh
 	bad 1 'order exists' go test -count=2 ./bad/...
 	good go test -count=2 ./good/...
 }

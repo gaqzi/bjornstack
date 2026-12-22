@@ -101,6 +101,7 @@ Catalog rows: [c-flag-test](../catalog.md#c-not-mechanically-checkable), [b-flag
 $ env TODAY=2026-12-15 sh check.sh bad
 $ env TODAY=2026-12-15 sh check.sh bad
 $ env TODAY=2026-12-15 sh check.sh good
+$ sh names-test.sh
 $ go test ./...
 ```
 <!-- /generated:run -->
@@ -134,6 +135,15 @@ bad/flags/flags.go:25: flag OldRounding is never passed to flagtest.OffOn in a t
 
 ```
 $ env TODAY=2026-12-15 sh check.sh good
+(exit status 0)
+```
+
+```
+$ sh names-test.sh
+ok a flag in a file with a space is checked
+ok a flag tested in a file with a space passes
+ok an unreadable flag file exits 2
+ok an unreadable test file exits 2
 (exit status 0)
 ```
 

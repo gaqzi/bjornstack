@@ -88,6 +88,7 @@ Catalog rows: [c-tool-coverage](../catalog.md#c-not-mechanically-checkable)
 ```sh
 $ ./check.sh bad
 $ ./check.sh good
+$ sh names-test.sh
 $ sh cover-test.sh
 $ go test -count=1 ./good/...
 ```
@@ -111,6 +112,15 @@ script/cover:5: go test without -covermode=atomic or -race; parallel tests race 
 
 ```
 $ ./check.sh good
+(exit status 0)
+```
+
+```
+$ sh names-test.sh
+ok a coverage flag in a script with a space is flagged
+ok a trailing backslash does not join two files
+ok an unreadable script exits 2
+ok an unreadable script/cover exits 2
 (exit status 0)
 ```
 

@@ -88,6 +88,7 @@ Catalog rows: [c-test-isolation-identity](../catalog.md#c-not-mechanically-check
 ```sh
 $ sh check.sh bad/internal/test
 $ sh check.sh good/internal/test
+$ sh names-test.sh
 $ go test -count=2 ./bad/...
 $ go test -count=2 ./good/...
 ```
@@ -130,6 +131,14 @@ FAIL
 
 ```
 $ sh check.sh good/internal/test
+(exit status 0)
+```
+
+```
+$ sh names-test.sh
+ok an unscoped test in a file with a space is flagged
+ok a scoped test in a file with a space passes
+ok an unreadable test file exits 2
 (exit status 0)
 ```
 

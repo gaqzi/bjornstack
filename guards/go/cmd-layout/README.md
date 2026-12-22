@@ -64,6 +64,7 @@ Catalog rows: [b-cmd-layout](../catalog.md#b-implementable-ourselves), [b-grab-b
 $ sh check.sh bad
 $ sh check.sh bad
 $ sh check.sh good
+$ sh names-test.sh
 ```
 <!-- /generated:run -->
 
@@ -96,6 +97,12 @@ pkg: a pkg/ directory; supporting packages go under internal/ (b-cmd-layout, lan
 
 ```
 $ sh check.sh good
+(exit status 0)
+```
+
+```
+$ sh names-test.sh
+ok a pkg directory under a directory with a space is named whole
 (exit status 0)
 ```
 <!-- /generated:output-good -->

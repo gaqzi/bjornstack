@@ -16,7 +16,8 @@
 #
 # Usage: check.sh [dir]   (default: .)
 # TODAY=YYYY-MM-DD overrides today's date.
-# Exit: 0 when clean, 1 when a flag is flagged, 2 on a usage error.
+# Exit: 0 when clean, 1 when a flag is flagged, 2 on a usage error or a
+# file that cannot be read.
 
 set -u
 
@@ -24,16 +25,13 @@ root=${1:-.}
 today=${TODAY:-$(date +%F)}
 [ -d "$root" ] || { echo "check.sh: no directory $root" >&2; exit 2; }
 
-flagfiles=$(find "$root" -path '*/flags/*.go' ! -name '*_test.go' | sort)
-testfiles=$(find "$root" -name '*_test.go' | sort)
-
-# Each line: file:line name expiry (expiry is "-" when there is no
-# marker on the line above).
+flagfiles=$(find "$root" -path '*/flags/*.go' ! -name '*_test.go')
 [ -n "$flagfiles" ] || { echo "check.sh: no flags package under $root" >&2; exit 2; }
 
-# Each line: file:line name expiry (expiry is "-" when there is no
-# marker on the line above).
-flags=$(awk '
+# find passes the names to awk and cat whole.
+# Each line: line name expiry file (expiry is "-" when there is no
+# marker on the line above). The file is last, as it may hold spaces.
+found=$(find "$root" -path '*/flags/*.go' ! -name '*_test.go' -exec awk '
 	FNR == 1 { prev = "" }
 	/^[[:space:]]*(const[[:space:]]+)?[A-Z][A-Za-z0-9_]*[[:space:]]+Flag[[:space:]]*=/ {
 		line = $0
@@ -44,14 +42,18 @@ flags=$(awk '
 			expiry = prev
 			sub(/.*expires=/, "", expiry)
 		}
-		print FILENAME ":" FNR " " w[1] " " expiry
+		print FNR " " w[1] " " expiry " " FILENAME
 	}
 	{ prev = $0 }
-' $flagfiles) || exit 2
+' {} +) || exit 2
+flags=$(printf '%s\n' "$found" | sort -k4 -k1,1n)
+
+tests=$(find "$root" -name '*_test.go' -exec cat {} +) || exit 2
 
 status=0
-while read -r pos name exp; do
+while read -r line name exp file; do
 	[ -n "$name" ] || continue
+	pos="$file:$line"
 	if [ "$exp" = "-" ]; then
 		echo "$pos: flag $name has no //bs:flag expires=YYYY-MM-DD marker on the line above (b-flag-expiry)"
 		status=1
@@ -59,7 +61,7 @@ while read -r pos name exp; do
 		echo "$pos: flag $name expired on $exp: remove the flag or move the date with a reason (b-flag-expiry)"
 		status=1
 	fi
-	if [ -z "$testfiles" ] || ! grep -qE "flagtest\.OffOn(\[[^]]*\])?\([^,]+,[[:space:]]*flags\.$name[[:space:]]*[,)]" $testfiles; then
+	if ! printf '%s\n' "$tests" | grep -qE "flagtest\.OffOn(\[[^]]*\])?\([^,]+,[[:space:]]*flags\.$name[[:space:]]*[,)]"; then
 		echo "$pos: flag $name is never passed to flagtest.OffOn in a test (c-flag-test)"
 		status=1
 	fi

@@ -11,7 +11,8 @@
 # test files calls goleak.VerifyTestMain or goleak.VerifyNone.
 #
 # Usage: check.sh [package pattern...]   (default: ./...)
-# Exit: 0 when clean, 1 when a package is flagged, 2 when go list fails.
+# Exit: 0 when clean, 1 when a package is flagged, 2 when go list fails
+# or a file cannot be read.
 
 set -u
 
@@ -20,37 +21,51 @@ set -u
 starts='^[[:space:]]*go[[:space:]]'
 verifies='goleak\.(VerifyTestMain|VerifyNone)\('
 
-listing=$(go list -f '{{.ImportPath}}|{{.Dir}}|{{join .GoFiles " "}}|{{join .TestGoFiles " "}} {{join .XTestGoFiles " "}}' "$@") || exit 2
+# One "kind|value" line per package, directory and file, so a file name
+# is read whole, spaces included.
+listing=$(go list -f 'package|{{.ImportPath}}
+dir|{{.Dir}}{{range .GoFiles}}
+source|{{.}}{{end}}{{range .TestGoFiles}}
+test|{{.}}{{end}}{{range .XTestGoFiles}}
+test|{{.}}{{end}}' "$@") || exit 2
 
 status=0
-# Each line: import path | dir | non-test files | test files.
-while IFS='|' read -r pkg dir gofiles testfiles; do
-	[ -n "$gofiles" ] || continue
 
-	goline=''
-	for f in $gofiles; do
-		hit=$(grep -nE "$starts" "$dir/$f" | head -n 1)
-		if [ -n "$hit" ]; then
-			goline="$f:${hit%%:*}"
-			break
-		fi
-	done
-	[ -n "$goline" ] || continue
-
-	leak=no
-	for f in $testfiles; do
-		if grep -qE "$verifies" "$dir/$f"; then
-			leak=yes
-			break
-		fi
-	done
-
-	if [ "$leak" = no ]; then
+# report: flag the package just read if it starts a goroutine and none
+# of its test files runs goleak.
+report() {
+	if [ -n "$goline" ] && [ "$leak" = no ]; then
 		echo "$pkg: starts a goroutine ($goline) but no test calls goleak.VerifyTestMain or goleak.VerifyNone (b-goleak-present, languages/go.md tool-guards)"
 		status=1
 	fi
+}
+
+pkg='' dir='' goline='' leak=no
+while IFS='|' read -r kind value; do
+	case $kind in
+	package)
+		report
+		pkg=$value goline='' leak=no
+		;;
+	dir) dir=$value ;;
+	source)
+		[ -z "$goline" ] || continue
+		grep_status=0
+		hit=$(grep -nE "$starts" "$dir/$value") || grep_status=$?
+		[ "$grep_status" -le 1 ] || exit 2
+		[ -z "$hit" ] || goline="$value:${hit%%:*}"
+		;;
+	test)
+		[ -n "$goline" ] && [ "$leak" = no ] || continue
+		grep_status=0
+		grep -qE "$verifies" "$dir/$value" || grep_status=$?
+		[ "$grep_status" -le 1 ] || exit 2
+		[ "$grep_status" -ne 0 ] || leak=yes
+		;;
+	esac
 done <<LIST
 $listing
 LIST
+report
 
 exit "$status"

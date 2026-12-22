@@ -64,8 +64,11 @@ $listing
 LIST
 
 pkgdirs=$(cd "$root" && find . -type d -name pkg -not -path './vendor/*' -not -path '*/.git/*' | sed 's|^\./||' | sort)
-for d in $pkgdirs; do
+while IFS= read -r d; do
+	[ -n "$d" ] || continue
 	flag "$d: a pkg/ directory; supporting packages go under internal/ (b-cmd-layout, languages/go.md pkg-internal)"
-done
+done <<LIST
+$pkgdirs
+LIST
 
 exit "$status"
