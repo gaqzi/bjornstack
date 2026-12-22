@@ -61,26 +61,39 @@ func (c *Coordinator) String() string {
 	return "coordinator"
 }
 
+// packageModule is the package fact Roles exports for every package the
+// driver gives a module path, so an importer can tell its own module's
+// packages from those of a module nested below its path.
+type packageModule struct{ Path string }
+
+// AFact marks packageModule as a fact.
+func (*packageModule) AFact() {}
+
+func (m *packageModule) String() string { return "module(" + m.Path + ")" }
+
 // RolesResult is what Roles hands the analyzers that require it: the
 // role of the package under analysis and of every dependency, and the
-// coordinator types of both. A pass imports only its own analyzer's
-// facts, so Roles copies the facts it imported into its result.
+// coordinator types of both, and the module path of every dependency
+// whose packageModule fact the driver passes on. A pass imports only
+// its own analyzer's facts, so Roles copies the facts it imported into
+// its result.
 type RolesResult struct {
 	Package      PackageRole
 	Imported     map[*types.Package]PackageRole
 	Coordinators map[*types.TypeName]Coordinator
+	modules      map[*types.Package]string
 }
 
 // Roles reads //bs: directives, exports the edge, domain and
 // coordinator ones as facts and reports a directive whose name is not
 // in directivePlaces, or one that is not in the doc comment its place
 // there names (a blank line between the directive and the declaration
-// detaches it).
+// detaches it). It also exports each package's module path as a fact.
 var Roles = &analysis.Analyzer{
 	Name:       "roles",
 	Doc:        "reads //bs: directives, reports an unknown or misplaced one and exports //bs:edge, //bs:domain and //bs:coordinator as facts (v-role-directives)",
 	Run:        runRoles,
-	FactTypes:  []analysis.Fact{new(PackageRole), new(Coordinator)},
+	FactTypes:  []analysis.Fact{new(PackageRole), new(Coordinator), new(packageModule)},
 	ResultType: reflect.TypeFor[*RolesResult](),
 }
 
@@ -113,11 +126,21 @@ func runRoles(pass *analysis.Pass) (any, error) {
 	result := &RolesResult{
 		Imported:     map[*types.Package]PackageRole{},
 		Coordinators: map[*types.TypeName]Coordinator{},
+		modules:      map[*types.Package]string{},
 	}
 	for _, f := range pass.AllPackageFacts() {
-		if role, ok := f.Fact.(*PackageRole); ok && f.Package != pass.Pkg {
-			result.Imported[f.Package] = *role
+		if f.Package == pass.Pkg {
+			continue
 		}
+		switch fact := f.Fact.(type) {
+		case *PackageRole:
+			result.Imported[f.Package] = *fact
+		case *packageModule:
+			result.modules[f.Package] = fact.Path
+		}
+	}
+	if pass.Module != nil && pass.Module.Path != "" {
+		pass.ExportPackageFact(&packageModule{Path: pass.Module.Path})
 	}
 	for _, f := range pass.AllObjectFacts() {
 		if c, ok := f.Fact.(*Coordinator); ok {

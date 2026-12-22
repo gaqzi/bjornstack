@@ -340,10 +340,11 @@ package facts so a package's role is known to its importers):
 
 - c-err-edge-verb: outside `//bs:edge` packages, `fmt.Errorf` that
   passes an `error` to `%v` or `%s` fails; inside, `%w` fails unless
-  its argument is `ctx.Err()`, `context.Canceled` or
-  `context.DeadlineExceeded`, and an error type with an `Unwrap` method
-  fails (err-unwrap). A caller-supplied collaborator's error, such as
-  from an `io.Reader` passed in, takes `//nolint:edge-verb // <why>`.
+  its argument is `ctx.Err()`, `context.Canceled`,
+  `context.DeadlineExceeded` or an error identity this module declares,
+  and an error type with an `Unwrap` method fails (err-unwrap). A
+  caller-supplied collaborator's error, such as from an `io.Reader`
+  passed in, takes `//nolint:edge-verb // <why>`.
 - c-coord-logic: in methods of a `//bs:coordinator` type, an `IfStmt`
   whose condition is not `err != nil`, `err == nil` or a bare `ok`/`!ok`
   fails, and so do `SwitchStmt`, `TypeSwitchStmt`, `ForStmt` and

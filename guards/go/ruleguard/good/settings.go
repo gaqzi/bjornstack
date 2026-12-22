@@ -27,8 +27,3 @@ func ParseHeader(raw string) error {
 	}
 	return nil
 }
-
-// Describe formats a second error with %v, not %w.
-func Describe(first, second error) error {
-	return fmt.Errorf("close store: %v: %w", second, first)
-}

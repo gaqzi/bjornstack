@@ -48,9 +48,16 @@ proposal the owner has not decided.
   `analyzer/roles.go`.
 - `edgeverb`: outside a `//bs:edge` package, `fmt.Errorf` passing an
   `error` to `%v` or `%s`. Inside one, an error passed to `%w` unless it
-  is `ctx.Err()`, `context.Canceled` or `context.DeadlineExceeded`, and
-  an `Unwrap` method on a type that implements `error`. Test files are
-  skipped.
+  is `ctx.Err()`, `context.Canceled`, `context.DeadlineExceeded` or an
+  error identity of this module (a package-level error variable it
+  declares, or a value whose static type, or the type it points to, it
+  declares), and an `Unwrap` method on a type that implements `error`.
+  "This module" is the one in `go.mod`, not another module whose path
+  is below it (another major version, or a directory with its own
+  `go.mod`); where the analysis driver gives no module path, only the
+  package being checked. Under `go vet`, an identity of a nested module
+  reached through another package is missed and passes as this module's;
+  this is accepted. Test files are skipped.
 - `coordlogic`: in methods of a coordinator type, an `if` whose
   condition is not `<error> != nil`, `<error> == nil`, `ok` or `!ok`
   (with `handles-failure`: also `errors.Is`, `errors.As` and their
@@ -138,8 +145,8 @@ proposal the owner has not decided.
     `//bs:domain` the hand-kept domain list goes away.
 - **Guard covers:**
   - c-err-edge-verb: the verb on every `fmt.Errorf` that passes an
-    error, on both sides of the edge, the ctx-error exception, and
-    `Unwrap` on error types at the edge.
+    error, on both sides of the edge, the ctx-error and own-identity
+    exceptions, and `Unwrap` on error types at the edge.
   - c-coord-logic: every branch and loop in a coordinator's methods
     other than `err`/`ok` checks (and `errors.Is`/`As` for
     `handles-failure`).
@@ -158,9 +165,8 @@ proposal the owner has not decided.
     `//bs:edge`), and wrapping a caller-supplied collaborator's error
     with `%w` under a nolint that says why. Unguarded: format strings
     with explicit argument indexes, `*` widths or a non-constant format,
-    `errors.Join` and custom wrapper types; an edge that is one function
-    in a package that is not an edge, until the owner settles whether
-    an edge is a package or a function (CONFLICTS.md C13).
+    `errors.Join` and custom wrapper types. An edge is a package: move a
+    function that talks to an outside system into an edge package.
   - c-coord-logic: deciding which type is a coordinator (placing the
     directive), whether it handles failures, and spotting a branch-free
     transform that still needs tests of its own.
@@ -195,8 +201,9 @@ $ bin/role-directives ./good/...
 ```
 $ bin/role-directives ./bad/...
 ./bad/order/order.go:31:43: error passed with %v outside a //bs:edge package: wrap it with %w (edgeverb)
-./bad/prices/prices.go:36:45: error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error or a caller-supplied collaborator's (edgeverb)
+./bad/prices/prices.go:36:45: error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error, an error identity this module declares or a caller-supplied collaborator's (edgeverb)
 ./bad/prices/prices.go:52:22: error type *PriceError has an Unwrap method in a //bs:edge package: keep the outside message in Error() instead (edgeverb)
+./bad/orderfile/orderfile.go:24:51: error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error, an error identity this module declares or a caller-supplied collaborator's (edgeverb)
 ./bad/checkout/checkout.go:41:2: loop in coordinator method Total: extract the transform into a collaborator (coordlogic)
 ./bad/checkout/checkout.go:48:2: if in coordinator method Total branches on more than err or ok: extract the decision into a collaborator (coordlogic)
 ./bad/checkout/checkout.go:49:20: coordinator method Total reads package-level var checkout.discountPercent: inject it as a collaborator or argument (coordglobals)
@@ -348,6 +355,38 @@ func Validate(o Order) error {
 		return fmt.Errorf("order %s: %v", o.ID, ErrEmpty)
 	}
 	return nil
+}
+```
+
+### bad/orderfile/orderfile.go
+
+```go
+// Package orderfile reads orders from disk.
+//
+//bs:edge
+package orderfile
+
+import (
+	"fmt"
+	"os"
+)
+
+// Read returns the order file with the id.
+func Read(dir, id string) ([]byte, error) {
+	// The id is not trusted: a root refuses one that leads out of dir,
+	// which joining the paths would follow.
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("read order %s: %v", id, err)
+	}
+	defer func() { _ = root.Close() }()
+	b, err := root.ReadFile(id)
+	if err != nil {
+		// Rule: languages/go.md err-wrap-verb; catalog row c-err-edge-verb.
+		// %w at the edge passes the file system's identity on.
+		return nil, fmt.Errorf("read order %s: %w", id, err)
+	}
+	return b, nil
 }
 ```
 
@@ -613,6 +652,104 @@ func Total(o Order, price map[string]int) int {
 		total -= total / 10
 	}
 	return total
+}
+```
+
+### good/orderfile/orderfile.go
+
+```go
+// Package orderfile reads orders kept as one file of SKUs each. It is
+// the edge to the file system.
+//
+//bs:edge
+package orderfile
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/order"
+)
+
+// Repository reads <dir>/<id>.
+type Repository struct{ Dir string }
+
+// SKUs returns the SKUs of the order with the id. A file with none fails
+// with order.ErrEmpty; a file-system failure is text only.
+func (r Repository) SKUs(id string) ([]string, error) {
+	// The id is not trusted: a root refuses one that leads out of Dir,
+	// which joining the paths would follow.
+	root, err := os.OpenRoot(r.Dir)
+	if err != nil {
+		return nil, fmt.Errorf("read order %s: %v", id, err)
+	}
+	defer func() { _ = root.Close() }()
+	b, err := root.ReadFile(id)
+	if err != nil {
+		return nil, fmt.Errorf("read order %s: %v", id, err)
+	}
+	skus := strings.Fields(string(b))
+	if len(skus) == 0 {
+		return nil, fmt.Errorf("read order %s: %w", id, order.ErrEmpty)
+	}
+	return skus, nil
+}
+```
+
+### good/orderfile/orderfile_test.go
+
+```go
+package orderfile_test
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/order"
+	"github.com/gaqzi/bjornstack/guards/go/conv-role-directives/good/orderfile"
+)
+
+func TestRepository_SKUs(t *testing.T) {
+	t.Parallel()
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "orders")
+	require.NoError(t, os.Mkdir(dir, 0o700), "expected to make the orders directory")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "o1"), nil, 0o600), "expected to write an empty order")
+	require.NoError(t, os.WriteFile(filepath.Join(parent, "outside"), []byte("sku-1"), 0o600), "expected to write a file outside the directory")
+
+	tests := []struct {
+		name   string
+		id     string
+		assert func(t *testing.T, got []string, err error)
+	}{
+		{
+			name: "an empty file is an empty order",
+			id:   "o1",
+			assert: func(t *testing.T, _ []string, err error) {
+				t.Helper()
+				require.ErrorIs(t, err, order.ErrEmpty, "expected an empty file to be an empty order")
+			},
+		},
+		{
+			name: "an id that climbs out of the directory is refused",
+			id:   "../outside",
+			assert: func(t *testing.T, _ []string, err error) {
+				t.Helper()
+				require.Error(t, err, "expected the file outside the directory to be refused")
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := orderfile.Repository{Dir: dir}.SKUs(tt.id)
+
+			tt.assert(t, got, err)
+		})
+	}
 }
 ```
 

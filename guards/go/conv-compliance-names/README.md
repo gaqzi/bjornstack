@@ -367,8 +367,11 @@ func RepositoryTest(t *testing.T, factory func(t *testing.T) order.Repository) {
 ### good/file/file.go
 
 ```go
-// Package file keeps orders as JSON files in a directory. It formats
-// file-system errors with %v (languages/go.md err-wrap-verb).
+// Package file keeps orders as JSON files in a directory. It is the
+// edge to the file system, so it formats file-system errors with %v
+// (languages/go.md err-wrap-verb).
+//
+//bs:edge
 package file
 
 import (

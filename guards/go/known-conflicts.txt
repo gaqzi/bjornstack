@@ -12,7 +12,6 @@ C3 golangci-lint: [^ ]*good/test/a/[^ ]+: (import '[^']+' is not allowed from li
 C3 (bbfileheader|bb-real-infra|external-tests): [^ ]*good/test/a/
 C7 ^[^ ]+ builders: [^ ]*good/test/a/ledger\.go:[0-9]+:[0-9]+: b-builders-a: builder method Post has a doc comment
 C9 ^(conv-cover-script|conv-role-directives|conv-test-scope) golangci-lint: [^ ]*good/test/[^ ]+: import '[^']+' is not allowed from list 'black-box-no-production-import'
-C13 ^(errorlint|ruleguard|conv-compliance-names) edgeverb: [^ ]+: error passed with %v outside a //bs:edge package
 H2 ^conv-flag-registry doublenames: [^ ]*good/flagtest/
 N1 test-scope: [^ ]+: Test[A-Za-z_]* never calls newScope
 N1 errors-is-as: [^ ]+: [a-z]+\.[A-Za-z]+ is an error identity that no errors\.Is

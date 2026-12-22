@@ -1,6 +1,7 @@
 package analyzer_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"golang.org/x/tools/go/analysis"
@@ -29,4 +30,22 @@ func TestAnalyzers(t *testing.T) {
 			analysistest.Run(t, analysistest.TestData(), tc.analyzer, tc.packages...)
 		})
 	}
+}
+
+// A directory with its own go.mod is loaded in module mode, which gives
+// the pass a module path.
+func TestEdgeVerb_InAModule(t *testing.T) {
+	analysistest.Run(t, filepath.Join(analysistest.TestData(), "edgemod"), analyzer.EdgeVerb, "./...")
+}
+
+// Some drivers leave pass.Module nil; analysistest never does, so the
+// copy of the analyzer clears it.
+func TestEdgeVerb_WithoutAModule(t *testing.T) {
+	noModule := *analyzer.EdgeVerb
+	noModule.Run = func(pass *analysis.Pass) (any, error) {
+		pass.Module = nil
+		return analyzer.EdgeVerb.Run(pass)
+	}
+
+	analysistest.Run(t, analysistest.TestData(), &noModule, "edge")
 }

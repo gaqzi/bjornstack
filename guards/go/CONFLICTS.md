@@ -1,7 +1,7 @@
 # Conflicts between guards
 
 `cross-check.sh` runs every guard over every guard's `good/`. This file
-records each case where two guards contradict each other (C2 to C13):
+records each case where two guards contradict each other (C2 to C9):
 both stay on, and the findings the conflict explains are listed in
 `known-conflicts.txt` under the same id, so the run counts them without
 failing. Each entry proposes a resolution; none is applied to a guard's
@@ -78,27 +78,6 @@ were fixed in the code; they are listed at the end.
 - Proposed: the owner decides whether a module with no binary or API
   of its own may import its packages from `test/`; if so, the rule
   applies only to modules with a `cmd/`.
-
-## C13: conv-role-directives wants %v only in a //bs:edge package
-
-- Guards: conv-role-directives' edgeverb check against errorlint,
-  ruleguard and conv-compliance-names.
-- `languages/go.md` err-wrap-verb allows `%v` at an edge, and the
-  errorlint and ruleguard goods each have one function that formats
-  with `%v` on purpose. edgeverb accepts `%v` only in a package marked
-  `//bs:edge`; marking those packages would make every function in
-  them an edge.
-- conv-compliance-names' file store formats file-system errors with
-  `%v` too. Marking its package `//bs:edge` was tried: edgeverb then
-  wants its `%w` of the domain's `order.ErrNotFound` translated, and
-  testhttp wants its tests to go through a test server, neither of
-  which fits a store on the local disk.
-- Findings: `errorlint/good/compare.go` (`AtEdge`),
-  `ruleguard/good/settings.go` (`Describe`) and
-  `conv-compliance-names/good/file/file.go`.
-- Proposed: the owner decides whether an edge is a package or a
-  function. If a package, move each example's `%v` function into an
-  edge package of its own.
 
 ## N1: conventions a good/ has not adopted
 

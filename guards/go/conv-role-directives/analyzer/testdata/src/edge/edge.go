@@ -7,7 +7,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"outside"
 )
+
+var errStale = errors.New("stale")
 
 type client interface {
 	Get(ctx context.Context, key string) (string, error)
@@ -35,6 +39,15 @@ func ctxErrors(ctx context.Context) []error {
 		fmt.Errorf("get: %w", context.Canceled),
 		fmt.Errorf("get: %w", context.DeadlineExceeded),
 		fmt.Errorf("get %d%%: %w", 5, errors.ErrUnsupported), // want `error wrapped with %w`
+	}
+}
+
+// With no module path, only this package is this module.
+func identities(query *QueryError) []error {
+	return []error{
+		fmt.Errorf("get: %w", errStale),
+		fmt.Errorf("get: %w", query),
+		fmt.Errorf("get: %w", outside.ErrGone), // want `error wrapped with %w in a //bs:edge package`
 	}
 }
 

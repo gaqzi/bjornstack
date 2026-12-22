@@ -6,7 +6,6 @@ package good
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 )
 
@@ -29,10 +28,4 @@ func Kind() string {
 		return "path"
 	}
 	return "other"
-}
-
-// AtEdge formats with %v on purpose (go.md err-wrap-verb); errorf: false
-// leaves it alone.
-func AtEdge() error {
-	return fmt.Errorf("load: %v", lookup())
 }

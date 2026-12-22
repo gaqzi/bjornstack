@@ -165,7 +165,6 @@ package good
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 )
 
@@ -189,12 +188,6 @@ func Kind() string {
 	}
 	return "other"
 }
-
-// AtEdge formats with %v on purpose (go.md err-wrap-verb); errorf: false
-// leaves it alone.
-func AtEdge() error {
-	return fmt.Errorf("load: %v", lookup())
-}
 ```
 
 ### good/errors.go
@@ -215,6 +208,30 @@ var ErrNotFound = errors.New("not found")
 // lookup stands in for a call that returns a wrapped error.
 func lookup() error { return &fs.PathError{Op: "open", Path: "x", Err: ErrNotFound} }
 ```
+
+### good/store/store.go
+
+```go
+// Package store reads settings from disk. It is the edge to the file
+// system.
+//
+//bs:edge
+package store
+
+import (
+	"fmt"
+	"os"
+)
+
+// AtEdge formats with %v on purpose (go.md err-wrap-verb); errorf: false
+// leaves it alone.
+func AtEdge(path string) error {
+	if _, err := os.ReadFile(path); err != nil {
+		return fmt.Errorf("load: %v", err)
+	}
+	return nil
+}
+```
 <!-- /generated:code-good -->
 
 ## Run notes
@@ -225,7 +242,7 @@ returning a wrapped error; it is not an example itself.
 ## Tried / didn't work
 
 - With `errorf: true` the deliberate edge `fmt.Errorf("load: %v", err)`
-  in `good/compare.go` is reported as "non-wrapping format verb for
+  in `good/store/store.go` is reported as "non-wrapping format verb for
   fmt.Errorf. Use `%w` to format errors", which contradicts
   err-wrap-verb; that is why the setting is off.
 - `err == io.EOF` is reported too, unless the error comes straight from

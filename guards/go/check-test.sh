@@ -126,6 +126,22 @@ count_lines() {
 	fi
 }
 
+# only_lines <name> <text> <pattern> <want>: pass when the lines of
+# <text> that contain the fixed string <pattern> are exactly <want>, in
+# any order.
+only_lines() {
+	got=$(printf '%s\n' "$2" | grep -F -- "$3" | LC_ALL=C sort)
+	if [ "$got" = "$4" ]; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want exactly these lines:"
+		echo "$4"
+		echo "got:"
+		echo "$got"
+		status=1
+	fi
+}
+
 clean=$(project clean <<'GO'
 // Package tiny is a throwaway package.
 package tiny
@@ -613,5 +629,124 @@ GO
 
 scenario "a discarded os.Remove error exits 1" 1 "$remove" '"$BIN" check' "BIN=$bin"
 contains "the _ = os.Remove is still an errcheck finding" "$out" 'Error return value of `os.Remove` is not checked (errcheck)'
+
+# edgeverb under go vet, which hands a pass the package facts of its
+# direct imports only. The edge gets *order.ConflictError through svc
+# and does not import order, so no fact says which module declares it:
+# it is this module's and %w passes. The v2 and tools modules sit below
+# the project's module path and are imported directly, so their
+# identities stay another module's.
+edgemod="$work/edge-modules"
+mkdir -p "$edgemod/edge" "$edgemod/order" "$edgemod/svc" "$edgemod/v2" "$edgemod/tools"
+cat >"$edgemod/go.mod" <<'MOD'
+module example.com/shop
+
+go 1.27
+
+require (
+	example.com/shop/tools v0.0.0
+	example.com/shop/v2 v2.0.0
+)
+
+replace (
+	example.com/shop/tools => ./tools
+	example.com/shop/v2 => ./v2
+)
+MOD
+printf 'module example.com/shop/v2\n\ngo 1.27\n' >"$edgemod/v2/go.mod"
+printf 'module example.com/shop/tools\n\ngo 1.27\n' >"$edgemod/tools/go.mod"
+
+# identities <dir> <package>: a package with a sentinel and an error type.
+identities() {
+	cat >"$1/$2.go" <<GO
+// Package $2 declares error identities.
+package $2
+
+import "errors"
+
+// ErrGone is a sentinel.
+var ErrGone = errors.New("gone")
+
+// ConflictError is an error type.
+type ConflictError struct{}
+
+// Error says what conflicted.
+func (*ConflictError) Error() string { return "conflict" }
+
+// Conflict returns a ConflictError.
+func Conflict() *ConflictError { return &ConflictError{} }
+GO
+}
+
+identities "$edgemod/order" order
+identities "$edgemod/v2" shop
+identities "$edgemod/tools" tools
+cat >"$edgemod/svc/svc.go" <<'GO'
+// Package svc hands on order's errors.
+package svc
+
+import "example.com/shop/order"
+
+// Conflict returns order's ConflictError.
+func Conflict() *order.ConflictError { return order.Conflict() }
+GO
+cat >"$edgemod/edge/edge.go" <<'GO'
+// Package edge reads from the file system.
+//
+//bs:edge
+package edge
+
+import (
+	"fmt"
+	"os"
+
+	"example.com/shop/svc"
+	"example.com/shop/tools"
+	shop "example.com/shop/v2"
+)
+
+// Outside wraps an os error.
+func Outside() error {
+	_, err := os.ReadFile("orders")
+	return fmt.Errorf("get: %w", err)
+}
+
+// Indirect wraps a type of a package this one does not import.
+func Indirect() error {
+	return fmt.Errorf("get: %w", svc.Conflict())
+}
+
+// MajorSentinel wraps a sentinel of the v2 module.
+func MajorSentinel() error {
+	return fmt.Errorf("get: %w", shop.ErrGone)
+}
+
+// MajorType wraps a type of the v2 module.
+func MajorType() error {
+	return fmt.Errorf("get: %w", shop.Conflict())
+}
+
+// NestedSentinel wraps a sentinel of the tools module.
+func NestedSentinel() error {
+	return fmt.Errorf("get: %w", tools.ErrGone)
+}
+
+// NestedType wraps a type of the tools module.
+func NestedType() error {
+	return fmt.Errorf("get: %w", tools.Conflict())
+}
+GO
+
+wrapped='error wrapped with %w in a //bs:edge package: translate it with %v, unless it is a ctx error, an error identity this module declares or a caller-supplied collaborator'"'"'s (edgeverb)'
+# The os error, then the v2 and tools sentinels and types. Line 23, the
+# type reached through svc, is absent.
+edge_want="edge/edge.go:18:31: $wrapped
+edge/edge.go:28:31: $wrapped
+edge/edge.go:33:31: $wrapped
+edge/edge.go:38:31: $wrapped
+edge/edge.go:43:31: $wrapped"
+
+scenario "an edge wrapping other modules' errors exits 1" 1 "$edgemod" '"$BIN" check ./...' "BIN=$bin" GOWORK=off GOPROXY=off
+only_lines "edgeverb reports the os error and the nested modules' identities, not the type reached through svc" "$out" '(edgeverb)' "$edge_want"
 
 exit "$status"
