@@ -955,18 +955,18 @@ D 29.
 ### Test data builders
 
 **builders-a.** Shared builders live in package `internal/testsetup/a`,
-one file per type. The constructor applies the common states, so
-`a.Review().Build()` is valid as it stands. Each customisable field
-gets a `With*` method, and `Modify(fns ...func(*T))` covers one-off
-changes. `Build()` takes no `*testing.T` and returns a value, not a
-pointer, so each build is independent. A builder that needs another
-domain object uses that object's builder. Builder methods have no doc
-comments. A state not written yet panics with its name instead of
-guessing. Unit and coordinator tests and `<pkg>test` packages
-(compliance-suite) may import `internal/testsetup` and
-`internal/testsetup/a`, black-box tests only the first (bb-package),
-and production code neither.
-Source: bs-bq9; TD `builders.md`; owner, bs-n8et.81.
+one file per type, each a type whose name ends in `Builder`. The
+constructor applies the common states, so `a.Review().Build()` is valid
+as it stands. Each customisable field gets a `With*` method, and
+`Modify(fns ...func(*T))` covers one-off changes. `Build()` takes no
+`*testing.T` and returns a value, not a pointer, so each build is
+independent. A builder that needs another domain object uses that
+object's builder. Builder methods have no doc comments. A state not
+written yet panics with its name instead of guessing. Unit and
+coordinator tests and `<pkg>test` packages (compliance-suite) may import
+`internal/testsetup` and `internal/testsetup/a`, black-box tests only
+the first (bb-package), and production code neither.
+Source: bs-bq9; TD `builders.md`; owner, bs-n8et.68, bs-n8et.81.
 Differs: bs-bq9 and TD put the package outside `internal/`, where
 other modules could import it.
 Rows: A 27, 28, 29, 30, 81, 111, 114, 115, 116, 119; G 234.
