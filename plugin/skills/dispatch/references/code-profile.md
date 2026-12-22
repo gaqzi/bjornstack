@@ -72,6 +72,16 @@ Commits: commit to this worktree's branch freely, without asking,
 unless the project's instructions say otherwise. Each message gives
 the story's why from the Story above, in the user's words. Merging
 the branch is the coordinator's.
+Spikes: <only for a story whose acceptance runs a spike, kept on the
+spikes branch as decision bs-bic says> put the spike's files on the
+spikes branch yourself, with the move in the section "Add files
+without a spikes checkout" of `git show spikes:REBUILD.md`, and push
+nothing. Before the spike's first run, and before the first run of a
+variation or input added later, stop with NEEDS_DECISION, asking the
+owner to push the spikes commit you name, and list what the push adds:
+`git log --oneline origin/spikes..<commit>`. On the owner's yes, the
+coordinator runs bs-bic's secret check on that range, pushes that
+commit to spikes and resumes you; run only then.
 Tracker: the coordinator holds the story's tracker state; claim, close
 or update nothing in the tracker, whatever the project's instructions
 say about starting work. This brief carries what you need from it.
