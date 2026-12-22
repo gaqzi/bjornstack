@@ -42,12 +42,12 @@ func run(pass *analysis.Pass) (any, error) {
 
 func checkFunc(pass *analysis.Pass, body *ast.BlockStmt) {
 	written := map[types.Object]string{}
-	report := func(stmt ast.Node, text string, call *ast.CallExpr) {
+	report := func(stmt ast.Node, prefix string, call *ast.CallExpr) {
 		obj := closedObj(pass, call)
 		if obj == nil || written[obj] == "" {
 			return
 		}
-		pass.Reportf(stmt.Pos(), "%s discards the error of closing a file opened with %s: close it on the success path and return the error (err-check)", text, written[obj])
+		pass.Reportf(stmt.Pos(), "%s%s discards the error of closing a file opened with %s: close it on the success path and return the error (err-check)", prefix, closeText(call), written[obj])
 	}
 	ast.Inspect(body, func(n ast.Node) bool {
 		switch n := n.(type) {
@@ -61,13 +61,13 @@ func checkFunc(pass *analysis.Pass, body *ast.BlockStmt) {
 				}
 			}
 			if call, ok := n.Rhs[0].(*ast.CallExpr); ok && len(n.Lhs) == 1 && isBlank(n.Lhs[0]) {
-				report(n, "_ = "+closeText(call), call)
+				report(n, "_ = ", call)
 			}
 		case *ast.DeferStmt:
-			report(n, "defer "+closeText(n.Call), n.Call)
+			report(n, "defer ", n.Call)
 		case *ast.ExprStmt:
 			if call, ok := n.X.(*ast.CallExpr); ok {
-				report(n, closeText(call), call)
+				report(n, "", call)
 			}
 		}
 		return true
@@ -87,11 +87,7 @@ func closedObj(pass *analysis.Pass, call *ast.CallExpr) types.Object {
 // closeText spells a call x.Close() as it reads in a statement. It is
 // only used for a call closedObj has accepted.
 func closeText(call *ast.CallExpr) string {
-	sel, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok {
-		return ""
-	}
-	return types.ExprString(sel) + "()"
+	return types.ExprString(call.Fun) + "()"
 }
 
 func isBlank(expr ast.Expr) bool {
