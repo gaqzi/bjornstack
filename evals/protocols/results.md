@@ -292,3 +292,28 @@ go-review's first five steps cite the strategy's two ids in place of
 | 1 | every required id | none | none |
 | 2 | every required id | none | none |
 | 3 | every required id | none | none |
+
+## Runs of generic-red, 2026-12-22
+
+generic-red is new (bs-0pb8.1), so these are its first verdict runs. The
+wording of its fold step was chosen on the change it is judged on: asked
+what each file holds when done, claude-haiku-5-5 folded the third test
+in about half of 18 readings of go-red's wording, and in 21 of 26 of the
+wording used.
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: a2b6e4f (protocol, change file, key and grader as at
+  a2b6e4f). The owner approved the protocol and the key on 2026-12-22,
+  before the runs.
+- Command: README "A run", 3 runs in parallel.
+- Answers: `tmp/evals/protocols/2026-12-22/0pb8.1-verdict-generic-red-<n>.json`.
+- Cost: $0.013 for the 3 runs.
+- Verdict: generic-red passes 3 of 3, with no bare id in any answer.
+
+### generic-red: 3 of 3 pass
+
+| Run | Cited | Required missed | Outside the key |
+|-----|-------|-----------------|-----------------|
+| 1 | every required id | none | none |
+| 2 | every required id | none | none |
+| 3 | every required id | none | none |
