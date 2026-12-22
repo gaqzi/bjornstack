@@ -62,9 +62,8 @@ def protocol(steps=(), guard=(), not_a_step=()):
 def skills(
     go_green=protocol(steps=["clock-inject"]),
     go_red=protocol(not_a_step=["proto-tidy"]),
-    go_review=protocol(),
 ):
-    return {"go-green": go_green, "go-red": go_red, "go-review": go_review}
+    return {"go-green": go_green, "go-red": go_red}
 
 
 def test_every_rule_placed_once_has_no_failures():
@@ -77,21 +76,6 @@ def test_every_rule_placed_once_has_no_failures():
         pytest.param(
             skills(go_green=protocol(steps=["clock-inject", "clock-inject"])),
             id="a protocol citing one id in two steps places it once",
-        ),
-        pytest.param(
-            skills(
-                go_red=protocol(steps=["proto-tidy"]),
-                go_review=protocol(steps=["clock-inject"]),
-            ),
-            id="a go-review step citing an id go-green places is a check",
-        ),
-        pytest.param(
-            skills(
-                go_green=protocol(),
-                go_red=protocol(),
-                go_review=protocol(steps=["clock-inject"], not_a_step=["proto-tidy"]),
-            ),
-            id="a go-review step citing an id no other protocol places counts",
         ),
         pytest.param(
             skills(
@@ -132,11 +116,6 @@ def test_every_rule_placed_once_passes(placed):
             id="a Not a step entry beside another protocol's step places it twice",
         ),
         pytest.param(
-            skills(go_review=protocol(not_a_step=["clock-inject"])),
-            ["clock-inject: placed 2 times: go-green, go-review"],
-            id="a go-review Not a step entry counts beside go-green's step",
-        ),
-        pytest.param(
             skills(go_green=protocol(steps=["clock-inject", "no-such-id"])),
             ["no-such-id: not a go.md rule id"],
             id="an id go.md does not have is named",
@@ -149,15 +128,14 @@ def test_a_rule_placed_nowhere_or_twice_is_named(placed, want):
 
 def test_several_failures_print_in_go_md_order_then_unknown_ids_alphabetically():
     placed = skills(
-        go_green=protocol(steps=["zz-unknown", "aa-unknown"]),
+        go_green=protocol(steps=["zz-unknown", "aa-unknown"], guard=["proto-tidy"]),
         go_red=protocol(steps=["proto-tidy"]),
-        go_review=protocol(guard=["proto-tidy"]),
     )
 
     got = coverage.failures(go_md("proto-tidy", "clock-inject", "fail-loud"), placed)
 
     assert got == [
-        "proto-tidy: placed 2 times: go-red, go-review",
+        "proto-tidy: placed 2 times: go-green, go-red",
         "clock-inject: not placed",
         "fail-loud: not placed",
         "aa-unknown: not a go.md rule id",

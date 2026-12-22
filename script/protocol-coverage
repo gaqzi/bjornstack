@@ -9,9 +9,7 @@ and the protocols at plugin/skills/go-*/SKILL.md, and writes nothing.
 
 A placement is a step's `(go.md <id>)` citation, or a `- go.md <id>` entry
 under Guard list or Not a step. One protocol places an id at most once,
-however often it names it. A go-review step that cites an id another
-protocol places is a check, not a placement; every other go-review
-placement counts.
+however often it names it.
 
 Prints one line per failing id, go.md's ids first in go.md's order, then ids
 go.md does not have in alphabetical order, and exits 1:
@@ -31,7 +29,6 @@ import sys
 
 GO_MD = os.path.join("languages", "go.md")
 PROTOCOLS = os.path.join("plugin", "skills", "go-*", "SKILL.md")
-REVIEW = "go-review"
 LIST_SECTIONS = ("Guard list", "Not a step")
 
 RULE_ID = re.compile(r"^\*\*([^*\s]+)\.\*\*", re.MULTILINE)
@@ -45,29 +42,24 @@ def rule_ids(go_md):
 
 
 def placements(skill):
-    """Return (step ids, list ids) a protocol names, as two sets."""
-    steps, lists = set(), set()
+    """Return the ids a protocol's steps and closing lists place, as a set."""
+    ids = set()
     parts = SECTION.split(skill)
     for heading, body in zip(parts[1::2], parts[2::2]):
         if heading.strip() in LIST_SECTIONS:
-            lists.update(LIST_ENTRY.findall(body))
+            ids.update(LIST_ENTRY.findall(body))
         else:
-            steps.update(STEP_CITATION.findall(body))
-    return steps, lists
+            ids.update(STEP_CITATION.findall(body))
+    return ids
 
 
 def failures(go_md, skills):
     """Return the failure lines for go.md's text and {protocol: SKILL.md text}."""
     ids = rule_ids(go_md)
-    named = {name: placements(skill) for name, skill in skills.items()}
     placed_by = {}
-    for name, (steps, lists) in named.items():
-        for rule in steps | lists:
+    for name, skill in skills.items():
+        for rule in placements(skill):
             placed_by.setdefault(rule, set()).add(name)
-    review_steps, review_lists = named.get(REVIEW, (set(), set()))
-    for rule in review_steps - review_lists:
-        if placed_by[rule] != {REVIEW}:
-            placed_by[rule].discard(REVIEW)
 
     known = set(ids)
     lines = []
