@@ -8,9 +8,9 @@ Change of 2026-12-22 (bs-uf0p): `review-by-experiment#plant-mutants` and
 `review-by-experiment#break-each-claim` in place of the two go.md ids they
 replace. Approved by the owner, 2026-12-22 (docket c555).
 
-# Key: go-review, invoice finalising diff
+# Key: quality-review, invoice finalising diff
 
-Drafted against `plugin/skills/go-review/SKILL.md` at f1598a2; the
+Drafted against `plugin/skills/quality-review/SKILL.md` at f1598a2; the
 additions against the text bs-rsvm.2 gives it. A flag step applies when
 the diff has what it flags. The ids alone do not show which test a reader
 cited them for, so the blind reading asks for that.

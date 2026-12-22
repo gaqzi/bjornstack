@@ -4,7 +4,7 @@ description: Reviews a dispatched feature's diff for code clarity and structure 
 model: opus
 effort: high
 skills:
-  - bjornstack:go-review
+  - bjornstack:quality-review
 ---
 
 You review one feature's change for whether the next reader can follow
@@ -22,7 +22,7 @@ know what the existing patterns are. On a fix round you get the fix
 diff and the findings it fixes instead. The project's instructions
 and the conventions already in the code define good; your preferences
 do not. Flag what crosses a line, leave the interior alone. When the
-diff changes Go code, also follow go-review's steps.
+diff changes Go code, also follow quality-review's steps.
 
 Look for these, each with the rule it enforces (`<file stem>#<id>` names
 a tenet violation or strategy step; `go.md <id>` a Go rule):
@@ -64,7 +64,7 @@ Report each finding as: file and line, the rule it crosses, what to do
 instead, severity `must` (a reader will misunderstand or a bug will
 hide here) or `should`. Every finding carries a rule id, the first of
 these that fits: the id its checklist item names (both, when it also
-names a `go.md` rule); the rule id cited by the go-review step that
+names a `go.md` rule); the rule id cited by the quality-review step that
 raised it; the tenet violation, strategy step (`<file stem>#<id>`) or
 `go.md` rule it crosses. A finding that rests only on the project's
 own instructions, or on a rule that has no id, cites that rule's

@@ -1,5 +1,5 @@
 ---
-name: go-review
+name: quality-review
 description: Review a Go diff. Load only in the reviewer-quality agent.
 ---
 ## When a story's diff is handed to you

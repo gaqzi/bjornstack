@@ -59,7 +59,7 @@ EveryInc's compound-engineering, both own brainstorm-to-ship and would
 fight story-definition, commit-style, and beads-workflow. Pieces are
 borrowed instead (see Sources). Same plugin rather than a separate one
 because the agents load skills: green `go-green`, reviewer-quality
-`go-review` and implementer `commit-style` through their frontmatter,
+`quality-review` and implementer `commit-style` through their frontmatter,
 and test-writer `go-red` or `generic-red` with the Skill tool, by the
 language of the test file; plugin-qualified names also resolve, so this
 is now a preference, not a constraint.
