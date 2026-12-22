@@ -104,16 +104,23 @@ linters:
             - pkg: github.com/gofrs/uuid
               desc: use the stdlib uuid package (go.md new-stdlib)
         # depguard's black-box rule, widened from its own guard to every
-        # guard: a test/ package imports only the test tree.
+        # guard: a test/ package imports only the test tree. check replaces
+        # the guards' module path below with the project's. depguard matches
+        # by string prefix, so each entry ends in $ (that package) or / (the
+        # packages below it), never matching a sibling such as <module>-tools.
         black-box-no-production-import:
           list-mode: lax
           files:
             - "**/test/**"
-          allow: # example-only
+          allow:
+            - github.com/gaqzi/bjornstack/guards/go/test$
+            - github.com/gaqzi/bjornstack/guards/go/test/
             - github.com/gaqzi/bjornstack/guards/go/depguard/bad/test # example-only
             - github.com/gaqzi/bjornstack/guards/go/depguard/good/test # example-only
           deny:
-            - pkg: github.com/gaqzi/bjornstack/guards/go
+            - pkg: github.com/gaqzi/bjornstack/guards/go$
+              desc: drive the system through its binary or API (go.md bb-package)
+            - pkg: github.com/gaqzi/bjornstack/guards/go/
               desc: drive the system through its binary or API (go.md bb-package)
 
         # conv-bb-real-infra: black-box tests start real infrastructure.

@@ -3,12 +3,17 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 )
 
 //go:embed golangci.yml
@@ -23,9 +28,16 @@ Both run even when the first finds something; each one's output is
 headed by a "== vet" or "== golangci-lint" line. golangci-lint v2 must
 be on PATH.
 
+The embedded config's import rules get the module path of the project,
+read from the nearest go.mod. With no go.mod but a go.work in effect,
+the tools run with the rules unfilled: check says on stderr that the
+project import rules were not checked (run check inside each module for
+them) and exits as the tools do. With neither file check exits 2, as it
+does when the module path is not a valid import path.
+
 Environment:
   GUARDS_CONFIG  golangci-lint config file (default: the config embedded
-                 in this binary)
+                 in this binary), used as written
   GOTMPDIR       go's temporary files (default $HOME/.cache/go-tmp)
 
 Exit: 0 when both are clean, 1 when either has findings, 2 when
@@ -39,6 +51,10 @@ CI only:
   - paralleltest's shuffle (-race -shuffle=on -count=2): it re-runs
     the tests.
 `
+
+// errNoGoMod is projectModule's error when there is no go.mod at or
+// above the directory.
+var errNoGoMod = errors.New("no go.mod")
 
 // toolResult is the exit code and combined output of one tool run.
 type toolResult struct {
@@ -97,12 +113,15 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "check: finding this binary: %v\n", err)
 		return 2
 	}
-	config, cleanup, err := configFile()
+	config, uncheckedWork, cleanup, err := configFile()
 	if err != nil {
 		fmt.Fprintf(stderr, "check: %v\n", err)
 		return 2
 	}
 	defer cleanup()
+	if uncheckedWork != "" {
+		fmt.Fprintf(stderr, "check: there is no go.mod and %s applies, so the project import rules were not checked; run check inside each module for them\n", uncheckedWork)
+	}
 	env, err := toolEnv()
 	if err != nil {
 		fmt.Fprintf(stderr, "check: %v\n", err)
@@ -126,26 +145,115 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 
 // configFile returns the path of the golangci-lint config to use and
 // a function that removes it: GUARDS_CONFIG when set, else the
-// embedded config written to a temporary file.
-func configFile() (string, func(), error) {
+// embedded config of embeddedFor the working directory, written to a
+// temporary file. uncheckedWork is as embeddedFor returns it, and
+// empty with GUARDS_CONFIG.
+func configFile() (path, uncheckedWork string, cleanup func(), err error) {
 	if path := os.Getenv("GUARDS_CONFIG"); path != "" {
-		return path, func() {}, nil
+		return path, "", func() {}, nil
+	}
+	config, uncheckedWork, err := embeddedFor(".")
+	if err != nil {
+		return "", "", nil, fmt.Errorf("filling the embedded config: %w", err)
 	}
 	f, err := os.CreateTemp("", "bs-guards-go-*.yml")
 	if err != nil {
-		return "", nil, fmt.Errorf("writing the embedded config: %w", err)
+		return "", "", nil, fmt.Errorf("writing the embedded config: %w", err)
 	}
-	cleanup := func() { os.Remove(f.Name()) }
-	if _, err := f.Write(embeddedConfig); err != nil {
+	cleanup = func() { os.Remove(f.Name()) }
+	if _, err := f.Write(config); err != nil {
 		f.Close()
 		cleanup()
-		return "", nil, fmt.Errorf("writing the embedded config to %s: %w", f.Name(), err)
+		return "", "", nil, fmt.Errorf("writing the embedded config to %s: %w", f.Name(), err)
 	}
 	if err := f.Close(); err != nil {
 		cleanup()
-		return "", nil, fmt.Errorf("closing the embedded config %s: %w", f.Name(), err)
+		return "", "", nil, fmt.Errorf("closing the embedded config %s: %w", f.Name(), err)
 	}
-	return f.Name(), cleanup, nil
+	return f.Name(), uncheckedWork, cleanup, nil
+}
+
+// embeddedFor returns the embedded config for the project in dir,
+// filled with its module path. With no go.mod at or above dir but a
+// go.work in effect, it returns the config unfilled and that go.work's
+// path as uncheckedWork.
+func embeddedFor(dir string) (config []byte, uncheckedWork string, err error) {
+	module, err := projectModule(dir)
+	if err == nil {
+		return fillModule(embeddedConfig, module), "", nil
+	}
+	if !errors.Is(err, errNoGoMod) {
+		return nil, "", err
+	}
+	work, workErr := goWork(dir)
+	if workErr != nil {
+		return nil, "", workErr
+	}
+	if work == "" {
+		return nil, "", err
+	}
+	return embeddedConfig, work, nil
+}
+
+// goWork returns the path of the go.work in effect in dir, or "" when
+// none is.
+func goWork(dir string) (string, error) {
+	cmd := exec.Command("go", "env", "GOWORK")
+	cmd.Dir = dir
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("running go env GOWORK in %s: %w: %s", dir, err, strings.TrimSpace(stderr.String()))
+	}
+	work := strings.TrimSpace(string(out))
+	if work == "off" {
+		return "", nil
+	}
+	return work, nil
+}
+
+// fillModule returns a copy of config with every occurrence of the
+// guards' module path replaced by module.
+func fillModule(config []byte, module string) []byte {
+	return bytes.ReplaceAll(config, []byte(guardsModule), []byte(module))
+}
+
+// projectModule returns the module path of the nearest go.mod at or
+// above dir. It fails with errNoGoMod when there is no such go.mod, and
+// otherwise when it cannot be read or parsed, names no module, or its
+// module path is not a valid import path: the path is pasted into the
+// golangci-lint config, so it must not be able to change that YAML.
+func projectModule(dir string) (string, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return "", fmt.Errorf("finding the go.mod of %s: %w", dir, err)
+	}
+	for current := abs; ; current = filepath.Dir(current) {
+		path := filepath.Join(current, "go.mod")
+		content, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			if current == filepath.Dir(current) {
+				return "", fmt.Errorf("%w at or above %s", errNoGoMod, abs)
+			}
+			continue
+		}
+		if err != nil {
+			return "", fmt.Errorf("reading %s: %w", path, err)
+		}
+		file, err := modfile.ParseLax(path, content, nil)
+		if err != nil {
+			return "", fmt.Errorf("parsing %s: %w", path, err)
+		}
+		if file.Module == nil || file.Module.Mod.Path == "" {
+			return "", fmt.Errorf("no module path in %s", path)
+		}
+		// The error quotes the offending path.
+		if err := module.CheckImportPath(file.Module.Mod.Path); err != nil {
+			return "", fmt.Errorf("checking the module path in %s: %w", path, err)
+		}
+		return file.Module.Mod.Path, nil
+	}
 }
 
 // toolEnv is the environment of the tools: go's temporary files go

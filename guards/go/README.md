@@ -106,7 +106,14 @@ type-check.
 The config is embedded in the binary: `cmd/bs-guards-go/golangci.yml`,
 which `generate` writes from `.golangci.yml` without its lines ending in
 `# example-only` (the entries that only the guards' own examples need).
-`GUARDS_CONFIG` names a file to use instead.
+`check` puts the project's module path, from its `go.mod`, into the
+embedded rules, so the import rules name the project's own packages.
+At a `go.work` root with no `go.mod` at or above it, both tools run with
+the rules unfilled. `check` then says on stderr that the project import
+rules were not checked; run it inside each module to check them. With
+neither file, `check` exits 2, as it does when the module path is not a
+valid import path.
+`GUARDS_CONFIG` names a file to use instead, which is used as written.
 
 In a bjornstack checkout, run it over the checkout's own Go code from
 `guards/go`, or build it and run the binary from a project's directory:

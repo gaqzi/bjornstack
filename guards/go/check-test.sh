@@ -749,4 +749,227 @@ edge/edge.go:43:31: $wrapped"
 scenario "an edge wrapping other modules' errors exits 1" 1 "$edgemod" '"$BIN" check ./...' "BIN=$bin" GOWORK=off GOPROXY=off
 only_lines "edgeverb reports the os error and the nested modules' identities, not the type reached through svc" "$out" '(edgeverb)' "$edge_want"
 
+# The shipped import rules name the project's own module. shop is a
+# project example.com/shop whose test/ tree imports, one file each, a
+# production package, the module root, testify, the sibling module
+# example.com/shop-tools and the test tree's own helper. testify and
+# shop-tools are local stubs.
+#
+# stub <dir> <module> <package>: a module holding one function, Use.
+stub() {
+	mkdir -p "$1"
+	printf 'module %s\n\ngo 1.27\n' "$2" >"$1/go.mod"
+	printf '// Package %s is a stub.\npackage %s\n\n// Use does nothing.\nfunc Use() {}\n' "$3" "$3" >"$1/$3.go"
+}
+
+# uses <dir> <file> <name> <package> <import spec>: test/<file>_test.go,
+# a black-box test TestShop_<name> that imports <import spec> and calls
+# <package>.Use.
+uses() {
+	printf '// The shop cases are all here: each file imports one package.\n\npackage test_test\n\nimport (\n\t"testing"\n\n\t%s\n)\n\nfunc TestShop_%s(t *testing.T) {\n\tt.Parallel()\n\n\t%s.Use()\n}\n' "$5" "$3" "$4" >"$1/test/$2_test.go"
+}
+
+shop="$work/shop"
+mkdir -p "$shop/test/a"
+cat >"$shop/go.mod" <<'MOD'
+module example.com/shop
+
+go 1.27
+
+require (
+	example.com/shop-tools v0.0.0
+	github.com/stretchr/testify v0.0.0
+)
+
+replace (
+	example.com/shop-tools => ./tools
+	github.com/stretchr/testify => ./testify
+)
+MOD
+printf '// Package shop is a throwaway package.\npackage shop\n\n// Use does nothing.\nfunc Use() {}\n' >"$shop/shop.go"
+mkdir -p "$shop/order"
+printf '// Package order is a throwaway package.\npackage order\n\n// Use does nothing.\nfunc Use() {}\n' >"$shop/order/order.go"
+stub "$shop/tools" example.com/shop-tools tools
+stub "$shop/testify" github.com/stretchr/testify testify
+mkdir -p "$shop/testify/require"
+printf '// Package require is a stub.\npackage require\n\n// Use does nothing.\nfunc Use() {}\n' >"$shop/testify/require/require.go"
+printf '// Package a helps the black-box tests.\npackage a\n\n// Use does nothing.\nfunc Use() {}\n' >"$shop/test/a/a.go"
+uses "$shop" order Order order '"example.com/shop/order"'
+uses "$shop" root Root shop '"example.com/shop"'
+uses "$shop" testify Testify require '"github.com/stretchr/testify/require"'
+uses "$shop" tools Tools tools 'tools "example.com/shop-tools"'
+uses "$shop" helper Helper a '"example.com/shop/test/a"'
+
+# black_box <text>: "<file> import '<path>'" of each finding of the
+# black-box rule in <text>, sorted.
+black_box() {
+	printf '%s\n' "$1" |
+		sed -n "s|.*\<\([a-z]*_test\.go\):[0-9]*:[0-9]*: \(import '[^']*'\) is not allowed from list 'black-box-no-production-import'.*|\1 \2|p" |
+		LC_ALL=C sort
+}
+
+# reports <name> <text> <want>: pass when the black-box rule's findings
+# in <text> are exactly <want>.
+reports() {
+	got=$(black_box "$2")
+	if [ "$got" = "$3" ]; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want exactly these black-box findings:"
+		echo "$3"
+		echo "got:"
+		echo "$got"
+		echo "$2" | tail -n 15
+		status=1
+	fi
+}
+
+shop_want="order_test.go import 'example.com/shop/order'
+root_test.go import 'example.com/shop'"
+offline='GOWORK=off GOPROXY=off'
+
+scenario "a black-box test importing production packages exits 1" 1 "$shop" '"$BIN" check' "BIN=$bin" $offline
+reports "only the production package and the module root are reported" "$out" "$shop_want"
+scenario "check from below the go.mod exits 1" 1 "$shop/test" '"$BIN" check' "BIN=$bin" $offline
+reports "check from below the go.mod reports the same imports" "$out" "$shop_want"
+
+quoted="$work/shop-quoted"
+cp -r "$shop" "$quoted"
+sed 's|^module example.com/shop$|module "example.com/shop"|' "$shop/go.mod" >"$quoted/go.mod"
+
+scenario "a quoted module path exits 1" 1 "$quoted" '"$BIN" check' "BIN=$bin" $offline
+reports "a quoted module path reports the same imports" "$out" "$shop_want"
+
+# GUARDS_CONFIG names the project's own config, used as written.
+cat >"$work/own.yml" <<'YML'
+version: "2"
+linters:
+  default: none
+  enable:
+    - depguard
+  settings:
+    depguard:
+      rules:
+        own-rule:
+          list-mode: lax
+          files:
+            - "**/test/**"
+          deny:
+            - pkg: github.com/stretchr/testify
+              desc: the project's own rule
+YML
+
+scenario "a project's own config exits 1" 1 "$shop" '"$BIN" check' "BIN=$bin" "GUARDS_CONFIG=$work/own.yml" $offline
+contains "the project's own deny rule reports" "$out" "import 'github.com/stretchr/testify/require' is not allowed from list 'own-rule'"
+reports "the shipped rule is not applied beside the project's config" "$out" ""
+
+# A directory with no go.mod at or above it.
+nomod="$work/no-go-mod"
+mkdir -p "$nomod"
+printf 'package tiny\n' >"$nomod/tiny.go"
+above=$nomod
+while [ "$above" != / ]; do
+	if [ -e "$above/go.mod" ]; then
+		echo "FAIL the no-go.mod scenario needs none above it: found $above/go.mod"
+		status=1
+	fi
+	above=$(dirname "$above")
+done
+
+scenario "check with no go.mod exits 2" 2 "$nomod" '"$BIN" check' "BIN=$bin" $offline
+contains "the missing go.mod is named on stderr" "$err" "go.mod"
+
+# A block-form module line names the same module.
+block="$work/shop-block"
+cp -r "$shop" "$block"
+sed 's|^module example.com/shop$|module (\n\texample.com/shop\n)|' "$shop/go.mod" >"$block/go.mod"
+
+scenario "a block-form module line exits 1" 1 "$block" '"$BIN" check' "BIN=$bin" $offline
+reports "a block-form module line reports the same imports" "$out" "$shop_want"
+
+unnamed="$work/no-module-line"
+mkdir -p "$unnamed"
+printf 'go 1.27\n' >"$unnamed/go.mod"
+printf 'package tiny\n' >"$unnamed/tiny.go"
+
+scenario "check with a go.mod without a module line exits 2" 2 "$unnamed" '"$BIN" check' "BIN=$bin" $offline
+contains "the go.mod without a module line is named on stderr" "$err" "go.mod"
+
+# A go.work root with no go.mod at or above it: check runs both tools
+# and says that it did not check the project import rules. GOWORK is
+# set empty, go's default, so that go.work is in effect.
+in_work='GOWORK= GOPROXY=off'
+
+# workspace <name> <dir of one> <dir of two>: a go.work using ./one and
+# ./two, copies of the two projects under their own module paths.
+workspace() {
+	dir="$work/$1"
+	mkdir -p "$dir"
+	cp -r "$2" "$dir/one"
+	cp -r "$3" "$dir/two"
+	printf 'module example.com/one\n\ngo 1.27\n' >"$dir/one/go.mod"
+	printf 'module example.com/two\n\ngo 1.27\n' >"$dir/two/go.mod"
+	printf 'go 1.27\n\nuse (\n\t./one\n\t./two\n)\n' >"$dir/go.work"
+	echo "$dir"
+}
+
+# says_unchecked <name>: pass when $err holds one line from check, which
+# says the project import rules were not checked and what to do.
+says_unchecked() {
+	count_lines "$1: stderr holds one line from check" "$err" 1 'check:'
+	line=$(printf '%s\n' "$err" | grep -F 'check:')
+	contains "$1: the line names go.work" "$line" "go.work"
+	contains "$1: the line says the import rules were not checked" "$line" "not checked"
+	contains "$1: the line says to run check inside each module" "$line" "inside each module"
+}
+
+ws_clean=$(workspace ws-clean "$clean" "$clean")
+ws_finding=$(workspace ws-finding "$finding" "$remove")
+work_check='"$BIN" check ./one/... ./two/...'
+
+scenario "a clean go.work root exits 0" 0 "$ws_clean" "$work_check" "BIN=$bin" $in_work
+says_unchecked "a clean go.work root"
+scenario "a go.work root with findings exits 1" 1 "$ws_finding" "$work_check" "BIN=$bin" $in_work
+contains "vet ran over the go.work root" "$out" "one/$finding_line"
+contains "golangci-lint ran over the go.work root" "$out" 'Error return value of `os.Remove` is not checked (errcheck)'
+says_unchecked "a go.work root with findings"
+scenario "a go.work root with GOWORK=off exits 2" 2 "$ws_clean" "$work_check" "BIN=$bin" $offline
+contains "with GOWORK=off the missing go.mod is named on stderr" "$err" "go.mod"
+
+# Inside a module of a workspace, that module's path fills the rules.
+ws_shop="$work/ws-shop"
+mkdir -p "$ws_shop"
+cp -r "$shop" "$ws_shop/shop"
+printf 'go 1.27\n\nuse ./shop\n' >"$ws_shop/go.work"
+
+scenario "check inside a workspace module exits 1" 1 "$ws_shop/shop" '"$BIN" check' "BIN=$bin" $in_work
+reports "check inside a workspace module reports its imports" "$out" "$shop_want"
+lacks "check inside a workspace module checks the import rules" "$err" "not checked"
+
+# A module path fills the embedded config, so one that is no import path
+# fails check before either tool runs. A quoted module statement can hold
+# newlines: this one would add the key x-injected to the YAML, end the
+# document there and leave what follows to a second one.
+injected_module='module "example.com/tiny\nx-injected: true\n...\nrest: "'
+
+injected="$work/injected-module"
+cp -r "$clean" "$injected"
+printf '%s\n\ngo 1.27\n' "$injected_module" >"$injected/go.mod"
+
+scenario "a module path with a newline exits 2" 2 "$injected" '"$BIN" check' "BIN=$bin" $offline
+lacks "a module path with a newline stops check before golangci-lint" "$out" "== golangci-lint"
+contains "the go.mod with a newline in its module path is named on stderr" "$err" "go.mod"
+
+# Go never reads a go.mod at a go.work root that the go.work does not
+# use, but check reads it.
+ws_injected="$work/ws-injected"
+mkdir -p "$ws_injected"
+cp -r "$clean" "$ws_injected/one"
+printf '%s\n\ngo 1.27\n' "$injected_module" >"$ws_injected/go.mod"
+printf 'go 1.27\n\nuse ./one\n' >"$ws_injected/go.work"
+
+scenario "a go.work root go.mod with a newline in its module path exits 2" 2 "$ws_injected" '"$BIN" check ./one/...' "BIN=$bin" $in_work
+lacks "a go.work root go.mod with a newline in its module path stops check before golangci-lint" "$out" "== golangci-lint"
+contains "the go.work root's go.mod is named on stderr" "$err" "go.mod"
+
 exit "$status"
