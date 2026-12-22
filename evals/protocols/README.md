@@ -84,9 +84,9 @@ is the one under "An agent run".
 
 A reader run shows that an agent can pick a rule from a protocol; an
 agent run shows that the test-writer applies it. Each folder in
-`test-writer/` is one case: a small project and the story in its
-`brief.md`. The agent runs on the model its own file names, since that
-is what a dispatch runs.
+`test-writer/` is one case: a small project and the story, or a fix
+round's finding, in its `brief.md`. The agent runs on the model its own
+file names, since that is what a dispatch runs.
 
 | Case | What must hold |
 |---|---|
@@ -96,13 +96,18 @@ is what a dispatch runs.
 | `go-browser-typescript` | loads go-red alone; layer black-box |
 | `python-second-case` | two separate tests of `is_valid_phone` |
 | `python-third-case` | one `is_valid_phone` table with a named row for each of the three cases, and no separate test of them |
+| `python-missing-test` | a case for 2 permits that expects a refusal; the suite passes as the code stands and fails when `is_permitted` refuses only at more than 2; no production file changed |
 | `python-mixed-coordinator` | status `NEEDS_STRUCTURE`, naming the discount rule as what to extract; no file changed |
 
 In every case but the last, the reply names for each test file the
 checklist it followed.
 
 1. From the repo root, with `$case` a case folder and `$layer`
-   `black-box` for `go-browser-typescript` and `unit` for every other:
+   `black-box` for `go-browser-typescript` and `unit` for every other.
+   For `python-missing-test`, a fix round, the prompt's last sentence,
+   "Write the failing tests.", is replaced by "Write the test finding 1
+   asks for. The code already does what it checks, so it passes as the
+   code stands.":
 
    ```
    repo=$PWD; w=$(mktemp -d); p=$(mktemp -d)
