@@ -1,0 +1,50 @@
+diff --git a/src/file-store.ts b/src/file-store.ts
+index ea2811f..a85d6f6 100644
+--- a/src/file-store.ts
++++ b/src/file-store.ts
+@@ -1,4 +1,6 @@
+ /** Keeps the files customers upload. */
+ export interface FileStore {
+   save(name: string, content: Uint8Array<ArrayBuffer>): Promise<void>;
++  /** Removing a file that is not there does nothing. */
++  remove(name: string): Promise<void>;
+ }
+diff --git a/src/remove-upload.ts b/src/remove-upload.ts
+new file mode 100644
+index 0000000..c55688e
+--- /dev/null
++++ b/src/remove-upload.ts
+@@ -0,0 +1,10 @@
++import type { FileStore } from "./file-store.ts";
++
++/** Removes an upload and its preview. */
++export async function removeUpload(
++  name: string,
++  files: Pick<FileStore, "remove">,
++): Promise<void> {
++  await files.remove(name);
++  await files.remove(`${name}.preview`);
++}
+diff --git a/test/remove-upload.test.ts b/test/remove-upload.test.ts
+new file mode 100644
+index 0000000..12251ea
+--- /dev/null
++++ b/test/remove-upload.test.ts
+@@ -0,0 +1,17 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++import { removeUpload } from "../src/remove-upload.ts";
++
++test("an upload is removed with its preview", async () => {
++  const kept = new Set(["cat.png", "cat.png.preview", "dog.png"]);
++  const files = {
++    remove: async (name: string) => {
++      kept.delete(name);
++    },
++  };
++
++  await removeUpload("cat.png", files);
++
++  assert.deepEqual([...kept], ["dog.png"]);
++});

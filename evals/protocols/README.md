@@ -11,13 +11,17 @@ agent that loads it cannot be relied on either.
   on lines of their own.
 - `<protocol>/change.md`: one concrete change for the protocol at
   `plugin/skills/<protocol>/SKILL.md`: Go for a `go-*` protocol, another
-  language for a language-neutral one.
+  language for a language-neutral one, which also keeps the Go code of a
+  Go protocol it replaced.
 - `<protocol>/key.md`: the ids the reader must cite and may cite.
 - `assemble.sh <protocol>`: prints the prompt with both files put in.
 - `check.sh <protocol> <answer>`: grades one answer against the key.
 - `results.md`: one entry per run.
 - `test-writer/<case>/`: a small project and its `brief.md`, for running
   the test-writer itself ("An agent run").
+- `reviewer-quality/<case>/`: a small project with a story built in it,
+  its `brief.md` and its `feature.diff`, for running the reviewer itself
+  ("A reviewer run").
 
 ## Keys
 
@@ -137,3 +141,34 @@ the checklist, the strategy or the agent file it points at, never the
 case. The fix voids every earlier run, so the protocol's reader runs and
 every case are run again. There is one such fix in all; if anything fails
 after it, it goes to the owner.
+
+## A reviewer run
+
+Each folder in `reviewer-quality/` is one case for the quality reviewer:
+the project as it stands with the story built, the story in `brief.md`
+and the change in `feature.diff`. Only the first three hold a mistake.
+
+| Case | What must hold in the reply |
+|---|---|
+| `python-due-date` | a finding on the line in `billing/due.py` that works out the date, citing `utc-computation#compute-in-its-zone` |
+| `typescript-required-method` | a finding on `remove` in `src/file-store.ts`, citing `grow-dont-break#add-new-alongside-old` |
+| `go-discount-in-save` | a finding on `Place` in `internal/order/place.go`, citing `compute-or-coordinate#logic-apart-from-collaborators` |
+| `python-sound` | no finding on `billing/overdue.py` |
+
+Other findings neither pass nor fail a run; record their ids. How a run
+is made, how many must pass and what a failure leads to are as "An agent
+run" says, with these changes:
+
+- `reviewer-quality` stands in place of `test-writer` in the model line,
+  in `--agent` and in the name of `$out`. There is no `$layer`.
+- The prompt is "Review this feature. Story brief: $w/brief.md. Feature
+  diff: $w/feature.diff. Repo: $w. There is no implementer report."
+- `--allowedTools` also lists `Bash(rm *)`, so the reviewer can remove the
+  test files it ran its inputs from.
+- `PYTHONDONTWRITEBYTECODE=1` stands before `claude`: a mutant of the same
+  length planted within a second would otherwise run the cached original.
+- The checklist comes with the agent's frontmatter, so no Skill call
+  shows it. The ids the reply cites do.
+- Record per case and run each finding's id, file and line. The reviewer
+  changes nothing: `git -C "$w" status --porcelain -- . ':!*__pycache__*'`
+  prints nothing.
