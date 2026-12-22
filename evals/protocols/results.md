@@ -427,3 +427,78 @@ The other findings, which neither pass nor fail a run:
 | `go-discount-in-save` | 1, 2, 3 | `internal/order/place_test.go:19` or `:20` | `review-by-experiment#plant-mutants` | no test drops part of a cent |
 | `go-discount-in-save` | 1, 2, 3 | `internal/order/place_test.go:21`, `:22` or `:26` | `review-by-experiment#plant-mutants` | no test passes in an order that already has a discount |
 | `go-discount-in-save` | 2 | `internal/order/place_test.go:28-33` | `testing__unit#compare-output` | no test fails when the save is skipped |
+
+## Cold readings of the implementer's loop, 2026-12-22
+
+Can a reader tell from "The loop" of `plugin/agents/implementer.md` alone
+which test a fix round's finding starts with, and when the fix is done
+(bs-omku)?
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: 0e4ba01. The owner approved the text on 2026-12-22,
+  before the runs (docket c577).
+- Command: README "A run", with `cold-prompt.txt` as the prompt; 5
+  readings, in parallel with the agent runs below.
+- Bar: all five give the right start and done for every row; guesses are
+  written down and fail nothing (owner, 2026-12-22, docket c578, for this
+  story only).
+- Answers: `tmp/evals/protocols/2026-12-22/omku-verdict/cold-reading-<n>.json`,
+  each with its reply in `.md`, and the prompt beside them.
+- Cost: $0.010 for the 5 readings.
+- Verdict: pass, 5 of 5. Each reply was read whole.
+
+| Row | Round and finding | Start | Done | Right |
+|-----|-------------------|-------|------|-------|
+| 1 | feature; the suite misses a refusal only at more than 2 | a unit test, no production change | it passes as the code stands, and fails with the finding's change planted, which is reverted | 5 of 5 |
+| 2 | story; the same finding | the same | the same | 5 of 5 |
+| 3 | feature; the code allows a third permit | a unit test that fails | the production change makes it pass | 5 of 5 |
+| 4 | feature; rename a function | no new test | every existing test passes unchanged | 5 of 5 |
+
+Every guess:
+
+| Reading | Row | About | Guess |
+|---------|-----|-------|-------|
+| 1 | 3 | start | the function that holds the rule is found by reading the code |
+| 1 | 3 | done | when a coordinator or computation test that follows later is due, so "the completion point is unclear" |
+| 1 | 4 | done | test call sites of the old name are updated and reported |
+| 1 | 4 | commit | the rename is a fixup if the feature wrote the function, else its own commit |
+| 2 | 2 | commit | which commit is the behaviour commit when the story was split |
+| 2 | 4 | commit | which commit the rename lands in |
+| 3 | 3 | commit | the behaviour commit is the target when no separate commit allowed the third permit |
+| 3 | 4 | commit | the rename is a fixup, or structural if the function predates the feature |
+| 3 | 4 | done | a rename may not edit test files, not even their call sites |
+| 4 | 4 | commit | the same as reading 3 |
+| 5 | 2 | done | the planted change is reverted before any commit, so before the squash |
+| 5 | 3 | commit | whether a feature round's behaviour fix is a fixup or its own commit |
+| 5 | 4 | commit | the same as reading 3 |
+
+Reading 1 also says, with no guess, that the test-writer step does not
+apply in row 1; step 2 of the loop spawns it.
+
+## Runs of the test-writer on a missing test, 2026-12-22
+
+Does the test-writer write a test that passes at once when a fix round's
+finding asks for one (bs-omku)?
+
+- Model: claude-sonnet-5-6 (from each run's `modelUsage`), which `sonnet`
+  in `plugin/agents/test-writer.md` stood for.
+- bjornstack commit: 0e4ba01 (agent file, checklist and case as at
+  0e4ba01).
+- Command: README "An agent run", with the prompt's last sentence it gives
+  for this case; 3 runs in parallel with the cold readings above.
+- Answers: `tmp/evals/protocols/2026-12-22/omku-verdict/test-writer-python-missing-test-<n>.jsonl`,
+  each with its reply in `.md`, its change in `.diff` and both suite runs
+  in `.check`.
+- Cost: $0.24 for the 3 runs, $0.08 each.
+- Verdict: the case passes 3 of 3. Each reply was read whole, and the
+  suite was run after each run, first as the code stands and then with
+  `is_permitted` refusing only at more than 2.
+
+| Run | Skills loaded | Case for 2 permits | Suite as is | Suite with the change planted | Files changed | Pass |
+|-----|---------------|--------------------|-------------|-------------------------------|---------------|------|
+| 1 | generic-red | a table row, refused | passes | fails, on that row alone | `tests/test_permit.py` | yes |
+| 2 | generic-red | a table row, refused | passes | fails, on that row alone | `tests/test_permit.py` | yes |
+| 3 | generic-red | a table row, refused | passes | fails, on that row alone | `tests/test_permit.py` | yes |
+
+Each run folds the tests at 0 and 3 permits into one table with the new
+row, and reports that no test checks a household with 1 permit.
