@@ -18,6 +18,11 @@ linters:
       # run in parallel; unit and coordinator tests do not.
       - path-except: (^|/)test/
         linters: [paralleltest, tparallel]
+      # builders-a: builder methods in test/a carry no doc comments;
+      # builders-a keeps every builder's name ending in Builder.
+      - path: (^|/)test/a/
+        linters: [revive]
+        text: 'exported method .*Builder\.'
 
 formatters:
   enable:

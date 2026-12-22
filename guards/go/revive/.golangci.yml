@@ -15,3 +15,10 @@ linters:
             - allow-types-before: "*testing.T,*testing.B,testing.TB"
         - name: context-keys-type
         - name: exported
+  exclusions:
+    rules:
+      # builders-a: builder methods in test/a carry no doc comments;
+      # builders-a keeps every builder's name ending in Builder.
+      - path: (^|/)test/a/
+        linters: [revive]
+        text: 'exported method .*Builder\.'

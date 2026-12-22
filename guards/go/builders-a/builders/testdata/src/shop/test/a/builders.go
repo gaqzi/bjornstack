@@ -2,7 +2,7 @@ package a
 
 type ReviewBuilder struct{ stars int }
 
-// WithStars sets the stars. // want "builder method WithStars has a doc comment"
+// WithStars sets the stars. // want `builder method WithStars has a doc comment; builder methods carry none \(go\.md builders-a\)`
 func (b *ReviewBuilder) WithStars(n int) *ReviewBuilder { b.stars = n; return b }
 
 // Build returns the stars. // want "builder method Build has a doc comment"
@@ -32,7 +32,7 @@ func (b *TagBuilder) WithTag(s string) *TagBuilder { b.tag = s; return b }
 // Build returns the tag. // want "builder method Build has a doc comment"
 func (b *TagBuilder) Build() (string, error) { return b.tag, nil } // want "Build returns one value"
 
-type base struct{ id int }
+type base struct{ id int } // want `^b-builders-a: a builder type's name ends in Builder; rename base \(go\.md builders-a\)$`
 
 func (b *base) Build() int { return b.id }
 

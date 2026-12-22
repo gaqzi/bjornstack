@@ -13,7 +13,7 @@ func TestAnalyzer(t *testing.T) {
 		name string
 		pkg  string
 	}{
-		{name: "reports doc comments only on the methods of types with a Build method", pkg: "shop/test/a"},
+		{name: "reports method doc comments and names not ending in Builder only on types with a Build method", pkg: "shop/test/a"},
 	}
 
 	for _, tc := range tests {

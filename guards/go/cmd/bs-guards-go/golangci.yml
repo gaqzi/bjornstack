@@ -243,6 +243,11 @@ linters:
       - path-except: '(^|/)test/a/'
         linters: [forbidigo]
         text: 'b-builders-static-ids'
+      # builders-a: builder methods in test/a carry no doc comments;
+      # builders-a keeps every builder's name ending in Builder.
+      - path: (^|/)test/a/
+        linters: [revive]
+        text: 'exported method .*Builder\.'
       # forbidigo: the clock package is the one place that reads the
       # real clock.
       - path: (^|/)clock/

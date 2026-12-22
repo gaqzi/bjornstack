@@ -1,7 +1,7 @@
 # Conflicts between guards
 
 `cross-check.sh` runs every guard over every guard's `good/`. This file
-records each case where two guards contradict each other (C2 to C9):
+records each case where two guards contradict each other (C3 to C9):
 both stay on, and the findings the conflict explains are listed in
 `known-conflicts.txt` under the same id, so the run counts them without
 failing. Each entry proposes a resolution; none is applied to a guard's
@@ -11,21 +11,6 @@ of running a checker outside its own guard.
 
 Findings where the rules agreed and only the `good/` code was wrong
 were fixed in the code; they are listed at the end.
-
-## C2: revive `exported` asks for the doc comments builders-a forbids
-
-- Guards: builders-a against revive's `exported` rule (golangci-core,
-  which runs revive's defaults, and revive).
-- `languages/go.md` builders-a: builder methods in `test/a` have no doc
-  comments. revive `exported` reports every exported method without
-  one.
-- Findings: the builder methods in `builders-a/good/test/a/review.go`
-  and `depguard/good/test/a/order.go`. The builders in
-  `conv-test-a-builders` and `conv-test-scope` keep their type and
-  constructor comments, which revive wants and builders-a allows.
-- Proposed: exclude revive's `exported` text `exported method .*Builder\.`
-  from paths matching `(^|/)test/a/`, so types and constructors there
-  are still documented.
 
 ## C3: depguard's black-box rule forbids the production imports test/a builders need
 
@@ -124,7 +109,7 @@ code was changed and the guard's own checks still pass:
   test: it now runs a new `good/cmd/checkout` binary instead of
   importing `cart`, is in `package test_test`, and calls `t.Parallel`.
 - builders-a on depguard's `test/a`: the builder methods lost their doc
-  comments (which C2 then reports).
+  comments.
 - forbidigo `fmt.Println` and errcheck on a command's output: the
   commands in ctx-keys, flag-names, depguard and paralleltest write with
   `fmt.Fprintln(os.Stdout, ...)` and exit 1 when the write fails;
