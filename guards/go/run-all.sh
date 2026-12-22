@@ -234,11 +234,12 @@ g_conv_bb_real_infra() {
 	good go test ./infracheck/...
 	build bb-real-infra || return
 	bad 1 'c-bb-infra-real' "$bin/bb-real-infra" bad
-	# good/testdata/shop is its own module (it pulls in testcontainers, which
-	# the guards' module must not require) and needs Docker, so its
-	# README runs only go vet and the lint on it.
+	# bad/ and good/testdata/shop are modules of their own: the go.mod is
+	# part of the example, and the guards' module must not require
+	# testcontainers or a database driver. The shop's tests need Docker, so
+	# its README runs only go vet and the lint on it.
 	good "$bin/bb-real-infra" good/testdata/shop
-	bad 1 '(depguard)' golangci-lint run --allow-parallel-runners ./bad/...
+	bad 1 '(depguard)' sh -c 'cd bad && golangci-lint run --allow-parallel-runners ./...'
 	good sh -c 'cd good/testdata/shop && golangci-lint run --allow-parallel-runners ./...'
 	good go -C good/testdata/shop vet ./...
 }

@@ -4,11 +4,17 @@
 // infrastructure through testcontainers-go (catalog row
 // c-bb-infra-real).
 //
+// It reports only when the nearest go.mod at or above the root directly
+// requires an infrastructure client (infracheck.RequiresClient); without
+// such a client, or without a go.mod, there is nothing to start.
+//
 // Usage: bb-real-infra [root]   (default: .)
-// Exit 0 when clean, 1 when anything is reported, 2 on a read error.
+// Exit 0 when clean, 1 when anything is reported, 2 on a read error,
+// including a go.mod that does not parse.
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -24,8 +30,24 @@ func main() {
 	if len(os.Args) > 1 {
 		root = os.Args[1]
 	}
+	path, goMod, err := nearestGoMod(root)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	if path == "" {
+		return
+	}
+	required, err := infracheck.RequiresClient(path, goMod)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	if !required {
+		return
+	}
 	packages := map[string][]infracheck.File{}
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -64,6 +86,31 @@ func main() {
 		}
 	}
 	os.Exit(status)
+}
+
+// nearestGoMod returns the path and content of the go.mod in root or, if
+// it has none, in the closest directory above it. The path is empty when
+// there is no go.mod up to the file system's root.
+func nearestGoMod(root string) (string, []byte, error) {
+	dir, err := filepath.Abs(root)
+	if err != nil {
+		return "", nil, fmt.Errorf("find the go.mod for %s: %w", root, err)
+	}
+	for {
+		path := filepath.Join(dir, "go.mod")
+		content, err := os.ReadFile(path)
+		if err == nil {
+			return path, content, nil
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", nil, fmt.Errorf("read %s: %w", path, err)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", nil, nil
+		}
+		dir = parent
+	}
 }
 
 // underTest reports whether path is below root/test/.

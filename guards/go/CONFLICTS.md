@@ -55,22 +55,6 @@ were fixed in the code; they are listed at the end.
   bb-package does not settle; the owner decides whether that is allowed
   or whether black-box builders belong in a separate package.
 
-## C6: conv-bb-real-infra wants testcontainers in every black-box package
-
-- Guards: conv-bb-real-infra against every guard whose `good/test/`
-  holds a black-box test with nothing to start: bb-file-header,
-  conv-cover-script, conv-role-directives, conv-test-scope, depguard,
-  paralleltest.
-- `languages/go.md` bb-infra: a black-box test starts its real
-  infrastructure in `TestMain` with testcontainers-go. conv-bb-real-infra
-  reports a black-box package without such a `TestMain`. The other
-  examples' systems have no infrastructure (a pure function, a
-  binary), so there is nothing to start.
-- Findings: one per black-box package in those goods.
-- Proposed: report only a black-box package whose module depends on
-  infrastructure (a database driver or client in `go.mod`), or let a
-  package say it has none with a directive in its header.
-
 ## C7: builders-a treats a shared double in test/a as a builder
 
 - Guards: builders-a against conv-double-names.

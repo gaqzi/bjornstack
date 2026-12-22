@@ -537,6 +537,11 @@ GO
 )
 mkdir -p "$unreadable/.bjornstack/conventions.md"
 
+# bb-real-infra checks for TestMain only where go.mod requires an
+# infrastructure client; an empty local pgx stands in, as there is no network.
+printf '\nrequire github.com/jackc/pgx/v5 v5.0.0\n\nreplace github.com/jackc/pgx/v5 => ./pgx\n' >>"$multi/go.mod"
+printf 'module github.com/jackc/pgx/v5\n\ngo 1.27\n' | with_file "$multi" pgx/go.mod
+
 i_clean=$(installed clean "$clean")
 i_auckland=$(installed auckland "$auckland")
 i_leaky=$(installed leaky "$leaky")

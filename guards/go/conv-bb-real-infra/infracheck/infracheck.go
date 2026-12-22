@@ -1,5 +1,6 @@
 // Package infracheck finds black-box test packages whose TestMain starts
-// no real infrastructure.
+// no real infrastructure, and tells from a go.mod whether a module has
+// infrastructure to start.
 //
 // Rule: languages/go.md tool-bb-infra (heading "Tooling") and bb-infra
 // (heading "Black-box tests"), under convention v-bb-real-infra in
