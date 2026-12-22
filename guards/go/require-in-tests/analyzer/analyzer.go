@@ -512,10 +512,11 @@ func check(pass *analysis.Pass, body *ast.BlockStmt, s scope, esc *escapes) {
 }
 
 // markCleanupFuncs records the func literals written directly as
-// arguments of a testing Cleanup call: they run on the test's own
-// goroutine when it ends, so they are test code even though they take
-// no *testing.T. Cleanup on other types, such as a pool, is not
-// testing's.
+// arguments of a testing Cleanup call: they are test code even when
+// written inside a double, whose scope a literal with no testing
+// parameter otherwise takes, since testing runs them on the test's own
+// goroutine when it ends. Cleanup on other types, such as a pool, is
+// not testing's.
 func markCleanupFuncs(pass *analysis.Pass, call *ast.CallExpr, cleanups map[*ast.FuncLit]bool) {
 	fn, ok := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
 	if !ok || !isTestingCleanup(fn) {

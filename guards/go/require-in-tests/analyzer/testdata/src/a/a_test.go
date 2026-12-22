@@ -411,6 +411,19 @@ func TestDoublePassedToGenericFunctionIsReported(t *testing.T) {
 	require.NoError(t, Gen(&genDouble{t: t}))
 }
 
+type cleanupDouble struct{ t *testing.T }
+
+func (d *cleanupDouble) Save(name string) error {
+	d.t.Cleanup(func() {
+		require.Equal(d.t, "ada", name)
+	})
+	return nil
+}
+
+func TestCleanupInDoubleIsTestCode(t *testing.T) {
+	require.NoError(t, Register(&cleanupDouble{t: t}, "ada"))
+}
+
 func TestMain(m *testing.M) {
 	m.Run()
 }
