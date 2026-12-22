@@ -447,7 +447,7 @@ shape keeps both.
 value, listed once in `.golangci.yml`.
 
 ```go
-// in logctx, trace and auth only
+// in logctx, trace, auth and flags only
 func With(ctx context.Context, l *slog.Logger) context.Context {
 	return context.WithValue(ctx, loggerKey{}, l)
 }

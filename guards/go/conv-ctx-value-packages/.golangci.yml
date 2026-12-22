@@ -17,6 +17,6 @@ linters:
     rules:
       # The list of packages that own a ctx value (v-ctx-value-packages).
       # Adding one is a change a reviewer sees.
-      - path: (^|/)(logctx|trace|auth)/
+      - path: (^|/)(logctx|trace|auth|flags)/
         linters: [forbidigo]
         text: 'context\.WithValue'

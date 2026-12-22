@@ -81,16 +81,6 @@ were fixed in the code; they are listed at the end.
 - Findings: `conv-double-names/good/test/a/ledger.go` (`Post`).
 - Proposed: builders-a checks only types with a `Build` method.
 
-## C8: conv-flag-registry puts a value in ctx outside the listed packages
-
-- Guards: forbidigo's `context.WithValue` rule (ctx-scope) against
-  conv-flag-registry.
-- ctx-scope allows `context.WithValue` only in the packages
-  `.golangci.yml` lists; conv-flag-registry's `flags` package carries
-  the flag set in ctx.
-- Settled in `.golangci.yml`: `flags` joins the list, so no finding is
-  held back. Proposed: the same when the configs land as one.
-
 ## C9: depguard's black-box rule forbids the imports other conventions' black-box tests need
 
 - Guards: depguard's black-box-no-production-import against

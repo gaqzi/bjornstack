@@ -272,7 +272,7 @@ linters:
 
       # conv-ctx-value-packages: the packages allowed to put values in ctx.
       # flags is conv-flag-registry's registry, which carries the flags
-      # that are on in ctx (CONFLICTS.md C8).
+      # that are on in ctx.
       - path: (^|/)(logctx|trace|auth|flags)/
         linters: [forbidigo]
         text: 'context\.WithValue'

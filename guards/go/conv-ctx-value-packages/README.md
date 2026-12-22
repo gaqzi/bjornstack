@@ -28,14 +28,15 @@ setters and getters.
 
 Any use of `context.WithValue` (a call, or the function as a value),
 resolved by type so an aliased import is caught, in a file whose path
-does not contain a directory named `logctx`, `trace` or `auth`. That
-list is the one exclusion rule in `.golangci.yml`; a project replaces
-it with its own packages.
+does not contain a directory named `logctx`, `trace`, `auth` or
+`flags`. That list is the one exclusion rule in `.golangci.yml`, and it
+ships with the guards.
 
 | File | Row | Shows |
 |---|---|---|
 | `bad/order/order.go` | c-ctx-scope-data | a business id stored in ctx by an unlisted package |
 | `bad/session/session.go` | c-ctx-scope-data | `import stdctx "context"` does not hide the call |
+| `good/flags/flags.go` | - | the listed package that owns the rollout flags value |
 | `good/logctx/logctx.go` | - | the listed package that owns the logger value |
 | `good/order/order.go` | - | passes the customer id as an argument, uses `logctx` |
 
@@ -47,7 +48,7 @@ it with its own packages.
   packages' exported setters and getters.
 
   ```go
-  // in logctx, trace and auth only
+  // in logctx, trace, auth and flags only
   func With(ctx context.Context, l *slog.Logger) context.Context {
   	return context.WithValue(ctx, loggerKey{}, l)
   }
@@ -155,6 +156,36 @@ func WithCart(ctx stdctx.Context, cart []string) stdctx.Context {
 
 <!-- generated:code-good -->
 ## Code: good/
+
+### good/flags/flags.go
+
+```go
+// Package flags owns the rollout flags ctx value; it is on the list in
+// .golangci.yml, so its context.WithValue passes (v-ctx-value-packages).
+package flags
+
+import "context"
+
+// Flag names a rollout flag.
+type Flag string
+
+type key struct{}
+
+// With returns a ctx with the given flags on; every other flag is off.
+func With(ctx context.Context, on ...Flag) context.Context {
+	set := map[Flag]bool{}
+	for _, f := range on {
+		set[f] = true
+	}
+	return context.WithValue(ctx, key{}, set)
+}
+
+// On reports whether f is on in ctx.
+func On(ctx context.Context, f Flag) bool {
+	set, _ := ctx.Value(key{}).(map[Flag]bool)
+	return set[f]
+}
+```
 
 ### good/logctx/logctx.go
 
