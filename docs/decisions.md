@@ -19,6 +19,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-arnv | Write custom Go guards as go/analysis analyzers | guards-go |
 | bs-cr1k | Decide how a project installs and updates bjornstack | guards, guards-go, plugin |
 | bs-919p | Develop with the project's Nix flake, not asdf or Homebrew | project |
+| bs-px1l | A protocol is fit for its agent when a small model, given only the protocol and a change, cites the rules the change needs in 3 of 3 fresh runs | plugin |
 
 ## Accepted
 
@@ -247,99 +248,6 @@ The owner works asynchronously, so blocking runs on live answers stalls every ac
 #### How it was decided
 
 Decided by the owner 2026-12-09 (review T21); this is how replays were already run in practice.
-
-### bs-smkf: A Go protocol is fit for its agent when a small model, given only the protocol and a change, cites the rules the change needs in 3 of 3 fresh runs
-
-Areas: plugin
-
-\## Context
-
-The Go protocols (go-red, go-green, go-review in plugin/skills/) are
-short step lists that let the test-writer, green and review agents
-apply the owner's Go rules without reading go.md, which runs to about
-1460 lines. Each step ends with the id of the rule it applies, such as
-`(go.md test-pkg)`.
-
-Those citations prove that every step names a real rule. They do not
-prove that an agent reading the protocol picks the right steps for the
-change in front of it: a step can be vague about when it applies, or
-two steps can look alike. An agent that loads a protocol has nothing
-else to go on, so a protocol that a cold reader misapplies will be
-misapplied by the agent too. We need a check that gives a reader only
-the protocol and a concrete change, and compares the rules it cites
-with the ones that apply. As the owner put it: "if we can't use it
-reliably it's worthless" (bs-y5h, 2026-11-17).
-
-\## Decision
-
-A Go protocol is fit for its agent when a small-model reader, given
-only that protocol and one concrete Go change, cites every rule id the
-protocol's key marks required and no id outside the key, in 3 of 3
-runs. The eval, its changes, keys and grading script live in
-evals/protocols/ (README "A run").
-
-\- The reader sees nothing else: no CLAUDE.md, skill, tenet, strategy
-  or go.md.
-\- The key is a list, written per protocol and approved by the owner
-  before the runs it judges, of the rule ids that judge a run on
-  that protocol's change. It has two parts:
-\- Required: every rule that applies to the change. Where rules
-    exclude each other, such as go-red's steps for testing a
-    computation and for testing a coordinator, only the one that fits.
-\- Allowed: rules that arguably apply, citing one neither passes nor
-    fails a run. This includes prohibitions ("never use X") that the
-    change has no reason to break.
-  Citing any id outside both parts fails the run.
-\- A verdict counts only runs made after the last change to what they
-  depend on: the protocol's text, its change, its key and the grading
-  script. When one of these changes, every protocol it can affect gets
-  three new runs; old runs are never regraded. A change to protocol
-  text is run after that text has been reviewed.
-\- Run the eval again for every protocol when the small model it runs
-  on changes, and for one protocol when its text changes.
-\- A protocol that fails gets one fix to its text and three new runs.
-  If it still fails, it goes to the owner.
-
-\## Rationale
-
-\- A small model on purpose. It follows the text literally and guesses
-  where the text relies on judgment, so its misses point at text that
-  is unclear. A strong model infers what was meant and hides those
-  gaps. The agents that load the protocols may themselves run on small
-  models, and a small model is cheap enough to run often.
-\- Three of three is a starting guess that keeps cost low. One run can
-  pass by luck; three catch a step the reader misreads most of the
-  time, but can miss an occasional misread: a reader wrong 1 run in 5
-  still passes 3 of 3 about half the time. Raise the bar if a protocol
-  that passed later shows misreads in use, by running more times.
-\- Fresh runs after any fix, because a narrow fix can break something
-  else; only a full rerun of what it touched shows nothing else broke.
-  Regrading old runs under a changed key or grading script lets the criteria
-  move to fit the result (bs-b3m).
-\- Required lists only rules the change triggers, because the eval
-  tests whether a reader picks the steps a change calls for. Requiring
-  every prohibition in every key would test recall of a list instead.
-  The key rules sit here, not only in the README, because they set
-  what passing means: a stricter or looser key changes the verdict.
-
-\## Alternatives Considered
-
-\- Trust the citations alone: they show each step names a rule, not
-  that a reader applies the right ones.
-\- Run the real agents on a story: it tests the whole agent and its
-  other inputs, not whether the protocol text carries its rules, and it
-  costs far more per run. It is a separate check (bs-5rnf.8).
-\- A strong-model reader: it fills gaps in the text and so hides them.
-
-#### How it was decided
-
-Decided by the owner on 2026-12-13 while running bs-5rnf.7. The first
-runs failed on unclear change files and a key that required
-prohibitions; both were fixed and every protocol passed on fresh runs.
-Evidence: evals/protocols/results.md at d6fe2b5 (21 runs, $0.08).
-Last met with claude-haiku-5-5, 2026-12-13.
-
-Approval: owner, 2026-12-13: "t33: yes, go"
 
 ### bs-s743: Evals rely only on the machine setup that bootstrap does
 
@@ -581,6 +489,192 @@ older versions than the project needs.
 
 Decided by the owner on 2026-12-21: "approved all, do it", approving the draft as shown; drafted from bs-br58 after both machines were verified.
 
+### bs-px1l: A protocol is fit for its agent when a small model, given only the protocol and a change, cites the rules the change needs in 3 of 3 fresh runs
+
+Areas: plugin
+
+\## Context
+
+The protocols in plugin/skills/, such as go-red for Go and generic-red
+for languages with no checklist of their own, are short step lists that
+let the test-writer, green and review agents apply the owner's rules
+without reading go.md or the strategies. Each step ends with the id of
+the rule it applies, such as `(go.md test-pkg)`.
+
+Those citations prove that every step names a real rule. They do not
+prove that an agent reading the protocol picks the right steps for the
+change in front of it: a step can be vague about when it applies, or
+two steps can look alike. An agent that loads a protocol has nothing
+else to go on, so a protocol that a cold reader misapplies will be
+misapplied by the agent too. We need a check that gives a reader only
+the protocol and a concrete change, and compares the rules it cites
+with the ones that apply. As the owner put it: "if we can't use it
+reliably it's worthless" (bs-y5h, 2026-11-17).
+
+\## Decision
+
+A protocol is fit for its agent when a small-model reader, given
+only that protocol and one concrete change, cites every rule id the
+protocol's key marks required and no id outside the key, in 3 of 3
+runs. The eval, its changes, keys and grading script live in
+evals/protocols/ (README "A run").
+
+\- The reader sees nothing else: no CLAUDE.md, skill, tenet, strategy
+  or go.md.
+\- The key is a list, written per protocol and approved by the owner
+  before the runs it judges, of the rule ids that judge a run on
+  that protocol's change. It has two parts:
+\- Required: every rule that applies to the change. Where rules
+    exclude each other, such as go-red's steps for testing a
+    computation and for testing a coordinator, only the one that fits.
+\- Allowed: rules that arguably apply, citing one neither passes nor
+    fails a run. This includes prohibitions ("never use X") that the
+    change has no reason to break.
+  Citing any id outside both parts fails the run.
+\- A verdict counts only runs made after the last change to what they
+  depend on: the protocol's text, its change, its key and the grading
+  script. When one of these changes, every protocol it can affect gets
+  three new runs; old runs are never regraded. A change to protocol
+  text is run after that text has been reviewed.
+\- A language-neutral protocol's change holds code in a language other
+  than Go. When it replaces a Go protocol, its change also keeps that
+  protocol's Go code.
+\- Run the eval again for every protocol when the small model it runs
+  on changes, and for one protocol when its text changes.
+\- A protocol that fails gets one fix to its text and three new runs.
+  If it still fails, it goes to the owner.
+
+\## Rationale
+
+\- A small model on purpose. It follows the text literally and guesses
+  where the text relies on judgment, so its misses point at text that
+  is unclear. A strong model infers what was meant and hides those
+  gaps. The agents that load the protocols may themselves run on small
+  models, and a small model is cheap enough to run often.
+\- Three of three is a starting guess that keeps cost low. One run can
+  pass by luck; three catch a step the reader misreads most of the
+  time, but can miss an occasional misread: a reader wrong 1 run in 5
+  still passes 3 of 3 about half the time. Raise the bar if a protocol
+  that passed later shows misreads in use, by running more times.
+\- Fresh runs after any fix, because a narrow fix can break something
+  else; only a full rerun of what it touched shows nothing else broke.
+  Regrading old runs under a changed key or grading script lets the criteria
+  move to fit the result (bs-b3m).
+\- Required lists only rules the change triggers, because the eval
+  tests whether a reader picks the steps a change calls for. Requiring
+  every prohibition in every key would test recall of a list instead.
+  The key rules sit here, not only in the README, because they set
+  what passing means: a stricter or looser key changes the verdict.
+
+\## Alternatives Considered
+
+\- Trust the citations alone: they show each step names a rule, not
+  that a reader applies the right ones.
+\- Run the real agents on a story: it tests the whole agent and its
+  other inputs, not whether the protocol text carries its rules, and it
+  costs far more per run. It is a separate check (bs-5rnf.8).
+\- A strong-model reader: it fills gaps in the text and so hides them.
+
+#### How it was decided
+
+Decided by the owner on 2026-12-22 (docket c559: "approve"), on the text as written here. It replaces bs-smkf, which covered Go protocols alone, because generic-red serves every language with no checklist of its own (bs-0pb8.1). bs-smkf's evidence carries over: the rule itself did not change, only the protocols it covers.
+Last met with claude-haiku-5-5, as bs-smkf's was.
+
 ## To decide
 
 ## Superseded or withdrawn
+
+### bs-smkf: A Go protocol is fit for its agent when a small model, given only the protocol and a change, cites the rules the change needs in 3 of 3 fresh runs
+
+Areas: plugin  
+Closed: accepted  
+Superseded by: bs-px1l
+
+\## Context
+
+The Go protocols (go-red, go-green, go-review in plugin/skills/) are
+short step lists that let the test-writer, green and review agents
+apply the owner's Go rules without reading go.md, which runs to about
+1460 lines. Each step ends with the id of the rule it applies, such as
+`(go.md test-pkg)`.
+
+Those citations prove that every step names a real rule. They do not
+prove that an agent reading the protocol picks the right steps for the
+change in front of it: a step can be vague about when it applies, or
+two steps can look alike. An agent that loads a protocol has nothing
+else to go on, so a protocol that a cold reader misapplies will be
+misapplied by the agent too. We need a check that gives a reader only
+the protocol and a concrete change, and compares the rules it cites
+with the ones that apply. As the owner put it: "if we can't use it
+reliably it's worthless" (bs-y5h, 2026-11-17).
+
+\## Decision
+
+A Go protocol is fit for its agent when a small-model reader, given
+only that protocol and one concrete Go change, cites every rule id the
+protocol's key marks required and no id outside the key, in 3 of 3
+runs. The eval, its changes, keys and grading script live in
+evals/protocols/ (README "A run").
+
+\- The reader sees nothing else: no CLAUDE.md, skill, tenet, strategy
+  or go.md.
+\- The key is a list, written per protocol and approved by the owner
+  before the runs it judges, of the rule ids that judge a run on
+  that protocol's change. It has two parts:
+\- Required: every rule that applies to the change. Where rules
+    exclude each other, such as go-red's steps for testing a
+    computation and for testing a coordinator, only the one that fits.
+\- Allowed: rules that arguably apply, citing one neither passes nor
+    fails a run. This includes prohibitions ("never use X") that the
+    change has no reason to break.
+  Citing any id outside both parts fails the run.
+\- A verdict counts only runs made after the last change to what they
+  depend on: the protocol's text, its change, its key and the grading
+  script. When one of these changes, every protocol it can affect gets
+  three new runs; old runs are never regraded. A change to protocol
+  text is run after that text has been reviewed.
+\- Run the eval again for every protocol when the small model it runs
+  on changes, and for one protocol when its text changes.
+\- A protocol that fails gets one fix to its text and three new runs.
+  If it still fails, it goes to the owner.
+
+\## Rationale
+
+\- A small model on purpose. It follows the text literally and guesses
+  where the text relies on judgment, so its misses point at text that
+  is unclear. A strong model infers what was meant and hides those
+  gaps. The agents that load the protocols may themselves run on small
+  models, and a small model is cheap enough to run often.
+\- Three of three is a starting guess that keeps cost low. One run can
+  pass by luck; three catch a step the reader misreads most of the
+  time, but can miss an occasional misread: a reader wrong 1 run in 5
+  still passes 3 of 3 about half the time. Raise the bar if a protocol
+  that passed later shows misreads in use, by running more times.
+\- Fresh runs after any fix, because a narrow fix can break something
+  else; only a full rerun of what it touched shows nothing else broke.
+  Regrading old runs under a changed key or grading script lets the criteria
+  move to fit the result (bs-b3m).
+\- Required lists only rules the change triggers, because the eval
+  tests whether a reader picks the steps a change calls for. Requiring
+  every prohibition in every key would test recall of a list instead.
+  The key rules sit here, not only in the README, because they set
+  what passing means: a stricter or looser key changes the verdict.
+
+\## Alternatives Considered
+
+\- Trust the citations alone: they show each step names a rule, not
+  that a reader applies the right ones.
+\- Run the real agents on a story: it tests the whole agent and its
+  other inputs, not whether the protocol text carries its rules, and it
+  costs far more per run. It is a separate check (bs-5rnf.8).
+\- A strong-model reader: it fills gaps in the text and so hides them.
+
+#### How it was decided
+
+Decided by the owner on 2026-12-13 while running bs-5rnf.7. The first
+runs failed on unclear change files and a key that required
+prohibitions; both were fixed and every protocol passed on fresh runs.
+Evidence: evals/protocols/results.md at d6fe2b5 (21 runs, $0.08).
+Last met with claude-haiku-5-5, 2026-12-13.
+
+Approval: owner, 2026-12-13: "t33: yes, go"
