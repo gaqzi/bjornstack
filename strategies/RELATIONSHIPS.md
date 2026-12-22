@@ -26,6 +26,7 @@ graph TD
         PTS <--> ITE
         PAST["Public API Surface Testing"] <--> BBIB
         TIT["Time in Tests"]
+        RBE["Review by Experiment"]
     end
 
     subgraph structure [Structure]
@@ -82,7 +83,7 @@ cross-references are authoritative, not this diagram.
 │                ┃                          ┃  TVS  ·  PaF     │
 │  SOE  ·  SIO   ┃  ITE  ·  TDB  ·  PAST    ┃                  │
 │  FI  ·  UTC    ┃  PTS  ·  WOA  ·  CTS     ┃                  │
-│                ┃  TIT                     ┃                  │
+│                ┃  TIT  ·  RBE             ┃                  │
 │           BC ··╂··························╂·· EA             │
 │                ┃                          ┃                  │
 └────────────────┸──────────────────────────┸──────────────────┘
@@ -93,7 +94,8 @@ validation, which time zone computations use, how failures are told
 apart, and where its reasoning is written down.
 
 **Testing** — how code is verified: test layer selection, case structure,
-data builders, assertions, how a test gets its times.
+data builders, assertions, how a test gets its times, how a reviewer
+tries a finished change.
 
 **Evolution** — how code changes safely: separating cleanup from behavior,
 progressive rollout, earned abstraction, which old forms the code

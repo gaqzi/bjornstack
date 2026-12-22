@@ -54,6 +54,10 @@ Skip when: The package is itself an internal sub-module — it exists specifical
 Recorded Old Forms. TENET: Consistent Beats Correct
 Skip when: The better form is adopted across the whole codebase in the change that introduces it, so no old form remains to record.
 
+## review-by-experiment
+Review by Experiment. TENET: Don't Fly Blind
+Applies when: A finished change is reviewed by someone who did not write it.
+
 ## say-it-once
 Say It Once. TENET: Be Your Name
 Skip when: The code isn't part of the change you're making — this is tidying done where you work, not a sweep. Also skip instructions to a tool (license header, lint or compiler directive) and documents written for the feature's users rather than for the people changing the code.

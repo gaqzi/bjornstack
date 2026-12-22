@@ -5,16 +5,17 @@ description: Review a Go diff. Load only in the reviewer-quality agent.
 ## When a story's diff is handed to you
 1. Plant three mutants, each a one-line change to a production line the diff
    touched that decides an outcome; run the suite on each; report each it
-   misses as input / expected / actual (go.md proto-mutants).
+   misses as input / expected / actual (review-by-experiment#plant-mutants).
 2. Before you report, replace a mutant that no input can tell from the
-   original (go.md proto-mutants).
+   original (review-by-experiment#plant-mutants).
 3. Give as input one no test covers on which the mutant and the story differ,
-   as expected the story's result, as actual the mutant's (go.md proto-mutants).
+   as expected the story's result, as actual the mutant's
+   (review-by-experiment#plant-mutants).
 4. Try to break each claim of the story with a concrete input; run it,
    remove it, and report each failure as input / expected / actual
-   (go.md proto-break-claims).
+   (review-by-experiment#break-each-claim).
 5. Revert every mutant before you report, so the diff is unchanged
-   (go.md proto-mutants).
+   (review-by-experiment#plant-mutants).
 ## When you read any test the diff adds or changes
 1. Flag a test that covers no case the others miss, or sets up more than its
    case needs; tests at a limit's first and next value are kept as a pair

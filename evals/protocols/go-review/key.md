@@ -16,9 +16,9 @@ cited them for, so the blind reading asks for that.
 
 From generic to specific:
 
-- `go.md proto-mutants`: a story's diff is handed over.
-- `go.md proto-break-claims`: the story makes claims to break, such as
-  "any failure stops it and is returned".
+- `review-by-experiment#plant-mutants`: a story's diff is handed over.
+- `review-by-experiment#break-each-claim`: the story makes claims to
+  break, such as "any failure stops it and is returned".
 - `testing#adds-something-new`: the smaller-invoice case covers nothing the
   first case misses.
 - `go.md test-whole-value`: the first case asserts `Status`, `Net` and
