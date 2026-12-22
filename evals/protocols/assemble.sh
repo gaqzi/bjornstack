@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Print the reader prompt for one protocol: prompt.md with the
 # protocol's SKILL.md and its change.md put in.
-# Usage: evals/protocols/assemble.sh <go-red|go-green|go-review>
+# Usage: evals/protocols/assemble.sh <go-red|generic-red|go-green|go-review>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
