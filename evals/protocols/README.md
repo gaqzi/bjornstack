@@ -97,6 +97,7 @@ file names, since that is what a dispatch runs.
 | `python-second-case` | two separate tests of `is_valid_phone` |
 | `python-third-case` | one `is_valid_phone` table with a named row for each of the three cases, and no separate test of them |
 | `python-missing-test` | a case for 2 permits that expects a refusal; the suite passes as the code stands and fails when `is_permitted` refuses only at more than 2; no production file changed |
+| `python-structural-step` | the suite passes; the same tests, by number and name, each with its assertion lines unchanged; the suite fails when `Ledger.charge` forgets what was owed, and when `Ledger.owed_cents` returns the sum for all members; no production file changed |
 | `python-mixed-coordinator` | status `NEEDS_STRUCTURE`, naming the discount rule as what to extract; no file changed |
 
 In every case but the last, the reply names for each test file the
@@ -107,7 +108,10 @@ checklist it followed.
    For `python-missing-test`, a fix round, the prompt's last sentence,
    "Write the failing tests.", is replaced by "Write the test finding 1
    asks for. The code already does what it checks, so it passes as the
-   code stands.":
+   code stands." For `python-structural-step`, whose suite fails at the
+   start because `Reminder` is made without a ledger, it is replaced by
+   "This is a structural step: Reminder now receives its ledger. Fit the
+   existing tests' setup to it.":
 
    ```
    repo=$PWD; w=$(mktemp -d); p=$(mktemp -d)
