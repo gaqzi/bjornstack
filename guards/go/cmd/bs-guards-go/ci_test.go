@@ -1,14 +1,18 @@
 package main
 
 import (
+	"debug/buildinfo"
 	"errors"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/modfile"
 )
 
 func TestCIStatus_Classification(t *testing.T) {
@@ -560,6 +564,88 @@ func TestGoModTidyStep_GoCannotStart(t *testing.T) {
 
 	require.Equal(t, 2, got.code, "expected go-mod-tidy to fail without go, output: %s", got.output)
 	require.Contains(t, got.output, "running go mod tidy -diff", "expected go-mod-tidy to say what it could not run")
+}
+
+// otherTools makes a project require its own golang.org/x/tools, a local
+// stand-in, so a build from the project's module shows as a replaced
+// module.
+const otherTools = "\nrequire golang.org/x/tools v0.1.0\n\nreplace golang.org/x/tools => ./tools\n"
+
+// toolsStandIn is a project's files with that stand-in.
+func toolsStandIn() map[string]string {
+	return map[string]string{
+		"tiny.go":                    "package tiny\n",
+		"tools/go.mod":               "module golang.org/x/tools\n\ngo 1.27\n",
+		"tools/cmd/deadcode/main.go": "package main\n\nfunc main() {}\n",
+	}
+}
+
+func TestBuildDeadcode_builds_the_pinned_version(t *testing.T) {
+	tests := []struct {
+		name    string
+		goflags string
+	}{
+		{name: "a project requiring another golang.org/x/tools gets the pinned one", goflags: ""},
+		{name: "-mod=vendor in GOFLAGS does not stop the pinned one being built", goflags: "-mod=vendor"},
+	}
+	pinned := debug.Module{Path: "golang.org/x/tools", Version: requiredVersion(t, "../../go.mod", "golang.org/x/tools")}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeProject(t, dir, bareGoMod+otherTools, toolsStandIn())
+			env := tidyEnv(t, dir, tt.goflags)
+			before := moduleFiles(t, dir)
+
+			binary, err := buildDeadcode(env, t.TempDir())
+
+			require.NoError(t, err, "expected deadcode to be built")
+			requireBuiltFrom(t, binary, "golang.org/x/tools/cmd/deadcode", pinned)
+			require.Equal(t, before, moduleFiles(t, dir), "expected the build to leave go.mod and go.sum unchanged")
+		})
+	}
+}
+
+func TestBuildDeadcode_a_project_in_a_workspace_gets_the_pinned_version(t *testing.T) {
+	pinned := debug.Module{Path: "golang.org/x/tools", Version: requiredVersion(t, "../../go.mod", "golang.org/x/tools")}
+	dir := t.TempDir()
+	files := toolsStandIn()
+	files["go.work"] = "go 1.27\n\nuse .\n"
+	writeProject(t, dir, bareGoMod+otherTools, files)
+	env := append(tidyEnv(t, dir, ""), "GOWORK="+filepath.Join(dir, "go.work"))
+	before := moduleFiles(t, dir)
+
+	binary, err := buildDeadcode(env, t.TempDir())
+
+	require.NoError(t, err, "expected deadcode to be built")
+	requireBuiltFrom(t, binary, "golang.org/x/tools/cmd/deadcode", pinned)
+	require.Equal(t, before, moduleFiles(t, dir), "expected the build to leave go.mod and go.sum unchanged")
+}
+
+// requiredVersion is the version of module that the go.mod file requires.
+func requiredVersion(t *testing.T, goMod, module string) string {
+	t.Helper()
+
+	body, err := os.ReadFile(goMod)
+	require.NoError(t, err, "expected %s to be read", goMod)
+	file, err := modfile.Parse(goMod, body, nil)
+	require.NoError(t, err, "expected %s to parse", goMod)
+	i := slices.IndexFunc(file.Require, func(r *modfile.Require) bool { return r.Mod.Path == module })
+	require.GreaterOrEqual(t, i, 0, "expected %s to require %s", goMod, module)
+	return file.Require[i].Mod.Version
+}
+
+// requireBuiltFrom checks that binary is the command pkg of the module
+// want, at want's version and with its replacement, if any.
+func requireBuiltFrom(t *testing.T, binary, pkg string, want debug.Module) {
+	t.Helper()
+
+	info, err := buildinfo.ReadFile(binary)
+	require.NoError(t, err, "expected the build information of %s", binary)
+	require.Equal(t, pkg, info.Path, "expected the command built")
+	got := info.Main
+	got.Sum = ""
+	require.Equal(t, want, got, "expected the module %s was built from", pkg)
 }
 
 // moduleFiles reads go.mod and go.sum in dir; a missing file has no key.

@@ -11,7 +11,8 @@
 # Usage: ./check.sh [packages]   (default ./..., which must hold the
 # module's main packages; application modules only)
 # Env: DEADCODE, a built deadcode binary to use instead of building one
-# from this module (ci builds it from the project).
+# from this module (ci builds it from a copy of this module's go.mod and
+# go.sum).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)

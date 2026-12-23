@@ -237,10 +237,9 @@ func runStep(spec stepSpec, scripts string, env []string) stepResult {
 		return stepResult{name: spec.Name, code: code, output: strings.TrimRight(output, "\n")}
 	}
 	if spec.Deadcode {
-		deadcode := filepath.Join(scripts, "deadcode")
-		build := runTool(env, "go", "build", "-o", deadcode, "golang.org/x/tools/cmd/deadcode")
-		if build.code != 0 {
-			return stepResult{name: spec.Name, code: 2, output: "building deadcode: " + build.output}
+		deadcode, err := buildDeadcode(env, scripts)
+		if err != nil {
+			return stepResult{name: spec.Name, code: 2, output: "building deadcode: " + err.Error()}
 		}
 		env = append(env[:len(env):len(env)], "DEADCODE="+deadcode)
 	}
@@ -254,6 +253,24 @@ func runStep(spec stepSpec, scripts string, env []string) stepResult {
 	}
 	res := runTool(env, command[0], command[1:]...)
 	return stepResult{name: spec.Name, code: res.code, output: res.output}
+}
+
+// buildDeadcode builds deadcode under dir and returns the binary's path.
+// It builds in a copy of the guards module's go.mod and go.sum, not in
+// the project's module, and ignores the caller's GOWORK and GOFLAGS. The
+// error of a failed build holds go's output.
+func buildDeadcode(env []string, dir string) (string, error) {
+	module := filepath.Join(dir, "deadcode-module")
+	if err := os.CopyFS(module, guardscripts.Module); err != nil {
+		return "", fmt.Errorf("copying the guards module's go.mod and go.sum to %s: %w", module, err)
+	}
+	env = append(env[:len(env):len(env)], "GOWORK=off", "GOFLAGS=-mod=readonly")
+	// go build -C reads a relative -o from the module's directory.
+	build := runTool(env, "go", "build", "-C", module, "-o", "../deadcode", "golang.org/x/tools/cmd/deadcode")
+	if build.code != 0 {
+		return "", fmt.Errorf("go build in %s exited %d: %s", module, build.code, build.output)
+	}
+	return filepath.Join(dir, "deadcode"), nil
 }
 
 // writeScript writes an embedded script under dir, keeping its path,

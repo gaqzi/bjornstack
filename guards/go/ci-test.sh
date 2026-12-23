@@ -575,7 +575,30 @@ cp "$clean/tiny_test.go" "$infra/tiny_test.go"
 printf 'package tiny_test\n\nimport _ "%s"\n' "$client" | with_file "$infra" client_test.go
 standin "$infra" "$client" v9.0.0 redis
 
+# The clean project with a main package and a conventions record, so ci
+# has to build deadcode to reach its last step.
+service=$(project service <"$clean/tiny.go")
+cp "$clean/tiny_test.go" "$service/tiny_test.go"
+with_file "$service" cmd/app/main.go <<'GO'
+// Command app adds two numbers.
+package main
+
+import "example.com/tiny"
+
+func main() {
+	println(tiny.Add(1, 2))
+}
+GO
+with_file "$service" .bjornstack/conventions.md <<'MD'
+- deviation: enum-zero-unset
+  packages: .
+  why: zero is the unset state
+  trigger: a second unset sentinel appears
+  review-by: 2099-01-01
+MD
+
 i_clean=$(installed clean "$clean")
+i_service=$(installed service "$service")
 i_auckland=$(installed auckland "$auckland")
 i_leaky=$(installed leaky "$leaky")
 i_shuffled=$(installed shuffled "$shuffled")
@@ -613,6 +636,31 @@ mark_indirect "a module importing the client from a source file" "$i_by_source"
 
 offline='GOWORK=off GOPROXY=off GOFLAGS=-mod=mod'
 tool='go tool bs-guards-go ci ./...'
+
+# unchanged <name> <was> <is>: pass when the two files hold the same bytes.
+unchanged() {
+	if cmp -s "$2" "$3"; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want $3 to be as it was"
+		diff "$2" "$3" | tail -n 15
+		status=1
+	fi
+}
+
+# The other scenarios run under -mod=mod, where go adds the go.sum lines
+# a build lacks. This one runs in go's default mode, as a project does,
+# so a tool ci cannot build from what go mod tidy left fails it.
+cp "$i_service/go.mod" "$work/service.go.mod"
+cp "$i_service/go.sum" "$work/service.go.sum"
+scenario "ci in a project with a main package and default GOFLAGS exits 0" 0 "$i_service" "$tool" GOWORK=off GOPROXY=off GOFLAGS=
+lacks "ci builds deadcode in an installing project" "$out$err" "building deadcode"
+lacks "no tool ci builds or runs lacks a go.sum line" "$out$err" "missing go.sum entry"
+lacks "no tool ci builds or runs lacks a requirement" "$out$err" "no required module provides package"
+precedes "ci runs external-tests and then conventions-record" "== external-tests" "== conventions-record"
+unchanged "ci leaves go.mod as it was" "$work/service.go.mod" "$i_service/go.mod"
+unchanged "ci leaves go.sum as it was" "$work/service.go.sum" "$i_service/go.sum"
+scenario "the project stays tidy after ci" 0 "$i_service" 'go mod tidy -diff' GOWORK=off GOPROXY=off GOFLAGS=
 
 # shellcheck disable=SC2086
 scenario "clean project exits 0" 0 "$i_clean" "$tool" $offline

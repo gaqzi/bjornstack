@@ -39,6 +39,10 @@ exported (`Discount`, `Cart.Lines`).
 Functions in `internal/testsetup` and the packages below it are not
 reported: they are there for tests to reach.
 
+`bs-guards-go ci` hands `check.sh` a `deadcode` that it builds from a
+copy of the guards module's `go.mod` and `go.sum`, so the project needs
+no requirement or `go.sum` line for it.
+
 ## Protocol handoff
 
 - **Convention:** Put every test in `package foo_test`, `export_test.go`
