@@ -155,7 +155,17 @@ func writeTree(t *testing.T, files map[string]string) string {
 	return root
 }
 
-func TestProjectModule_NearestGoMod(t *testing.T) {
+// moduleOf is the module path of the nearest go.mod at or above dir, read
+// as embeddedFor reads it.
+func moduleOf(dir string) (string, error) {
+	path, content, err := nearestGoMod(dir)
+	if err != nil {
+		return "", err
+	}
+	return modulePath(path, content)
+}
+
+func TestNearestGoMod_names_the_module(t *testing.T) {
 	tests := []struct {
 		name  string
 		files map[string]string
@@ -167,24 +177,6 @@ func TestProjectModule_NearestGoMod(t *testing.T) {
 			files: map[string]string{"go.mod": "module example.com/shop\n\ngo 1.27\n"},
 			dir:   ".",
 			want:  "example.com/shop",
-		},
-		{
-			name:  "a quoted module path is unquoted",
-			files: map[string]string{"go.mod": "module \"example.com/shop\"\n"},
-			dir:   ".",
-			want:  "example.com/shop",
-		},
-		{
-			name:  "a block-form module line names the module",
-			files: map[string]string{"go.mod": "module (\n\texample.com/shop\n)\n"},
-			dir:   ".",
-			want:  "example.com/shop",
-		},
-		{
-			name:  "a bare name is a module path",
-			files: map[string]string{"go.mod": "module shop\n"},
-			dir:   ".",
-			want:  "shop",
 		},
 		{
 			name: "a go.mod above the directory is found",
@@ -210,23 +202,60 @@ func TestProjectModule_NearestGoMod(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := writeTree(t, tt.files)
 
-			got, err := projectModule(filepath.Join(root, tt.dir))
+			got, err := moduleOf(filepath.Join(root, tt.dir))
 
-			require.NoError(t, err, "expected projectModule to find the go.mod")
+			require.NoError(t, err, "expected the go.mod to be found and read")
 			require.Equal(t, tt.want, got, "expected the module path of the nearest go.mod")
 		})
 	}
 }
 
-func TestProjectModule_Errors(t *testing.T) {
+func TestModulePath_reads_each_form_of_a_module_line(t *testing.T) {
+	tests := []struct {
+		name  string
+		gomod string
+		want  string
+	}{
+		{
+			name:  "a quoted module path is unquoted",
+			gomod: "module \"example.com/shop\"\n",
+			want:  "example.com/shop",
+		},
+		{
+			name:  "a block-form module line names the module",
+			gomod: "module (\n\texample.com/shop\n)\n",
+			want:  "example.com/shop",
+		},
+		{
+			name:  "a bare name is a module path",
+			gomod: "module shop\n",
+			want:  "shop",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := modulePath("go.mod", []byte(tt.gomod))
+
+			require.NoError(t, err, "expected modulePath to read %q", tt.gomod)
+			require.Equal(t, tt.want, got, "expected the module path of %q", tt.gomod)
+		})
+	}
+}
+
+func TestNearestGoMod_no_go_mod_at_or_above_is_an_error(t *testing.T) {
+	root := t.TempDir()
+
+	_, _, err := nearestGoMod(root)
+
+	require.ErrorContains(t, err, "go.mod", "expected the error to name go.mod")
+}
+
+func TestModulePath_a_moduleless_go_mod_is_an_error(t *testing.T) {
 	tests := []struct {
 		name  string
 		files map[string]string
 	}{
-		{
-			name:  "no go.mod at or above the directory",
-			files: map[string]string{},
-		},
 		{
 			name:  "a go.mod without a module line",
 			files: map[string]string{"go.mod": "go 1.27\n"},
@@ -241,14 +270,14 @@ func TestProjectModule_Errors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := writeTree(t, tt.files)
 
-			_, err := projectModule(root)
+			_, err := moduleOf(root)
 
-			require.ErrorContains(t, err, "go.mod", "expected projectModule to name go.mod")
+			require.ErrorContains(t, err, "go.mod", "expected the error to name go.mod")
 		})
 	}
 }
 
-func TestProjectModule_InvalidModulePath(t *testing.T) {
+func TestModulePath_an_invalid_path_is_rejected(t *testing.T) {
 	tests := []struct {
 		name   string
 		gomod  string
@@ -270,10 +299,10 @@ func TestProjectModule_InvalidModulePath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := writeTree(t, map[string]string{"go.mod": tt.gomod})
 
-			_, err := projectModule(root)
+			_, err := moduleOf(root)
 
-			require.ErrorContains(t, err, filepath.Join(root, "go.mod"), "expected projectModule to name the go.mod for %q", tt.gomod)
-			require.ErrorContains(t, err, tt.quoted, "expected projectModule to show the module path quoted for %q", tt.gomod)
+			require.ErrorContains(t, err, filepath.Join(root, "go.mod"), "expected the error to name the go.mod for %q", tt.gomod)
+			require.ErrorContains(t, err, tt.quoted, "expected the error to show the module path quoted for %q", tt.gomod)
 		})
 	}
 }

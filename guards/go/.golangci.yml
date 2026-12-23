@@ -99,7 +99,7 @@ linters:
         new-stdlib:
           files:
             - $all
-            - "!**/billing/**"
+            - "!**/depguard/good/billing/**" # example-only
           deny:
             - pkg: encoding/json$
               desc: use encoding/json/v2 (go.md new-stdlib)

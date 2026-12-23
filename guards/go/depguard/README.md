@@ -50,9 +50,9 @@ file's first comment names it and the catalog row. `validate.go` is
 shared production code. In `good/`:
 
 - `billing/` stays on `encoding/json` v1 as a recorded old form; the
-  `new-stdlib` rule leaves `**/billing/**` out by path. In a project
-  that path list comes from `.bjornstack/conventions.md`
-  (b-old-forms-sync would generate it).
+  `new-stdlib` rule leaves `**/billing/**` out by path. In a project,
+  `bs-guards-go check` reads `.bjornstack/conventions.md` for
+  `encoding/json` v1 ([Run on a project](../README.md#run-on-a-project)).
 - `internal/test/order_test.go` runs the real binary (`cmd/order`) and imports
   only `internal/testsetup`, the black-box tests' helpers. `go test ./good/...` passes.
 
@@ -71,9 +71,9 @@ shared production code. In `good/`:
 - **Guard covers:**
   - a-no-gocmp-prod: any go-cmp import in production code, and cmpopts
     in tests.
-  - a-new-stdlib: imports of `encoding/json` v1,
-    `github.com/google/uuid` and `github.com/gofrs/uuid` outside the
-    paths listed as recorded old forms.
+  - a-new-stdlib: every import of `github.com/google/uuid` and
+    `github.com/gofrs/uuid`, and imports of `encoding/json` v1 outside
+    the packages recorded as staying on it.
   - a-bb-no-prod-import: an import of the module's own packages from
     any file under an `internal/test/` directory, other than
     `internal/testsetup`; an import of `internal/testsetup` from
@@ -81,9 +81,9 @@ shared production code. In `good/`:
 - **Protocol keeps:**
   - a-no-gocmp-prod: whether a test's `cmp` use compares protobuf
     (b-proto-compare checks the `cmp.Diff` side).
-  - a-new-stdlib: keeping the old-form path list in step with
-    `.bjornstack/conventions.md` by hand (b-old-forms-sync is not
-    built).
+  - a-new-stdlib: recording the packages that stay on `encoding/json` v1
+    in `.bjornstack/conventions.md`, which `bs-guards-go check` reads;
+    it reads no old form of the uuid packages from it.
   - a-bb-no-prod-import: writing the module's entries.
 
 <!-- generated:run -->

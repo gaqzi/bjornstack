@@ -1083,4 +1083,63 @@ scenario "a go.work root go.mod with a newline in its module path exits 2" 2 "$w
 lacks "a go.work root go.mod with a newline in its module path stops check before golangci-lint" "$out" "== golangci-lint"
 contains "the go.work root's go.mod is named on stderr" "$err" "go.mod"
 
+# An encoding/json v1 entry in .bjornstack/conventions.md excludes
+# new-stdlib's findings for that import in the packages it names.
+#
+# v1_record <dir> <packages>: write <dir>'s record, the packages field
+# on line 2.
+v1_record() {
+	mkdir -p "$1/.bjornstack"
+	printf -- '- old-form: encoding/json v1\n  packages: %s\n  why: v2 changes the wire output\n  trigger: a full pass over the API\n  review-by: 2099-01-01\n' "$2" >"$1/.bjornstack/conventions.md"
+}
+
+# json_file <path> <package>: a package that imports encoding/json.
+json_file() {
+	mkdir -p "$(dirname "$1")"
+	printf '// Package %s reads JSON.\npackage %s\n\nimport "encoding/json"\n\n// Valid reports whether b is JSON.\nfunc Valid(b []byte) bool { return json.Valid(b) }\n' "$2" "$2" >"$1"
+}
+
+recorded=$(project v1-recorded <"$clean/tiny.go")
+v1_record "$recorded" internal/server
+json_file "$recorded/internal/server/server.go" server
+cat >"$recorded/internal/server/server_test.go" <<'GO'
+package server_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"example.com/tiny/internal/server"
+)
+
+func TestValid(t *testing.T) {
+	want := json.Valid([]byte(`{}`))
+
+	got := server.Valid([]byte(`{}`))
+
+	equal(t, want, got)
+}
+
+func equal(t *testing.T, want, got bool) {
+	t.Helper()
+	if got != want {
+		t.Errorf("Valid({}) = %t, want %t", got, want)
+	}
+}
+GO
+
+scenario "a recorded package importing encoding/json exits 0" 0 "$recorded" '"$BIN" check' "BIN=$bin"
+
+unrecorded="$work/v1-unrecorded"
+cp -r "$recorded" "$unrecorded"
+json_file "$unrecorded/internal/other/other.go" other
+
+scenario "encoding/json in an unrecorded package exits 1" 1 "$unrecorded" '"$BIN" check' "BIN=$bin"
+matches "the finding names the unrecorded package's file" "$out" "^internal/other/other\.go:[0-9]+:[0-9]+: import 'encoding/json' is not allowed from list 'new-stdlib'"
+
+i_recorded=$(installed recorded "$recorded")
+cp -r "$recorded/internal" "$recorded/.bjornstack" "$i_recorded/"
+
+scenario "installed: a recorded package importing encoding/json exits 0" 0 "$i_recorded" "$tool" GOWORK=off GOPROXY=off GOFLAGS=-mod=mod
+
 exit "$status"

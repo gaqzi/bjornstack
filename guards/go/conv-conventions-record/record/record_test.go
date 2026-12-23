@@ -190,3 +190,50 @@ func TestSubjects(t *testing.T) {
 		})
 	}
 }
+
+func TestPackages(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want []record.Field
+	}{
+		{
+			name: "each matching entry gives its field and line, in order",
+			text: entry() + "\n" + entry(with("packages", "  packages: internal/board")),
+			want: []record.Field{{Line: 2, Value: "internal/billing"}, {Line: 8, Value: "internal/board"}},
+		},
+		{
+			name: "an entry of another kind gives none",
+			text: entry(with("head", "- exception: encoding/json v1")),
+			want: nil,
+		},
+		{
+			name: "an entry for another subject gives none",
+			text: entry(with("head", "- old-form: github.com/google/uuid")),
+			want: nil,
+		},
+		{
+			name: "trailing spaces after the subject are ignored",
+			text: entry(with("head", "- old-form: encoding/json v1  ")),
+			want: []record.Field{{Line: 2, Value: "internal/billing"}},
+		},
+		{
+			name: "an entry without a packages field gives no element",
+			text: entry(without("packages")),
+			want: nil,
+		},
+		{
+			name: "an empty packages field is still an element",
+			text: entry(with("packages", "  packages:")),
+			want: []record.Field{{Line: 2, Value: ""}},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := record.Packages(tc.text, "old-form", "encoding/json v1")
+
+			require.Equal(t, tc.want, got, "expected the packages fields of the old form")
+		})
+	}
+}

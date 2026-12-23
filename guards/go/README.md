@@ -123,6 +123,32 @@ rules on go-cmp and the stdlib still apply. With neither file, `check`
 exits 2, as it does when the module path is not a valid import path.
 `GUARDS_CONFIG` names a file to use instead, which is used as written.
 
+A package that stays on `encoding/json` v1 is recorded once, in
+`.bjornstack/conventions.md` beside the `go.mod`
+([format](conv-conventions-record/README.md#the-convention)):
+
+```
+- old-form: encoding/json v1
+  packages: ./...
+  why: v2 changes the wire output
+  trigger: a full pass over the API
+  review-by: 2027-06-01
+```
+
+`check` then stops reporting that import, test files included, in the
+packages the `packages` field names. The field takes package patterns
+relative to the module root, separated by commas and read as `go` reads
+them: `internal/server` is that package alone, `internal/board/...` it
+and every package below, `.` the root package and `./...` the whole
+module. An absolute pattern, one with `..` or one with a character no
+import path holds makes `check` exit 2. An entry past its `review-by`
+date still counts; `ci` reports the date. The record is not read with
+`GUARDS_CONFIG` set, or at a `go.work` root with no `go.mod`.
+
+One limit: a module nested below the recorded one, in a directory that a
+pattern covers, is exempted too, as the file paths do not tell the two
+apart.
+
 In a bjornstack checkout, run it over the checkout's own Go code from
 `guards/go`, or build it and run the binary from a project's directory:
 
@@ -313,7 +339,7 @@ protocols can shrink to what the guards do not cover.
 | [a-no-test-init](catalog.md#a-installable-today) | go.md test-isolation:627 | none | - | - |
 | [a-test-globals](catalog.md#a-installable-today) | go.md test-isolation:627 | none | - | - |
 | [a-no-gocmp-prod](catalog.md#a-installable-today) | `languages/go.md` test-protobuf § Tooling; err-equate-errors § Go pitfalls. | [depguard](depguard/README.md) | any go-cmp import in production code, and cmpopts in tests. | whether a test's `cmp` use compares protobuf (b-proto-compare checks the `cmp.Diff` side). |
-| [a-new-stdlib](catalog.md#a-installable-today) | `languages/go.md` new-stdlib § Tooling; old-forms § Pattern mappings > Old forms; `strategies/recorded-old-forms.md` old-form-follows-record § Recorded Old Forms. | [depguard](depguard/README.md) | imports of `encoding/json` v1, `github.com/google/uuid` and `github.com/gofrs/uuid` outside the paths listed as recorded old forms. | keeping the old-form path list in step with `.bjornstack/conventions.md` by hand (b-old-forms-sync is not built). |
+| [a-new-stdlib](catalog.md#a-installable-today) | `languages/go.md` new-stdlib § Tooling; old-forms § Pattern mappings > Old forms; `strategies/recorded-old-forms.md` old-form-follows-record § Recorded Old Forms. | [depguard](depguard/README.md) | every import of `github.com/google/uuid` and `github.com/gofrs/uuid`, and imports of `encoding/json` v1 outside the packages recorded as staying on it. | recording the packages that stay on `encoding/json` v1 in `.bjornstack/conventions.md`, which `bs-guards-go check` reads; it reads no old form of the uuid packages from it. |
 | [a-typed-atomics](catalog.md#a-installable-today) | go.md old-forms:1072 | none | - | - |
 | [a-bb-no-prod-import](catalog.md#a-installable-today) | `languages/go.md` bb-package § Pattern mappings > Black-box tests; `strategies/testing__black-box-integration.md` enter-through-public-interface § Black Box Integration Testing. | [depguard](depguard/README.md) | an import of the module's own packages from any file under an `internal/test/` directory, other than `internal/testsetup`; an import of `internal/testsetup` from production code; and a production import from `internal/testsetup`. | writing the module's entries. |
 | [a-sibling-domains](catalog.md#a-installable-today) | `languages/go.md` proto-packages § For the protocols; `strategies/domain-first-packaging.md` no-sibling-domain-imports § Domain-First Packaging (step 5); with `//bs:domain` the hand-kept domain list goes away. | [conv-role-directives](conv-role-directives/README.md) | all of it, for packages carrying the directive. | placing `//bs:domain`; how two domains talk instead (shared interface or coordinating layer). |

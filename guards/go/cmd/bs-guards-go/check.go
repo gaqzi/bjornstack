@@ -36,6 +36,14 @@ them) and exits as the tools do; the rules that name no module path
 still apply. With neither file check exits 2, as it does when the module
 path is not a valid import path.
 
+With the embedded config, .bjornstack/conventions.md beside that go.mod
+is read: an "- old-form: encoding/json v1" entry stops new-stdlib
+reporting encoding/json in the packages its packages field names, as
+patterns relative to the module root, separated by commas (a/b, a/b/...,
+".", ./...). A pattern that is not such a path makes check exit 2. The
+record is not read with GUARDS_CONFIG set, or at a go.work root with no
+go.mod.
+
 Environment:
   GUARDS_CONFIG  golangci-lint config file (default: the config embedded
                  in this binary), used as written
@@ -53,7 +61,7 @@ CI only:
     the tests.
 `
 
-// errNoGoMod is projectModule's error when there is no go.mod at or
+// errNoGoMod is nearestGoMod's error when there is no go.mod at or
 // above the directory.
 var errNoGoMod = errors.New("no go.mod")
 
@@ -175,14 +183,20 @@ func configFile() (path, uncheckedWork string, cleanup func(), err error) {
 }
 
 // embeddedFor returns the embedded config for the project in dir,
-// filled with its module path. With no go.mod at or above dir but a
+// filled with its module path and exempting what the conventions record
+// beside its go.mod records. With no go.mod at or above dir but a
 // go.work in effect, it returns the config without a module path, its
 // file globs matching below any directory, and that go.work's path as
 // uncheckedWork.
 func embeddedFor(dir string) (config []byte, uncheckedWork string, err error) {
-	module, err := projectModule(dir)
+	gomod, content, err := nearestGoMod(dir)
 	if err == nil {
-		return fillModule(embeddedConfig, module), "", nil
+		module, err := modulePath(gomod, content)
+		if err != nil {
+			return nil, "", err
+		}
+		config, err := exemptRecorded(fillModule(embeddedConfig, module), filepath.Dir(gomod))
+		return config, "", err
 	}
 	if !errors.Is(err, errNoGoMod) {
 		return nil, "", err
@@ -229,40 +243,45 @@ func belowAnyDirectory(config []byte) []byte {
 	return bytes.ReplaceAll(config, []byte("${base-path}/"), []byte("**/"))
 }
 
-// projectModule returns the module path of the nearest go.mod at or
-// above dir. It fails with errNoGoMod when there is no such go.mod, and
-// otherwise when it cannot be read or parsed, names no module, or its
-// module path is not a valid import path: the path is pasted into the
-// golangci-lint config, so it must not be able to change that YAML.
-func projectModule(dir string) (string, error) {
+// modulePath returns the module path of the go.mod at path, whose content
+// is content. It fails when the content cannot be parsed, names no module,
+// or its module path is not a valid import path: the path is pasted into
+// the golangci-lint config, so it must not be able to change that YAML.
+func modulePath(path string, content []byte) (string, error) {
+	file, err := modfile.ParseLax(path, content, nil)
+	if err != nil {
+		return "", fmt.Errorf("parsing %s: %w", path, err)
+	}
+	if file.Module == nil || file.Module.Mod.Path == "" {
+		return "", fmt.Errorf("no module path in %s", path)
+	}
+	// The error quotes the offending path.
+	if err := module.CheckImportPath(file.Module.Mod.Path); err != nil {
+		return "", fmt.Errorf("checking the module path in %s: %w", path, err)
+	}
+	return file.Module.Mod.Path, nil
+}
+
+// nearestGoMod returns the path and content of the nearest go.mod at or
+// above dir. It fails with errNoGoMod when there is none.
+func nearestGoMod(dir string) (string, []byte, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
-		return "", fmt.Errorf("finding the go.mod of %s: %w", dir, err)
+		return "", nil, fmt.Errorf("finding the go.mod of %s: %w", dir, err)
 	}
 	for current := abs; ; current = filepath.Dir(current) {
 		path := filepath.Join(current, "go.mod")
 		content, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			if current == filepath.Dir(current) {
-				return "", fmt.Errorf("%w at or above %s", errNoGoMod, abs)
+				return "", nil, fmt.Errorf("%w at or above %s", errNoGoMod, abs)
 			}
 			continue
 		}
 		if err != nil {
-			return "", fmt.Errorf("reading %s: %w", path, err)
+			return "", nil, fmt.Errorf("reading %s: %w", path, err)
 		}
-		file, err := modfile.ParseLax(path, content, nil)
-		if err != nil {
-			return "", fmt.Errorf("parsing %s: %w", path, err)
-		}
-		if file.Module == nil || file.Module.Mod.Path == "" {
-			return "", fmt.Errorf("no module path in %s", path)
-		}
-		// The error quotes the offending path.
-		if err := module.CheckImportPath(file.Module.Mod.Path); err != nil {
-			return "", fmt.Errorf("checking the module path in %s: %w", path, err)
-		}
-		return file.Module.Mod.Path, nil
+		return path, content, nil
 	}
 }
 

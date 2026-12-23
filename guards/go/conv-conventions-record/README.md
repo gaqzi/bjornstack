@@ -197,6 +197,11 @@ each problem's line and text.
 - Nothing checks that `packages` names a real package; that is
   b-old-forms-sync's job.
 
+`bs-guards-go check` reads the record for `old-form: encoding/json v1`
+and stops reporting that import in the packages `packages` names
+([Run on a project](../README.md#run-on-a-project)). The uuid packages
+and forbidigo's exceptions are not read from it.
+
 ## Not built: b-old-forms-sync
 
 The convention also gives b-old-forms-sync (depguard and forbidigo

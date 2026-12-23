@@ -91,7 +91,7 @@ func parse(text string) ([]*entry, []Problem) {
 				problems = append(problems, Problem{n, "entry does not start with \"- old-form: <subject>\", \"- exception: <subject>\" or \"- deviation: <subject>\""})
 				continue
 			}
-			current = &entry{line: n, kind: m[1], subject: m[2], fields: map[string]field{}}
+			current = &entry{line: n, kind: m[1], subject: m[2], fields: map[string]Field{}}
 			if m[2] == "" {
 				problems = append(problems, Problem{n, fmt.Sprintf("%s entry names no subject", m[1])})
 			}
@@ -107,7 +107,7 @@ func parse(text string) ([]*entry, []Problem) {
 			case current.has(m[1]):
 				problems = append(problems, Problem{n, fmt.Sprintf("field %q given twice", m[1])})
 			default:
-				current.fields[m[1]] = field{line: n, value: m[2]}
+				current.fields[m[1]] = Field{Line: n, Value: m[2]}
 			}
 		}
 	}
@@ -127,9 +127,26 @@ func Subjects(text, kind string) []string {
 	return subjects
 }
 
-type field struct {
-	line  int
-	value string
+// Field is the value of an entry's field, at a 1-based line of the file.
+type Field struct {
+	Line  int
+	Value string
+}
+
+// Packages returns the packages field of each entry of text that has the
+// kind and the subject, in order. An entry without the field gives none.
+func Packages(text, kind, subject string) []Field {
+	entries, _ := parse(text)
+	var fields []Field
+	for _, e := range entries {
+		if e.kind != kind || strings.TrimSpace(e.subject) != subject {
+			continue
+		}
+		if f, ok := e.fields["packages"]; ok {
+			fields = append(fields, f)
+		}
+	}
+	return fields
 }
 
 type entry struct {
@@ -139,7 +156,7 @@ type entry struct {
 	end     int
 	kind    string
 	subject string
-	fields  map[string]field
+	fields  map[string]Field
 }
 
 func (e *entry) has(name string) bool {
@@ -154,20 +171,20 @@ func (e *entry) problems(today time.Time) []Problem {
 		switch {
 		case !ok:
 			problems = append(problems, Problem{e.line, fmt.Sprintf("%s entry has no %s field", e.kind, name)})
-		case strings.TrimSpace(f.value) == "":
-			problems = append(problems, Problem{f.line, fmt.Sprintf("field %s is empty", name)})
+		case strings.TrimSpace(f.Value) == "":
+			problems = append(problems, Problem{f.Line, fmt.Sprintf("field %s is empty", name)})
 		}
 	}
 	f, ok := e.fields["review-by"]
-	if !ok || strings.TrimSpace(f.value) == "" {
+	if !ok || strings.TrimSpace(f.Value) == "" {
 		return problems
 	}
-	due, err := time.Parse(dateLayout, strings.TrimSpace(f.value))
+	due, err := time.Parse(dateLayout, strings.TrimSpace(f.Value))
 	if err != nil {
-		return append(problems, Problem{f.line, fmt.Sprintf("review-by %q is not a date (YYYY-MM-DD)", f.value)})
+		return append(problems, Problem{f.Line, fmt.Sprintf("review-by %q is not a date (YYYY-MM-DD)", f.Value)})
 	}
 	if due.Before(today) {
-		problems = append(problems, Problem{f.line, fmt.Sprintf("%s %q was due for review on %s; review it, then move the date or migrate and remove the entry", e.kind, e.subject, f.value)})
+		problems = append(problems, Problem{f.Line, fmt.Sprintf("%s %q was due for review on %s; review it, then move the date or migrate and remove the entry", e.kind, e.subject, f.Value)})
 	}
 	return problems
 }
