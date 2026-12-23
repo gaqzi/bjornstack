@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -17,6 +19,7 @@ const ciUsage = `Usage: bs-guards-go ci [-h|--help] [package pattern...]   (defa
 
 Run from inside a project, in CI. ci runs, in order, each one headed by
 a "== <name>" line, and never stops at the first that finds something:
+  go-mod-tidy      go.mod and go.sum are tidy (go mod tidy -diff)
   check            what "bs-guards-go check" runs
   tz-matrix        the tests in three time zones, with -count=1
   shuffle          go test -race -shuffle=on -count=2
@@ -130,6 +133,46 @@ func planSteps(facts projectFacts, patterns []string) []stepSpec {
 	return steps
 }
 
+// tidyStatus is the step's exit code from go mod tidy -diff's exit code
+// and stdout. go exits 1 both for a diff and for a failure, so only a
+// diff on stdout makes 1 a finding; any other nonzero exit is 2.
+func tidyStatus(code int, stdout string) int {
+	switch {
+	case code == 0:
+		return 0
+	case code == 1 && strings.HasPrefix(stdout, "diff "):
+		return 1
+	default:
+		return 2
+	}
+}
+
+// goModTidyStep runs go mod tidy -diff in the working directory, which
+// changes no file. The output of a finding is the diff; that of a
+// failure also holds go's messages.
+func goModTidyStep(env []string) stepResult {
+	const name = "go-mod-tidy"
+	var diff, messages bytes.Buffer
+	cmd := exec.Command("go", "mod", "tidy", "-diff")
+	// The caller's GOFLAGS can hide a finding, as -e or -modfile does.
+	cmd.Env = append(env[:len(env):len(env)], "GOFLAGS=-mod=readonly")
+	cmd.Stdout = &diff
+	cmd.Stderr = &messages
+	code := 0
+	if err := cmd.Run(); err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			return stepResult{name: name, code: 2, output: fmt.Sprintf("running go mod tidy -diff: %v", err)}
+		}
+		code = tidyStatus(exit.ExitCode(), diff.String())
+	}
+	output := diff.String()
+	if code > 1 {
+		output += messages.String()
+	}
+	return stepResult{name: name, code: code, output: strings.TrimRight(output, "\n")}
+}
+
 // runCI is the ci subcommand: args are what follows "ci". It returns
 // the process exit code.
 func runCI(args []string, stdout, stderr io.Writer) int {
@@ -153,13 +196,19 @@ func runCI(args []string, stdout, stderr io.Writer) int {
 	}
 	defer os.RemoveAll(scripts)
 
+	// Under GOFLAGS=-mod=mod, go list and the later steps rewrite go.mod,
+	// so its tidiness is checked before them.
+	tidy := goModTidyStep(env)
+	fmt.Fprintf(stdout, "== %s\n", tidy.name)
+	printOutput(stdout, tidy.output)
+	results := []stepResult{tidy}
+
 	facts, err := findProjectFacts(env, patterns)
 	if err != nil {
 		fmt.Fprintf(stderr, "ci: %v\n", err)
 		return 2
 	}
 
-	var results []stepResult
 	fmt.Fprintln(stdout, "== check")
 	results = append(results, stepResult{name: "check", code: runCheck(patterns, stdout, stderr)})
 

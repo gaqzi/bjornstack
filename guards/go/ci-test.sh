@@ -98,6 +98,19 @@ has_line() {
 	fi
 }
 
+# precedes <name> <first> <second>: pass when $out holds <first> and,
+# after it, <second>.
+precedes() {
+	case $out in
+	*"$2"*"$3"*) echo "ok $1" ;;
+	*)
+		echo "FAIL $1: want $2 before $3"
+		printf '%s\n' "$out" | grep '^== '
+		status=1
+		;;
+	esac
+}
+
 # in_section <name> <section> <needle>: pass when the part of $out under
 # the "== <section>" header, up to the next "== " header, holds <needle>.
 in_section() {
@@ -136,7 +149,9 @@ installed() {
 		cd "$dir" &&
 			export GOWORK=off GOPROXY=off GOFLAGS=-mod=mod &&
 			go mod edit -replace "$mod=$here" &&
-			go get -tool "$mod/cmd/bs-guards-go"
+			go get -tool "$mod/cmd/bs-guards-go" &&
+			go mod tidy &&
+			go mod tidy -diff
 	) >"$work/install.log" 2>&1 || {
 		echo "FAIL install bs-guards-go as a tool in $1"
 		tail -n 15 "$work/install.log"
@@ -407,6 +422,8 @@ with_file "$multi" cmd/app/main.go <<'GO'
 // Command app does nothing.
 package main
 
+import _ "github.com/jackc/pgx/v5"
+
 func main() {}
 GO
 with_file "$multi" store/store.go <<'GO'
@@ -537,10 +554,26 @@ GO
 )
 mkdir -p "$unreadable/.bjornstack/conventions.md"
 
+# standin <dir> <module> <version> <package>: require <module> in go.mod,
+# replaced by an empty local package, as there is no network. The project
+# has to import it, or go mod tidy drops the requirement.
+standin() {
+	printf '\nrequire %s %s\n\nreplace %s => ./%s\n' "$2" "$3" "$2" "$4" >>"$1/go.mod"
+	printf 'module %s\n\ngo 1.27\n' "$2" | with_file "$1" "$4/go.mod"
+	printf '// Package %s stands in for the client.\npackage %s\n' "$4" "$4" | with_file "$1" "$4/$4.go"
+}
+
 # bb-real-infra checks for TestMain only where go.mod requires an
-# infrastructure client; an empty local pgx stands in, as there is no network.
-printf '\nrequire github.com/jackc/pgx/v5 v5.0.0\n\nreplace github.com/jackc/pgx/v5 => ./pgx\n' >>"$multi/go.mod"
-printf 'module github.com/jackc/pgx/v5\n\ngo 1.27\n' | with_file "$multi" pgx/go.mod
+# infrastructure client.
+standin "$multi" github.com/jackc/pgx/v5 v5.0.0 pgx
+
+# The clean project with a test file that imports a Redis client, which
+# no other rule objects to.
+client=github.com/redis/go-redis/v9
+infra=$(project infra <"$clean/tiny.go")
+cp "$clean/tiny_test.go" "$infra/tiny_test.go"
+printf 'package tiny_test\n\nimport _ "%s"\n' "$client" | with_file "$infra" client_test.go
+standin "$infra" "$client" v9.0.0 redis
 
 i_clean=$(installed clean "$clean")
 i_auckland=$(installed auckland "$auckland")
@@ -554,6 +587,29 @@ i_agreed=$(installed agreed "$agreed")
 i_unagreed=$(installed unagreed "$unagreed")
 i_missing=$(installed missing "$missing")
 i_unreadable=$(installed unreadable "$unreadable")
+i_infra=$(installed infra "$infra")
+
+# variant <name> <dir>: copy the installed module <dir>. Prints the copy.
+variant() {
+	dir="$work/installed-$1"
+	cp -R "$2" "$dir"
+	echo "$dir"
+}
+
+# mark_indirect <name> <dir>: mark the client's requirement // indirect by
+# hand, and check that go.mod holds the comment.
+mark_indirect() {
+	sed "s|\($client v9\.0\.0\)\$|\1 // indirect|" "$2/go.mod" >"$work/go.mod.marked"
+	cp "$work/go.mod.marked" "$2/go.mod"
+	contains "$1 has a wrong // indirect on its client" "$(cat "$2/go.mod")" "$client v9.0.0 // indirect"
+}
+
+i_by_test=$(variant by-test "$i_infra")
+i_by_source=$(variant by-source "$i_infra")
+rm "$i_by_source/client_test.go"
+printf 'package tiny\n\nimport _ "%s" // the service uses the client\n' "$client" | with_file "$i_by_source" db.go
+mark_indirect "a module importing the client from a test file" "$i_by_test"
+mark_indirect "a module importing the client from a source file" "$i_by_source"
 
 offline='GOWORK=off GOPROXY=off GOFLAGS=-mod=mod'
 tool='go tool bs-guards-go ci ./...'
@@ -636,6 +692,32 @@ in_section "the agreed-deviation section holds the read error" agreed-deviation 
 
 scenario "golangci-lint missing from PATH exits 2" 2 "$i_nolint" "env PATH=\"\$NOLINT\" go tool bs-guards-go ci ./..." GOWORK=off GOPROXY=off GOFLAGS=-mod=mod CGO_ENABLED=0 GOTOOLCHAIN=local "NOLINT=$nolint"
 contains "the missing golangci-lint is named on stderr" "$err" "golangci-lint"
+
+# The go-mod-tidy scenarios run under -mod=mod, where go list and the
+# other steps rewrite a wrong comment: the tidy step must see go.mod
+# before any of them does.
+client_indirect="$client v9.0.0 // indirect"
+
+# indirect_scenario <importer> <dir>: ci fails on <dir> through
+# go-mod-tidy, which runs before check and stops no later step.
+indirect_scenario() {
+	# shellcheck disable=SC2086
+	scenario "a wrong // indirect on a client $1 imports exits 1" 1 "$2" "$tool" $offline
+	in_section "the go-mod-tidy section shows a diff for the client $1 imports" go-mod-tidy "diff current/go.mod tidy/go.mod"
+	in_section "the diff names the client $1 imports" go-mod-tidy "$client_indirect"
+	precedes "ci runs go-mod-tidy before check for $1" "== go-mod-tidy" "== check"
+	contains "ci runs the later steps after the finding for $1" "$out" "== agreed-deviation"
+}
+
+indirect_scenario "a test file" "$i_by_test"
+# Plain go list loads no test files, so only a source import shows that
+# the tidy step runs before it.
+indirect_scenario "a source file" "$i_by_source"
+
+# shellcheck disable=SC2086
+scenario "a tidy module with a client exits 0" 0 "$i_infra" "$tool" $offline
+contains "ci prints the go-mod-tidy step" "$out" "== go-mod-tidy"
+not_in_section "the go-mod-tidy section of a tidy module holds no diff" go-mod-tidy "diff "
 
 # shellcheck disable=SC2086
 scenario "ci -h exits 0" 0 "$i_clean" 'go tool bs-guards-go ci -h' $offline

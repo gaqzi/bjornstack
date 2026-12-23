@@ -139,9 +139,12 @@ the rest in one line:
 go tool bs-guards-go ci ./...
 ```
 
-`ci` runs `check`, then tz-matrix, `go test -race -shuffle=on -count=2`,
-the script guards (cmd-layout, test-sections, goleak-present, go fix)
-and the conv-* tools, which cross-check.sh's header lists. The scripts
+`ci` runs `go mod tidy -diff` first (the go-mod-tidy step: go.mod and
+go.sum must be tidy, so a wrong `// indirect` comment is a finding),
+before another step can rewrite go.mod. Then come `check`, tz-matrix,
+`go test -race -shuffle=on -count=2`, the script guards (cmd-layout,
+test-sections, goleak-present, go fix) and the conv-* tools, which
+cross-check.sh's header lists. The scripts
 are embedded in the binary and run with `sh`; conv-agreed-deviation
 is the `agreed-deviation` subcommand. `ci` exits 0 when every step is clean, 1 on findings or
 a failing test, 2 when a tool or the build fails (`bs-guards-go ci -h`).

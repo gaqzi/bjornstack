@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -346,6 +349,233 @@ func TestFindProjectFacts_GoListFailure(t *testing.T) {
 	_, err = findProjectFacts(env, []string{"./..."})
 
 	require.ErrorContains(t, err, "invalid go version 'notaversion'", "expected findProjectFacts to quote the go list output when go list fails")
+}
+
+func TestTidyStatus_Classification(t *testing.T) {
+	tests := []struct {
+		name   string
+		code   int
+		stdout string
+		want   int
+	}{
+		{name: "a tidy module is clean", code: 0, stdout: "", want: 0},
+		{
+			name:   "exit 1 with a go.mod diff is a finding",
+			code:   1,
+			stdout: "diff current/go.mod tidy/go.mod\n--- current/go.mod\n+++ tidy/go.mod\n",
+			want:   1,
+		},
+		{
+			name:   "exit 1 with a go.sum diff is a finding",
+			code:   1,
+			stdout: "diff current/go.sum tidy/go.sum\n--- current/go.sum\n+++ tidy/go.sum\n",
+			want:   1,
+		},
+		{name: "exit 1 without a diff is a failure", code: 1, stdout: "", want: 2},
+		{name: "exit 1 with other output than a diff is a failure", code: 1, stdout: "go: finding module for package example.org/nowhere/pkg\n", want: 2},
+		{name: "an exit code above 1 is a failure", code: 2, stdout: "", want: 2},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tidyStatus(tt.code, tt.stdout)
+
+			require.Equal(t, tt.want, got, "expected tidyStatus(%d, %q)", tt.code, tt.stdout)
+		})
+	}
+}
+
+// The go.mod files of a module tiny that may import a local dep.
+const (
+	bareGoMod = "module example.com/tiny\n\ngo 1.27\n"
+	tidyGoMod = bareGoMod + "\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => ./dep\n"
+	// wrongGoMod marks the imported dep // indirect.
+	wrongGoMod = bareGoMod + "\nrequire example.com/dep v0.0.0 // indirect\n\nreplace example.com/dep => ./dep\n"
+	depImport  = "import _ \"example.com/dep\"\n"
+)
+
+// depFiles is the local dep and the package tiny, with more added.
+func depFiles(more map[string]string) map[string]string {
+	files := map[string]string{
+		"dep/go.mod": "module example.com/dep\n\ngo 1.27\n",
+		"dep/dep.go": "package dep\n",
+		"tiny.go":    "package tiny\n",
+	}
+	maps.Copy(files, more)
+	return files
+}
+
+// tidyEnv makes dir the working directory and returns the tools'
+// environment there, offline and with goflags as GOFLAGS.
+func tidyEnv(t *testing.T, dir, goflags string) []string {
+	t.Helper()
+
+	t.Chdir(dir)
+	t.Setenv("GOWORK", "off")
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("GOFLAGS", goflags)
+	env, err := toolEnv()
+	require.NoError(t, err, "expected the tool environment")
+	return env
+}
+
+func TestGoModTidyStep_TidyModule(t *testing.T) {
+	dir := t.TempDir()
+	writeProject(t, dir, tidyGoMod, depFiles(map[string]string{"tiny_test.go": "package tiny_test\n\n" + depImport}))
+	env := tidyEnv(t, dir, "-mod=readonly")
+	before := moduleFiles(t, dir)
+
+	got := goModTidyStep(env)
+
+	require.Equal(t, stepResult{name: "go-mod-tidy", code: 0, output: ""}, got, "expected go-mod-tidy to be silent on a tidy module")
+	require.Equal(t, before, moduleFiles(t, dir), "expected go-mod-tidy to leave go.mod and go.sum unchanged")
+}
+
+func TestGoModTidyStep_FindingsAndFailures(t *testing.T) {
+	const indirectDiff = "-require example.com/dep v0.0.0 // indirect\n+require example.com/dep v0.0.0\n"
+	const noModule = "cannot find module providing package example.org/nowhere/pkg"
+	testImport := depFiles(map[string]string{"tiny_test.go": "package tiny_test\n\n" + depImport})
+	unprovided := map[string]string{
+		"tiny.go":      "package tiny\n",
+		"tiny_test.go": "package tiny_test\n\nimport _ \"example.org/nowhere/pkg\"\n",
+	}
+	tests := []struct {
+		name       string
+		goMod      string
+		files      map[string]string
+		runIn      string
+		goflags    string
+		wantCode   int
+		wantOutput string
+	}{
+		{
+			name:       "a wrong // indirect on a requirement a test file imports is a finding showing the diff",
+			goMod:      wrongGoMod,
+			files:      testImport,
+			runIn:      ".",
+			goflags:    "-mod=readonly",
+			wantCode:   1,
+			wantOutput: indirectDiff,
+		},
+		{
+			name:       "a wrong // indirect on a requirement a source file imports is a finding showing the diff",
+			goMod:      wrongGoMod,
+			files:      depFiles(map[string]string{"db.go": "package tiny\n\n" + depImport}),
+			runIn:      ".",
+			goflags:    "-mod=readonly",
+			wantCode:   1,
+			wantOutput: indirectDiff,
+		},
+		{
+			name:       "a wrong // indirect on a requirement a file under a build tag imports is a finding showing the diff",
+			goMod:      wrongGoMod,
+			files:      depFiles(map[string]string{"db_integration.go": "//go:build integration\n\npackage tiny\n\n" + depImport}),
+			runIn:      ".",
+			goflags:    "-mod=readonly",
+			wantCode:   1,
+			wantOutput: indirectDiff,
+		},
+		{
+			name:       "a run below the module root checks the go.mod above",
+			goMod:      wrongGoMod,
+			files:      depFiles(map[string]string{"tiny_test.go": "package tiny_test\n\n" + depImport, "sub/sub.go": "package sub\n"}),
+			runIn:      "sub",
+			goflags:    "-mod=readonly",
+			wantCode:   1,
+			wantOutput: indirectDiff,
+		},
+		{
+			name:  "an untidy go.sum is a finding showing the diff",
+			goMod: bareGoMod,
+			files: map[string]string{
+				"tiny.go": "package tiny\n",
+				"go.sum":  "example.com/gone v1.0.0/go.mod h1:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n",
+			},
+			runIn:      ".",
+			goflags:    "-mod=readonly",
+			wantCode:   1,
+			wantOutput: "diff current/go.sum tidy/go.sum",
+		},
+		{
+			name:       "a go.mod that does not parse is a failure showing go's message",
+			goMod:      "module example.com/tiny\n\ngo notaversion\n",
+			files:      map[string]string{"tiny.go": "package tiny\n"},
+			runIn:      ".",
+			goflags:    "-mod=readonly",
+			wantCode:   2,
+			wantOutput: "invalid go version 'notaversion'",
+		},
+		{
+			name:       "a package no module provides is a failure showing go's message",
+			goMod:      bareGoMod,
+			files:      unprovided,
+			runIn:      ".",
+			goflags:    "-mod=readonly",
+			wantCode:   2,
+			wantOutput: noModule,
+		},
+		{
+			name:       "-e in GOFLAGS does not pass over a package no module provides",
+			goMod:      bareGoMod,
+			files:      unprovided,
+			runIn:      ".",
+			goflags:    "-e",
+			wantCode:   2,
+			wantOutput: noModule,
+		},
+		{
+			name:       "-modfile in GOFLAGS does not check another file than go.mod",
+			goMod:      wrongGoMod,
+			files:      depFiles(map[string]string{"tiny_test.go": "package tiny_test\n\n" + depImport, "tidy.mod": tidyGoMod}),
+			runIn:      ".",
+			goflags:    "-modfile=tidy.mod",
+			wantCode:   1,
+			wantOutput: indirectDiff,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeProject(t, dir, tt.goMod, tt.files)
+			env := tidyEnv(t, filepath.Join(dir, tt.runIn), tt.goflags)
+			before := moduleFiles(t, dir)
+
+			got := goModTidyStep(env)
+
+			require.Equal(t, tt.wantCode, got.code, "expected the exit code of go-mod-tidy, output: %s", got.output)
+			require.Contains(t, got.output, tt.wantOutput, "expected the output of go-mod-tidy")
+			require.Equal(t, before, moduleFiles(t, dir), "expected go-mod-tidy to leave go.mod and go.sum unchanged")
+		})
+	}
+}
+
+func TestGoModTidyStep_GoCannotStart(t *testing.T) {
+	dir := t.TempDir()
+	writeProject(t, dir, bareGoMod, map[string]string{"tiny.go": "package tiny\n"})
+	env := tidyEnv(t, dir, "-mod=readonly")
+	t.Setenv("PATH", t.TempDir())
+
+	got := goModTidyStep(env)
+
+	require.Equal(t, 2, got.code, "expected go-mod-tidy to fail without go, output: %s", got.output)
+	require.Contains(t, got.output, "running go mod tidy -diff", "expected go-mod-tidy to say what it could not run")
+}
+
+// moduleFiles reads go.mod and go.sum in dir; a missing file has no key.
+func moduleFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+
+	files := map[string]string{}
+	for _, name := range []string{"go.mod", "go.sum"} {
+		body, err := os.ReadFile(filepath.Join(dir, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		require.NoError(t, err, "expected %s to be read", name)
+		files[name] = string(body)
+	}
+	return files
 }
 
 // writeProject writes go.mod and files, keyed by their path under dir.
