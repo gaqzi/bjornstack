@@ -1,9 +1,8 @@
 # Go guard catalog
 
 Epic: bs-n8et. This catalog sorts every rule in `tenets/`, `strategies/`
-and `languages/go.md` (with the go-red, go-green and go-review skills,
-which cite go.md rule ids) that a Go guard could enforce, into three
-lists:
+and `languages/go.md` (with the go-red and go-green skills, which cite
+go.md rule ids) that a Go guard could enforce, into three lists:
 
 - **(a) install**: an existing tool does it today; the row names the
   linter and the setting.
@@ -203,7 +202,7 @@ judgment, or why no convention helps.
 | c-modern-traps | Traps of modern forms | go.md modern-traps:1286 | c | whether `cmp.Or`'s arguments are costly or `0` is valid is judgment | none: each trap turns on what the arguments cost or mean |
 | c-goroutines-lifetime ([conv-goroutine-groups](conv-goroutine-groups/README.md)) | A goroutine has a way to wait and to stop | go.md goroutines:1334 | c→b-with-convention (the wait half) | statically hard; a-goleak catches it at run time | v-goroutine-groups: goroutines start only from a group whose `Wait` is called. Judgment left: the signal that stops it |
 | c-log-once ([conv-err-attr](conv-err-attr/README.md)) | Handle an error once; middleware logs requests | go.md log-style:1347 | c→b-with-convention (the handle-once half) | "handles" vs "returns" across units is judgment | v-err-attr (in go.md already): a function that logs an error under `err` and returns it fails. Judgment left: the middleware half |
-| c-proto-reviews | Mutants and break-the-claims reviews | go.md proto-mutants:1423, proto-break-claims:1438 | c | reviewer procedures, not code properties | none: not a property of code |
+| c-proto-reviews | Mutants and break-the-claims reviews | S: review-by-experiment.md plant-mutants, break-each-claim | c | reviewer procedures, not code properties | none: not a property of code |
 | c-tenet-names | Names say what the code does | T: be-your-name.md names-that-say-nothing, overloaded-names | c | meaning of a name is judgment; an identifier deny-list fires on fine local uses | none: meaning |
 | c-consistency | Equivalent cases look alike | T: consistent-beats-correct.md inconsistency-forces-investigation | c | "equivalent" is judgment | none: each convention here is one way to make cases alike, but which cases are equivalent stays judgment |
 | c-replay ([conv-event-store-writer](conv-event-store-writer/README.md)) | Changes only via stored events | T: design-for-replay.md (all violations) | c→b-with-convention (state-only-from-projectors only) | architecture across components; not visible in one package | v-event-store-writer: only the store and marked projectors import the database driver. Judgment left: act-only-after-stored ordering and idempotent reactions |
@@ -802,7 +801,7 @@ Each of these is a go.md rule today; the guard is the only cost.
 ## Build order
 
 Most value for least effort first. Value counts how often agents break
-the rule (go-red, go-green and go-review cite it) and how quietly the
+the rule (go-red and go-green cite it) and how quietly the
 break passes; effort counts new code and project config.
 
 1. a-golangci-core, list a: `.golangci.yml` with the tool-guards set; every other golangci row adds to it.
