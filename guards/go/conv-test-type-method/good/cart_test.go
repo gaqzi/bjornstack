@@ -26,3 +26,22 @@ func TestCart_Total(t *testing.T) {
 		})
 	}
 }
+
+// A case name may repeat a word of the sentence, as "lines" here.
+func TestCart_Total_of_equal_lines(t *testing.T) {
+	tests := []struct {
+		name string
+		cart good.Cart
+		want int
+	}{
+		{name: "two lines of 100 sum to 200", cart: good.Cart{Lines: []int{100, 100}}, want: 200},
+		{name: "three lines of 100 sum to 300", cart: good.Cart{Lines: []int{100, 100, 100}}, want: 300},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.cart.Total()
+
+			require.Equal(t, tc.want, got, "expected the sum of the equal lines")
+		})
+	}
+}

@@ -2,10 +2,11 @@
 
 Kind: analyzer
 Status: works
-Summary: a case name does not repeat the type or method
+Summary: a case name does not repeat what the test name starts with
 
 A go/analysis analyzer that reports a test case name repeating the
-type or method its outer `Test<Type>_<Method>` already names. Catalog
+type, function or feature, or the method, that its outer test's name
+starts with. Catalog
 row `c-test-case-names`, unlocked by convention `v-test-type-method`
 ("Conventions that unlock guards", rank 6), in
 `guards/go/catalog.md`.
@@ -13,34 +14,46 @@ row `c-test-case-names`, unlocked by convention `v-test-type-method`
 ## Convention
 
 `languages/go.md`, rule **test-names**, under "Unit tests and
-coordinators": the outer test is `Test<Type>_<Method>`. Already in
-go.md; its character rules (the outer name's pattern, no `/` or
-non-printing runes in a case name) are row `b-test-names`, built on
-branch `guards/test-names`. This directory builds only the part that
-branch does not: the words.
+coordinators": the outer test's name starts with what it tests,
+`Test<Type>_<Method>`, `Test<Type>`, `Test<Func>` or `Test<Feature>`,
+and may go on with a sentence. Its character rules (the form of the
+outer name, no `/` or non-printing runes in a case name) are row
+`b-test-names`, built in `test-names/`. This directory checks only the
+words of a case name.
 
 ## Rule enforced
 
 `languages/go.md`, rule **test-case-names**, under "Unit tests and
-coordinators": "A case name leaves out what the outer
-`Test<Type>_<Method>` already says, its type and method."
+coordinators": "A case name leaves out the type and method, the function
+or the feature that the outer test's name starts with."
+
+## How a name is read
+
+After `Test`, the part before the first `_` is the type, function or
+feature. The next part is the method when it starts with a capital; when
+it starts with a lower-case letter or a digit there is no method, and it
+is the first word of the sentence. Every later part is a word of the
+sentence. A sentence that starts with a capitalised name
+(`TestRun_Tailscale_is_missing`) has that name read as the method.
 
 ## What it reports
 
 In `_test.go` files, inside each top-level `func TestXxx(t
 *testing.T)` (`TestMain` left out), a constant string passed as the
 first argument to `t.Run` or set as a composite literal's `name`
-field, that holds the type or the method as whole words, case
-ignored. Each half of the outer name is split at camel case and must
-appear as consecutive words: in `TestLineItem_Total`, "a line item
-with no quantity" is reported, "a line with no quantity" is not. A
-test with no underscore, `TestParse`, has one name to leave out.
+field, that holds the type, function or feature, or the method, as whole
+words, case ignored. A word of the sentence is never reported. Each of
+the two is split at camel case and must appear as consecutive words: in
+`TestLineItem_Total`, "a line item with no quantity" is reported, "a
+line with no quantity" is not. Under
+`TestLog_Append_a_failed_write_leaves_the_file_as_it_was`, "a failed
+sync" passes and "an append after a failed sync" is reported.
 
 ## Protocol handoff
 
-- **Convention:** Name the outer test `Test<Type>_<Method>` and leave
-  its type and method out of every case name, which says the situation
-  and the outcome.
+- **Convention:** Start the outer test's name with what it tests, as
+  `Test<Type>_<Method>`, and leave that out of every case name, which
+  says the situation and the outcome.
 
   ```go
   func TestLineItem_Total(t *testing.T) {
@@ -56,8 +69,9 @@ test with no underscore, `TestParse`, has one name to leave out.
     every-test-named-branch-free § Parameterized Test Structure.
 - **Guard covers:**
   - c-test-case-names: a constant `t.Run` name or table `name` field,
-    inside a top-level `TestXxx`, holding the outer test's type or
-    method as whole consecutive words, case ignored. The character
+    inside a top-level `TestXxx`, holding the outer test's type,
+    function or feature, or its method, as whole consecutive words, case
+    ignored. The character
     rules are b-test-names.
 - **Protocol keeps:**
   - c-test-case-names: sentence quality (situation and outcome);
@@ -141,11 +155,11 @@ import (
 	"github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/bad"
 )
 
-// Flagged: test-case-names ("a case name leaves out what the outer
-// Test<Type>_<Method> already says"), catalog row c-test-case-names
-// (convention v-test-type-method). The first name repeats the type
-// and the method (the report names the first it finds), the second
-// the type, the third the method.
+// Flagged: test-case-names ("A case name leaves out the type and
+// method, the function or the feature that the outer test's name
+// starts with."), catalog row c-test-case-names (convention
+// v-test-type-method). The first name repeats the type and the method
+// (the report names the first), the second the type, the third the method.
 func TestCart_Total(t *testing.T) {
 	tests := []struct {
 		name string
@@ -220,6 +234,25 @@ func TestCart_Total(t *testing.T) {
 		})
 	}
 }
+
+// A case name may repeat a word of the sentence, as "lines" here.
+func TestCart_Total_of_equal_lines(t *testing.T) {
+	tests := []struct {
+		name string
+		cart good.Cart
+		want int
+	}{
+		{name: "two lines of 100 sum to 200", cart: good.Cart{Lines: []int{100, 100}}, want: 200},
+		{name: "three lines of 100 sum to 300", cart: good.Cart{Lines: []int{100, 100, 100}}, want: 300},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := tc.cart.Total()
+
+			require.Equal(t, tc.want, got, "expected the sum of the equal lines")
+		})
+	}
+}
 ```
 <!-- /generated:code-good -->
 
@@ -236,6 +269,12 @@ with "no diagnostic was reported matching", so the reports are pinned.
   sense: under `TestCart_Add`, "add two items" is the rule's target,
   but under `TestSet_Is`, "a set is empty" is reported too. Reword or
   `//nolint:casenames // <why>`.
+- False positive: a sentence starting with a capitalised name,
+  `TestRun_Tailscale_is_missing`, has that name read as the method, so a
+  case name under it may not say "tailscale".
+- False negative: a method spelled in lower case, `TestCart_total`, is
+  read as a sentence, so a case name may say "total"; the testnames
+  guard reports the outer name.
 - False negative: inflected forms pass: "totals", "ordering",
   "carts". Matching stems would trade these for more false positives.
 - False negative: part of a multi-word type passes ("a line" under

@@ -8,11 +8,11 @@ import (
 	"github.com/gaqzi/bjornstack/guards/go/conv-test-type-method/bad"
 )
 
-// Flagged: test-case-names ("a case name leaves out what the outer
-// Test<Type>_<Method> already says"), catalog row c-test-case-names
-// (convention v-test-type-method). The first name repeats the type
-// and the method (the report names the first it finds), the second
-// the type, the third the method.
+// Flagged: test-case-names ("A case name leaves out the type and
+// method, the function or the feature that the outer test's name
+// starts with."), catalog row c-test-case-names (convention
+// v-test-type-method). The first name repeats the type and the method
+// (the report names the first), the second the type, the third the method.
 func TestCart_Total(t *testing.T) {
 	tests := []struct {
 		name string

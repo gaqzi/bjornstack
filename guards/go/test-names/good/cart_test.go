@@ -1,5 +1,6 @@
 // Follows languages/go.md test-names, catalog b-test-names: the outer
-// test is Test<Type>_<Method> and each case name is a sentence with no
+// test is Test<Type>_<Method>, alone or followed by a sentence in
+// lower case, and each case name is a sentence with no
 // '/', so `go test -run 'TestCart_Total/one_item'` selects a case.
 package good_test
 
@@ -27,4 +28,12 @@ func TestCart_Total(t *testing.T) {
 			require.Equal(t, tc.want, got, "expected the cart's total")
 		})
 	}
+}
+
+func TestCart_Total_leaves_the_prices_as_they_were(t *testing.T) {
+	cart := good.Cart{Prices: []int{500, 250}}
+
+	cart.Total()
+
+	require.Equal(t, []int{500, 250}, cart.Prices, "expected Total to keep the prices")
 }

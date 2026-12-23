@@ -1,12 +1,15 @@
-// Package analyzer reports a test case name that repeats the type or
-// method its outer test already names.
+// Package analyzer reports a test case name that repeats the type,
+// function or feature, or the method, that its outer test already names.
 //
 // Rule: languages/go.md test-case-names (heading "Unit tests and
-// coordinators"): a case name leaves out what the outer
-// Test<Type>_<Method> already says, its type and method. With the
-// outer name fixed by go.md test-names, the type and method are known
-// words, so finding them in a case name is a binary check. Catalog
-// row c-test-case-names, convention v-test-type-method.
+// coordinators"): a case name leaves out the type and method, the
+// function or the feature that the outer test's name starts with. With
+// the outer name laid out by go.md test-names, those are known words, so
+// finding them in a case name is a binary check. The words of a sentence
+// after them are not judged. Catalog row c-test-case-names, convention
+// v-test-type-method.
+//
+// testname.Split reads the outer name into those parts.
 package analyzer
 
 import (
@@ -17,16 +20,22 @@ import (
 	"unicode"
 
 	"golang.org/x/tools/go/analysis"
+
+	"github.com/gaqzi/bjornstack/guards/go/internal/testname"
 )
 
-// Analyzer reports, in TestXxx_Yyy(t *testing.T) bodies in _test.go
-// files, a constant case name (the first argument to t.Run, or a
-// composite literal's name field) that holds the type or the method
-// as a word, case ignored.
+// Analyzer reports, in TestXxx(t *testing.T) bodies in _test.go files,
+// a constant case name (the first argument to t.Run, or a composite
+// literal's name field) that holds the outer name's type, function or
+// feature, or its method, as whole words, case ignored.
 var Analyzer = &analysis.Analyzer{
 	Name: "casenames",
-	Doc:  "reports case names that repeat the outer test's type or method (languages/go.md test-case-names)",
-	Run:  run,
+	Doc: "reports case names that repeat the outer test's type, function or feature, or its method " +
+		"(languages/go.md test-case-names). After Test, the part before the first '_' is the type, function or " +
+		"feature, the next part is the method when it starts with a capital, and every other part is a word of " +
+		"the sentence, which a case name may repeat; so a sentence that starts with a capitalised name " +
+		"(TestRun_Tailscale_is_missing) has that name read as the method",
+	Run: run,
 }
 
 func run(pass *analysis.Pass) (any, error) {
@@ -60,11 +69,12 @@ func run(pass *analysis.Pass) (any, error) {
 
 // outerWords splits an outer test name into the phrases a case name
 // must leave out: TestLineItem_Total gives [["line" "item"] ["total"]].
-// A test with no underscore, TestParse, gives its one name.
+// A test with no method, as TestParse or TestParse_rejects_nothing,
+// gives its subject alone.
 func outerWords(testName string) [][]string {
-	rest := strings.TrimPrefix(testName, "Test")
+	name := testname.Split(testName)
 	var phrases [][]string
-	for _, part := range strings.Split(rest, "_") {
+	for _, part := range []string{name.Subject, name.Method} {
 		if words := camelWords(part); len(words) > 0 {
 			phrases = append(phrases, words)
 		}

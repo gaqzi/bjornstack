@@ -43,3 +43,33 @@ func TestHTTPClient_Do(t *testing.T) {
 func helper(t *testing.T) {
 	t.Run("order helper is not judged", func(t *testing.T) {})
 }
+
+// Words of the sentence are not judged.
+
+func TestLog_Append_a_failed_write_leaves_the_file_as_it_was(t *testing.T) {
+	t.Run("a failed sync", func(t *testing.T) {})
+	t.Run("an append after a failed sync", func(t *testing.T) {}) // want `repeats "append"`
+	t.Run("a log with no space", func(t *testing.T) {})           // want `repeats "log"`
+}
+
+func TestCart_total(t *testing.T) {
+	t.Run("total of nothing", func(t *testing.T) {})
+	t.Run("an empty cart", func(t *testing.T) {}) // want `repeats "cart"`
+}
+
+func TestCart_Total_Empty(t *testing.T) {
+	t.Run("empty", func(t *testing.T) {})
+	t.Run("a total of nothing", func(t *testing.T) {}) // want `repeats "total"`
+}
+
+func TestServer_204_responses(t *testing.T) {
+	t.Run("a 204 is sent", func(t *testing.T) {})
+}
+
+func TestBasket__Total(t *testing.T) {
+	t.Run("total of nothing", func(t *testing.T) {})
+}
+
+func Test_Total(t *testing.T) {
+	t.Run("total of nothing", func(t *testing.T) {}) // want `repeats "total"`
+}

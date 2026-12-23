@@ -2,32 +2,57 @@
 
 Kind: analyzer
 Status: works
-Summary: tests are named `Test<Type>_<Method>`, case names hold no `/`
+Summary: test names start with what they test, case names hold no `/`
 
 A go/analysis analyzer that reports an outer test not named
-`Test<Type>_<Method>` and a case name holding `/` or a non-printing
-character. Catalog row `b-test-names`, build order 27, in
-`guards/go/catalog.md`.
+`Test<Subject>` or `Test<Type>_<Method>`, alone or followed by a
+sentence, and a case name holding `/` or a non-printing character.
+Catalog row `b-test-names`, build order 27, in `guards/go/catalog.md`.
 
 ## Rule enforced
 
 `languages/go.md`, rule **test-names**, under "Unit tests and
-coordinators": name the outer test `Test<Type>_<Method>`, name each
-`t.Run` case as a sentence, and keep `/`, which splits a `-run` filter,
-and non-printing characters out of case names.
+coordinators": "Start a `Test` function's name with what it tests:
+`Test<Type>_<Method>`, `Test<Type>` when no single method is the
+subject, `Test<Func>` for a plain function, or `Test<Feature>` when the
+subject is a feature, as in a black-box test." What follows is nothing
+for a suite runner, nothing or what all the cases share for a test with
+cases, and otherwise the situation and the outcome as a sentence, "in
+lower case with `_` between the words; a proper name or a name from the
+code keeps its capitals". Keep `/`, which splits a `-run` filter, and
+non-printing characters out of case names.
+
+## How a name is read
+
+After `Test`, the part before the first `_` is the type, function or
+feature. The next part is the method when it starts with a capital; when
+it starts with a lower-case letter or a digit there is no method, and it
+is the first word of the sentence. Every later part is a word of the
+sentence. A sentence that starts with a capitalised name
+(`TestRun_Tailscale_is_missing`) has that name read as the method.
 
 ## What it reports
 
 In `_test.go` files only:
 
-- A top-level `func TestXxx(t *testing.T)` whose name does not match
-  `^Test[A-Z][A-Za-z0-9]*(_[A-Z][A-Za-z0-9]*)?$` (the catalog row's
-  pattern). `TestMain`, benchmarks and fuzz tests are not judged.
+- A top-level `func TestXxx(t *testing.T)` whose type, function or
+  feature does not start with a capital, as `Test_Total`.
+- One with a sentence that holds an empty part (`TestCart__total`,
+  `TestCart_`) or no word starting with a lower-case letter
+  (`TestCart_Total_Empty`, `TestServer_204`).
+- A method in lower case: `TestCart_total`, one word after the type,
+  where the type in the package under test has an exported method equal
+  to the word but for case and no method of exactly that name. Promoted
+  methods, pointer receivers, interface and generic types count; fields
+  do not. An external test package looks in its import of the package it
+  is named after; a type not found there gives no finding.
 - A constant string passed as the first argument to `Run` on a
   `*testing.T`, or set as the `name` field of a composite literal (the
   table-case convention), that holds `/` or a rune for which
   `unicode.IsPrint` is false. Named constants count; a name built at
   run time is not judged.
+
+`TestMain`, benchmarks and fuzz tests are not judged.
 
 ## Protocol handoff
 
@@ -35,14 +60,18 @@ In `_test.go` files only:
   - b-test-names: `languages/go.md` test-names § Pattern mappings > Unit
     tests and coordinators.
 - **Guard covers:**
-  - b-test-names: an outer test name that does not match
-    `Test<Type>_<Method>` or `Test<Name>`; a constant `t.Run` name or
-    table `name` field holding `/` or a non-printing character.
+  - b-test-names: an outer test name whose subject does not start with a
+    capital, or whose sentence holds an empty part or no lower-case
+    word; a `Test<Type>_<method>` spelling an exported method of the
+    package under test in lower case; a constant `t.Run` name or table
+    `name` field holding `/` or a non-printing character.
 - **Protocol keeps:**
   - b-test-names: whether a `TestTotal` tests a plain function or a
-    method whose type was left out; tests of unexported methods, by
-    nolint; case names built at run time and `b.Run` names; whether a
-    case name is a sentence (c-test-case-names).
+    method whose type was left out; whether a test without cases has a
+    sentence, and whether the sentence states the situation and the
+    outcome; a method in lower case followed by more words; case names
+    built at run time and `b.Run` names; whether a case name is a
+    sentence.
 
 <!-- generated:run -->
 ## Run
@@ -183,7 +212,8 @@ func (c Cart) Total() int {
 
 ```go
 // Follows languages/go.md test-names, catalog b-test-names: the outer
-// test is Test<Type>_<Method> and each case name is a sentence with no
+// test is Test<Type>_<Method>, alone or followed by a sentence in
+// lower case, and each case name is a sentence with no
 // '/', so `go test -run 'TestCart_Total/one_item'` selects a case.
 package good_test
 
@@ -212,6 +242,14 @@ func TestCart_Total(t *testing.T) {
 		})
 	}
 }
+
+func TestCart_Total_leaves_the_prices_as_they_were(t *testing.T) {
+	cart := good.Cart{Prices: []int{500, 250}}
+
+	cart.Total()
+
+	require.Equal(t, []int{500, 250}, cart.Prices, "expected Total to keep the prices")
+}
 ```
 <!-- /generated:code-good -->
 
@@ -223,31 +261,22 @@ Why `/` matters, seen on `bad/`: `go test -run 'TestTotal/^one_item$' -v`
 runs `TestTotal/one_item/no_discount`, because `-run` reads the `/` in
 the case name as a nesting level.
 
-On the standard library (`go build -o testnames ./cmd/test-names &&
-./testnames net/http`) it reports 22 outer tests and no case names:
-a lower-case suffix (`TestClientRedirectEatsBody_h1`), a digit starting
-a name part (`TestH2_204NoBody`, `Test304Responses`), or more than
-one underscore (`TestAutomaticHTTP2_Serve_NoTLSConfig`). On `strings`, `sort` and `encoding/json`
-(about 300 test functions) it reports nothing: they use `TestXxx`
-without an underscore, which the pattern accepts.
-
 ## Known false positives and negatives
 
-- False negative: `TestTotal` passes. The pattern cannot tell a test
+- False negative: `TestTotal` passes. The name alone cannot tell a test
   of a type's method left unnamed from a test of a plain function
-  `Total`, which the rule's `Test<Type>_<Method>` form does not cover
-  (catalog "med"). `bad/cart_test.go` keeps such a test to show it.
-- False positive: a test of an unexported method, `TestCart_total`,
-  is reported; the pattern requires an upper-case method. In an
-  `internal/` package that tests unexported code, this needs a
-  `//nolint:testnames // <why>` once plugged into golangci-lint.
+  `Total`. `bad/cart_test.go` keeps such a test to show it.
+- False negative: a method in lower case followed by more words,
+  `TestCart_total_is_zero`, reads as a sentence.
+- False positive: a one-word sentence that is, but for case, an exported
+  method of the type, meant as a word, is reported; add a second word.
 - False positive: a `name` field in any composite literal in a test
   file is judged, not only a table case, so test data such as
   `User{name: "a/b"}` is reported.
 - Not seen: case names built at run time (`fmt.Sprintf`), and
   `b.Run`/`f.Fuzz` names.
-- The analyzer does not judge whether a case name is a sentence; that
-  half stays with review.
+- The analyzer does not judge whether a sentence or a case name says the
+  situation and the outcome; that half stays with review.
 
 ## Plugging into golangci-lint (module plugin system)
 
@@ -264,7 +293,7 @@ Not run for this analyzer.
   as a test (`wrong signature for TestHelperNotATest`), so analysistest
   skips it. Such a function cannot exist in a test file at all; the
   case was dropped.
-- Resolving `TestX_Y` against the package (X a type, Y its method)
-  would catch `TestTotal` and misnamed types, but reports every
-  scenario test such as `TestCheckout_EndToEnd` and the `net/http` tests
-  above; kept to the catalog's pattern.
+- Resolving every `TestX_Y` against the package (X a type, Y its
+  method) would catch `TestTotal` and misnamed types, but reports
+  scenario tests such as `TestCheckout_EndToEnd`; only a method spelled
+  in lower case is looked up.
