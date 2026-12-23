@@ -464,7 +464,11 @@ functions to set and get it".
 
 No bare `go` statement: a goroutine starts from a `sync.WaitGroup`
 (`wg.Go`, Go 1.25) or an `errgroup.Group`, whose `Wait` the starting
-function or the owning type's `Close` calls.
+function or the owning type's `Close` calls. A `go` statement counted
+on a `sync.WaitGroup` is accepted too: it calls a func literal that
+defers `wg.Done()`, `wg.Add` is called earlier in a function (a func
+literal or the declaration) that contains the `go` statement, and `wg` is
+waited for the same way.
 
 ```go
 var wg sync.WaitGroup
@@ -473,7 +477,8 @@ wg.Go(func() { s.drain(ctx) })
 wg.Wait()
 ```
 
-- c-goroutines-lifetime: analyzer. A `GoStmt` fails; a `Go` call on a
+- c-goroutines-lifetime: analyzer. A `GoStmt` fails unless it is
+  counted on a waited-for `sync.WaitGroup` as above; a `Go` call on a
   group with no `Wait` on the same group in the function, or in a
   `Close` method of the type holding it, fails.
 

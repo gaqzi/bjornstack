@@ -6,7 +6,8 @@ Summary: no bare `go`; every goroutine group is waited for
 
 The guard that convention **v-goroutine-groups** unlocks: a
 go/analysis analyzer that reports every bare `go` statement, and every
-goroutine started on a group that nobody waits for. Convention rank 25
+goroutine started on a group that nobody waits for. A `go` statement
+counted on a waited-for `sync.WaitGroup` is not bare. Convention rank 25
 in "Conventions that unlock guards", `guards/go/catalog.md`; it
 unlocks row `c-goroutines-lifetime`, the wait half.
 
@@ -15,6 +16,22 @@ unlocks row `c-goroutines-lifetime`, the wait half.
 No bare `go` statement: a goroutine starts from a `sync.WaitGroup`
 (`wg.Go`, Go 1.25) or an `errgroup.Group`, whose `Wait` the starting
 function or the owning type's `Close` calls.
+
+Also accepted: a `go` statement counted on a `sync.WaitGroup`. It calls
+a func literal that itself defers `wg.Done()`, `wg.Add` is called
+earlier in a function that contains the `go` statement, and `wg.Wait` is
+called where it would have to be for `wg.Go`.
+
+```go
+wg.Add(len(tasks))
+for _, task := range tasks {
+	go func() {
+		defer wg.Done()
+		task()
+	}()
+}
+wg.Wait()
+```
 
 ## Rule enforced
 
@@ -26,7 +43,14 @@ function or the owning type's `Close` calls.
 
 ## What it reports
 
-- Every `go` statement in a function body.
+- Every `go` statement in a function body, unless all of these hold for
+  one `sync.WaitGroup`, a variable or a struct field:
+  - the statement calls a func literal, and that literal itself defers
+    `Done` on the group (not inside a func literal of its own);
+  - `Add` is called on the group earlier, and the function around that
+    call (a func literal or the function declaration) also contains the
+    `go` statement;
+  - `Wait` is called on the group as described for `Go` below.
 - A call to `Go` on a `*sync.WaitGroup`, or `Go` or `TryGo` on an
   `*errgroup.Group`, unless one of these calls `Wait` on the same group
   (the same variable, or the same struct field):
@@ -41,7 +65,9 @@ function or the owning type's `Close` calls.
 - **Convention:** Start no goroutine with a bare `go` statement: start
   it from a `sync.WaitGroup` (`wg.Go`) or an `errgroup.Group`, and call
   that group's `Wait` in the starting function or in the owning type's
-  `Close`.
+  `Close`. A `go` statement that calls a func literal deferring
+  `wg.Done()`, after `wg.Add` in a function that contains the `go`
+  statement, is accepted when `wg` is waited for the same way.
 
   ```go
   func (d *Drainer) Start(ctx context.Context) {
@@ -55,8 +81,10 @@ function or the owning type's `Close` calls.
   - c-goroutines-lifetime: `languages/go.md` goroutines § Go style.
 - **Guard covers:**
   - c-goroutines-lifetime: the wait half: every bare `go` statement,
-    and a `Go` or `TryGo` on a group with no `Wait` on the same group in
-    the function or in its owner's `Close`.
+    where one counted with `Add` and a deferred `Done` on a waited-for
+    `sync.WaitGroup` is not bare, and a `Go` or `TryGo` on a group with
+    no `Wait` on the same group in the function or in its owner's
+    `Close`.
 - **Protocol keeps:**
   - c-goroutines-lifetime: the signal that stops the goroutine, and
     cancelling before waiting; that `Close` is called (goleak's
@@ -233,6 +261,20 @@ func (d *Drainer) drain(ctx context.Context) {
 	}
 }
 
+// RunAll runs every task in its own goroutine and returns when all of
+// them have. A task that panics crashes the program.
+func RunAll(tasks []func()) {
+	var wg sync.WaitGroup
+	wg.Add(len(tasks))
+	for _, task := range tasks {
+		go func() {
+			defer wg.Done()
+			task()
+		}()
+	}
+	wg.Wait()
+}
+
 // FetchAll runs every fetch and returns the first error; the group
 // cancels the others' context on that error.
 func FetchAll(ctx context.Context, fetches []func(context.Context) error) error {
@@ -252,12 +294,20 @@ package good_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/require"
+	"go.uber.org/goleak"
 
 	"github.com/gaqzi/bjornstack/guards/go/conv-goroutine-groups/good"
 )
+
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m)
+}
 
 func TestDrainer_Close(t *testing.T) {
 	d := good.NewDrainer(t.Context())
@@ -276,6 +326,23 @@ func TestFetchAll(t *testing.T) {
 	err := good.FetchAll(t.Context(), fetches)
 
 	require.ErrorIs(t, err, errFetch, "expected the first fetch's error, with the second cancelled")
+}
+
+func TestRunAll(t *testing.T) {
+	t.Run("returns once tasks that need each other have finished", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			met := make(chan struct{})
+			var finished atomic.Int32
+			tasks := []func(){
+				func() { <-met; <-time.After(time.Second); finished.Add(1) },
+				func() { close(met); <-time.After(time.Second); finished.Add(1) },
+			}
+
+			good.RunAll(tasks)
+
+			require.Equal(t, int32(2), finished.Load(), "expected RunAll to return after both tasks finished")
+		})
+	})
 }
 ```
 <!-- /generated:code-good -->
@@ -313,9 +380,20 @@ error after the group has cancelled the other fetch.
 
 - The standard library does not follow the convention:
   `./goroutine-groups -test=false std` (after `go build -o
-  goroutine-groups ./cmd/goroutine-groups`) reports 138 bare `go`
-  statements, exit 3. The older `wg.Add(1); go func() { defer
-  wg.Done() }()` form is one of them by design.
+  goroutine-groups ./cmd/goroutine-groups`) reports 118 bare `go`
+  statements, exit 3.
+- False negative: the number given to `Add` is not matched against the
+  number of goroutines.
+- False negative: a `defer wg.Done()` inside an `if` or a loop in the
+  goroutine's literal counts, even on a path that never reaches it.
+- False positive: a literal that takes the group as its own parameter
+  (`go func(wg *sync.WaitGroup) { defer wg.Done() }(&wg)`) is reported.
+- False positive: an `Add` made in a helper closure that is called before
+  the `go` statement (`add := func() { wg.Add(1) }; add()`) is not seen,
+  so the statement is reported.
+- `go fix`'s waitgroupgo rewrite still asks for `wg.Go` where
+  `wg.Add(1)` sits directly before the `go` statement, although this
+  guard accepts it.
 - False positive: a function that takes the group as a parameter
   (`func start(wg *sync.WaitGroup)`) and calls `wg.Go` is reported,
   even when its caller waits; the group must be waited for where it is
@@ -345,7 +423,7 @@ goroutine has a way to wait for it to exit, a `sync.WaitGroup` for
 several or a `done` channel the goroutine closes for one". The
 convention removes the `done` channel option, and `bad/drain.go`'s
 `NewDrainer`, which follows go.md today, is flagged. It also departs
-from Go idiom, where a bare `go` statement is normal (138 in the
+from Go idiom, where a bare `go` statement is normal (118 in the
 standard library).
 
 ## Tried / didn't work

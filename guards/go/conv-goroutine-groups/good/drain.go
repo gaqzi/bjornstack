@@ -40,6 +40,20 @@ func (d *Drainer) drain(ctx context.Context) {
 	}
 }
 
+// RunAll runs every task in its own goroutine and returns when all of
+// them have. A task that panics crashes the program.
+func RunAll(tasks []func()) {
+	var wg sync.WaitGroup
+	wg.Add(len(tasks))
+	for _, task := range tasks {
+		go func() {
+			defer wg.Done()
+			task()
+		}()
+	}
+	wg.Wait()
+}
+
 // FetchAll runs every fetch and returns the first error; the group
 // cancels the others' context on that error.
 func FetchAll(ctx context.Context, fetches []func(context.Context) error) error {
