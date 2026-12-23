@@ -95,10 +95,12 @@ beside `go test`, from the version its `go.mod` records:
 
 ```sh
 go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@<version>
+go mod tidy                           # ci fails on an untidy go.mod
 go tool bs-guards-go check ./...      # patterns default to ./...
 ```
 
-`go tool bs-guards-go -help` names the commands.
+`go tool bs-guards-go -help` names the commands. Build the files the
+project embeds before `check` or `ci`, which load its packages.
 
 golangci-lint v2 must be on `PATH`; `check` exits 2 and names it when it
 is missing. `check` runs `go vet -vettool=<bs-guards-go>` and then
