@@ -2,7 +2,8 @@
 // b-defer-close-written, guards/go/catalog.md): a written file is
 // closed on the success path, or in a deferred function that returns
 // the error; a file only read may discard the error of Close with
-// defer func() { _ = f.Close() }().
+// defer func() { _ = f.Close() }(). On the way out with an earlier
+// error, _ = f.Close() may drop the second one.
 package good
 
 import (
@@ -20,6 +21,22 @@ func SaveReport(path, body string) error {
 	}
 	if _, err := f.WriteString(body); err != nil {
 		return errors.Join(fmt.Errorf("write report: %w", err), f.Close())
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close report: %w", err)
+	}
+	return nil
+}
+
+// CopyReport writes what src holds to path.
+func CopyReport(path string, src io.Reader) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("create report: %w", err)
+	}
+	if _, err := io.Copy(f, src); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("copy report: %w", err)
 	}
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("close report: %w", err)

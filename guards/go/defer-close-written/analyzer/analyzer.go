@@ -6,6 +6,15 @@
 // _ = f.Close(), hides what can be the only report that a write
 // failed: close a written file on the success path and return the
 // error. A file that was only read may discard it.
+//
+// One discard passes: _ = f.Close() as a direct statement of an
+// if <error variable> != nil body, outside any deferred func literal,
+// when the same function uses the error of an f.Close() after that if
+// and outside every such branch. The body must end in a return, every
+// return in it (func literals aside) must return an error that is not
+// the literal nil, and no break, continue or goto may leave it. The
+// function is already returning a failure there, and the success path
+// still checks Close.
 package analyzer
 
 import (
@@ -22,7 +31,9 @@ import (
 // assigned, in the same function, from os.Create, os.CreateTemp, or
 // os.OpenFile with a constant flag that opens for writing. The discard
 // is a bare defer x.Close(), a bare x.Close() statement, or
-// _ = x.Close(), also inside a function literal.
+// _ = x.Close(), also inside a function literal. _ = x.Close() passes
+// in a branch that returns an earlier error, as the package comment
+// says.
 var Analyzer = &analysis.Analyzer{
 	Name: "deferclosewritten",
 	Doc:  "reports a discarded Close on a file opened for writing in the same function: defer f.Close(), f.Close() or _ = f.Close() (languages/go.md err-check)",
@@ -33,14 +44,15 @@ func run(pass *analysis.Pass) (any, error) {
 	for _, file := range pass.Files {
 		for _, decl := range file.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Body != nil {
-				checkFunc(pass, fn.Body)
+				checkFunc(pass, fn)
 			}
 		}
 	}
 	return nil, nil
 }
 
-func checkFunc(pass *analysis.Pass, body *ast.BlockStmt) {
+func checkFunc(pass *analysis.Pass, decl *ast.FuncDecl) {
+	passing := passingDiscards(pass, decl)
 	written := map[types.Object]string{}
 	report := func(stmt ast.Node, prefix string, call *ast.CallExpr) {
 		obj := closedObj(pass, call)
@@ -49,7 +61,7 @@ func checkFunc(pass *analysis.Pass, body *ast.BlockStmt) {
 		}
 		pass.Reportf(stmt.Pos(), "%s%s discards the error of closing a file opened with %s: close it on the success path and return the error (err-check)", prefix, closeText(call), written[obj])
 	}
-	ast.Inspect(body, func(n ast.Node) bool {
+	ast.Inspect(decl.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.AssignStmt:
 			if len(n.Rhs) != 1 || len(n.Lhs) == 0 {
@@ -60,7 +72,7 @@ func checkFunc(pass *analysis.Pass, body *ast.BlockStmt) {
 					written[obj] = opener
 				}
 			}
-			if call, ok := n.Rhs[0].(*ast.CallExpr); ok && len(n.Lhs) == 1 && isBlank(n.Lhs[0]) {
+			if call, ok := blankCall(n); ok && !passing[n] {
 				report(n, "_ = ", call)
 			}
 		case *ast.DeferStmt:
@@ -93,6 +105,15 @@ func closeText(call *ast.CallExpr) string {
 func isBlank(expr ast.Expr) bool {
 	id, ok := expr.(*ast.Ident)
 	return ok && id.Name == "_"
+}
+
+// blankCall returns the call of a statement _ = call.
+func blankCall(assign *ast.AssignStmt) (*ast.CallExpr, bool) {
+	if len(assign.Lhs) != 1 || len(assign.Rhs) != 1 || !isBlank(assign.Lhs[0]) {
+		return nil, false
+	}
+	call, ok := assign.Rhs[0].(*ast.CallExpr)
+	return call, ok
 }
 
 // writeOpener names the os call that opens a file for writing, or

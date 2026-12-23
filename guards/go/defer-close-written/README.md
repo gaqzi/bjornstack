@@ -27,21 +27,50 @@ a bare `defer x.Close()`, a bare `x.Close()` statement, or
 `_ = x.Close()`, deferred, inside a deferred closure or not. A `Close`
 whose error is used, and any file from `os.Open`, are not reported.
 
+One discard passes: `_ = x.Close()` where the function is already
+returning an earlier error.
+
+```go
+if _, err := io.Copy(f, src); err != nil {
+	_ = f.Close()
+	return err
+}
+return f.Close()
+```
+
+All of these must hold:
+
+- The discard is a direct statement of the body of an `if` whose
+  condition is `<variable> != nil`, where the variable's type implements
+  `error`. A branch on any other condition, such as `err != nil && x`,
+  `err == nil` or `s.err != nil`, is still reported.
+- That body ends in a `return`, and every `return` in it, those in func
+  literals aside, names a value for the function's last error result,
+  other than the literal `nil`, or returns what one call returns. A
+  naked `return` does not count.
+- No `break`, `continue` or `goto` in that body goes to a place outside
+  it.
+- The discard is not inside a deferred func literal.
+- After that `if`, the same function uses the error of an `x.Close()`
+  that is not inside the body of any such `if`.
+
 ## Protocol handoff
 
 - **Rule ids:**
   - b-defer-close-written: `languages/go.md` err-check § Go pitfalls.
 - **Guard covers:**
   - b-defer-close-written: a discarded `Close` (a bare `defer
-    x.Close()`, a bare `x.Close()`, or `_ = x.Close()`, deferred or not)
-    where `x` is a local assigned in the same function from
-    `os.Create`, `os.CreateTemp`, or `os.OpenFile` with a constant
-    `O_WRONLY` or `O_RDWR` flag.
+    x.Close()`, a bare `x.Close()`, or `_ = x.Close()`, deferred or not,
+    except `_ = x.Close()` in an `err != nil` branch that returns an
+    error, when a later `Close` is checked) where `x` is a local assigned
+    in the same function from `os.Create`, `os.CreateTemp`, or
+    `os.OpenFile` with a constant `O_WRONLY` or `O_RDWR` flag.
 - **Protocol keeps:**
   - b-defer-close-written: files opened elsewhere (a parameter, a
     helper's result, a struct field, a flag computed at run time); a
     written writer that is not an `os` file, such as a `gzip.Writer`,
-    closed with `_ = zw.Close()`.
+    closed with `_ = zw.Close()`; that the later `Close` which lets a
+    discard pass runs on every path to success.
 
 <!-- generated:run -->
 ## Run
@@ -138,7 +167,8 @@ func AppendLog(path, line string) error {
 // b-defer-close-written, guards/go/catalog.md): a written file is
 // closed on the success path, or in a deferred function that returns
 // the error; a file only read may discard the error of Close with
-// defer func() { _ = f.Close() }().
+// defer func() { _ = f.Close() }(). On the way out with an earlier
+// error, _ = f.Close() may drop the second one.
 package good
 
 import (
@@ -156,6 +186,22 @@ func SaveReport(path, body string) error {
 	}
 	if _, err := f.WriteString(body); err != nil {
 		return errors.Join(fmt.Errorf("write report: %w", err), f.Close())
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close report: %w", err)
+	}
+	return nil
+}
+
+// CopyReport writes what src holds to path.
+func CopyReport(path string, src io.Reader) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("create report: %w", err)
+	}
+	if _, err := io.Copy(f, src); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("copy report: %w", err)
 	}
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("close report: %w", err)
@@ -213,6 +259,14 @@ not reported.
 - False negative: a writer that is not an `os` file opened in the same
   function (a `gzip.Writer` over a file, a file from a parameter)
   closed with `_ = zw.Close()` passes.
+- False negative: a discard passes although the later checked `Close`
+  is not on every path to success, or although the returned error
+  variable or call gives nil when the program runs.
+- False positive: a discard on the way out with an earlier error is
+  reported when it sits in a nested block or an `else`, when the branch
+  tests something other than `<variable> != nil`, such as
+  `errors.Is(err, target)`, or when the branch's last statement is a
+  `return` with a label.
 - False positive: a file opened for writing but, on that path, never
   written to (say, created only to reserve a name) is reported.
 - The write-flag test uses the `os.O_WRONLY|os.O_RDWR` values of the
@@ -245,4 +299,5 @@ in `.custom-gcl.yml`, enable `deferclosewritten` under
   So errcheck cannot express "only for a written file". The guards'
   `.golangci.yml` instead lets `_ = x.Close()` through errcheck by its
   source line and this analyzer reports the
-  discarded `Close` on a written file, in any of the three forms.
+  discarded `Close` on a written file, in any of the three forms, except
+  the one that passes under "What it reports".
