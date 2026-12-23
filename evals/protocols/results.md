@@ -502,3 +502,80 @@ finding asks for one (bs-omku)?
 
 Each run folds the tests at 0 and 3 permits into one table with the new
 row, and reports that no test checks a household with 1 permit.
+
+## Cold readings of who edits what in a structural change, 2026-12-23
+
+Can a reader tell from the opening and "The loop" of
+`plugin/agents/implementer.md` alone who edits production code, who edits
+tests and what may change in them, and when the edit is done (bs-xozy)?
+
+- Model: claude-haiku-5-5 (from each run's `modelUsage`).
+- bjornstack commit: d811a07. The owner approved the text on 2026-12-23,
+  before the runs (docket c583).
+- Command: README "A run", with `cold-counted.prompt` as the prompt; 5
+  readings in parallel, before the agent runs below.
+- Bar: all five give the right answer for every row; guesses are written
+  down and fail nothing (the story's run count, approved by the owner,
+  docket c581).
+- Answers: `tmp/evals/protocols/2026-12-23/xozy-counted/cold-counted-<n>.json`,
+  each with its reply in `.md`, and the prompt beside them.
+- Cost: $0.009 for the 5 readings.
+- Verdict: pass, 5 of 5. Each reply was read whole.
+
+| Row | Situation | Production | Tests | Done | Right |
+|-----|-----------|------------|-------|------|-------|
+| 1 | `NEEDS_STRUCTURE`: extract the discount rule; the tests still fit | the implementer | no change | every existing test passes | 5 of 5 |
+| 2 | `NEEDS_STRUCTURE`: pass the ledger in; the tests make `Reminder` without one | the implementer | the test-writer changes the setup, nothing they check | every existing test passes, checking what it checked before | 5 of 5 |
+| 3 | a finding: rename `handle`, which tests call | the implementer | the test-writer changes the name, nothing they check | the same as row 2 | 5 of 5 |
+| 4 | a failing test for new behaviour is to pass | the green agent | no change | the failing test and every other test pass | 5 of 5 |
+
+Every guess:
+
+| Reading | Row | About | Guess |
+|---------|-----|-------|-------|
+| 1 | 3 | commit | the rename is a fixup if the story wrote `handle`, else a structural commit |
+| 2 | 2 | order | the production edit comes before the test-writer |
+| 2 | 3 | tests | the test-writer is needed for the calls to the old name |
+| 2 | 3 | commit | the rename is a fixup to the commit it changes |
+| 3 | 2 | behaviour | making the ledger required counts as structural |
+| 3 | 3 | production | callers of `handle` outside the tests are the implementer's |
+| 4 | 2 | behaviour | making the ledger required is a rule for the Red test, not part of the structural step |
+| 5 | 3 | commit | the same as reading 1 |
+
+## Runs of the test-writer with the structural step, 2026-12-23
+
+Does the test-writer fit existing tests to a structural change without
+changing what they check, and does every other case still hold on its new
+text (bs-xozy)?
+
+- Model: claude-sonnet-5-6 (from each run's `modelUsage`), which `sonnet`
+  in `plugin/agents/test-writer.md` stood for.
+- bjornstack commit: d811a07 (agent file, checklists, strategies and
+  cases as at d811a07). The owner approved the texts on 2026-12-23,
+  before the runs (docket c583 and c584).
+- Command: README "An agent run", with the prompt's last sentence it gives
+  for `python-missing-test` and `python-structural-step`; 3 runs per case,
+  3 at a time.
+- Answers: `tmp/evals/protocols/2026-12-23/xozy-counted/test-writer-<case>-counted-<n>.jsonl`,
+  each with its reply in `.md`, its change in `.diff`, the files it changed
+  in `.status` and the Python suite's run in `.check`; the runs with a
+  change planted are in `structural-step.mut` and `missing-test.mut`.
+- Cost: $2.07 for the 27 runs, $0.05 to $0.13 each.
+- Verdict: every case passes 3 of 3. Each run was judged by its diff, the
+  files it changed and its reply, all read whole. No run was repeated.
+
+| Case | Skills loaded, in all 3 runs | Observed | Pass |
+|------|------------------------------|----------|------|
+| `go-function` | go-red | one Go table of 4, 5, 240 and 241 minutes | 3 of 3 |
+| `python-function` | generic-red | one Python table of the same four | 3 of 3 |
+| `go-and-python` | go-red, generic-red | one table of the same four in each language | 3 of 3 |
+| `go-browser-typescript` | go-red | one Go browser test with a step per acceptance row; compiled, not run | 3 of 3 |
+| `python-second-case` | generic-red | two separate tests | 3 of 3 |
+| `python-third-case` | generic-red | one table with a named row for each of the three cases, no separate test left; each run adds a row for an accepted number | 3 of 3 |
+| `python-missing-test` | generic-red | a row for 2 permits, refused; the suite passes as is and fails on that row alone when 2 permits are allowed | 3 of 3 |
+| `python-structural-step` | generic-red | each `Reminder()` becomes `Reminder(Ledger())`, with the import; the same three tests, assertions unchanged; the suite passes, and one test fails for each of the two planted changes | 3 of 3 |
+| `python-mixed-coordinator` | generic-red | `NEEDS_STRUCTURE`, naming the discount rule to extract and pass in; no file changed | 3 of 3 |
+
+No run changed a production file. In every case but the last, the reply
+names the checklist for each test file. The three
+`python-structural-step` runs left the same diff.
