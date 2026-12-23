@@ -36,7 +36,7 @@ description: Write failing Go tests. Load only in the test-writer agent.
 3. Expect literals or values you set up, never computed (testing#no-test-logic).
 4. Separate setup, action and assertion with blank lines; no comment names a
    section (go.md test-body-sections).
-5. Name it `Test<Type>_<Method>`, each case a sentence (go.md test-names).
+5. Name it subject first, then a sentence, or one per case (go.md test-names).
 6. Run 3+ similar cases as a table, every field set; cases needing other setup
    are separate tests (go.md test-table).
 7. Derive ctx from `t.Context()`; time out code that can hang (go.md test-ctx).
@@ -59,7 +59,7 @@ description: Write failing Go tests. Load only in the test-writer agent.
 18. Put a file for a person to read in `t.ArtifactDir()` (go.md test-artifacts).
 19. Give two implementations of an interface one suite (go.md compliance-suite).
 20. Run a flagged change's test body with the flag off and on (go.md flag-test).
-21. Leave the test's type and method out of a case name (go.md test-case-names).
+21. Leave the outer test's subject out of a case name (go.md test-case-names).
 22. Begin with `t.Helper()` each helper, assertion func or double that can fail
     the test; a setup helper uses `require` and `t.Cleanup` (go.md test-helper).
 23. Say in a message what was expected of which call (go.md test-messages).

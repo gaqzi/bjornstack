@@ -490,19 +490,38 @@ Rows: D 49; E 17, 18; G 172, 173, 174.
 
 ### Unit tests and coordinators
 
-**test-names.** Name the outer test `Test<Type>_<Method>`. Name each
-`t.Run` case as a sentence stating the situation and the outcome.
-`go test` shows spaces as underscores; keep `/`, which splits a `-run`
-filter, and non-printing characters out of case names.
+**test-names.** Name each `t.Run` case as a sentence stating the
+situation and the outcome; a `t.Run` that only groups cases is named
+for the group. Start a `Test` function's name with what it tests:
+`Test<Type>_<Method>`, `Test<Type>` when no single method is the
+subject, `Test<Func>` for a plain function, or `Test<Feature>` when
+the subject is a feature, as in a black-box test. For what follows,
+take the first that fits:
+
+1. The test only runs a suite: nothing; the subject is what the suite
+   runs on.
+2. The test runs cases with `t.Run`, itself or through a helper:
+   nothing, or what all its cases share.
+3. Otherwise: the situation and the outcome, as a sentence of its own
+   or one that reads on from the subject:
+   `TestCart_Total_no_lines_sum_to_zero`,
+   `TestServer_refuses_a_text_over_1_MiB`.
+
+What follows the subject is in lower case with `_` between the words;
+a proper name or a name from the code keeps its capitals. `go test`
+shows the spaces of a case name as underscores; keep `/`, which splits
+a `-run` filter, and non-printing characters out of case names.
 Source: TD `conventions.md` rule 2; P0 slice 2 brief; TC "Choose
-Human-Readable Subtest Names"; D:3523-3550.
-Differs: the Google guide asks for short case names without spaces.
+Human-Readable Subtest Names"; D:3523-3550; owner ruling 2026-12-23
+(bs-ovuw.5).
+Differs: the Google guide asks for short case names without spaces; TD
+rule 2 ends the outer name at the method also when there are no cases.
 Rows: A 67, 89; B 2, 15, 16; C1 153, 154, 161; D 70; G 3, 21.
 
-**test-case-names.** A case name leaves out what the outer
-`Test<Type>_<Method>` already says, its type and method. It still
-states the situation and the outcome (test-names), and the situation
-names only what sets the case apart.
+**test-case-names.** A case name leaves out the type and method, the
+function or the feature that the outer test's name starts with. It
+still states the situation and the outcome (test-names), and the
+situation names only what sets the case apart.
 Source: TD `conventions.md` "Rules", rule 2; owner ruling 2026-12-12
 (bs-5rnf.6).
 Rows: none of its own.
