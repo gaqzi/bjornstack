@@ -55,19 +55,37 @@ var (
 // Check returns the problems in text, a conventions record, on the day
 // today. An entry whose review-by is before today is overdue.
 func Check(text string, today time.Time) []Problem {
+	entries, syntax := parse(text)
+	var problems []Problem
+	for _, e := range entries {
+		for len(syntax) > 0 && syntax[0].Line < e.end {
+			problems = append(problems, syntax[0])
+			syntax = syntax[1:]
+		}
+		problems = append(problems, e.problems(today)...)
+	}
+	return append(problems, syntax...)
+}
+
+// parse returns the entries of text and the problems with its syntax,
+// both in line order.
+func parse(text string) ([]*entry, []Problem) {
+	var entries []*entry
 	var problems []Problem
 	var current *entry
-	finish := func() {
+	finish := func(end int) {
 		if current != nil {
-			problems = append(problems, current.problems(today)...)
+			current.end = end
+			entries = append(entries, current)
 		}
 		current = nil
 	}
-	for i, line := range strings.Split(text, "\n") {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
 		n := i + 1
 		switch {
 		case strings.HasPrefix(line, "- "):
-			finish()
+			finish(n)
 			m := entryLine.FindStringSubmatch(line)
 			if m == nil || !slices.Contains(Kinds, m[1]) {
 				problems = append(problems, Problem{n, "entry does not start with \"- old-form: <subject>\", \"- exception: <subject>\" or \"- deviation: <subject>\""})
@@ -78,7 +96,7 @@ func Check(text string, today time.Time) []Problem {
 				problems = append(problems, Problem{n, fmt.Sprintf("%s entry names no subject", m[1])})
 			}
 		case current != nil && strings.TrimSpace(line) == "":
-			finish()
+			finish(n)
 		case current != nil:
 			m := fieldLine.FindStringSubmatch(line)
 			switch {
@@ -93,8 +111,8 @@ func Check(text string, today time.Time) []Problem {
 			}
 		}
 	}
-	finish()
-	return problems
+	finish(len(lines) + 1)
+	return entries, problems
 }
 
 // Subjects returns the subject of each top-level "- <kind>: <subject>"
@@ -115,7 +133,10 @@ type field struct {
 }
 
 type entry struct {
-	line    int
+	line int
+	// end is the line that closed the entry, one past the last line at
+	// the end of the file.
+	end     int
 	kind    string
 	subject string
 	fields  map[string]field

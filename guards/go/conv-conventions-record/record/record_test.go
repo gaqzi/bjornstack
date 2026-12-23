@@ -127,6 +127,17 @@ func TestCheck(t *testing.T) {
 			text: entry(without("review-by")) + "\n  review-by: 2027-06-01\n",
 			want: []record.Problem{{1, "old-form entry has no review-by field"}},
 		},
+		{
+			name: "an entry's problems come before those of a later line that starts no entry",
+			text: "- old-form: x\n- bogus\n",
+			want: []record.Problem{
+				{1, "old-form entry has no packages field"},
+				{1, "old-form entry has no why field"},
+				{1, "old-form entry has no trigger field"},
+				{1, "old-form entry has no review-by field"},
+				{2, `entry does not start with "- old-form: <subject>", "- exception: <subject>" or "- deviation: <subject>"`},
+			},
+		},
 	}
 
 	for _, tc := range tests {
