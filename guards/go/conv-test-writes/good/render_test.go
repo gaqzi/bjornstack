@@ -30,6 +30,20 @@ func TestRender_RoundTripsThroughAFile(t *testing.T) {
 	require.Equal(t, "<p>total 125.00</p>\n", string(got), "expected the page to survive the round trip")
 }
 
+func TestRender_a_page_is_written_into_a_new_directory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pages", "render.html")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700), "expected to create the page's directory")
+
+	require.NoError(t, os.WriteFile(path, good.Render(12500), 0o600), "expected to write the page")
+}
+
+func TestRender_a_page_is_written_under_the_resolved_directory(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err, "expected to resolve the test's directory")
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "render.html"), good.Render(12500), 0o600), "expected to write the page")
+}
+
 func logPath(t *testing.T) string {
 	t.Helper()
 

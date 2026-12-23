@@ -2,7 +2,7 @@
 
 Kind: analyzer
 Status: works
-Summary: tests write only under `t.TempDir()` or `t.ArtifactDir()` (many false positives on the standard library, per its README)
+Summary: tests write only under `t.TempDir()` or `t.ArtifactDir()` (false positives on the standard library, per its README)
 
 The guard that convention **v-test-writes** unlocks: rank 15 under
 "Conventions that unlock guards" in `guards/go/catalog.md`
@@ -37,25 +37,46 @@ In `_test.go` files, a call of `os.WriteFile`, `os.Create`,
 `os.MkdirAll`, or `os.OpenFile` with a flag that can write (a constant
 with `O_WRONLY`, `O_RDWR`, `O_CREATE`, `O_APPEND` or `O_TRUNC`, or any
 flag that is not a constant), whose path is not scoped. A path is
-scoped when it is:
+scoped when the analyzer can show that it is at or below the test's own
+directory. It follows, alone or combined:
 
 - `t.TempDir()` or `t.ArtifactDir()` on any `testing` type (`T`, `B`,
   `F`, `TB`);
-- `filepath.Join` or `path.Join` whose first argument is scoped;
+- `filepath.Join` or `path.Join` of a scoped first argument. A constant
+  `..` climbs; an element that is not a constant counts as one level
+  down;
 - a string concatenation that starts with a scoped value;
-- a variable, struct or suite field, helper parameter or helper result
-  that comes only from scoped values: every assignment in the package's
-  test files is scoped (a composite-literal key counts as one), every
-  call site passes a scoped argument, every `return` is scoped. So a
-  captured `dir` in a `t.Run` closure, `s.dir = s.T().TempDir()` in
-  `SetupSuite`, `writeFile(t, path, text)` called only with temp paths
-  and `logPath(t)` pass, and one reassigned, called or returned with
-  `"testdata"` does not. A helper with no call site, one used as a
-  value, and a method of an interface its receiver type implements (an
-  interface the package names or takes as a parameter type) leave their
-  parameters unscoped; the type's other methods are followed. Fields
-  declared outside the test files are not followed. A table case's
-  field is a field: a table whose every entry is scoped passes.
+- `filepath.Dir` or `path.Dir` of a path at least one level below the
+  test's directory. A `Dir` that climbs above it, as
+  `filepath.Dir(t.TempDir())`, is reported;
+- the path result of `filepath.EvalSymlinks` of a scoped path;
+- a variable or a struct or suite field, when every assignment in the
+  package's test files is scoped (a composite-literal key counts as
+  one). A table case's field is a field: a table whose every entry is
+  scoped passes. Fields declared outside the test files are not
+  followed;
+- each result of a helper in the test files, judged by itself, when
+  every `return` gives a scoped path for it;
+- a parameter of a helper, when every call passes a scoped argument,
+  also in a call that ends in `args...` (the variadic parameter itself
+  is not followed). A helper with no call site, one used as a value,
+  and a method of an interface its receiver type implements (an
+  interface the package names or takes as a parameter type) leave
+  their parameters unscoped; the type's other methods are followed;
+- a parameter of a func literal kept in a variable or a struct field
+  declared in a test file, or written in a map or slice literal that a
+  `range` statement goes over, when that variable or field is only ever
+  called and every call passes a scoped argument. A literal that is
+  passed on or returned is not followed;
+- values that feed each other, such as a field that a call passes back
+  into the parameter that set it, when every source from outside the
+  loop is scoped. A value with no source but itself is not scoped.
+
+So a captured `dir` in a `t.Run` closure, `s.dir = s.T().TempDir()` in
+`SetupSuite`, `writeFile(t, path, text)` called only with temp paths
+and `logPath(t)` pass, and one reassigned, called or returned with
+`"testdata"` does not. A value whose origin the analyzer cannot see is
+reported.
 
 The analyzer does not read nolint comments itself. A golden helper's
 `-update` write (the catalog's allowed case) takes
@@ -80,15 +101,14 @@ as a plugin; `bin/test-writes` on its own still reports the line.
 - **Guard covers:**
   - c-test-artifacts: in `_test.go` files, `os.WriteFile`, `os.Create`,
     `os.MkdirAll` and a writing `os.OpenFile` whose path does not come,
-    through local variables, `Join` or `+`, from `TempDir()` or
-    `ArtifactDir()`.
+    through variables, fields, helpers, `Join`, `Dir`, `EvalSymlinks`
+    or `+`, from `TempDir()` or `ArtifactDir()`.
 - **Protocol keeps:**
   - c-test-artifacts: which of the two directories a file belongs in;
     other writers (`os.Mkdir`, `os.CreateTemp("", ...)`, `os.Rename`,
     `exec.Command`) and writes by production code a test calls; paths
-    reached through `filepath.Dir` of a scoped path or after
-    `t.Chdir(t.TempDir())`, which are reported and take nolint when
-    scoped.
+    held in a slice or used after `t.Chdir(t.TempDir())`, which are
+    reported and take nolint when scoped.
 
 <!-- generated:run -->
 ## Run
@@ -252,6 +272,20 @@ func TestRender_RoundTripsThroughAFile(t *testing.T) {
 	require.Equal(t, "<p>total 125.00</p>\n", string(got), "expected the page to survive the round trip")
 }
 
+func TestRender_a_page_is_written_into_a_new_directory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pages", "render.html")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700), "expected to create the page's directory")
+
+	require.NoError(t, os.WriteFile(path, good.Render(12500), 0o600), "expected to write the page")
+}
+
+func TestRender_a_page_is_written_under_the_resolved_directory(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err, "expected to resolve the test's directory")
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "render.html"), good.Render(12500), 0o600), "expected to write the page")
+}
+
 func logPath(t *testing.T) string {
 	t.Helper()
 
@@ -276,6 +310,11 @@ which is the failure the rule exists for; both were deleted.
 `go test ./good/...` passes.
 
 ## Measured on the standard library
+
+This was measured before the guard followed `filepath.Dir`,
+`EvalSymlinks`, several results, `args...`, func literals and values
+that feed each other. The same trees on Go 1.27.4 now give 82 reports;
+they are not sorted anew.
 
 `test-writes` over `archive/...`, `compress/...`, `encoding/...`,
 `go/...`, `image/...`, `os/...`, `path/...`, `text/...`, `html/...`,
@@ -302,10 +341,14 @@ on its text:
 
 - False positive: a relative path after `t.Chdir(t.TempDir())` (11 in
   the sample). Following `t.Chdir` would remove these.
-- False positive: a path held in a slice, or built by `filepath.Dir` of
-  a scoped path (`os.MkdirAll(filepath.Dir(full), ...)`); provenance is
-  followed through variables, struct, suite and table-case fields,
-  helper parameters and results, `Join` and `+`.
+- False positive: a path held in a slice, or cut out of a string.
+- False negative: a Join element that is not a constant counts as one
+  level down, though it can be empty or `..`.
+- False negative: a concatenation that extends the last name
+  (`dir + ".bak"`) passes, though the file is beside `dir` and not in
+  it.
+- False negative: a variable that a `range` statement assigns records
+  no source from it, so one that starts scoped stays scoped.
 - False negative: other writers (`os.Mkdir`, `os.CreateTemp("", ...)`,
   `os.MkdirTemp`, `os.Rename`, `os.Symlink`, `io/ioutil.WriteFile`,
   `exec.Command` that writes) are not checked; the catalog lists four.

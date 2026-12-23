@@ -9,5 +9,7 @@ import (
 )
 
 func TestAnalyzer(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer, "a", "scopedflow", "unscopedflow", "flowedges")
+	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer,
+		"a", "scopedflow", "unscopedflow", "flowedges",
+		"climbs", "symlinks", "results", "variadic", "funclits", "feedback")
 }

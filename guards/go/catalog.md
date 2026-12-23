@@ -677,9 +677,9 @@ os.WriteFile(filepath.Join(dir, "render.html"), out, 0o600)
 
 - c-test-artifacts: analyzer over `_test.go`: `os.WriteFile`,
   `os.Create`, `os.OpenFile` with a write flag, or `os.MkdirAll` whose
-  path does not come, within the function, from `t.TempDir()`,
-  `t.ArtifactDir()` or `filepath.Join` on one of them fails. A golden
-  helper's `-update` write takes nolint.
+  path does not come, through variables, fields, helpers, `Join`, `Dir`,
+  `EvalSymlinks` or `+`, from `TempDir()` or `ArtifactDir()` fails. A
+  golden helper's `-update` write takes nolint.
 
 Stays judgment: which of the two directories a file belongs in. Cost:
 low. Conflict: none.

@@ -1,6 +1,13 @@
 // Package analyzer reports test code that writes files outside
 // t.TempDir() and t.ArtifactDir().
 //
+// A path passes when the analyzer can show that every value it can take
+// is at or below a directory from one of those two. It follows variables,
+// struct fields, parameters and results of test-file functions,
+// parameters of func literals that are only called, filepath.Join and
+// path.Join, filepath.Dir and path.Dir, filepath.EvalSymlinks and string
+// concatenation. Anything else is reported.
+//
 // Rule: languages/go.md test-artifacts (heading "Tooling"), under
 // convention v-test-writes in guards/go/catalog.md ("Conventions
 // that unlock guards"), catalog row c-test-artifacts. A test writes
@@ -13,6 +20,7 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"math"
 	"os"
 	"strings"
 
@@ -37,14 +45,38 @@ var writers = map[string]int{
 
 const writeFlags = os.O_WRONLY | os.O_RDWR | os.O_CREATE | os.O_APPEND | os.O_TRUNC
 
+// A depth is the number of levels a path is at least below the test's
+// directory, or one of these.
+const (
+	// outside marks a path that may not be under the test's directory.
+	outside = -1
+	// unknown marks a value no source has given a depth yet.
+	unknown = math.MaxInt
+)
+
+// A key names one value: a variable, field or parameter (result 0), or
+// one result of a function.
+type key struct {
+	obj    types.Object
+	result int
+}
+
+// A source is an expression that supplies a value, and which of the
+// expression's results it supplies. A nil expression is a source the
+// analyzer cannot follow.
+type source struct {
+	expr   ast.Expr
+	result int
+}
+
 func run(pass *analysis.Pass) (any, error) {
 	var testFiles []*ast.File
 	for _, file := range pass.Files {
-		if strings.HasSuffix(pass.Fset.File(file.Pos()).Name(), "_test.go") {
+		if inTestFile(pass, file.Pos()) {
 			testFiles = append(testFiles, file)
 		}
 	}
-	dirs := scopedVars(pass, testFiles)
+	paths := solve(pass, collectSources(pass, testFiles))
 	for _, file := range testFiles {
 		ast.Inspect(file, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
@@ -62,7 +94,7 @@ func run(pass *analysis.Pass) (any, error) {
 			if name == "OpenFile" && len(call.Args) > 1 && !mayWrite(pass, call.Args[1]) {
 				return true
 			}
-			if isScoped(pass, dirs, call.Args[idx]) {
+			if paths.depth(source{expr: call.Args[idx]}) != outside {
 				return true
 			}
 			pass.Reportf(call.Pos(), "os.%s in a test writes to a path not under t.TempDir() or t.ArtifactDir() (c-test-artifacts, languages/go.md test-artifacts)", name)
@@ -72,75 +104,255 @@ func run(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// scopedVars returns the objects in files whose every source is a
-// scoped path, found by iterating until no object changes, so an
-// object fed only by itself stays unscoped. An object with no source
-// is never scoped. The objects are variables, struct fields declared
-// in a test file, parameters of functions declared in a test file
-// (sources are the call sites' arguments; a function used as a value, or
-// a method that an interface the package uses declares and its receiver
-// implements, has an unfollowable source), and such functions
-// themselves with one result (sources are the returned expressions).
-func scopedVars(pass *analysis.Pass, files []*ast.File) map[types.Object]bool {
-	assigned := collectSources(pass, files)
-	scoped := map[types.Object]bool{}
+// pathDepths holds the depth of every value that has a source.
+type pathDepths struct {
+	pass *analysis.Pass
+	of   map[key]int
+}
+
+// solve gives every key the lowest depth among its sources. All keys
+// start unknown, so values that only feed each other take their depth
+// from the sources outside the loop; a key that is still unknown then has
+// no source but itself and is outside.
+func solve(pass *analysis.Pass, sources map[key][]source) pathDepths {
+	paths := pathDepths{pass: pass, of: map[key]int{}}
+	for k := range sources {
+		paths.of[k] = unknown
+	}
+	paths.lower(sources)
+	for k, depth := range paths.of {
+		if depth == unknown {
+			paths.of[k] = outside
+		}
+	}
+	paths.lower(sources)
+	return paths
+}
+
+// lower lowers each key to its sources' depths until none changes.
+func (p pathDepths) lower(sources map[key][]source) {
 	for changed := true; changed; {
 		changed = false
-		for obj, values := range assigned {
-			if scoped[obj] {
-				continue
-			}
-			all := true
+		for k, values := range sources {
 			for _, v := range values {
-				if v == nil || !isScoped(pass, scoped, v) {
-					all = false
-					break
+				if depth := p.depth(v); depth < p.of[k] {
+					p.of[k] = depth
+					changed = true
 				}
-			}
-			if all {
-				scoped[obj] = true
-				changed = true
 			}
 		}
 	}
-	return scoped
 }
 
-// sourceSet records, per object, the expressions that supply its value;
-// a nil expression is a source the analyzer cannot follow.
+// depth returns the depth of the value src supplies.
+func (p pathDepths) depth(src source) int {
+	switch e := ast.Unparen(src.expr).(type) {
+	case *ast.Ident, *ast.SelectorExpr:
+		return p.lookup(p.pass.TypesInfo.ObjectOf(lastIdent(e)), 0)
+	case *ast.BinaryExpr:
+		if e.Op == token.ADD {
+			return p.concatDepth(e)
+		}
+	case *ast.CallExpr:
+		return p.callDepth(e, src.result)
+	}
+	return outside
+}
+
+func (p pathDepths) lookup(obj types.Object, result int) int {
+	if depth, ok := p.of[key{origin(obj), result}]; ok {
+		return depth
+	}
+	return outside
+}
+
+// callDepth returns the depth of one result of a call.
+func (p pathDepths) callDepth(call *ast.CallExpr, result int) int {
+	if isTestingDir(p.pass, call.Fun) {
+		return 0
+	}
+	fn := calledFunc(p.pass, call.Fun)
+	if fn == nil {
+		return outside
+	}
+	if len(call.Args) > 0 {
+		switch {
+		case isPathFunc(fn, "Join"):
+			return p.joinDepth(call.Args)
+		case isPathFunc(fn, "Dir"):
+			return descend(p.depth(source{expr: call.Args[0]}), -1)
+		case isPathFunc(fn, "EvalSymlinks") && result == 0:
+			return p.depth(source{expr: call.Args[0]})
+		}
+	}
+	return p.lookup(fn, result)
+}
+
+// joinDepth returns the depth of a Join of elems. An element that is not
+// a constant counts as one level down.
+func (p pathDepths) joinDepth(elems []ast.Expr) int {
+	depth := p.depth(source{expr: elems[0]})
+	for _, elem := range elems[1:] {
+		if text, ok := constantString(p.pass, elem); ok {
+			depth = walk(depth, text, false)
+		} else {
+			depth = descend(depth, 1)
+		}
+	}
+	return depth
+}
+
+// concatDepth returns the depth of a string concatenation. The first
+// operand gives the depth; what follows adds levels only after a "/".
+func (p pathDepths) concatDepth(expr *ast.BinaryExpr) int {
+	operands := addends(expr)
+	depth := p.depth(source{expr: operands[0]})
+	text, afterSlash := "", false
+	walkText := func() {
+		depth = walk(depth, text, !afterSlash)
+		if text != "" {
+			afterSlash = strings.HasSuffix(text, "/")
+		}
+		text = ""
+	}
+	for _, operand := range operands[1:] {
+		if constText, ok := constantString(p.pass, operand); ok {
+			text += constText
+			continue
+		}
+		walkText()
+		if afterSlash {
+			depth = descend(depth, 1)
+		}
+		afterSlash = false
+	}
+	walkText()
+	return depth
+}
+
+// addends returns the operands of a + chain from left to right.
+func addends(expr ast.Expr) []ast.Expr {
+	if b, ok := ast.Unparen(expr).(*ast.BinaryExpr); ok && b.Op == token.ADD {
+		return append(addends(b.X), addends(b.Y)...)
+	}
+	return []ast.Expr{expr}
+}
+
+// walk returns the depth after following text from depth. With merges,
+// the first name in text extends the name before it and adds no level,
+// though ".." still counts as climbing.
+func walk(depth int, text string, merges bool) int {
+	for i, name := range strings.Split(text, "/") {
+		switch {
+		case name == "..":
+			depth = descend(depth, -1)
+		case name == "" || name == "." || (i == 0 && merges):
+		default:
+			depth = descend(depth, 1)
+		}
+	}
+	return depth
+}
+
+// descend moves depth by levels; a negative number climbs. A path that
+// climbs above the test's directory is outside.
+func descend(depth, levels int) int {
+	switch {
+	case depth == outside || depth == unknown:
+		return depth
+	case depth+levels < 0:
+		return outside
+	}
+	return depth + levels
+}
+
+func constantString(pass *analysis.Pass, expr ast.Expr) (string, bool) {
+	tv, ok := pass.TypesInfo.Types[expr]
+	if !ok || tv.Value == nil || tv.Value.Kind() != constant.String {
+		return "", false
+	}
+	return constant.StringVal(tv.Value), true
+}
+
+// sourceSet records, per key, the sources of its value, and which
+// variable or field holds each func literal.
 type sourceSet struct {
 	pass     *analysis.Pass
-	sources  map[types.Object][]ast.Expr
+	sources  map[key][]source
 	testFunc map[*types.Func]bool
+	holders  map[*ast.FuncLit]types.Object
 }
 
-func (s sourceSet) add(obj types.Object, value ast.Expr) {
-	s.sources[obj] = append(s.sources[obj], value)
+func (s sourceSet) add(obj types.Object, result int, value source) {
+	k := key{origin(obj), result}
+	s.sources[k] = append(s.sources[k], value)
+}
+
+// assign records a source given by an assignment, a var spec or a
+// composite literal.
+func (s sourceSet) assign(v *types.Var, value source) {
+	s.add(v, 0, value)
+	if lit, ok := ast.Unparen(value.expr).(*ast.FuncLit); ok && inTestFile(s.pass, v.Pos()) {
+		s.holders[lit] = v.Origin()
+	}
 }
 
 // addVar records a source for a variable that is not a field.
-func (s sourceSet) addVar(id *ast.Ident, value ast.Expr) {
+func (s sourceSet) addVar(id *ast.Ident, value source) {
 	if v, ok := s.pass.TypesInfo.ObjectOf(id).(*types.Var); ok && !v.IsField() {
-		s.add(v, value)
+		s.assign(v, value)
 	}
 }
 
 // addField records a source for a struct field declared in a test file.
-func (s sourceSet) addField(obj types.Object, value ast.Expr) {
+func (s sourceSet) addField(obj types.Object, value source) {
 	v, ok := obj.(*types.Var)
-	if !ok || !v.IsField() || !strings.HasSuffix(s.pass.Fset.File(v.Pos()).Name(), "_test.go") {
+	if !ok || !v.IsField() || !inTestFile(s.pass, v.Pos()) {
 		return
 	}
-	s.add(v, value)
+	s.assign(v, value)
+}
+
+// addRange records the range value variable as the holder of the func
+// literals in a map, slice or array literal that is ranged over in place.
+func (s sourceSet) addRange(n *ast.RangeStmt) {
+	ranged, isLiteral := ast.Unparen(n.X).(*ast.CompositeLit)
+	value, isNamed := n.Value.(*ast.Ident)
+	if !isLiteral || !isNamed {
+		return
+	}
+	v, ok := s.pass.TypesInfo.ObjectOf(value).(*types.Var)
+	if !ok {
+		return
+	}
+	for _, elt := range ranged.Elts {
+		if kv, ok := elt.(*ast.KeyValueExpr); ok {
+			elt = kv.Value
+		}
+		if lit, ok := ast.Unparen(elt).(*ast.FuncLit); ok {
+			s.holders[lit] = v.Origin()
+		}
+	}
+}
+
+// valueAt returns the source of the i'th of n values taken from values:
+// either one expression each, or one call that gives all of them.
+func valueAt(i, n int, values []ast.Expr) source {
+	if len(values) == n {
+		return source{expr: values[i]}
+	}
+	if len(values) == 1 {
+		if call, ok := ast.Unparen(values[0]).(*ast.CallExpr); ok {
+			return source{expr: call, result: i}
+		}
+	}
+	return source{}
 }
 
 // addAssign records the sources of an assignment's left-hand sides.
 func (s sourceSet) addAssign(n *ast.AssignStmt) {
 	for i, lhs := range n.Lhs {
-		var value ast.Expr
-		if len(n.Lhs) == len(n.Rhs) {
-			value = n.Rhs[i]
-		}
+		value := valueAt(i, len(n.Lhs), n.Rhs)
 		switch l := ast.Unparen(lhs).(type) {
 		case *ast.Ident:
 			s.addVar(l, value)
@@ -165,11 +377,11 @@ func (s sourceSet) addLiteral(n *ast.CompositeLit) {
 	}
 	for i, elt := range n.Elts {
 		if kv, ok := elt.(*ast.KeyValueExpr); ok {
-			if key, ok := kv.Key.(*ast.Ident); ok {
-				s.addField(s.pass.TypesInfo.ObjectOf(key), kv.Value)
+			if name, ok := kv.Key.(*ast.Ident); ok {
+				s.addField(s.pass.TypesInfo.ObjectOf(name), source{expr: kv.Value})
 			}
 		} else if i < st.NumFields() {
-			s.addField(st.Field(i), elt)
+			s.addField(st.Field(i), source{expr: elt})
 		}
 	}
 }
@@ -181,51 +393,151 @@ func (s sourceSet) addCall(n *ast.CallExpr) {
 	if fn == nil || !s.testFunc[fn.Origin()] {
 		return
 	}
-	sig := fn.Type().(*types.Signature)
-	params := sig.Params()
-	unfollowable := n.Ellipsis.IsValid()
-	if _, ok := s.pass.TypesInfo.TypeOf(n.Fun).(*types.Signature); ok && len(n.Args) == 1 {
-		_, unfollowable = s.pass.TypesInfo.TypeOf(n.Args[0]).(*types.Tuple)
-	}
+	args := s.followableArgs(n)
 	if sel, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr); ok {
 		if selection := s.pass.TypesInfo.Selections[sel]; selection != nil && selection.Kind() == types.MethodExpr {
-			unfollowable = true
+			args = nil
 		}
 	}
-	for i := range params.Len() {
-		var value ast.Expr
-		if !unfollowable && !(sig.Variadic() && i == params.Len()-1) && i < len(n.Args) {
-			value = n.Args[i]
+	s.addArgs(fn.Signature(), args)
+}
+
+// followableArgs returns the arguments of a call, or none when one call
+// supplies them all.
+func (s sourceSet) followableArgs(n *ast.CallExpr) []ast.Expr {
+	if len(n.Args) == 1 {
+		if _, ok := s.pass.TypesInfo.TypeOf(n.Args[0]).(*types.Tuple); ok {
+			return nil
 		}
-		s.add(params.At(i), value)
+	}
+	return n.Args
+}
+
+// addArgs records args as the sources of sig's parameters. The variadic
+// parameter, and one with no argument, has a source that cannot be
+// followed.
+func (s sourceSet) addArgs(sig *types.Signature, args []ast.Expr) {
+	params := sig.Params()
+	for i := range params.Len() {
+		var value source
+		variadic := sig.Variadic() && i == params.Len()-1
+		if i < len(args) && !variadic {
+			value.expr = args[i]
+		}
+		s.add(params.At(i), 0, value)
 	}
 }
 
-// addFunc records the returned expressions of a one-result function as
-// sources of the function, not looking into function literals.
+// addFunc records the returned expressions of a function as sources of
+// its results, not looking into function literals.
 func (s sourceSet) addFunc(fn *types.Func, decl *ast.FuncDecl) {
-	if fn.Type().(*types.Signature).Results().Len() != 1 {
-		return
-	}
+	results := fn.Signature().Results().Len()
 	ast.Inspect(decl.Body, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.FuncLit:
 			return false
 		case *ast.ReturnStmt:
-			var value ast.Expr
-			if len(n.Results) == 1 {
-				value = n.Results[0]
+			for i := range results {
+				s.add(fn, i, valueAt(i, results, n.Results))
 			}
-			s.add(fn, value)
 		}
 		return true
 	})
 }
 
-// collectSources gathers the sources of every variable, field,
-// parameter and function result in files.
-func collectSources(pass *analysis.Pass, files []*ast.File) map[types.Object][]ast.Expr {
-	s := sourceSet{pass: pass, sources: map[types.Object][]ast.Expr{}, testFunc: map[*types.Func]bool{}}
+// addFuncLits records the sources of the parameters of every func literal
+// in files. A literal's calls are all seen when the variable or field
+// that holds it is only ever called; otherwise its parameters cannot be
+// followed.
+func (s sourceSet) addFuncLits(files []*ast.File) {
+	calls, escaped := holderUses(s.pass, files)
+	for _, file := range files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			lit, ok := n.(*ast.FuncLit)
+			if !ok {
+				return true
+			}
+			sig, ok := s.pass.TypesInfo.TypeOf(lit).(*types.Signature)
+			if !ok {
+				return true
+			}
+			holder, held := s.holders[lit]
+			if !held || escaped[holder] {
+				s.addArgs(sig, nil)
+				return true
+			}
+			for _, call := range calls[holder] {
+				s.addArgs(sig, s.followableArgs(call))
+			}
+			return true
+		})
+	}
+}
+
+// holderUses returns, per variable or field, the calls of its value, and
+// whether it is used in a way that lets the value be called elsewhere:
+// anything but a call, an assignment to it, a composite-literal key or a
+// comparison with nil. A named result counts, as a bare return passes it
+// on.
+func holderUses(pass *analysis.Pass, files []*ast.File) (map[types.Object][]*ast.CallExpr, map[types.Object]bool) {
+	calls := map[types.Object][]*ast.CallExpr{}
+	escaped := map[types.Object]bool{}
+	harmless := map[*ast.Ident]bool{}
+	for _, file := range files {
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.CallExpr:
+				id := lastIdent(n.Fun)
+				harmless[id] = true
+				if v, ok := pass.TypesInfo.Uses[id].(*types.Var); ok {
+					calls[v.Origin()] = append(calls[v.Origin()], n)
+				}
+			case *ast.AssignStmt:
+				for _, lhs := range n.Lhs {
+					harmless[lastIdent(lhs)] = true
+				}
+			case *ast.KeyValueExpr:
+				harmless[lastIdent(n.Key)] = true
+			case *ast.BinaryExpr:
+				if n.Op == token.EQL || n.Op == token.NEQ {
+					if pass.TypesInfo.Types[n.Y].IsNil() {
+						harmless[lastIdent(n.X)] = true
+					}
+					if pass.TypesInfo.Types[n.X].IsNil() {
+						harmless[lastIdent(n.Y)] = true
+					}
+				}
+			case *ast.FuncType:
+				if n.Results != nil {
+					for _, field := range n.Results.List {
+						for _, name := range field.Names {
+							escaped[pass.TypesInfo.Defs[name]] = true
+						}
+					}
+				}
+			case *ast.Ident:
+				if v, ok := pass.TypesInfo.Uses[n].(*types.Var); ok && !harmless[n] {
+					escaped[v.Origin()] = true
+				}
+			}
+			return true
+		})
+	}
+	return calls, escaped
+}
+
+// collectSources gathers the sources of every variable, field, parameter
+// and function result in files. Parameters of a function declared in a
+// test file take the call sites' arguments; a function used as a value,
+// or a method that an interface the package uses declares and its
+// receiver implements, has an unfollowable source.
+func collectSources(pass *analysis.Pass, files []*ast.File) map[key][]source {
+	s := sourceSet{
+		pass:     pass,
+		sources:  map[key][]source{},
+		testFunc: map[*types.Func]bool{},
+		holders:  map[*ast.FuncLit]types.Object{},
+	}
 	decls := map[*types.Func]*ast.FuncDecl{}
 	for _, file := range files {
 		for _, d := range file.Decls {
@@ -245,10 +557,7 @@ func collectSources(pass *analysis.Pass, files []*ast.File) map[types.Object][]a
 	ifaces := interfacesInPlay(pass)
 	for fn := range decls {
 		if implementsInterfaceMethod(fn, ifaces) {
-			params := fn.Type().(*types.Signature).Params()
-			for i := range params.Len() {
-				s.add(params.At(i), nil)
-			}
+			s.addArgs(fn.Signature(), nil)
 		}
 	}
 	callees := map[*ast.Ident]bool{}
@@ -257,37 +566,28 @@ func collectSources(pass *analysis.Pass, files []*ast.File) map[types.Object][]a
 			switch n := n.(type) {
 			case *ast.AssignStmt:
 				s.addAssign(n)
+			case *ast.RangeStmt:
+				s.addRange(n)
 			case *ast.ValueSpec:
 				for i, id := range n.Names {
-					var value ast.Expr
-					if i < len(n.Values) {
-						value = n.Values[i]
-					}
-					s.addVar(id, value)
+					s.addVar(id, valueAt(i, len(n.Names), n.Values))
 				}
 			case *ast.CompositeLit:
 				s.addLiteral(n)
 			case *ast.CallExpr:
 				s.addCall(n)
-				switch f := ast.Unparen(n.Fun).(type) {
-				case *ast.Ident:
-					callees[f] = true
-				case *ast.SelectorExpr:
-					callees[f.Sel] = true
-				}
+				callees[lastIdent(n.Fun)] = true
 			case *ast.Ident:
 				// A function used as a value can be called with
 				// anything, so its parameters are unfollowable.
 				if fn, ok := pass.TypesInfo.Uses[n].(*types.Func); ok && s.testFunc[fn.Origin()] && !callees[n] {
-					params := fn.Type().(*types.Signature).Params()
-					for i := range params.Len() {
-						s.add(params.At(i), nil)
-					}
+					s.addArgs(fn.Signature(), nil)
 				}
 			}
 			return true
 		})
 	}
+	s.addFuncLits(files)
 	return s.sources
 }
 
@@ -339,7 +639,7 @@ func interfacesInPlay(pass *analysis.Pass) []*types.Interface {
 // one of ifaces whose receiver type, or a pointer to it, implements
 // that interface.
 func implementsInterfaceMethod(fn *types.Func, ifaces []*types.Interface) bool {
-	recv := fn.Type().(*types.Signature).Recv()
+	recv := fn.Signature().Recv()
 	if recv == nil {
 		return false
 	}
@@ -360,32 +660,6 @@ func implementsInterfaceMethod(fn *types.Func, ifaces []*types.Interface) bool {
 	return false
 }
 
-// isScoped reports whether expr is t.TempDir(), t.ArtifactDir(), a
-// variable or struct field holding one, a call of a test-file function
-// whose every return is one, filepath.Join or path.Join whose first
-// argument is one, or a string concatenation that starts with one.
-func isScoped(pass *analysis.Pass, scoped map[types.Object]bool, expr ast.Expr) bool {
-	switch e := ast.Unparen(expr).(type) {
-	case *ast.Ident:
-		return scoped[pass.TypesInfo.ObjectOf(e)]
-	case *ast.SelectorExpr:
-		return scoped[pass.TypesInfo.ObjectOf(e.Sel)]
-	case *ast.BinaryExpr:
-		return e.Op == token.ADD && isScoped(pass, scoped, e.X)
-	case *ast.CallExpr:
-		if isTestingDir(pass, e.Fun) {
-			return true
-		}
-		if isJoin(pass, e.Fun) && len(e.Args) > 0 {
-			return isScoped(pass, scoped, e.Args[0])
-		}
-		if fn := calledFunc(pass, e.Fun); fn != nil {
-			return scoped[fn.Origin()]
-		}
-	}
-	return false
-}
-
 // isTestingDir reports whether fun is the TempDir or ArtifactDir method
 // of a testing type (T, B, F or TB).
 func isTestingDir(pass *analysis.Pass, fun ast.Expr) bool {
@@ -397,9 +671,10 @@ func isTestingDir(pass *analysis.Pass, fun ast.Expr) bool {
 	return ok && fn.Pkg() != nil && fn.Pkg().Path() == "testing"
 }
 
-func isJoin(pass *analysis.Pass, fun ast.Expr) bool {
-	fn := calledFunc(pass, fun)
-	if fn == nil || fn.Name() != "Join" || fn.Pkg() == nil {
+// isPathFunc reports whether fn is the function name of path/filepath or
+// path.
+func isPathFunc(fn *types.Func, name string) bool {
+	if fn.Name() != name || fn.Pkg() == nil {
 		return false
 	}
 	path := fn.Pkg().Path()
@@ -411,24 +686,44 @@ func osFunc(pass *analysis.Pass, fun ast.Expr) (string, bool) {
 	if fn == nil || fn.Pkg() == nil || fn.Pkg().Path() != "os" {
 		return "", false
 	}
-	if sig, ok := fn.Type().(*types.Signature); !ok || sig.Recv() != nil {
+	if fn.Signature().Recv() != nil {
 		return "", false
 	}
 	return fn.Name(), true
 }
 
 func calledFunc(pass *analysis.Pass, fun ast.Expr) *types.Func {
-	var id *ast.Ident
-	switch f := ast.Unparen(fun).(type) {
-	case *ast.Ident:
-		id = f
-	case *ast.SelectorExpr:
-		id = f.Sel
-	default:
-		return nil
-	}
-	fn, _ := pass.TypesInfo.Uses[id].(*types.Func)
+	fn, _ := pass.TypesInfo.Uses[lastIdent(fun)].(*types.Func)
 	return fn
+}
+
+// lastIdent returns the identifier that names expr: expr itself or a
+// selector's field or method, else nil.
+func lastIdent(expr ast.Expr) *ast.Ident {
+	switch e := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		return e
+	case *ast.SelectorExpr:
+		return e.Sel
+	}
+	return nil
+}
+
+// origin returns the generic declaration of an instantiated variable,
+// field or function.
+func origin(obj types.Object) types.Object {
+	switch o := obj.(type) {
+	case *types.Var:
+		return o.Origin()
+	case *types.Func:
+		return o.Origin()
+	}
+	return obj
+}
+
+func inTestFile(pass *analysis.Pass, pos token.Pos) bool {
+	file := pass.Fset.File(pos)
+	return file != nil && strings.HasSuffix(file.Name(), "_test.go")
 }
 
 // mayWrite reports whether an os.OpenFile flag can write: a constant
