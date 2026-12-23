@@ -98,6 +98,8 @@ go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@<version>
 go tool bs-guards-go check ./...      # patterns default to ./...
 ```
 
+`go tool bs-guards-go -help` names the commands.
+
 golangci-lint v2 must be on `PATH`; `check` exits 2 and names it when it
 is missing. `check` runs `go vet -vettool=<bs-guards-go>` and then
 `golangci-lint run -c <config>`, both over the patterns, and prints each

@@ -2,8 +2,9 @@
 // argument picks a mode: check runs go vet with these analyzers plus
 // golangci-lint, ci runs the guards as CI steps, agreed-deviation checks that
 // each nolint deviation names an agreement, and -version prints the
-// version. With any other arguments it is a multichecker over every
-// guard.
+// version. -help, --help, -h or no arguments print the usage, and help
+// prints it ahead of the multichecker's own help. With any other
+// arguments it is a multichecker over every guard.
 package main
 
 import (
@@ -99,6 +100,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "-version" {
 		os.Exit(runVersion(os.Stdout))
+	}
+	if code, done := runUsage(os.Args[1:], os.Stdout, os.Stderr); done {
+		os.Exit(code)
 	}
 	multichecker.Main(analyzers()...)
 }

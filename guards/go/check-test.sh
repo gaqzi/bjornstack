@@ -9,7 +9,8 @@
 #
 # The test builds bs-guards-go once and runs its check subcommand in
 # throwaway modules under $TMPDIR; GUARDS_CONFIG injects a broken
-# config without editing the repo. A last group installs the binary the
+# config without editing the repo. It also runs -help, which is to name
+# the commands. A last group installs the binary the
 # way a project does, as a `tool` directive that resolves to this
 # checkout, and runs `go tool bs-guards-go check` with no network.
 #
@@ -212,6 +213,9 @@ stale_line='tiny\.go:9:[0-9]+: //nolint:enumstart silences nothing'
 
 printf 'linters: [\n' >"$work/broken.yml"
 
+scenario "-help exits 0" 0 "$clean" '"$BIN" -help' "BIN=$bin"
+matches "-help names check on stdout" "$out" '^[[:space:]]*(bs-guards-go )?check[[:space:]]'
+matches "-help names ci on stdout" "$out" '^[[:space:]]*(bs-guards-go )?ci[[:space:]]'
 scenario "clean package exits 0" 0 "$clean" '"$BIN" check' "BIN=$bin"
 scenario "a vet finding exits 1" 1 "$finding" '"$BIN" check' "BIN=$bin"
 has_line "the finding is chan-size's line with its position" "$out" "$finding_line"
