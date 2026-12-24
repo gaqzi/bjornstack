@@ -225,6 +225,16 @@ to any other language or a new test dependency. Per layer:
 
 Record every pass in the ledger as it happens, not at the end.
 
+**Lint findings.** Fix a lint finding by rewriting the code. Exempting
+code instead (an ignore comment, a rule switched off) needs the human's
+yes first, also when green or the test-writer added it: stop with
+`NEEDS_DECISION`, the packet's options showing the rewrite and its cost.
+Two exemptions need no yes; name each in the report:
+
+- one the project's instructions or a language rule already allows;
+- a rule whose findings in test files are false, switched off for the
+  test files alone.
+
 **Two commits at most.** A story aims for one commit: at most one
 structural and one behavioural. A story that needs more is likely too
 large a step, so look hard for the cut that makes it two (a structural
