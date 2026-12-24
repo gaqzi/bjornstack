@@ -1,12 +1,13 @@
 #!/bin/sh
 # Run inside the Nix flake's dev shell, which pins python, go, uv and jq:
-# outside it, re-run itself through `nix develop -c`. Inside it, install
-# the python dev dependencies with uv, failing rather than rewriting
-# uv.lock. Last, it makes the eval home's live/ folder
-# ($BJORNSTACK_EVALS_HOME, default ~/workspace/bjornstack-evals), logs
-# claude in and has Claude Code trust live/, asking the owner only for
-# what is missing. It builds no eval arm. At the very end it warns, without
-# failing, when direnv is missing or does not load the dev shell.
+# outside it, re-run itself through `nix develop -c`. Inside it, stop when
+# bd is not on PATH, then install the python dev dependencies with uv,
+# failing rather than rewriting uv.lock. Last, it makes the eval home's
+# live/ folder ($BJORNSTACK_EVALS_HOME, default
+# ~/workspace/bjornstack-evals), logs claude in and has Claude Code trust
+# live/, asking the owner only for what is missing. It builds no eval arm.
+# At the very end it warns, without failing, when direnv is missing or does
+# not load the dev shell.
 # It needs nix with flakes installed first.
 # Safe to rerun. Run it from anywhere; it works from the repo root.
 set -e
@@ -19,6 +20,11 @@ command -v nix >/dev/null || {
 
 # IN_NIX_SHELL is set by any nix shell; only this flake sets FLAKE_DEV_SHELL.
 [ "${FLAKE_DEV_SHELL:-}" = bjornstack ] || exec nix develop -c script/bootstrap
+
+command -v bd >/dev/null || {
+	echo "bootstrap: bd not found; eval runs with --seed need it; reload the dev shell, which provides it" >&2
+	exit 1
+}
 
 uv sync --locked
 

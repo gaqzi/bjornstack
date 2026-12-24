@@ -35,6 +35,11 @@
             FLAKE_DEV_SHELL = "bjornstack";
             UV_PYTHON = "${python}/bin/python3";
             UV_PYTHON_DOWNLOADS = "never";
+            # bd for a machine with none. Appended, not in packages: ahead of the
+            # machine's own bd, this older one could migrate its databases.
+            shellHook = ''
+              export PATH="$PATH:${pkgs.beads}/bin"
+            '';
           };
         });
     };

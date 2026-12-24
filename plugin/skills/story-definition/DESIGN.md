@@ -83,6 +83,25 @@ command. The owner: "this keeps happening that I get stories that
 don't get through dispatch." Two rounds, then an open flag goes to the
 user, so a disagreement does not loop. Untested by eval.
 
+**A review mode runs the readiness checks on filed stories
+(bs-c1ef.1).** `review <bead id>` takes a story, or an epic's open
+children, through one reviewer round and reports what dispatch would
+refuse. The owner: "story-definition has to make sure it has a story
+review mode that does the same kind of review as dispatch does before it
+starts, because now a lot of stories gets pushed back during dispatch
+becasue they haven't been defined properly." It cites the handoff
+checklist's reviewer instead of describing its own, so the two reviews
+cannot drift. It writes nothing to any bead and fixes nothing: it
+answers what would be refused, and a fix is a change the user has not
+asked for. Which children are open follows dispatch's Chains rules on
+tracker status (open, in progress, blocked, hooked). The reviewer gets
+the fields Filing puts a story in and no comments, so a story passes
+only on what was filed as part of it. A one-story review still tells the
+reviewer the chain, the epic's open children, because a dependency on an
+earlier story of the chain passes. A flagged story is reported as
+failing even when the session doubts the flag: a run listed one as
+passed.
+
 **Ask for intent, look up facts.** The user holds the mental model;
 the codebase holds the facts. An earlier "ask before proposing" made
 agents ask the user for things the router was one grep away from

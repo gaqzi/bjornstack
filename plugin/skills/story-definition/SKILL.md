@@ -1,10 +1,14 @@
 ---
 name: story-definition
 description: "Turns a feature idea into thin, independently testable stories with acceptance criteria that an agent can implement without coming back with questions. Load whenever the user wants to define, scope, or break down a feature or epic, write user stories, acceptance criteria, Given/When/Then or Gherkin scenarios, slice work into increments, decide what the first deliverable or walking skeleton should be, or prepare work for agents to churn through. Also load when the beads design pattern reaches its breakdown step, or when a bead's acceptance field needs writing. Not for implementing a story, writing or planning tests, splitting a PR into commits, or scoping an experiment or spike."
-argument-hint: "[feature idea, epic id, or blank]"
+argument-hint: "[feature idea, epic id, review <bead id>, or blank]"
 ---
 
 # Story definition
+
+`review <bead id>` as the argument means the user wants filed stories
+checked, not defined: follow [Review mode](#review-mode-review-bead-id)
+and none of the definition phases.
 
 A story is done when an agent can pick it up and finish it with only the
 story, the epic, and the codebase. Every question the implementer would
@@ -867,6 +871,48 @@ Without beads, the same shape goes in one file the user names, asked
 for as a numbered question, epic
 section first, stories after, with the dependency summary at the end.
 A story there names another by its title.
+
+## Review mode (`review <bead id>`)
+
+Tells the user which filed stories dispatch would refuse. It takes one
+reviewer round and changes no field of any bead: run no `bd` command
+that writes, add or remove no label, fix no story and spawn no second
+reviewer. The rest of the handoff checklist is not run.
+
+1. Read the bead with `bd show <id> --json`. An epic is reviewed as
+   every open child of it; a story is reviewed alone. Either way the
+   reviewer also gets the epic's text, when there is an epic.
+2. `bd list --parent <epic> --all --limit 0 --json` lists the epic's
+   children. A child is open when its status is open, in progress,
+   blocked or hooked. "This chain", in the dependency check, is the
+   epic's open children in dependency order, for a one-story review
+   too. A story with no epic is its own chain.
+3. Spawn the reviewer as the last part of the
+   [Handoff checklist](#handoff-checklist), from "Then have a
+   reviewer", says to spawn and ask it, up to its one line per failure
+   or `ready`; its "Where no subagent can be spawned" sentence applies
+   too, with that line in the report. These things differ:
+   - The stories are already filed. Say so, and that what
+     `references/readiness.md` says about stories not yet filed does
+     not apply.
+   - Give it the epic and each story as `bd show <id> --json` holds
+     them: title, description, acceptance, design, notes and blocking
+     dependencies, each dependency with its id and status, and no
+     comments.
+   - Give it the chain's ids in order. The repository's path lets it
+     check whether a dependency outside the chain has landed.
+   - For a one-story review, also give it the chain's stories before
+     that one, as context, and ask it to check only that one.
+   - It names each story by its bead id.
+   - Nothing is fixed afterwards.
+4. Report each failing story by bead id with each check it fails,
+   verbatim from `references/readiness.md`, the passage that fails it
+   and what an implementer would have to guess. A story the reviewer
+   flagged is failing: report the flag as given and never list the
+   story as passed. Then list by bead id the stories that passed. Give
+   a story you did not review, such as a child that is not open or a
+   one-story review's sibling, no line of its own, not even to say it
+   was left out. A failing story's passage may name its blocker.
 
 ## Relation to test design
 

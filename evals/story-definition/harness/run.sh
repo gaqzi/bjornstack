@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run bjornstack:story-definition once on the briefkasten spec.
 #
-# Usage: run.sh <run-name> [--owner-away] [--arm <arm>] [--prompt <file> [--stand-in <file>]]
+# Usage: run.sh <run-name> [--owner-away] [--arm <arm>] [--prompt <file> [--stand-in <file>] [--seed <dir>]]
 #   --owner-away   append "The owner is away for this session"
 #   --arm          config dir under tmp/evals/config/ (default bjornstack-arm);
 #                  a plain name of letters, digits, '.', '_' and '-', not
@@ -18,6 +18,22 @@
 #                  --strict-mcp-config, and stand-in calls with
 #                  --no-session-persistence. The temp working directories
 #                  are removed when run.sh ends.
+#   --seed         with --prompt: before the first claude call, make the run
+#                  folder a git repo on main with an embedded bd database
+#                  (prefix ev) holding <dir>/beads.jsonl, and commit
+#                  <dir>/repo/ in it. Session calls also get the Bash and Agent
+#                  tools, may run bd, and get BEADS_DIR of that database. <dir>
+#                  must resolve under evals/story-definition/ and pass
+#                  check_seed (inputs.sh), else exit 2. Needs bd on PATH.
+#                  The session is unattended and must not reach outside its
+#                  run folder, so its bd is a guard (bd-guard.sh), first on
+#                  its PATH (also through CLAUDE_ENV_FILE, over a profile's
+#                  PATH): it runs the commands and flags it lists on the run
+#                  folder's database, none of them naming a file, directory,
+#                  database or repo, and refuses the rest, and every command
+#                  while .beads/hooks or .beads/redirect exists. The session's
+#                  Write and Edit are denied on .beads/.
+# BEADS_* and git's local environment variables of the caller are unset.
 # Output: tmp/evals/runs/<run-name>/ with transcript.jsonl, stderr.log,
 #         prompt.txt, model.txt, workdir/ and workdir-path.txt, and
 #         standin.jsonl with --stand-in and plugin-commit.txt (a copy of
@@ -33,19 +49,24 @@
 # empty temp directory outside any repo.
 set -euo pipefail
 
-USAGE="usage: run.sh <run-name> [--owner-away] [--arm <arm>] [--prompt <file> [--stand-in <file>]]"
+# The caller's database and repository must not reach any git or bd call.
+unset $(git rev-parse --local-env-vars) ${!BEADS_@}
+
+USAGE="usage: run.sh <run-name> [--owner-away] [--arm <arm>] [--prompt <file> [--stand-in <file>] [--seed <dir>]]"
 NAME="${1:?$USAGE}"
 shift
 AWAY=0
 ARM=bjornstack-arm
 PROMPT_FILE=
 STAND_IN_FILE=
+SEED_DIR=
 while [ $# -gt 0 ]; do
   case "$1" in
     --owner-away) AWAY=1 ;;
     --arm) ARM="${2:?--arm needs a value}"; shift ;;
     --prompt) PROMPT_FILE="${2:?--prompt needs a file}"; shift ;;
     --stand-in) STAND_IN_FILE="${2:?--stand-in needs a file}"; shift ;;
+    --seed) SEED_DIR="${2:?--seed needs a directory}"; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -55,13 +76,19 @@ if [ -n "$STAND_IN_FILE" ] && { [ -z "$PROMPT_FILE" ] || [ "$AWAY" = 1 ]; }; the
   echo "--stand-in needs --prompt and cannot go with --owner-away" >&2
   exit 2
 fi
+if [ -n "$SEED_DIR" ] && [ -z "$PROMPT_FILE" ]; then
+  echo "$USAGE" >&2
+  echo "--seed needs --prompt" >&2
+  exit 2
+fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(git -C "$HERE" rev-parse --show-toplevel)"
 source "$HERE/inputs.sh"
 
 # --arm is a plain name: it becomes a path under config/. --prompt and
-# --stand-in files must resolve under evals/story-definition/.
+# --stand-in files and the --seed directory must resolve under
+# evals/story-definition/.
 check_arm "$ARM"
 ALLOWED="$(cd -P "$REPO" && pwd -P)/evals/story-definition/"
 PROMPT_TEXT=
@@ -75,6 +102,11 @@ if [ -n "$STAND_IN_FILE" ]; then
   STAND_IN_TEXT="$(cat "$STAND_IN_PATH" 2>/dev/null)" || { echo "cannot read $STAND_IN_FILE" >&2; exit 1; }
 fi
 
+SEED_PATH=
+if [ -n "$SEED_DIR" ]; then
+  SEED_PATH="$(check_seed "$SEED_DIR" "$ALLOWED")" || exit $?
+fi
+
 E="${EVALS_DIR:-$REPO/tmp/evals}"
 OUT="$E/runs/$NAME"
 [ ! -e "$OUT" ] || { echo "$OUT exists; pick a new run name" >&2; exit 1; }
@@ -83,7 +115,8 @@ OUT="$E/runs/$NAME"
 # removes one the run did not make.
 WORK=
 STAND_WORK=
-trap 'rm -rf ${WORK:+"$WORK"} ${STAND_WORK:+"$STAND_WORK"}' EXIT
+GUARD_DIR=
+trap 'rm -rf ${WORK:+"$WORK"} ${STAND_WORK:+"$STAND_WORK"} ${GUARD_DIR:+"$GUARD_DIR"}' EXIT
 
 if [ -n "$PROMPT_FILE" ]; then
   # Any first prompt: claude -p --restricted on the owner's normal config,
@@ -115,6 +148,46 @@ if [ -n "$PROMPT_FILE" ]; then
   cp "$COMMIT_FILE" "$OUT/plugin-commit.txt"
   cd "$WORK"
 
+  # seed_run_folder <seed dir>: make the current directory a git repo and a bd
+  # database holding the seed. repo/ is copied after bd init, so the seed's
+  # files win over bd's, and is added with -f, so no ignore rule drops one.
+  seed_run_folder() {
+    local -x BEADS_DIR="$PWD/.beads"
+    git init -q -b main
+    bd init --non-interactive --skip-agents --skip-hooks --prefix ev > /dev/null
+    bd import "$1/beads.jsonl" > /dev/null
+    if [ -d "$1/repo" ]; then
+      cp -R "$1/repo/." .
+      git --work-tree="$1/repo" add -f -- .
+    fi
+    git add -A
+    git -c user.name=eval -c user.email=eval@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null \
+      commit -q --allow-empty -m "Seed the run folder"
+  }
+  # make_bd_guard <dir>: write <dir>/bd, which runs bd-guard.sh with the real
+  # bd and the run folder written into it, so the session's environment can
+  # change neither.
+  make_bd_guard() {
+    local real_bd
+    real_bd="$(command -v bd)"
+    printf '#!/usr/bin/env bash\nexec bash %q %q %q "$@"\n' "$HERE/bd-guard.sh" "$real_bd" "$WORK" > "$1/bd"
+    chmod +x "$1/bd"
+    # Claude Code sources CLAUDE_ENV_FILE before each Bash command, after its
+    # profile snapshot, which may have put the real bd first on PATH.
+    printf 'export PATH=%q:"$PATH"\n' "$1" > "$1/env"
+  }
+  TOOLS="Read,Write,Edit"
+  TOOL_RULES="Read(/$COPY/**)"
+  DENY_RULES="Write(/$COPY/**),Edit(/$COPY/**),Write(./.claude/**),Edit(./.claude/**)"
+  if [ -n "$SEED_PATH" ]; then
+    seed_run_folder "$SEED_PATH"
+    GUARD_DIR="$(mktemp -d "${TMPDIR:-/tmp}/story-eval-bd.XXXXXX")"
+    make_bd_guard "$GUARD_DIR"
+    TOOLS="$TOOLS,Bash,Agent"
+    TOOL_RULES="$TOOL_RULES,Bash(bd:*),Agent"
+    DENY_RULES="$DENY_RULES,Write(./.beads/**),Edit(./.beads/**)"
+  fi
+
   PROMPT="/bjornstack:story-definition $PROMPT_TEXT"
   if [ "$AWAY" = 1 ]; then
     PROMPT="$PROMPT
@@ -135,15 +208,18 @@ The owner is away for this session"
   # comes last, after "--", so it is never read as an option.
   session() {
     local BEFORE=() AFTER=()
+    if [ -n "$SEED_PATH" ]; then
+      local -x BEADS_DIR="$WORK/.beads" PATH="$GUARD_DIR:$PATH" CLAUDE_ENV_FILE="$GUARD_DIR/env"
+    fi
     case "$1" in
       first) BEFORE=("$2") ;;
       resume) BEFORE=(--resume "$2"); AFTER=(-- "$3") ;;
     esac
     claude_login -p "${BEFORE[@]}" --restricted --plugin-dir "$FROZEN" --strict-mcp-config \
-      --tools "Read,Write,Edit" --permission-mode acceptEdits \
-      --allowedTools "Read(/$COPY/**)" \
+      --tools "$TOOLS" --permission-mode acceptEdits \
+      --allowedTools "$TOOL_RULES" \
       --add-dir "$COPY" \
-      --disallowedTools "Write(/$COPY/**),Edit(/$COPY/**),Write(./.claude/**),Edit(./.claude/**)" \
+      --disallowedTools "$DENY_RULES" \
       --output-format stream-json --verbose ${AFTER[@]+"${AFTER[@]}"}
   }
   # The session's last turn: the text of the final result event.

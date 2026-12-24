@@ -26,6 +26,13 @@
 #                                   and read exactly P: an exit inside $(...)
 #                                   leaves only the subshell, and a second
 #                                   resolve could see a swapped link.
+#   check_seed <dir> <allowed>      print the directory's resolved path, and
+#                                   refuse (exit 2, nothing printed) a --seed
+#                                   that is not a directory resolving under
+#                                   <allowed>, holds no beads.jsonl file, or
+#                                   holds anywhere in it a symlink, a file with
+#                                   more than one hard link, or an entry named
+#                                   .git or .beads. Call it as check_under.
 #   link_count <file>               the file's hard-link count
 
 resolve_file() {
@@ -83,5 +90,25 @@ check_under() {
     LINKS="$(link_count "$RESOLVED")"
     [ "$LINKS" -le 1 ] || { echo "$USAGE" >&2; echo "refused: $1 '$2' has $LINKS hard links" >&2; exit 2; }
   fi
+  echo "$RESOLVED"
+}
+
+refuse_seed() {
+  echo "$USAGE" >&2
+  echo "refused: --seed '$1' $2" >&2
+  exit 2
+}
+
+check_seed() {
+  local RESOLVED FOUND
+  RESOLVED="$(resolve "$1")" && [ -d "$RESOLVED" ] || refuse_seed "$1" "is not a directory"
+  case "$RESOLVED/" in
+    "$2"*) ;;
+    *) refuse_seed "$1" "resolves to $RESOLVED, outside $2" ;;
+  esac
+  [ -f "$RESOLVED/beads.jsonl" ] || refuse_seed "$1" "holds no beads.jsonl file"
+  FOUND="$(find "$RESOLVED" \( -type l -o -type f -links +1 -o -iname .git -o -iname .beads \) -print)" \
+    || refuse_seed "$1" "cannot be searched"
+  [ -z "$FOUND" ] || refuse_seed "$1" "holds a symlink, a hard-linked file, .git or .beads: $FOUND"
   echo "$RESOLVED"
 }

@@ -48,6 +48,36 @@ stand-in's in `standin.jsonl`. run.sh fails if the init event lists a
 plugin besides `bjornstack@inline` and builtins. Without `--prompt`,
 run.sh works as in steps 1 to 3.
 
+### A seeded run folder
+
+`--seed <dir>`, with `--prompt`, starts the session in a project of its own.
+`<dir>` holds `beads.jsonl` (the beads, may be empty) and, if wanted,
+`repo/` (the project's files). Before the first claude call, run.sh makes
+the run folder a git repo on `main` with a bd database on the embedded
+engine (prefix `ev`), imports the beads and commits `repo/`. Session calls,
+not the stand-in's, also get the Bash and Agent tools, may run `bd`, and
+get `BEADS_DIR` of that database. `bd` must be on PATH; the dev shell
+provides one when the machine has none.
+
+The session is unattended, so it must not reach outside its run folder. The
+`bd` first on its PATH (also through `CLAUDE_ENV_FILE`, over a profile's
+PATH) is therefore a guard (`bd-guard.sh`), which runs the
+real bd on the run folder's database, with no `BEADS_*` or `BD_*` setting of
+the session's (`BD_DISABLE_METRICS` is kept) and nothing on stdin. It allows:
+
+- `show`, `list`, `ready`, `search`, `create`, `update`, `close`;
+- `comments` and `comments add`;
+- `dep add`, `dep list`, `dep tree`, `dep remove`;
+- `label add`, `label remove`, `label list`, `label list-all`;
+- `remember`, `memories`, `prime`, `help`, `version`.
+
+Each takes only the flags the script lists for it, none of which names a
+file, directory, database or repo. Everything else exits 2 with
+`bd guard: <why>` on stderr, without running bd, as does every command while
+`.beads/hooks` or `.beads/redirect` exists. The session's Write and Edit are
+denied on `.beads/`. The guard confines `bd` only as the session calls it by
+name.
+
 ## Starting a run from an agent session
 
 `rex-run.sh <run.sh arguments>` is the one way an agent session starts a
@@ -64,9 +94,12 @@ plain run name is refused. Before rex is called it also refuses, with exit 2:
 - an `--arm` that is not a plain name (letters, digits, `.`, `_`, `-`)
 - a `--prompt` or `--stand-in` file that resolves outside
   `evals/story-definition/`
+- a `--seed` directory that resolves outside `evals/story-definition/`,
+  holds no `beads.jsonl`, or holds a symlink, a hard-linked file, `.git` or
+  `.beads`
 - a `--replay` transcript outside `<eval home>/runs/` or `~/.claude/projects/`
 
-run.sh refuses the same `--arm`, `--prompt` and `--stand-in` values.
+run.sh refuses the same `--arm`, `--prompt`, `--stand-in` and `--seed` values.
 
 The eval home is `~/workspace/bjornstack-evals`, or
 `$BJORNSTACK_EVALS_HOME`. The definitions live in `evals/`, not there.
@@ -79,6 +112,7 @@ missing. Make it once:
 
 1. `script/bootstrap` creates `<eval home>/live`, logs claude in and has
    Claude Code trust it, once per machine; nothing goes in a shell config.
+   It stops when `bd` is not on PATH.
 2. `EVALS_DIR=~/workspace/bjornstack-evals evals/story-definition/harness/setup.sh bjornstack-arm`
    (freezes the plugin copies a `--prompt` run loads)
 

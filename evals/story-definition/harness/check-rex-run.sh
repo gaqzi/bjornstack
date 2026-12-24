@@ -321,6 +321,35 @@ echo "nested" > "$SD/prompts/nested/p.txt"
 run refopt --prompt "$SD/prompts/nested/p.txt"
 check "a --prompt file in a subdirectory of evals/story-definition/ passes to run.sh" "0" "$?"
 
+# --seed is checked before rex is called, as run.sh checks it.
+SEEDS="$SD/seeds"
+mkdir -p "$SEEDS/my seed/repo/script"
+: > "$SEEDS/my seed/beads.jsonl"
+echo "hello" > "$SEEDS/my seed/repo/script/greet"
+echo "tmp/" > "$SEEDS/my seed/repo/.gitignore"
+run refopt --prompt "$SD/my prompt.txt" --seed "$SEEDS/my seed"
+check "a good --seed passes to run.sh as one word" \
+  "0 arg=refopt|arg=--prompt|arg=$SD/my prompt.txt|arg=--seed|arg=$SEEDS/my seed" \
+  "$? $(grep '^arg=' "$T/stub.log.runsh" | paste -sd'|' -)"
+seed_variant() { cp -R "$SEEDS/my seed" "$SEEDS/$1"; }
+cp -R "$SEEDS/my seed" "$T/outside-dir/seed"
+cp -R "$SEEDS/my seed" "$T/repo/evals/other/seed"
+echo "a file" > "$SEEDS/a-file"
+seed_variant no-beads; rm "$SEEDS/no-beads/beads.jsonl"
+seed_variant link-beads; mv "$SEEDS/link-beads/beads.jsonl" "$SEEDS/link-beads/real.jsonl"; ln -s real.jsonl "$SEEDS/link-beads/beads.jsonl"
+seed_variant link-nested; ln -s "$T/outside.txt" "$SEEDS/link-nested/repo/script/out"
+seed_variant hard-beads; ln "$SEEDS/hard-beads/beads.jsonl" "$SEEDS/hard-beads/other.jsonl"
+seed_variant hard-nested; ln "$SEEDS/hard-nested/repo/script/greet" "$SEEDS/hard-nested/repo/script/greet2"
+seed_variant git-dir; mkdir -p "$SEEDS/git-dir/repo/.git"; echo x > "$SEEDS/git-dir/repo/.git/config"
+seed_variant git-file; echo "gitdir: /nowhere" > "$SEEDS/git-file/repo/script/.git"
+seed_variant beads-repo; mkdir -p "$SEEDS/beads-repo/repo/.beads"; echo x > "$SEEDS/beads-repo/repo/.beads/config.yaml"
+seed_variant beads-top; mkdir "$SEEDS/beads-top/.beads"
+for bad in "$T/outside-dir/seed" "$T/repo/evals/other/seed" "$SD/linked/seed" "$SEEDS/a-file" "$SEEDS/nowhere" \
+  "$SEEDS/no-beads" "$SEEDS/link-beads" "$SEEDS/link-nested" "$SEEDS/hard-beads" "$SEEDS/hard-nested" \
+  "$SEEDS/git-dir" "$SEEDS/git-file" "$SEEDS/beads-repo" "$SEEDS/beads-top"; do
+  refuse_option "--seed ${bad#"$T/"}" --prompt "$SD/my prompt.txt" --seed "$bad"
+done
+
 # rex itself failing is not reported as a run.sh failure.
 STUB_RUN_FAIL=1 run r4
 check "a rex failure exits non-zero" "1" "$?"

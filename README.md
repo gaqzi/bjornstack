@@ -219,8 +219,8 @@ a `.bjornstack/` directory; see
 Install [Nix](https://nixos.org/download) with flakes enabled, enable
 [direnv](https://direnv.net) so the flake's shell loads when you enter
 the repo, then run `script/bootstrap`. The flake pins Python, Go, uv and
-jq; bootstrap installs the Python dev dependencies and sets up the eval
-folder and its Claude login.
+jq, and provides `bd` for a machine that has none; bootstrap installs the
+Python dev dependencies and sets up the eval folder and its Claude login.
 
 <!--
 ## Planned guards (Go)

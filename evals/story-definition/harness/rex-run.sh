@@ -20,7 +20,8 @@
 # If rex names no window, the tab is left open and a message says so.
 # run.sh's options are checked before rex is called, with exit 2: --arm a plain
 # name (letters, digits, '.', '_' and '-', not starting with '-'), and --prompt
-# and --stand-in files that resolve (pwd -P) under the repo's evals/story-definition/.
+# and --stand-in files that resolve (pwd -P) under the repo's evals/story-definition/,
+# and a --seed directory that check_seed in inputs.sh accepts.
 # --replay accepts only a transcript that, once resolved, is exactly
 # <eval home>/runs/<plain name>/transcript.jsonl or
 # ~/.claude/projects/<slug>/<uuid>.jsonl (uuid: 8-4-4-4-12 hex digits);
@@ -90,6 +91,9 @@ if [ "$FREEZING" = 0 ] && [ "$REPLAYING" = 0 ]; then
         i=$((i + 1)) ;;
       --prompt | --stand-in)
         check_under "$OPT" "$VAL" "$ALLOWED_SD" > /dev/null
+        i=$((i + 1)) ;;
+      --seed)
+        check_seed "$VAL" "$ALLOWED_SD" > /dev/null
         i=$((i + 1)) ;;
     esac
     i=$((i + 1))
