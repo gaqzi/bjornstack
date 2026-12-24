@@ -63,9 +63,11 @@ from dispatch_scripts.cleanup_repos import (
     observed,
     outcome,
     read_only_admin_directory,
+    read_only_worktrees_directory,
     repo,
     snapshot,
     two_more_agents_one_merged_each,
+    unchanged,
     worktree_of,
     written_directory_files,
 )
@@ -145,6 +147,14 @@ def admin_directory_made_writable_again(base):
     admin = admin_directory_of(base / "repo")
     if admin.exists():
         admin.chmod(0o755)
+
+
+@pytest.fixture
+def worktrees_directory_made_writable_again(base):
+    yield
+    worktrees = admin_directory_of(base / "repo").parent
+    if worktrees.exists():
+        worktrees.chmod(0o755)
 
 
 def test_branch_merged_into_main_is_removed_with_its_worktree(git, base, run_script):
@@ -452,16 +462,64 @@ def test_branch_checked_out_in_two_worktrees_is_kept_with_both_and_the_live_lock
     )
 
 
-def test_cleanup_the_repo_will_not_let_it_write_is_blocked_and_changes_nothing(
-    git, base, run_script, admin_directory_made_writable_again
+def files_of_agent(root):
+    """Every path in AGENT's worktree and admin directory, each file with its bytes."""
+    return {
+        str(path.relative_to(root)): path.read_bytes() if path.is_file() else None
+        for directory in (worktree_of(root), admin_directory_of(root))
+        for path in directory.rglob("*")
+    }
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="chmod does not restrict root")
+@pytest.mark.parametrize(
+    "lock, make_read_only, folder, kept_locks",
+    [
+        pytest.param(
+            unchanged,
+            read_only_admin_directory,
+            ".git/worktrees/agent-3fa9",
+            (),
+            id="unwritable admin directory is named and nothing changes",
+        ),
+        # The newline: every admin directory's path starts with this folder's.
+        pytest.param(
+            unchanged,
+            read_only_worktrees_directory,
+            ".git/worktrees\n",
+            (),
+            id="unwritable worktrees folder is named and nothing changes",
+        ),
+        pytest.param(
+            lock_with_stopped_holder,
+            read_only_worktrees_directory,
+            ".git/worktrees\n",
+            (HOLDER_LOCK,),
+            id="unwritable worktrees folder keeps a stopped holder's lock",
+        ),
+    ],
+)
+def test_cleanup_the_repo_will_not_let_it_write_is_blocked(
+    git,
+    base,
+    run_script,
+    admin_directory_made_writable_again,
+    worktrees_directory_made_writable_again,
+    lock,
+    make_read_only,
+    folder,
+    kept_locks,
 ):
     root = repo(git, base)
     land_by_merge(git, root)
-    read_only_admin_directory(git, root)
-    admin = str(admin_directory_of(root))
+    lock(git, root)
+    make_read_only(git, root)
+    named = f"{root}/{folder}"
+    before = files_of_agent(root)
 
-    assert run_script(root, [AGENT], (admin,)) == kept(
-        stdout=("blocked " + AGENT,), stderr_found=(admin,)
+    assert (run_script(root, [AGENT], (named,)), files_of_agent(root)) == (
+        kept(stdout=("blocked " + AGENT,), stderr_found=(named,), locks=kept_locks),
+        before,
     )
 
 

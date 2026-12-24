@@ -213,6 +213,11 @@ def read_only_admin_directory(git, root):
     admin_directory_of(root).chmod(0o555)
 
 
+def read_only_worktrees_directory(git, root):
+    """<common>/worktrees can be read but not written; each admin directory in it stays writable. The test restores it."""
+    admin_directory_of(root).parent.chmod(0o555)
+
+
 def unchanged(git, root):
     pass
 
@@ -415,6 +420,11 @@ def snapshot(git, root):
     worktrees, locks = [], []
     admin_root = real / ".git" / "worktrees"
     for admin in sorted(admin_root.iterdir()) if admin_root.exists() else []:
+        if not admin.is_dir():
+            continue  # a stray file, which written_directory_files reports
+        if not (admin / "gitdir").exists():
+            worktrees.append("<no gitdir in admin %s>" % admin.name)  # half removed
+            continue
         gitdir = (admin / "gitdir").read_text().strip()
         path = os.path.relpath(os.path.realpath(os.path.dirname(gitdir)), real)
         worktrees.append(path)
@@ -435,7 +445,7 @@ def written_directory_files(root):
     directories = [real / ".claude" / "worktrees", real / ".git" / "refs" / "heads"]
     admin_root = real / ".git" / "worktrees"
     if admin_root.exists():
-        directories += sorted(admin_root.iterdir())
+        directories += [admin_root, *sorted(admin_root.iterdir())]
     return {
         os.path.relpath(f, real)
         for d in directories

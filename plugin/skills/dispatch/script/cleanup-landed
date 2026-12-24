@@ -35,8 +35,9 @@ a branch that moved after the proof is kept. A locked worktree is
 unlocked only when the lock reason names a pid and no process has that
 pid; any other lock reason, or one that cannot be read, counts as a live
 holder. Before the first write it probes each directory the cleanup
-writes (the worktree's admin directory, the worktree's parent, and the
-branch's ref directories) by creating and deleting one file in each.
+writes (the worktree's admin directory, the folder holding the admin
+directories, the worktree's parent, and the branch's ref directories) by
+creating and deleting one file in each.
 Ignored files in a worktree go with it: check them first.
 
 Stdout, one line per branch, "<status> <branch>":
@@ -335,6 +336,7 @@ def directories_written(branch, entry, common_dir):
     if entry is not None:
         if "admin" in entry:
             dirs.append(entry["admin"])
+            dirs.append(os.path.dirname(entry["admin"]))
         dirs.append(os.path.dirname(entry["path"]))
     heads = os.path.join(common_dir, "refs", "heads")
     dirs.append(heads)
