@@ -607,6 +607,23 @@ check "without --seed no git repo and no database are made, and the session gets
 check "without --seed the session's bd is the caller's" "bd=$REAL_BD" "$(grep '^bd=' "$T/stub.log.session.1")"
 check "without --seed the session gets the caller's CLAUDE_ENV_FILE untouched" "envfile=$CALLER_ENV" "$(grep '^envfile=' "$T/stub.log.session.1")"
 
+# Scenario: a prompt that starts with a bjornstack skill of its own is sent as
+# written.
+echo "/bjornstack:dispatch E1" > "$SD/dispatch.txt"
+sent() { awk '/^prompt<</{f=1;next} /^>>$/{f=0} f' "$T/stub.log.session.1"; }
+run as-written --prompt "$SD/dispatch.txt"
+check "a --prompt text starting with /bjornstack: is sent to claude as written" \
+  "/bjornstack:dispatch E1" "$(sent)"
+echo "Compare with /bjornstack:dispatch E1" > "$SD/mention.txt"
+run mention --prompt "$SD/mention.txt"
+check "a --prompt text that only mentions /bjornstack: later on gets the story-definition prefix" \
+  "/bjornstack:story-definition Compare with /bjornstack:dispatch E1" "$(sent)"
+echo "/bjornstack:story-definition review E1" > "$SD/review.txt"
+run as-written-seeded --prompt "$SD/review.txt" --seed "$SEEDS/good"
+check "a seeded run sends a /bjornstack: prompt as written and records it in prompt.txt" \
+  "/bjornstack:story-definition review E1|/bjornstack:story-definition review E1" \
+  "$(sent)|$(cat "$T/evals/runs/as-written-seeded/prompt.txt")"
+
 # A caller's BEADS_* and GIT_DIR/GIT_WORK_TREE never reach the seeding.
 DECOY="$T/decoy"; DGIT="$T/decoygit"
 mkdir -p "$DECOY" "$DGIT" "$T/decoyhome"

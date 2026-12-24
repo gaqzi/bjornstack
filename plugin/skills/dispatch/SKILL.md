@@ -47,6 +47,12 @@ the project's instructions where decisions are recorded (a tracker, a
 decision log, a file). If nothing says, the final report is the record
 and says so.
 
+Each failing story and its epic lose the label `ready:dispatch`, so the
+label never names a story dispatch will push back. For each failing
+story filed as a bead, run `bd label remove <id> ready:dispatch` on the
+story and then on its epic, if it has one. Dispatch never adds that
+label.
+
 ## Chains
 
 Several stories in one dispatch form a chain. Order them so every
@@ -282,7 +288,9 @@ is written in the feature worktree, never in the main checkout:
 1. Enter or create the worktree as steps 3 and 4 say.
 2. Do Set up step 1, and Build step 1's record for a new worktree,
    then add one chain-ledger line per failing story, `<time> <story
-   id>: refused at the readiness check`.
+   id>: refused at the readiness check`. Each failing story and its
+   epic lose the label `ready:dispatch`, removed as Before dispatching
+   says.
 3. Add one `questions.md` entry per failing story. Its first line is
    `## <story id>: <story id> fails the readiness check "<the first
    check it fails, verbatim from the list in
@@ -608,10 +616,10 @@ whatever `status` says. First run the readiness check again on each
 story with a Readiness refusal entry: for one that now passes, remove
 its entry (deleting the file when none remains) and write the
 chain-ledger line `<time> <story id>: passes the readiness check;
-entry removed`; one that still fails keeps its entry. Then rewrite
-`status` whole as above with your session id and the first of these
-states that holds, not `running` by default, and send the notice when
-`questions` changed:
+entry removed`; one that still fails keeps its entry and loses the
+label as Before dispatching says. Then rewrite `status` whole as above
+with your session id and the first of these states that holds, not
+`running` by default, and send the notice when `questions` changed:
 
 1. `failed`, when a Readiness refusal entry is still open: write no
    brief, spawn nothing, and stop.

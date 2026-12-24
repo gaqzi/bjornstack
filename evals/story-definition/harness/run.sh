@@ -8,7 +8,9 @@
 #                  starting with '-'; ignored with --prompt
 #   --prompt       run any first prompt as claude -p --restricted --plugin-dir
 #                  <frozen copy> on the normal config, in <eval home>/live/<run
-#                  name>
+#                  name>. The file's text is sent as
+#                  `/bjornstack:story-definition <text>`, or as written when
+#                  it starts with /bjornstack:
 #   --stand-in     with --prompt: a second claude -p answers each question
 #                  as the owner, from this file's instruction, until DONE or 20
 #                  The --prompt and --stand-in files must resolve (pwd -P)
@@ -188,7 +190,10 @@ if [ -n "$PROMPT_FILE" ]; then
     DENY_RULES="$DENY_RULES,Write(./.beads/**),Edit(./.beads/**)"
   fi
 
-  PROMPT="/bjornstack:story-definition $PROMPT_TEXT"
+  case "$PROMPT_TEXT" in
+    /bjornstack:*) PROMPT="$PROMPT_TEXT" ;;
+    *) PROMPT="/bjornstack:story-definition $PROMPT_TEXT" ;;
+  esac
   if [ "$AWAY" = 1 ]; then
     PROMPT="$PROMPT
 

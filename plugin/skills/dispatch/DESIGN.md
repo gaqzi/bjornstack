@@ -1151,6 +1151,14 @@ that ruled them out, for the user to check at landing. The ledger's
 `call` line, the always-asked list and the leftover-finding rules under
 the grant stay as their own entries state them.
 
+**A refused story loses `ready:dispatch`.** When the readiness check
+fails a story, dispatch removes the label from it and from its epic, so
+the label never names a story dispatch will push back. The owner's
+words on the label: "they've passed through so dispatch won't reject a
+story. Then they run unattended to deliver." The removal runs once per
+failing story. Dispatch never adds the label, not even when a refused
+story passes on a Continue (bs-c1ef.3).
+
 ### Alternatives considered
 
 - Adopting superpowers or compound-engineering whole. Rejected: each

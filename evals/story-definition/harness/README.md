@@ -23,7 +23,8 @@ Spikes, each with its variations, inputs and run sets: `spikes:INDEX.md`.
 `run.sh <run-name> --prompt <file>` runs any first prompt as
 `claude -p --restricted --plugin-dir <frozen copy>` on your normal
 config, from an empty directory. The prompt is sent as
-`/bjornstack:story-definition <file text>`. No arm and no extra login are
+`/bjornstack:story-definition <file text>`, or as written when the file
+text starts with `/bjornstack:`. No arm and no extra login are
 needed, but the run needs a claude login and a trusted `<eval home>/live`
 (`script/bootstrap` sets both up):
 
