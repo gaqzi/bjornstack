@@ -169,8 +169,10 @@ def run_interrupted(git, rebase_script_main, capfd, monkeypatch, tmp_path):
         before = git.must(root, "rev-parse", "HEAD")
         marker = tmp_path / "first-pass-echoed"
         wait_for_echo = (
-            f"n=0; while ! test -e {marker} && test $n -lt 1000; "
-            "do sleep 0.01; n=$((n+1)); done"
+            f"n=0; while ! test -e {marker} && test $n -lt 6000; "
+            f"do sleep 0.01; n=$((n+1)); done; "
+            f'test -e {marker} || {{ echo "no \'{marker}\' after 60 s: '
+            f'the first pass was never echoed" >&2; exit 1; }}'
         )
         command = (
             f"if test -e b.txt; then {wait_for_echo}; "
