@@ -885,15 +885,27 @@ nothing runnable is left and reports every packet at once. The user's
 first real use was exactly this: stories that were not
 parallelisable, dispatched together to keep the main session small.
 
-**A story added mid-chain waits for the user's go.** A story the
-dispatch request did not name is filed and briefed, then shown to the
-user in full with what the brief adds and any acceptance line an
-implementer would have to interpret. Only it and its dependents wait;
-independent stories keep running, and it is not shown again when the
-chain stops. This holds when the user picked the option that created
-it and for a small structural story: picking an option approves the
-direction, not the text. A land-and-file follow-up does not join the
-chain, since land and file means later work. It is filed outside the
+**A story added mid-chain waits for the user's go, unless the user's
+answer created it.** A story the dispatch request did not name is filed
+and briefed. One an answer of the user's own created (an option they
+picked or words they wrote, never a call) starts at once, and its full
+text, what the brief adds and any acceptance line an
+implementer would have to interpret come with the landing ask
+(`Land wf-X on main?`, put in the user's own session too, before the
+fast-forward, when the chain holds such a story or the request holds
+the merge back; otherwise the dispatch request's sign-off of the
+landing steps is the approval), so landing still needs the user's yes
+and an unread story never reaches main. There, a "not now" ends the
+chain with the feature unmerged, and main moving while the yes is
+pending redoes landing steps 1-4 on the yes, as a dispatcher's Land
+request does. The owner: "build bead: the story starts at once, and
+you still read its text before it lands on main" (bs-fu6t).
+Any other, a small structural story included, is shown to the user in
+the same way at filing and waits for their go: an answer approves the
+direction, not the text, and no answer of the user's created this one.
+Only it and its dependents wait; independent stories keep running, and
+it is not shown again when the chain stops. A land-and-file follow-up
+does not join the chain, since land and file means later work. It is filed outside the
 epic, linked as discovered from it, because land and file means the
 feature lands, and an open child would hold the feature review (the
 human, wf-5xw). Forced by wf-5gs.17 (wf-wcz).

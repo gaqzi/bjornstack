@@ -193,17 +193,26 @@ record:
   run, with the step it is then on.
 
 A story added to the chain during the dispatch, one the user's
-request did not name, waits for the user's go before its implementer
-is spawned, even when the user picked the option that created it and
-even when it is a small structural story: picking an option approves
-the direction, not the story's text. File it and write its brief,
-then show the user the story's full text, what the brief adds to it,
-and any acceptance line the implementer would have to interpret. Only
-that story and the stories that depend on it wait; the others keep
-running, and the chain stays in flight, with no close-out, until the
-user answers. Shown once at filing, it is not shown again when the chain
-stops. A follow-up filed for a leftover finding (land and file) does
-not join the chain and is not dispatched here. Land and file means the
+request did not name, is filed and briefed, then handled by the first
+of these that fits:
+
+1. An answer of the user's own (an option they picked or words they
+   wrote, never a call) created it: its implementer is spawned when the
+   chain reaches it, with no go asked. Record in the chain ledger that
+   the user's answer created it; Land the feature step 5 says how its
+   text reaches the user before main.
+2. Any other, a small structural story included: it waits for the
+   user's go before its implementer is spawned. Show the user the
+   story's full text, what the brief adds to it, and any acceptance
+   line the implementer would have to interpret. Only that story and
+   the stories that depend on it wait; the others keep running, and the
+   chain stays in flight, with no close-out, until the user answers.
+   Shown once at filing, it is not shown again when the chain stops.
+
+An answer approves the direction, not the story's text, so the text
+reaches the user before main either way. A follow-up filed for a
+leftover finding (land and file) does not join the chain and is not
+dispatched here. Land and file means the
 feature lands, so the follow-up is filed outside the epic, linked as
 discovered from it, and never holds the feature review.
 
@@ -545,7 +554,8 @@ entry `Land wf-X on main?` (recommendation: yes, with the review and
 suite result as the why; alternative: not now; the entry names the path
 of `calls.md`, quotes each call no rule settled with all its lines,
 and names each rule-settled call by its heading and its `Source:`
-line, or says there are none of either; it
+line, or says there are none of either; it holds each story the
+user's answer created, as Land the feature step 5 says; it
 names the diff to show, `<main head the chain ledger recorded last
 (step 3's head when main moved, else the one recorded when the feature
 branch was made)>..<the branch's head>`, both as commit hashes written
@@ -1310,7 +1320,9 @@ in the human's session after the human's yes.
 
 1. Check that the feature branch's head is the reviewed head the
    feature ledger recorded (on a land request, whichever of the reviewed
-   head and the head last reported ready to land was recorded last).
+   head and the head last reported ready to land was recorded last; on
+   step 5's redo, whichever of the reviewed head and the head that
+   passed was recorded last).
    If it differs, stop and report it.
 2. Squash the fixups, with the main head the chain ledger recorded as
    the base:
@@ -1364,11 +1376,30 @@ in the human's session after the human's yes.
    as in Feature review, and the feature waits. When it is done, run
    the feature review again, and once it is clean, restart landing
    from step 1.
-5. Fast-forward main to the feature branch with one bare call,
+5. In the user's own session, when the chain ledger records a story
+   that an answer of the user's own created (Chains), or the dispatch
+   request holds the merge back or signs off no landing steps, and the
+   user has not already answered yes to `Land wf-X on main?` for this
+   feature (this ask or a dispatcher's entry), first put `Land wf-X on
+   main?` to the user, in category `commit-land` (recommendation: yes,
+   with the review and suite result as the why; alternative: not now),
+   and leave main at the recorded head until they answer. Otherwise
+   that earlier yes, or the dispatch request's sign-off of the landing
+   steps, is the approval and nothing is asked. The ask, like a
+   dispatcher's `Land wf-X on main?` entry, holds, for each such story,
+   the story's full text, what its brief adds to it, and each acceptance line the
+   implementer would have to interpret. On "not now", the chain ends
+   with the feature unmerged (Closing out). On the yes, if main has
+   moved past the recorded head, redo steps 1-4 against main's new
+   head (step 1 as its parenthetical says for step 5's redo); the yes
+   still stands and is not asked again. Then fast-forward main to the
+   feature branch with one bare call,
    `<this skill's dir>/script/fast-forward <main checkout> <feature
    branch> --expect <recorded main head>`. It checks that main still
    points at the recorded head, then merges. Exit 1 means main moved
-   or the branch is not ahead: stop and report it. Exit 2 or 3
+   or the branch is not ahead: after a yes to `Land wf-X on main?`, when main
+   moved, redo steps 1-4 as above with no new ask; otherwise stop and
+   report it. Exit 2 or 3
    stops and reports the summary line and stderr to the user, with no
    fix round.
 6. Run no test command. Check that the head step 5's fast-forward
@@ -1536,9 +1567,10 @@ The ledgers are scratch state for this delivery and do not outlive it.
 The chain ends when the feature has reached main, when the week's pause
 closes it, or when the user says they will not rule now on one of: the
 parked stories; the feature fix round's `NEEDS_DECISION`, `BLOCKED`,
-round-five leftovers or failed resume, a landing fix included.
-Until then the ledgers stay. A chain stop that puts parked packets to
-the user is not an end: the ledgers stay until the user rules or
+round-five leftovers or failed resume, a landing fix included. In the
+user's own session it also ends on "not now" to `Land wf-X on main?`
+(Land the feature step 5). Until then the ledgers stay. A chain stop
+that puts parked packets to the user is not an end: the ledgers stay until the user rules or
 declines. Nor is a chain whose stories have landed while its epic
 still has open stories (see Chains). When the chain ends, read every
 ledger back, and an implementer's ledger still in a worktree unless
@@ -1547,7 +1579,8 @@ four things, and a fifth when you are a dispatcher.
 
 **Name the unmerged.** A feature that has not reached main when the
 chain ends (a parked story, the feature review open, an unfixed
-squash conflict or rebase at landing, the week's pause) is named
+squash conflict or rebase at landing, the week's pause, a "not now"
+to `Land wf-X on main?`) is named
 in the final report by its branch, with the stories landed on it
 named as still in progress until the feature reaches main, and
 whether its feature review ran. Its branch and worktree stay; picking
@@ -1644,7 +1677,8 @@ report for the user to act on; do not apply them.
 paths, rounds, and findings that were fixed die with it. While the
 feature has not reached main, delete everything in it except
 `ledger.md`, trimmed to the feature branch, its worktree, the
-recorded main head and the cleanup lines not yet run, so the dispatch
+recorded main head, the cleanup lines not yet run and the stories the
+user's answer created, with what each one's brief adds, so the dispatch
 that continues the epic finds them. Once the feature has reached
 main, the final report alone carries the cleanup lines. Keep the
 directory's `work-status/` whether or not the feature reached main:
@@ -1695,7 +1729,10 @@ the shape Take or ask, below, gives for its kind:
   no recommendation, for any other (see Build). A dispatcher is asked
   none: majordomo asks before it starts or restores one.
 - A claim the tracker refuses, with its message (see Build).
-- A story added to the chain, before its implementer is spawned.
+- A story added to the chain that no answer of the user's created
+  (Chains), before its implementer is spawned.
+- In the user's own session, `Land wf-X on main?` (see Land the
+  feature step 5).
 - A pause line.
 - The closing report.
 
@@ -1732,8 +1769,9 @@ Every other kind above, a failed resume, a `failed` reason
 and `Land wf-X on main?` included, runs no procedure: its entry is the
 lead and one line per option, `<option>: <its gist>`, with no
 constraint list and no `Working` appendix. The landing entry puts its
-`calls.md` path, quoted calls and diff range after the options, as
-lines of their own. Take-or-ask's slots:
+`calls.md` path, quoted calls, what Land the feature step 5 names for
+each story the user's answer created, and diff range after the
+options, as lines of their own. Take-or-ask's slots:
 
 - constraints: the goal sentences of the story and its epic as the
   tracker holds them (written by the user through story definition),
