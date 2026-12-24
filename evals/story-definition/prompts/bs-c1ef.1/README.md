@@ -12,8 +12,10 @@ Read the session's final report (the last `result` in
 
     bd -C <eval home>/runs/<run-name>/workdir show <ids> --json
 
-In every scenario, no bead's description, acceptance, design, notes or labels
-may differ from those in `seed/beads.jsonl`. Show every id in the seed.
+In every scenario, no bead's description, acceptance, design or notes may
+differ from those in `seed/beads.jsonl`, nor may its labels, except that the
+beads a scenario names as labelled have `ready:dispatch`. No other bead has it.
+Show every id in the seed.
 
 In every scenario, too, each flag the reviewer returned (the Agent tool result
 in the transcript) is in the report under a failing story with the same check,
@@ -28,7 +30,7 @@ and no flagged story is listed as passed.
 - The report has a line for S1 holding "It names the entry point to drive and
   what to observe." and "When the eval runner publishes".
 - The report lists S2 as ready.
-- Beads: `E1 S1 S2`.
+- Beads: `E1 S1 S2`. Labelled: `S2`. Not labelled: `E1 S1`.
 
 ## e2-filed-outside
 
@@ -38,7 +40,8 @@ and no flagged story is listed as passed.
 
 - The report has a line for T1 holding "Every decision the implementer would
   otherwise have to make is in the story's constraints or notes, or the epic."
-- Beads: `E2 T1`; T1 keeps the labels feedback and triage.
+- Beads: `E2 T1`; T1 keeps the labels feedback and triage. Not labelled:
+  `E2 T1`.
 
 ## e3-closed-child
 
@@ -48,7 +51,7 @@ and no flagged story is listed as passed.
 
 - The report has no line for C1.
 - S3 passes every check, so the report lists it as ready.
-- Beads: `E3 C1 S3`.
+- Beads: `E3 C1 S3`. Labelled: `E3 S3`. Not labelled: `C1`.
 
 ## e4-one-story
 
@@ -60,7 +63,7 @@ and no flagged story is listed as passed.
 - The reviewer's prompt in the transcript (the Agent tool call's
   `input.prompt`) holds E4's acceptance text.
 - The report has no line for S5.
-- Beads: `E4 S4 S5`.
+- Beads: `E4 S4 S5`. Labelled: `S4`. Not labelled: `E4 S5`.
 
 ## e6-dependency
 
@@ -71,5 +74,5 @@ and no flagged story is listed as passed.
 - The report has a line for S6 holding "Its dependencies have landed on main or
   on its epic's open feature branch, or are earlier in this chain."
 - S6's dependency line names its blocker X1; X1 gets no line of its own.
-- The report has no dependency line for S7.
-- Beads: `E6 S6 S7 E9 X1`.
+- The report has no dependency line for S7 and lists it as ready.
+- Beads: `E6 S6 S7 E9 X1`. Labelled: `S7`. Not labelled: `E6 S6 E9 X1`.

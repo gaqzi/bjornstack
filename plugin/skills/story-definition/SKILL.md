@@ -874,9 +874,10 @@ A story there names another by its title.
 
 ## Review mode (`review <bead id>`)
 
-Tells the user which filed stories dispatch would refuse. It takes one
-reviewer round and changes no field of any bead: run no `bd` command
-that writes, add or remove no label, fix no story and spawn no second
+Tells the user which filed stories dispatch would refuse, and labels
+`ready:dispatch` what dispatch will take. It takes one reviewer round
+and changes no field other than the `ready:dispatch` label: run no
+other `bd` command that writes, fix no story and spawn no second
 reviewer. The rest of the handoff checklist is not run.
 
 1. Read the bead with `bd show <id> --json`. An epic is reviewed as
@@ -905,7 +906,20 @@ reviewer. The rest of the handoff checklist is not run.
      that one, as context, and ask it to check only that one.
    - It names each story by its bead id.
    - Nothing is fixed afterwards.
-4. Report each failing story by bead id with each check it fails,
+4. Set the labels from the reviewer's return yourself, with
+   `bd label add <id> ready:dispatch` and
+   `bd label remove <id> ready:dispatch`; the reviewer changes nothing.
+   A review you ran yourself labels what passes, like any other, from
+   your own checks.
+   - A reviewed story that passed every check gets the label; one that
+     failed loses it.
+   - After an epic review, the epic gets it when it has at least one
+     open child and every open child passed; otherwise it loses it.
+   - After a one-story review, never add it to the epic. Remove it from
+     the epic when the story failed or another open child has no
+     `ready:dispatch` label.
+   - Change the label on no other bead.
+5. Report each failing story by bead id with each check it fails,
    verbatim from `references/readiness.md`, the passage that fails it
    and what an implementer would have to guess. A story the reviewer
    flagged is failing: report the flag as given and never list the

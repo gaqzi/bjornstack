@@ -91,16 +91,27 @@ review mode that does the same kind of review as dispatch does before it
 starts, because now a lot of stories gets pushed back during dispatch
 becasue they haven't been defined properly." It cites the handoff
 checklist's reviewer instead of describing its own, so the two reviews
-cannot drift. It writes nothing to any bead and fixes nothing: it
-answers what would be refused, and a fix is a change the user has not
-asked for. Which children are open follows dispatch's Chains rules on
-tracker status (open, in progress, blocked, hooked). The reviewer gets
-the fields Filing puts a story in and no comments, so a story passes
-only on what was filed as part of it. A one-story review still tells the
-reviewer the chain, the epic's open children, because a dependency on an
-earlier story of the chain passes. A flagged story is reported as
-failing even when the session doubts the flag: a run listed one as
-passed.
+cannot drift. It fixes nothing: it answers what would be refused, and a
+fix is a change the user has not asked for. The only thing it writes is
+the `ready:dispatch` label. Which children are open follows dispatch's
+Chains rules on tracker status (open, in progress, blocked, hooked). The
+reviewer gets the fields Filing puts a story in and no comments, so a
+story passes only on what was filed as part of it. A one-story review
+still tells the reviewer the chain, the epic's open children, because a
+dependency on an earlier story of the chain passes. A flagged story is
+reported as failing even when the session doubts the flag: a run listed
+one as passed.
+
+**The review labels what passes `ready:dispatch` (bs-c1ef.2).** The
+label says dispatch will take the story. The owner: "they've passed
+through so dispatch won't reject a story. Then they run unattended to
+deliver." A story that fails loses the label, so an old pass does not
+outlive the text it judged. An epic carries it only when it has an open
+child and every open child passed, dependencies included. A one-story
+review has not judged the siblings' text, so it can take the epic's
+label away but never add it. The session writes the labels from the
+reviewer's return, or from its own checks where it can spawn none, so
+the reviewer stays read-only.
 
 **Ask for intent, look up facts.** The user holds the mental model;
 the codebase holds the facts. An earlier "ask before proposing" made
