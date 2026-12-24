@@ -136,7 +136,7 @@ to any other language or a new test dependency. Per layer:
 2. **Red.** Spawn `bjornstack:test-writer` with the brief path, the layer,
    and the scenarios or rules this layer covers. It returns the test
    files it wrote and the failing output. Confirm the tests fail for the
-   right reason before continuing, except the test in the next paragraph.
+   right reason before continuing, except the tests in the next two paragraphs.
    On `NEEDS_STRUCTURE`, do step 1 with what it names, then spawn the
    test-writer again for the layer.
 
@@ -151,6 +151,11 @@ to any other language or a new test dependency. Per layer:
    You make this edit yourself. See that test fail and no other, and
    revert the edit before you commit anything. Green and Guard have
    nothing to do.
+
+   A case the story moves to another test, or cuts because another test
+   has it, is kept only when the test left for it fails when the case
+   breaks. Prove each one: plant a one-line change that breaks the case,
+   see that test fail, and revert the change before you commit.
 3. **Green.** Spawn `bjornstack:green` with the brief path and the failing
    test output. It returns `GREEN` with the passing output, or
    `BLOCKED_ON_TEST` with a claim. The step is done when those tests and
