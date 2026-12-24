@@ -481,7 +481,7 @@ because I want to remove the retries so things run smoother. I want the
 process to be made clear and explicit." The script refuses to remove the
 worktree it runs from (exit 2), and a dispatcher stands in its feature
 worktree, so it cannot remove its own; a line for the coordinator is the
-only way the removal is one call with no ask. Only a dispatcher in its
+only way the removal is one call. Only a dispatcher in its
 feature worktree writes the line; an old-style one at the project root
 cleans up in Land the feature step 8. A feature that has not reached main
 gets no line.
@@ -858,7 +858,7 @@ too many questions right now, where the agent's suggestion is already
 aligned with me most of the time"). Never recorded this way: a call
 an agent took, an entry taken under the grant, a landing yes with or
 without an amendment (feedback's capture files the amendment), an
-agent's ruling the user only agreed to (user approved 2026-11-20). A
+answer to a cleanup ask (bs-18ok), an agent's ruling the user only agreed to (user approved 2026-11-20). A
 bead the tracker refuses is listed in full and not retried (tenet 4,
 following the refused-close pattern). User text reaches bd through a file, never the shell: the description is written to the scratchpad with the Write tool and passed as `--body-file`; only the title goes on the command line, through a quoted heredoc (as feedback does). The user's
 rulings are written to the chain ledger when made, because the brief
@@ -937,8 +937,8 @@ recorded as ruling beads in a project with `.beads/`, so a later
 question can be searched against them. The constant is that decisions
 flow to the human.
 
-**Cleanup of landed work is one script, with no ask or prompt
-(wf-ln1x.2).** Every cleanup of work provably landed runs through
+**Cleanup of landed work is one script, approved once a session
+(wf-ln1x.2, bs-18ok).** Every cleanup of work provably landed runs through
 `script/cleanup-landed` (wf-ln1x.1): Land a story step 3 with `--into
 <feature branch> <story branch>`, Land the feature step 8 with the
 feature branch, majordomo's landed worker with its branch, a
@@ -948,10 +948,15 @@ cleanup to happen, when I give my approval just make it happen instead of
 reasking 3 times", and "*no* git refusals because the cleanup has to run
 outside the sandbox are allowed, I don't want to ever see them again when
 I've said 'land the plane' and cleanup. ... anything that has landed and
-provably is on main can be cleaned up and it will be". Their picks, "t3:
-a, this sounds good" and "t13: sure": a script that runs outside the
-sandbox through an allow entry, with the settings text shown once. This
-overrides tenet 6's retry through the permission prompt for cleanup only.
+provably is on main can be cleaned up and it will be". Their earlier
+picks, "t3: a, this sounds good" and "t13: sure" (a settings entry, no
+ask or prompt), are replaced by their steer, "if you need to explicit
+approval to do an action ask for that rather than asking me to run
+commands and only show the command if I ask for it", and their pick:
+"The session asks one yes, then runs the cleanup through the permission
+prompt." So cleanup follows tenet 6's retry through the permission
+prompt, after one yes a session, with "land the plane" counting as the
+yes.
 
 What guards it is the script's proof, read before any write: the
 branch's head is an ancestor of the target (`--into`), or of main, or
@@ -971,8 +976,8 @@ worktree made with `git worktree add -b`, so a forged line could remove
 it with its ignored files. The user, asked about it: "yes to suggestion,
 it's probably someone elses so don't remove it." Follow-up wf-95h7 (keep
 a worktree that holds ignored files out of cleanup-landed unless told to
-remove it) covers it. Accepted risk: the script, run outside the sandbox with no
-prompt, executes what the repo's git config tells git to run (it needs
+remove it) covers it. Accepted risk: the script, run outside the
+sandbox, executes what the repo's git config tells git to run (it needs
 write access to `.git/worktrees/<name>/` or the repo config). The user,
 asked about it: "a" (ruling bead wf-orfh). The check names the script's path,
 since a ledger a worktree agent wrote could name another file called
@@ -985,9 +990,9 @@ script's output and the same call is not retried in the session (a
 retry cannot change the proof). Any version folder of this
 skill's script passes the check, since a line a dispatcher wrote under
 one plugin version is run by a coordinator on another. A `blocked` line
-(the script's own probe found a directory it must write unwritable, as it
-is until the settings are in) is a blocked call: a cleanup line and
-Settings, once, never a question. A call is one `--into` per call: all
+(the script's own probe found a directory it must write unwritable, as
+the sandbox leaves it) is a blocked call, never put to the user as a
+refusal. A call is one `--into` per call: all
 feature branches in one call with none, one call per feature for its
 story branches. At "land the plane" every cleanup line runs without `--into` (the user's
 ruling, wf-pydy), so it is proven against main, the check applies to the
@@ -999,26 +1004,33 @@ retry, since the fresh implementer needs W1 gone. B1's
 remove <W1>` and the bare `git worktree prune` line stay out of the
 script too, as cleanup lines of their own.
 
-A dispatcher runs the script itself; a coordinator in the user's session
-never retries it outside the sandbox through a prompt. A blocked or
-prompted call is a cleanup line, and the Settings, once section tells the
-user the entries, as rex-review's does: `{"sandbox":{"excludedCommands":
-["<cleanup>","<cleanup> *"]},"permissions":{"allow":["Bash(<dispatch
+A dispatcher runs the script itself and writes a blocked call as a
+cleanup line in its final report, with no settings text. A coordinator
+in the user's session retries a blocked call once outside the sandbox
+through the permission prompt, after one yes a session: "land the
+plane", or a yes to an earlier cleanup ask, is that yes; otherwise the
+first blocked call after a landing is approved asks it, showing no
+command. A no, or a blocked call before any landing is approved, leaves
+a cleanup line and gives the user no command to run. Where
+`Land wf-X on main?` is put (bs-fu6t), only the yes to it approves a
+landing; elsewhere any landing the user approved counts, such as a
+dispatch request that signs off the landing steps up front, as
+majordomo's agreed design has a coordinated one do.
+The Settings,
+once section tells the user the entries for the other helpers, as
+rex-review's does: `{"permissions":{"allow":["Bash(<dispatch
 scripts>/save-diff *)", ...]}}`, with the real paths filled in when
 shown. The allow list has one entry per helper that takes no shell
 command, by name: save-diff, fast-forward, squash-fixups, make-ledger,
-cleanup-landed, write-record and list-records. A new helper needs its
-own line. rebase-and-exec-per-commit has none and still prompts,
-because it runs a command; usage-tee.sh and pace.sh are not called
-bare. It is shown when a call to any script in the two script folders
-is blocked or prompts. A blocked cleanup-landed call is
-still written as a cleanup line, and a blocked call to any other script
-there is not. An
-excluded command matches only when nothing is chained to it, so every
-call is bare. Once the settings are in, the call runs outside the sandbox
-from its first try; until then the script's probe writes nothing and
-prints `blocked`, so a worker's worktree is never half-deleted (wf-ah7). The text
-never edits settings.
+write-record and list-records. A new helper needs its own line.
+rebase-and-exec-per-commit has none and still prompts, because it runs
+a command; usage-tee.sh and pace.sh are not called bare. It is shown
+when a call to any script in the two script folders other than
+cleanup-landed is blocked or prompts, and such a call gets no cleanup
+line. A permission rule matches only when nothing is chained to a
+call, so every call is bare. The script's probe writes nothing and
+prints `blocked` when it cannot write, so a worker's worktree is never
+half-deleted (wf-ah7). The text never edits settings.
 
 **Agents open with the facts of their job.** Each file in
 workflow/agents/ states in its opening paragraph that the agent does
@@ -1336,12 +1348,11 @@ defects that the close-out rules answer.
   EnterWorktree (wf-r03q.2): the story implementer's isolated worktree,
   its reset onto Base and the fast-forward of its branch into the feature
   worktree.
-- Untested, checked by review only: cleanup through the script with no
-  ask or prompt (wf-ln1x.2). The defect shows only across a landing and
-  "land the plane" in the real sandbox with the user's settings, so no
-  single prompt reproduces it and no eval ran. The bead stays
-  awaiting-use until the user says a landing ran with no cleanup ask or
-  prompt.
+- Untested, checked by review only: cleanup through the script, with
+  one yes a session for a blocked call and its retry through the
+  permission prompt (wf-ln1x.2, bs-18ok). The defect shows only across
+  a landing and "land the plane" in the real sandbox, so no single
+  prompt reproduces it and no eval ran.
 - Untested, checked by review only: handing a denied permission-list
   widening up (wf-0hw). The denial needs the real permission
   classifier, which no single eval prompt reproduces.

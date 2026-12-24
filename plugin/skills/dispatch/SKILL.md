@@ -1439,14 +1439,14 @@ default.
 
 Work provably on main, or on its feature branch, is removed by one
 script, `<this skill's dir>/script/cleanup-landed [--into <branch>]
-<branch>...`. The user's approval of a landing covers it, so it asks
-nothing and needs no permission prompt: Settings, once makes it run
-outside the sandbox. It proves each branch landed before it writes,
+<branch>...`. It runs in the sandbox; a call the sandbox blocks asks
+the user at most one yes in a session, as below. It proves each branch
+landed before it writes,
 removes the branch's worktree, deletes the branch, never forces, and runs
 from any worktree. A story's branch is proven against its feature branch
 with `--into <feature branch>`; any other branch against main. Run it as
 one bare Bash call with nothing chained to it, no `cd`, `;`, `&&`, `|` or
-`-C`, since a settings exclusion matches a call only when every part of
+`-C`, since a permission rule matches a call only when every part of
 it matches. Never run it from a worktree it removes: it refuses that one
 with exit 2. All feature branches landed at once go in one call, with no
 `--into`; the story branches of one feature go in one call with that
@@ -1478,12 +1478,35 @@ A dispatcher has no user to put anything to: its `in-use` line, and each
 `unproven`, `refused` or exit 2 branch with the script's output, go into
 its final report.
 
-A dispatcher runs the script itself. A coordinator in the user's own
-session runs it too and never retries it outside the sandbox through a
-permission prompt. A call the harness blocks or prompts for is written as
-a cleanup line, and Settings, once is shown. So is a `blocked` line: the
-call is written as a cleanup line, not put to the user as a refusal. For the
-script's branches, try no other way: no
+A dispatcher runs the script itself, and so does a coordinator in the
+user's own session. A call the sandbox blocks, or one that prints a
+`blocked` line, is a blocked call, never put to the user as a refusal.
+Handle it by the first of these that fits, tried in order:
+
+1. In a dispatcher: write the call as a cleanup line, which goes into
+   its final report with no settings text.
+2. The user has said "land the plane" in this session, the message
+   you are acting on included, or yes to a cleanup ask (item 4): run
+   the same call once outside the sandbox, through the permission
+   prompt, with no ask.
+3. The user said no to a cleanup ask in this session, or has approved
+   no landing in it yet: write the call as a cleanup line and ask
+   nothing. Where `Land wf-X on main?` is put (Land the feature step
+   5, a dispatcher's entry), only the yes to it approves a landing;
+   elsewhere any landing the user approved counts, such as a dispatch
+   request that signs off the landing steps.
+4. Otherwise ask the user one yes, in category `commit-land`, to remove
+   the worktree and branch of each branch the call names, showing no
+   command (recommendation: yes, since the script removes only what it
+   proves landed; alternative: no, keeping them). On yes, do as item 2 says. On no, write the call as a
+   cleanup line and give the user no command to run.
+
+Handle the lines a call run outside the sandbox prints as for any call.
+A denied prompt, in the sandbox or out of it, or a call still blocked
+outside it, is written as a cleanup line and not run again before "land
+the plane". Show the user a command only when they ask for it, except a
+line that fails the check below. For the script's branches, try no
+other way: no
 `git worktree remove`, `git branch -d`, unlock, `cd`, `-C` or force.
 
 A cleanup line is written to the chain ledger: the exact call, bare. The
@@ -1527,15 +1550,15 @@ a force. Remove each line that ran from any ledger that still holds it.
 ## Settings, once
 
 When a call to a script in this skill's `script` folder or in the
-work-status skill's `script` folder is blocked or asks for permission,
-tell the user, once per session, to add this to their user settings. Do
-not edit settings yourself. What you do with the blocked call itself does
-not change: a blocked `cleanup-landed` call is written as a cleanup line,
-and no other call gets one. A dispatcher, which has no one to tell, puts
-the text in its final report. Show the complete JSON of the template
-below, with `<cleanup>` replaced by the real absolute path of
-`script/cleanup-landed` in this skill's folder, `<dispatch scripts>` by
-that of this skill's `script` folder and `<work-status scripts>` by that
+work-status skill's `script` folder, other than `cleanup-landed`, is
+blocked or asks for permission, tell the user, once per session, to add
+this to their user settings. Do not edit settings yourself. What you do
+with the blocked call itself does not change, and it gets no cleanup
+line: of these scripts, only a `cleanup-landed` call can, as Cleanup of
+landed work says. A dispatcher, which has no one to tell, puts the
+text in its final report. Show the complete JSON of the template below, with
+`<dispatch scripts>` replaced by the real absolute path of this skill's
+`script` folder and `<work-status scripts>` by that
 of the work-status skill's `script` folder, the plugin version folder in
 each replaced by a literal `*`. The JSON you show holds no `<` and no
 placeholder word.
@@ -1543,7 +1566,7 @@ placeholder word.
 Template:
 
 ```json
-{"sandbox":{"excludedCommands":["<cleanup>","<cleanup> *"]},"permissions":{"allow":["Bash(<dispatch scripts>/save-diff *)","Bash(<dispatch scripts>/fast-forward *)","Bash(<dispatch scripts>/squash-fixups *)","Bash(<dispatch scripts>/make-ledger *)","Bash(<cleanup> *)","Bash(<work-status scripts>/write-record *)","Bash(<work-status scripts>/list-records *)"]}}
+{"permissions":{"allow":["Bash(<dispatch scripts>/save-diff *)","Bash(<dispatch scripts>/fast-forward *)","Bash(<dispatch scripts>/squash-fixups *)","Bash(<dispatch scripts>/make-ledger *)","Bash(<work-status scripts>/write-record *)","Bash(<work-status scripts>/list-records *)"]}}
 ```
 
 Take the paths from this skill's folder as it is installed, so the home
@@ -1554,11 +1577,11 @@ skill's folder has the shape
 the text to show is:
 
 ```json
-{"sandbox":{"excludedCommands":["/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/cleanup-landed","/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/cleanup-landed *"]},"permissions":{"allow":["Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/save-diff *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/fast-forward *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/squash-fixups *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/make-ledger *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/cleanup-landed *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/work-status/script/write-record *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/work-status/script/list-records *)"]}}
+{"permissions":{"allow":["Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/save-diff *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/fast-forward *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/squash-fixups *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/dispatch/script/make-ledger *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/work-status/script/write-record *)","Bash(/Users/ann/.claude/plugins/cache/acme/bjornstack/*/skills/work-status/script/list-records *)"]}}
 ```
 
 A path with no version folder is used as it is. Write every path
-absolute, never with `~`: an exclusion with `~` does not match a call by
+absolute, never with `~`: an entry with `~` does not match a call by
 absolute path.
 
 ## Closing out
@@ -1614,7 +1637,7 @@ need no agreement and no choice of record: in a project with beads (a
 bead, without asking, as below. Only the user's own rulings become
 ruling beads: never a call an agent took (a `call` line or a
 `calls.md` entry), an entry taken under the grant, a landing yes with
-or without an amendment, or an agent's ruling the user only agreed to. The list goes in the final
+or without an amendment, an answer to a cleanup ask, or an agent's ruling the user only agreed to. The list goes in the final
 report, not in a question before it, so it must carry everything the
 record will need once the ledgers are gone. Write an agent's ruling
 into the project's decision record only when the user's reply to the
@@ -1732,7 +1755,8 @@ the shape Take or ask, below, gives for its kind:
 - A story added to the chain that no answer of the user's created
   (Chains), before its implementer is spawned.
 - In the user's own session, `Land wf-X on main?` (see Land the
-  feature step 5).
+  feature step 5), and the one yes to a blocked cleanup (see Cleanup of
+  landed work).
 - A pause line.
 - The closing report.
 
