@@ -126,6 +126,16 @@ child, so filing under a labelled epic first takes the epic's label
 off; otherwise an unreviewed story carries it until the review ends, or
 for good if the session stops.
 
+**An edit takes the label off before it is written (bs-c1ef.5).** An
+edit to a labelled story or its epic removes `ready:dispatch` first, so
+an unattended run never finds changed text under the label. The owner:
+"so it's clear that we're working on the bead and it doesn't get
+accidentally get picked up. The goal is to make sure things don't get
+worked on by accident while we're changing". An epic's text reaches
+every child's review, so editing it unlabels the open children too. An
+edit the prompt spells out gets no second showing, and no review follows
+it: labelling again is a review the user asks for.
+
 **Ask for intent, look up facts.** The user holds the mental model;
 the codebase holds the facts. An earlier "ask before proposing" made
 agents ask the user for things the router was one grep away from

@@ -1,0 +1,1 @@
+/bjornstack:story-definition Add to ev-s2's notes: "Run script/greet with -q."

@@ -10,7 +10,10 @@ argument-hint: "[feature idea, epic id, review <bead id>, or blank]"
 checked, not defined: follow [Review mode](#review-mode-review-bead-id)
 and none of the definition phases. A prompt that calls stories approved
 and asks to file them means [Approved stories](#approved-stories), and
-none of the definition phases either.
+none of the definition phases either. A prompt that spells out an edit
+to a filed story or epic means
+[Editing a filed story or epic](#editing-a-filed-story-or-epic), and none of
+them either.
 
 A story is done when an agent can pick it up and finish it with only the
 story, the epic, and the codebase. Every question the implementer would
@@ -43,7 +46,8 @@ to settle is a spike; this skill does not write spikes, so name it
 and stop.
 
 **Starting from an epic or bead:** read its description, design, and
-acceptance first. Ask only about the gaps.
+acceptance first. Ask only about the gaps. Writing to it follows
+[Editing a filed story or epic](#editing-a-filed-story-or-epic).
 
 **When the user cannot answer**: the user is away only when the
 first prompt or the user says so. Otherwise they are present, even
@@ -72,7 +76,8 @@ or a single story that builds code is not short: phase 3,
 Architecture, in `references/session.md`, runs before it is drafted,
 even when nothing needs slicing. Work that builds no code skips phase
 3, as "Whether the architecture phase runs" below says. The other
-phases are for a feature that needs slicing.
+phases are for a feature that needs slicing. Filling a field of a filed
+bead follows [Editing a filed story or epic](#editing-a-filed-story-or-epic).
 
 ## Numbered threads
 
@@ -868,6 +873,13 @@ follow its create checklist. The mapping is:
   a whole field, so resend the whole field, through the heredoc above
   when it holds backticks.
 
+Filing is writing the new beads, before the review below: taking
+`ready:dispatch` off their epic, creating each, adding its own
+`Depends on` edges, in `bd create` or after it, and replacing numbers
+with ids. Every other change to a filed bead, one filed in this session
+too, follows
+[Editing a filed story or epic](#editing-a-filed-story-or-epic).
+
 Once filing is done, dependencies and id references included, run
 [Review mode](#review-mode-review-bead-id) in this session on each epic
 you filed into, and on each story you filed that has no epic, as
@@ -892,6 +904,29 @@ When the owner's prompt calls stories approved, such as "The stories in
 run no [Handoff checklist](#handoff-checklist) and no reviewer round,
 and do not show the stories again. The review after filing judges them,
 so a story that would fail it is still filed, and then reported.
+
+## Editing a filed story or epic
+
+Every change to the description, acceptance, design, notes or blocking
+dependencies of a filed story or epic follows this, in a definition
+session too; [Filing](#filing) says which writes are filing instead.
+The `ready:dispatch` label lets an unattended run pick a story up, so
+it comes off what is being changed:
+
+- A labelled story: take it off the story and off its epic.
+- An epic: take it off the epic and off every open child, as
+  [Review mode](#review-mode-review-bead-id) step 2 counts them.
+- An unlabelled story: change no label, not on it, its epic or a sibling.
+
+Remove it with `bd label remove <id> ready:dispatch`, before the write
+that makes the edit or in the same command ahead of it, never after.
+
+Write an edit the owner's prompt spells out as asked, with no second
+showing: before the write, show no draft, ask for no approval, and run
+no handoff checklist or reviewer.
+
+An edit is not a filing. After it, run no review and add no label back;
+the review that [Filing](#filing) ends with follows filing only.
 
 ## Review mode (`review <bead id>`)
 

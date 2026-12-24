@@ -1,0 +1,1 @@
+/bjornstack:story-definition Add to ev-e3's notes: "Greetings go to stdout."
