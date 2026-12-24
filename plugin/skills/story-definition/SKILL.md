@@ -8,7 +8,9 @@ argument-hint: "[feature idea, epic id, review <bead id>, or blank]"
 
 `review <bead id>` as the argument means the user wants filed stories
 checked, not defined: follow [Review mode](#review-mode-review-bead-id)
-and none of the definition phases.
+and none of the definition phases. A prompt that calls stories approved
+and asks to file them means [Approved stories](#approved-stories), and
+none of the definition phases either.
 
 A story is done when an agent can pick it up and finish it with only the
 story, the epic, and the codebase. Every question the implementer would
@@ -668,10 +670,10 @@ Acceptance:
 
 ## Handoff checklist
 
-Run this per story before filing, then once across the set. For each
-item, the fix is to put the answer in the story, move the decision to
-the epic, or split the story. Never leave it for the implementer to
-guess.
+Run this per story before filing, then once across the set, except on
+[Approved stories](#approved-stories). For each item, the fix is to put
+the answer in the story, move the decision to the epic, or split the
+story. Never leave it for the implementer to guess.
 
 Per story:
 
@@ -835,7 +837,11 @@ follow its create checklist. The mapping is:
   `--acceptance`, its constraints in `--design`, which beads-workflow
   defines as how the thing is built, and each story takes
   `--parent <epic>`. Stories don't repeat the epic; the parent link is
-  the one hop back.
+  the one hop back. `bd create --parent` copies the parent's labels to
+  the child, so before creating a child under an epic that carries
+  `ready:dispatch`, run `bd label remove <epic> ready:dispatch`; the
+  review that Filing ends with puts it back when every open child
+  passes.
 - Scenarios, in the epic's acceptance and in a story's, go inside one
   fenced ```gherkin block holding the Background, the scenarios and
   any Examples table. The other verification decisions, checklist
@@ -862,6 +868,13 @@ follow its create checklist. The mapping is:
   a whole field, so resend the whole field, through the heredoc above
   when it holds backticks.
 
+Once filing is done, dependencies and id references included, run
+[Review mode](#review-mode-review-bead-id) in this session on each epic
+you filed into, and on each story you filed that has no epic, as
+`review <bead id>` would, without being asked. Label from that run's
+result alone: the handoff checklist's earlier reviewer rounds set no
+label. Stories not filed as beads are not reviewed.
+
 When the session cannot file the stories itself, it gives the stories
 and the exact commands in its message, or in the stories file. It
 never writes a script or any other file than the story and design
@@ -871,6 +884,14 @@ Without beads, the same shape goes in one file the user names, asked
 for as a numbered question, epic
 section first, stories after, with the dependency summary at the end.
 A story there names another by its title.
+
+### Approved stories
+
+When the owner's prompt calls stories approved, such as "The stories in
+<file> are approved; file them.", file them as written. Before filing,
+run no [Handoff checklist](#handoff-checklist) and no reviewer round,
+and do not show the stories again. The review after filing judges them,
+so a story that would fail it is still filed, and then reported.
 
 ## Review mode (`review <bead id>`)
 

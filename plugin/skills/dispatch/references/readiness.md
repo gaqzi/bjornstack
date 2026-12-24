@@ -3,8 +3,9 @@
 A story is ready to dispatch when an agent can finish it with only the
 story, its epic, and the codebase. dispatch runs these checks on each
 story before it dispatches it; story-definition has a reviewer run
-them on each story before the stories are shown to the user or filed.
-Both skills read this one file.
+them on each story before the stories are shown to the user or filed,
+and again, in its review mode, after it files them. Both skills read
+this one file.
 
 - It names the entry point to drive and what to observe.
 - Every decision the implementer would otherwise have to make is in

@@ -113,6 +113,19 @@ label away but never add it. The session writes the labels from the
 reviewer's return, or from its own checks where it can spawn none, so
 the reviewer stays read-only.
 
+**Filing ends with the review (bs-c1ef.4).** The session runs review
+mode on what it filed and labels from that run alone, so a new set
+needs no second review before dispatch. The owner: "they've passed
+through so dispatch won't reject a story. Then they run unattended to
+deliver." The handoff's reviewer rounds set no label: they judged
+drafts, not the beads as filed. Stories the prompt calls approved are
+filed as written, with no handoff checklist, reviewer round or second
+showing, because the owner has read them and the review after filing
+judges them. `bd create --parent` copies the parent's labels to the
+child, so filing under a labelled epic first takes the epic's label
+off; otherwise an unreviewed story carries it until the review ends, or
+for good if the session stops.
+
 **Ask for intent, look up facts.** The user holds the mental model;
 the codebase holds the facts. An earlier "ask before proposing" made
 agents ask the user for things the router was one grep away from
