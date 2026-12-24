@@ -3,6 +3,9 @@
 - Track all work in bd, not TodoWrite or markdown lists.
 - Record project facts with `bd remember`.
 - A subagent that runs bd runs `bd prime` first.
+- Run one plain command per Bash call: no chains, long pipelines or inline
+  scripts. Read and edit files with the file tools. Put this line in every
+  subagent brief.
 
 ## Git Conventions
 
@@ -68,7 +71,8 @@ When drafting or changing a tenet, strategy, protocol or guard:
 - Re-review after the last edit that changes what the text means
   before calling a draft clean.
 - Keep the diff small, show it to the owner in place, and commit only
-  after the owner agrees. When showing it, say which review roles ran
+  after the owner agrees, except a rule text that fits the agreed
+  goals; see TAKING CALLS. When showing it, say which review roles ran
   on the final text and list any edits made after that review.
 
 Pick model and effort by what the role needs: reasoning about how
@@ -117,3 +121,28 @@ Start a bead with `script/context <id> --claim`; read an area's decisions before
 Areas and their directories are in `.beads/workflow-project-areas.json`; every bead and decision carries at least one `area:<area>` label.
 After changing a decision, run `script/decisions` and include `docs/decisions.md` in that change.
 <!-- /workflow:project-setup -->
+
+## TAKING CALLS
+
+Before asking the owner, test each option against tenets/, strategies/,
+languages/go.md, the ruling beads, and the epic's and story's goals and
+design. Take the first case that fits:
+
+1. Landing on main (except a rule text, below), pushing, a release, the
+   text of a decision bead, a permission or a hook: ask.
+2. An option goes against an agreed design, goal or decision: ask.
+3. One option follows from those sources and none goes against them:
+   take it, even when it fills a gap in a story's acceptance (an error
+   message, an ordering, a path form), settles a wording, or narrows a
+   bead's title.
+4. A scope or taste choice no source settles: ask.
+
+Report every call taken as one sentence in a "Calls taken" list in the
+same message, so the owner can correct a bad one. When asks go on a board
+the owner answers later, put the calls there too, about ten numbered calls
+per card, with the options "all good" and "comments"; never one card per
+call.
+
+A rule text (go.md, a guard or another rule) that fits the agreed goals is
+committed and landed on main once its LAYER REVIEWS have run, with no ask,
+and reported in one line.
