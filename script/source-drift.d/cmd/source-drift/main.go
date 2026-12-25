@@ -43,7 +43,11 @@ func run(ctx context.Context, args, environ []string, stdout, stderr io.Writer) 
 	if err != nil {
 		return fmt.Errorf("read go.md: %w", err)
 	}
-	citations, listed, err := drift.Plan(gomd.Rules(string(md)), gomd.Sources(string(md)))
+	table, err := gomd.Sources(string(md))
+	if err != nil {
+		return fmt.Errorf("read the Sources table: %w", err)
+	}
+	citations, listed, err := drift.Plan(gomd.Rules(string(md)), table)
 	if err != nil {
 		return err // printed as is: "no Sources row for <key>"
 	}

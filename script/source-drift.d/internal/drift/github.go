@@ -42,7 +42,8 @@ type compareResponse struct {
 // fails when the request does, when pin has diverged from HEAD and when the
 // list of files may be cut off.
 func (g *GitHub) Compare(ctx context.Context, repo, pin string) (Comparison, error) {
-	base := g.api + "/repos/" + strings.TrimPrefix(repo, "github.com/")
+	owner, name, _ := strings.Cut(strings.TrimPrefix(repo, "github.com/"), "/")
+	base := g.api + "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(name)
 	body, err := g.get(ctx, base+"/compare/"+url.PathEscape(pin)+"...HEAD", "application/vnd.github+json")
 	if err != nil {
 		return nil, fmt.Errorf("compare: %w", err)

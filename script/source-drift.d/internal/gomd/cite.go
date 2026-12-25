@@ -279,6 +279,9 @@ func (r *citeReader) lines(key, path, first, last string) error {
 
 // resolve turns a path as go.md writes it into the path in key's repository.
 func resolve(key, path string) (string, error) {
+	if strings.HasPrefix(path, "/") || hasDotSegment(path) {
+		return "", fmt.Errorf("path %q for %s could leave its directory", path, key)
+	}
 	if dir, ok := skillDirs[key]; ok {
 		return dir + path, nil
 	}

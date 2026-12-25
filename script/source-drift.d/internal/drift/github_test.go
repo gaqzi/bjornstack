@@ -68,3 +68,21 @@ func TestGitHub_Compare_a_comparison_that_cannot_be_trusted_is_an_error(t *testi
 		})
 	}
 }
+
+func TestGitHub_Compare_owner_and_name_are_escaped_in_every_request(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.RequestURI())
+		_, _ = io.WriteString(w, `{"status":"ahead","files":[]}`)
+	}))
+	t.Cleanup(srv.Close)
+	github := drift.NewGitHub(srv.Client(), srv.URL, "")
+
+	comparison, err := github.Compare(t.Context(), "github.com/o?y/r#x", "abc1234")
+	require.NoError(t, err, "expected Compare to give a comparison")
+	_, err = comparison.File(t.Context(), "style.md")
+
+	want := []string{"/repos/o%3Fy/r%23x/compare/abc1234...HEAD", "/repos/o%3Fy/r%23x/contents/style.md?ref=abc1234"}
+	require.NoError(t, err, "expected File to read style.md")
+	require.Equal(t, want, got, "expected Compare and File to request escaped paths")
+}

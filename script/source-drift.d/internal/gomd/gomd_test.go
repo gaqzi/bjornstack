@@ -33,7 +33,7 @@ func TestSources(t *testing.T) {
 		"| TC, CRC | Go Wiki | `go.googlesource.com/wiki` `fe2268bb04c9`, read 2026-11-16 |\n\n" +
 		"## Appendix\n\n| Key | Source | Pin |\n|---|---|---|\n| Y | not a source | read 2026-01-01 |\n"
 
-	got := gomd.Sources(md)
+	got, err := gomd.Sources(md)
 
 	p0 := gomd.Row{KeyCell: "P0", PinCell: "briefkasten `b4bc5df`, read 2026-11-03", Repo: "", Pin: ""}
 	rn := gomd.Row{KeyCell: "RN21-RN27", PinCell: "read 2026-11-16", Repo: "", Pin: ""}
@@ -48,7 +48,75 @@ func TestSources(t *testing.T) {
 		"RN21": rn, "RN22": rn, "RN23": rn, "RN24": rn, "RN25": rn, "RN26": rn, "RN27": rn,
 		"TC": wiki, "CRC": wiki,
 	}
+	require.NoError(t, err, "expected Sources to read the table")
 	require.Equal(t, want, got, "expected Sources to give the rows of the Sources section only")
+}
+
+// sourcesPinning is a go.md whose only Sources row, RQ7, pins repo.
+func sourcesPinning(repo string) string {
+	return "## Sources\n\n| Key | Source | Pin |\n|---|---|---|\n| RQ7 | a source | `" + repo + "` `abc1234` |\n"
+}
+
+func TestSources_a_repo_with_punctuation_in_its_names_is_fetched(t *testing.T) {
+	repo := "github.com/o-1.x/.go..guide_"
+
+	got, err := gomd.Sources(sourcesPinning(repo))
+
+	require.NoError(t, err, "expected Sources to accept the repo")
+	require.Equal(t, repo, got["RQ7"].Repo, "expected Sources to fetch RQ7 from the repo")
+}
+
+func TestSources_a_repo_that_could_change_the_request_is_an_error(t *testing.T) {
+	cases := []struct {
+		name string
+		repo string
+	}{
+		{name: "it climbs out of the repository", repo: "github.com/o/r/../../../user"},
+		{name: "it holds a fragment", repo: "github.com/o/r#x"},
+		{name: "it holds a query", repo: "github.com/o/r?x"},
+		{name: "its name is two dots", repo: "go.googlesource.com/.."},
+		{name: "its owner is one dot", repo: "github.com/./r"},
+		{name: "it has three segments after the host", repo: "github.com/o/r/x"},
+		{name: "its host has a port", repo: "github.com:8080/o/r"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := gomd.Sources(sourcesPinning(tc.repo))
+
+			require.ErrorContains(t, err, "RQ7", "expected Sources pinning %s to name the row, got %#v", tc.repo, got)
+		})
+	}
+}
+
+func FuzzSources(f *testing.F) {
+	for _, repo := range []string{"github.com/uber-go/guide", "go.googlesource.com/wiki", "github.com/o/r/..", "github.com/o/r#x"} {
+		f.Add(repo)
+	}
+	f.Fuzz(func(t *testing.T, repo string) {
+		table, err := gomd.Sources(sourcesPinning(repo))
+
+		assertReposStayInPlace(t, table, err)
+	})
+}
+
+// assertReposStayInPlace fails for a repo of an accepted table that would not
+// stay the path of a URL as written.
+func assertReposStayInPlace(t *testing.T, table gomd.Table, err error) {
+	t.Helper()
+	if err != nil {
+		return
+	}
+	for key, row := range table {
+		if row.Repo == "" {
+			continue
+		}
+		for segment := range strings.SplitSeq(row.Repo, "/") {
+			require.NotContains(t, []string{"", ".", ".."}, segment,
+				"expected Sources to refuse %s for its repo %q", key, row.Repo)
+			require.False(t, strings.ContainsAny(segment, "#?%\\"),
+				"expected Sources to refuse %s for its repo %q", key, row.Repo)
+		}
+	}
 }
 
 func fetchedRow(keys string) gomd.Row {
@@ -151,6 +219,11 @@ func TestTable_Cites(t *testing.T) {
 			want:   whole("CU", "skills/go-defensive/SKILL.md"),
 		},
 		{
+			name:   "a name holding dots is no dot segment",
+			source: "CU `..go/a..b/.notes..md`",
+			want:   whole("CU", "skills/..go/a..b/.notes..md"),
+		},
+		{
 			name:   "ES test quality is in the testing group",
 			source: "ES `go-test-quality/SKILL.md`",
 			want:   whole("ES", "skills/(testing)/go-test-quality/SKILL.md"),
@@ -220,10 +293,52 @@ func TestTable_Cites_records_list_each_row_once(t *testing.T) {
 	require.Equal(t, want, got, "expected Cites to list each row once")
 }
 
-func TestTable_Cites_an_unreadable_cite_of_a_fetched_key_is_an_error(t *testing.T) {
-	table := gomd.Table{"U": fetchedRow("U")}
+func TestTable_Cites_a_cite_that_cannot_be_followed_is_an_error(t *testing.T) {
+	table := gomd.Table{"U": fetchedRow("U"), "T": fetchedRow("T"), "CU": fetchedRow("CU"), "ES": fetchedRow("ES")}
+	cases := []struct {
+		name   string
+		source string
+	}{
+		{name: "a form no cite has", source: "U chapter 3"},
+		{name: "a path climbing out of a skill", source: "T `../../x.md`"},
+		{name: "a path climbing from further down", source: "CU `a/../../x.md:5`"},
+		{name: "a path ending in two dots", source: "CU `a/..`"},
+		{name: "a path with a one dot segment", source: "CU `./x.md`"},
+		{name: "a path from the root", source: "CU `/x.md`"},
+		{name: "a path climbing out of a grouped skill", source: "ES `go-context/../../x.md`"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fetched, listed, err := table.Cites(tc.source)
 
-	fetched, listed, err := table.Cites("U chapter 3")
+			require.Error(t, err, "expected Cites(%q) to refuse it, got fetched %#v and listed %#v", tc.source, fetched, listed)
+		})
+	}
+}
 
-	require.Error(t, err, "expected Cites to refuse it, got fetched %#v and listed %#v", fetched, listed)
+func FuzzTable_Cites(f *testing.F) {
+	table := gomd.Table{"T": fetchedRow("T"), "CU": fetchedRow("CU"), "ES": fetchedRow("ES")}
+	for _, source := range []string{"T `SKILL.md:5-9`", "CU `a/../x.md`", "ES `go-context/SKILL.md`", "T eval 11", ""} {
+		f.Add(source)
+	}
+	f.Fuzz(func(t *testing.T, source string) {
+		fetched, _, err := table.Cites(source)
+
+		assertPathsStayBelow(t, fetched, err)
+	})
+}
+
+// assertPathsStayBelow fails for a cite of a read Source line whose path could
+// leave the directory it is under.
+func assertPathsStayBelow(t *testing.T, cites []gomd.Cite, err error) {
+	t.Helper()
+	if err != nil {
+		return
+	}
+	for _, cite := range cites {
+		segments := strings.Split(cite.Path, "/")
+		require.False(t, strings.HasPrefix(cite.Path, "/"), "expected Cites to refuse the path %q", cite.Path)
+		require.NotContains(t, segments, ".", "expected Cites to refuse the path %q", cite.Path)
+		require.NotContains(t, segments, "..", "expected Cites to refuse the path %q", cite.Path)
+	}
 }

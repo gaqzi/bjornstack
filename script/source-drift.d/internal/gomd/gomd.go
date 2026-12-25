@@ -3,7 +3,9 @@
 package gomd
 
 import (
+	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -35,6 +37,7 @@ type Table map[string]Row
 var (
 	ruleStart  = regexp.MustCompile(`^\*\*([^*]+)\.\*\*`)
 	repoPin    = regexp.MustCompile("^`([^`/ ]+\\.[^`/ ]+/[^` ]+)` `([0-9a-f]{7,40})`")
+	repoName   = regexp.MustCompile(`^[A-Za-z0-9.-]+\.[A-Za-z]+/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?$`)
 	keyRange   = regexp.MustCompile(`^([A-Z]+)(\d+)-([A-Z]+)(\d+)$`)
 	tableRule  = regexp.MustCompile(`^\|[-| :]+\|$`)
 	sourcesTop = "## Sources"
@@ -78,8 +81,10 @@ func Rules(md string) []Rule {
 }
 
 // Sources returns the table in md's "## Sources" section. A key range such as
-// RN21-RN27 is listed under each key in it.
-func Sources(md string) Table {
+// RN21-RN27 is listed under each key in it. It fails when a row pins a
+// repository that is not a host and one or two names, none of them "." or "..",
+// as such a name could change the request made for it.
+func Sources(md string) (Table, error) {
 	table := Table{}
 	inSection := false
 	for line := range strings.Lines(md) {
@@ -95,20 +100,35 @@ func Sources(md string) Table {
 		if len(cells) < 3 || strings.TrimSpace(cells[0]) == "Key" {
 			continue
 		}
-		row := newRow(strings.TrimSpace(cells[0]), strings.TrimSpace(cells[len(cells)-1]))
+		row, err := newRow(strings.TrimSpace(cells[0]), strings.TrimSpace(cells[len(cells)-1]))
+		if err != nil {
+			return nil, err
+		}
 		for _, key := range keys(row.KeyCell) {
 			table[key] = row
 		}
 	}
-	return table
+	return table, nil
 }
 
-func newRow(keyCell, pinCell string) Row {
+func newRow(keyCell, pinCell string) (Row, error) {
 	row := Row{KeyCell: keyCell, PinCell: pinCell}
-	if m := repoPin.FindStringSubmatch(pinCell); m != nil {
-		row.Repo, row.Pin = m[1], m[2]
+	m := repoPin.FindStringSubmatch(pinCell)
+	if m == nil {
+		return row, nil
 	}
-	return row
+	if !repoName.MatchString(m[1]) || hasDotSegment(m[1]) {
+		return Row{}, fmt.Errorf("row %s: unacceptable repository %q", keyCell, m[1])
+	}
+	row.Repo, row.Pin = m[1], m[2]
+	return row, nil
+}
+
+// hasDotSegment reports whether a slash-separated path has a "." or ".."
+// segment.
+func hasDotSegment(path string) bool {
+	segments := strings.Split(path, "/")
+	return slices.Contains(segments, ".") || slices.Contains(segments, "..")
 }
 
 func keys(cell string) []string {
