@@ -1485,6 +1485,13 @@ Source keys, for "Source:":
 | owner comment, owner ruling | Comments on bs-f3o.2 by date and time; rulings S-1 to S-13 and R-1 to R-5 are in its comments "Owner rulings from go-decisions (2026-11-17)" and "Owner rulings, round 2 (2026-11-17)"; the rulings of 2026-11-04 are recorded on bs-f3o.2.1 and in `bjornstack.md`, "Owner rulings"; rulings Q2 and Q3 of 2026-11-17 are in a comment on bs-f3o.2.9; the ruling of 2026-12-12 on bs-5rnf.3 is ruling bead bs-s3oy, its "Answer:" line; the ruling of 2026-12-12 on bs-5rnf.6 is its comment "Owner ruling T21 (2026-12-12)" | read 2026-11-17; bs-s3oy and bs-5rnf.6 read 2026-12-12 |
 | bs-01o, bs-6nd, bs-8bi, bs-8jx, bs-9sn, bs-bq9, bs-jo0 | Superseded Go guideline beads, description | closed 2026-03-21, read 2026-11-03 |
 | bs-luj | Bead comment, 2026-11-17 11:46 | read 2026-11-17 |
+| bs-0o5 | Bead description, with the owner's quotes | closed 2026-12-11 |
+| bs-1d88 | Bead description, owner ruling T18 | closed 2026-12-09 |
+| bs-5rnf.9 | Bead description | closed 2026-12-11 |
+| bs-n8et.93, bs-n8et.94 | Bead descriptions | closed 2026-12-21 |
+| bs-n8et.68, bs-n8et.72, bs-n8et.80, bs-n8et.81 | Bead descriptions | closed 2026-12-23 |
+| bs-xozy | Bead description | closed 2026-12-23 |
+| coordinator call | Coordinator call, cited by its date | 2026-11-16 |
 | P0 | Phase 0 implementer briefs | briefkasten `b4bc5df`, read 2026-11-03 |
 | TD | workflow test-design Go references | plugin 1.16.0, read 2026-11-03 |
 | R | `tmp/research/bs-f3o.2/exp_test.go` | read 2026-11-03 |

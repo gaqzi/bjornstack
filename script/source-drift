@@ -1,0 +1,18 @@
+#!/usr/bin/env -S nix develop --no-warn-dirty -c sh
+# Flag the rules of go.md whose cited source changed since its pinned commit.
+# Takes the path of go.md, by default the repo's languages/go.md. Exits 1 when
+# a rule is flagged or a source could not be checked. The program is the Go
+# module in source-drift.d. Start it from inside the repo, as script/test.
+if [ "$#" -gt 1 ]; then
+	echo "usage: script/source-drift [go.md]" >&2
+	exit 2
+fi
+
+here=$(cd "$(dirname "$0")" && pwd) || exit 2
+file=${1:-$here/../languages/go.md}
+case $file in
+/*) ;;
+*) file=$PWD/$file ;;
+esac
+
+exec go run -C "$here/source-drift.d" ./cmd/source-drift "$file"

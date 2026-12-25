@@ -2,9 +2,10 @@
 # Run the pytest suite from the repo root. Start it from inside the repo:
 # nix runs it in the dev shell of the flake of the directory it is started
 # in, which must be bjornstack's. Then it runs the fast tests, then the slow
-# ones (the dispatch scripts' contract cases against real git), two workers.
-# Fails if either run fails. Takes no arguments: any argument prints a
-# usage line on stderr and exits 2, so a stale flag fails loudly.
+# ones (the dispatch scripts' contract cases against real git), two workers,
+# then the Go tests of script/source-drift. Fails if any run fails. Takes no
+# arguments: any argument prints a usage line on stderr and exits 2, so a
+# stale flag fails loudly.
 cd "$(dirname "$0")/.." || exit 2
 
 if [ "$#" -gt 0 ]; then
@@ -15,4 +16,5 @@ fi
 failed=0
 uv run --frozen pytest -m "not slow" || failed=1
 uv run --frozen pytest -m slow -n 2 || failed=1
+go test -C script/source-drift.d -count=1 ./... || failed=1
 exit "$failed"
