@@ -4,14 +4,25 @@ TENET: No Shared Fate
 1. **classify-additive-or-subtractive.** Classify the change to a public contract as additive or subtractive
    by how it behaves, not by how it looks. Consumers include code that
    implements the contract as well as code that calls it.
-   - Additive: new fields, new endpoints, new enum values, new optional
-     parameters — when every existing consumer that relies only on what
-     the contract promises keeps working unchanged.
+   - Additive: new fields, new endpoints, new optional parameters, new
+     values the contract accepts from callers when only the code making
+     the change receives them, and new values in a set the contract
+     declares open — when every existing consumer that relies only on
+     what the contract promises keeps working unchanged. A set is open
+     when the contract itself says that new values may appear and what
+     a consumer does with one it does not know, in a form its consumers
+     read.
    - Subtractive: removing, renaming, narrowing types, changing the
      meaning of what exists — including adding a field that alters the
-     behavior of existing ones, or adding something existing consumers
-     must now supply: a required input for callers, or a member for
-     implementers.
+     behavior of existing ones, adding a value consumers receive to a
+     set the contract does not declare open, or adding something
+     existing consumers must now supply: a required input for callers,
+     or a member for implementers.
+   - Good: for an open set, every consumer can read, before the value
+     exists, what to do with one it does not know; such as a status list
+     documented as "more may be added; treat an unknown one as pending",
+     or a type whose consumers cannot build without a case for unknown
+     values, and whose contract says what a consumer does in that case.
    - Bad: calling a new `priority` field additive when it changes how
      the existing `status` transitions work — no field was removed, but
      the meaning of an existing one changed.
@@ -157,9 +168,10 @@ than it saves.
 This strategy governs the producer side: how to evolve contracts without
 breaking consumers. Scrub on Entry governs the consumer side: by validating
 only acted-on fields and discarding the rest, consumers naturally tolerate
-additive changes. The two strategies are complementary — producers grow,
-consumers tolerate growth. Together they eliminate shared fate at the
-contract boundary.
+additive changes; a new value in a set the contract declares open is one
+they handle as the contract says, not one they refuse. The two strategies
+are complementary — producers grow, consumers tolerate growth. Together
+they eliminate shared fate at the contract boundary.
 
 ### Relationship to Boundary Communication
 
