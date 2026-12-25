@@ -18,6 +18,15 @@ TENET: No Shared Fate
      set the contract does not declare open, or adding something
      existing consumers must now supply: a required input for callers,
      or a member for implementers.
+   - A fix to behaviour the contract never promised, when a consumer is
+     known to rely on it, meaning there is evidence in hand: the
+     consumer said so, logs show it, or their test fails. Nobody has to
+     search for such reliance. Steps 2 and 3 do not apply to it. For a
+     consumer you control, fix or move the consumer first, or in the
+     same change (step 4). For any other consumer, coordinate the fix as
+     step 5 does for a security fix: contact them, agree a timeline,
+     then ship it. With no such evidence, the fix is additive, so long
+     as it changes nothing the contract promises.
    - Good: for an open set, every consumer can read, before the value
      exists, what to do with one it does not know; such as a status list
      documented as "more may be added; treat an unknown one as pending",
@@ -26,9 +35,10 @@ TENET: No Shared Fate
    - Bad: calling a new `priority` field additive when it changes how
      the existing `status` transitions work — no field was removed, but
      the meaning of an existing one changed.
-2. **apply-additive-directly.** Apply additive changes directly — they cannot break existing consumers.
-   A consumer that doesn't know about a new field ignores it; a consumer
-   that doesn't call a new endpoint never notices it.
+2. **apply-additive-directly.** Apply additive changes directly — they cannot break existing consumers
+   that rely only on what the contract promises. A consumer that doesn't
+   know about a new field ignores it; a consumer that doesn't call a new
+   endpoint never notices it.
 3. **add-new-alongside-old.** When a change appears subtractive, add the new version alongside the
    old. The old version continues to work — for now.
    - A rename becomes a new field plus deprecation of the old.
@@ -77,13 +87,17 @@ TENET: No Shared Fate
    will pay.
 
 OUTCOMES:
-- Additive changes never break existing consumers — internal or external.
+- Additive changes never break existing consumers that rely only on what
+  the contract promises — internal or external.
 - Internal subtractive changes follow grow-then-subtract: the new version
   is available before the old is removed, and removal happens promptly
   after migration.
 - External subtractive changes only appear at major version boundaries,
   where consumers explicitly choose to upgrade — except security fixes,
   which are coordinated urgently with affected consumers.
+- A fix to unpromised behaviour that consumers are known to rely on ships
+  only once each of them has moved, before or in the same change, if you
+  control it, or its agreed timeline has come, if you do not.
 - Deprecated elements have a documented replacement and a removal timeline
   before they disappear.
 
