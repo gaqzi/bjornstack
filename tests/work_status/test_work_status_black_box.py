@@ -10,6 +10,7 @@ import sys
 
 import pytest
 
+from work_status.git_repo import git
 from work_status.script_shim import LIST_RECORDS, WRITE_RECORD
 
 pytestmark = pytest.mark.slow
@@ -25,15 +26,6 @@ WAITING = [
     "why=2 questions",
     "answer in=3f2a9c1e",
 ]
-
-
-def git(cwd, *args):
-    subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
-        cwd=str(cwd),
-        check=True,
-        capture_output=True,
-    )
 
 
 @pytest.fixture
