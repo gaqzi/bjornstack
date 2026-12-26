@@ -9,8 +9,15 @@ before any fixture or test runs, rather than in each test.
 """
 
 import os
+import subprocess
 
-GIT_REPO_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")
+# git names its own location variables, so the list cannot go stale.
+GIT_REPO_VARIABLES = subprocess.run(
+    ["git", "rev-parse", "--local-env-vars"],
+    capture_output=True,
+    text=True,
+    check=True,
+).stdout.split()
 
 for name in GIT_REPO_VARIABLES:
     os.environ.pop(name, None)
