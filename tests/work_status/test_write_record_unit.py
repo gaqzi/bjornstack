@@ -1,5 +1,6 @@
 """Rules of the writer as pure functions: validate and render, on literal data."""
 
+import datetime
 import json
 import os
 import subprocess
@@ -1155,3 +1156,394 @@ def test_render_puts_work_and_work_project_between_waiting_on_and_why():
         "state: waiting on other work\nasked: 0\n"
         "waiting on: work\nwork: bs-y\nwork project: /tmp/q\nwhy: log first\n"
     ), "expected waiting on, work, work project, why in that order and no answer in, got %r" % got
+
+
+def at(hour, minute=0, second=0, microsecond=0):
+    return datetime.datetime(2026, 12, 26, hour, minute, second, microsecond, tzinfo=datetime.timezone.utc)
+
+
+def progress(overrides=None):
+    group = {
+        "stories": "4",
+        "stories done": "1",
+        "last step": "review round 2",
+        "started": "2026-12-26T06:00:00Z",
+        "timed to": "2026-12-26T08:00:00Z",
+        "worked": "600",
+        "waited": "120",
+    }
+    group.update(overrides or {})
+    return group
+
+
+def previous_record(overrides=None, without=()):
+    """The text of a working record with the progress group, as the writer replaces it."""
+    lines = {
+        "version": "1",
+        "unit": "bs-x",
+        "title": "Refuse a late booking",
+        "mode": "in-session",
+        "project": "/tmp/p",
+        "session": "3f2a9c1e",
+        "session pid": "4242",
+        "standing": "working",
+        "state": "running",
+        "asked": "0",
+        **progress(),
+        "step": "review round 2",
+    }
+    lines.update(overrides or {})
+    return "".join("%s: %s\n" % (f, v) for f, v in lines.items() if f not in without)
+
+
+NO_GROUP = tuple(progress()) + ("story times",)
+
+
+def test_a_write_at_the_time_the_record_was_timed_to_keeps_its_group():
+    got = script.next_progress(previous_record(), working(), at(8))
+
+    assert got == (progress(), None), "expected the group carried over unchanged, got %r" % (got,)
+
+
+def test_the_first_record_with_the_counts_starts_the_count():
+    fields = working({"step": "bs-x.1", "stories": "4", "stories done": "0"})
+
+    got = script.next_progress(None, fields, at(8))
+
+    assert got == (
+        {
+            "stories": "4",
+            "stories done": "0",
+            "last step": "bs-x.1",
+            "started": "2026-12-26T08:00:00Z",
+            "timed to": "2026-12-26T08:00:00Z",
+            "worked": "0",
+            "waited": "0",
+        },
+        None,
+    ), "expected a new count with no story times, got %r" % (got,)
+
+
+def test_a_working_record_with_a_new_step_replaces_the_last_step():
+    previous = previous_record({"last step": "bs-x.1"})
+
+    got = script.next_progress(previous, working({"step": "bs-x.2"}), at(8))
+
+    assert got == (progress({"last step": "bs-x.2"}), None), "expected last step bs-x.2, got %r" % (got,)
+
+
+BLOCKED_ON_A_HUMAN = {"standing": "blocked", "waiting on": "human"}
+
+
+@pytest.mark.parametrize(
+    "previous,now,timed_to,worked,waited",
+    [
+        ({}, at(8, 40), "2026-12-26T08:40:00Z", "3000", "120"),
+        (BLOCKED_ON_A_HUMAN, at(8, 40), "2026-12-26T08:40:00Z", "600", "2520"),
+        (
+            {"standing": "blocked", "waiting on": "2026-12-26T09:00:00Z"},
+            at(8, 40),
+            "2026-12-26T08:40:00Z",
+            "600",
+            "120",
+        ),
+        ({"standing": "blocked", "waiting on": "work"}, at(8, 40), "2026-12-26T08:40:00Z", "600", "120"),
+        ({"standing": "done"}, at(8, 40), "2026-12-26T08:40:00Z", "600", "120"),
+        ({"session pid": "4241"}, at(8, 40), "2026-12-26T08:40:00Z", "600", "120"),
+        (dict(BLOCKED_ON_A_HUMAN, **{"session pid": "4241"}), at(8, 40), "2026-12-26T08:40:00Z", "600", "2520"),
+        ({}, at(7, 59), "2026-12-26T07:59:00Z", "600", "120"),
+        (BLOCKED_ON_A_HUMAN, at(7, 59), "2026-12-26T07:59:00Z", "600", "120"),
+        ({}, at(8, 40, 0, 900000), "2026-12-26T08:40:00Z", "3000", "120"),
+    ],
+    ids=[
+        "time spent working by the same session is work",
+        "time blocked on a human is waiting",
+        "time blocked on a time counts as neither",
+        "time blocked on other work counts as neither",
+        "time standing done counts as neither",
+        "time after another session's working record counts as neither",
+        "time another session's record waited on a human is waiting",
+        "a clock behind a working record takes no work away",
+        "a clock behind a waiting record takes no waiting away",
+        "a part of a second is not counted",
+    ],
+)
+def test_the_time_since_the_last_record_goes_to_what_it_stood_as(previous, now, timed_to, worked, waited):
+    got = script.next_progress(previous_record(previous), working(), now)
+
+    assert got == (progress({"timed to": timed_to, "worked": worked, "waited": waited}), None), (
+        "expected worked %s and waited %s, got %r" % (worked, waited, got)
+    )
+
+
+@pytest.mark.parametrize(
+    "offset,now,written",
+    [
+        (10, at(20), "2026-12-26T20:00:00Z"),
+        (-10, at(2), "2026-12-26T02:00:00Z"),
+    ],
+    ids=["a time from a zone east, a day ahead there, is written in UTC",
+         "a time from a zone west, a day behind there, is written in UTC"],
+)
+def test_the_times_of_the_group_are_written_in_utc(offset, now, written):
+    zone = datetime.timezone(datetime.timedelta(hours=offset))
+    fields = working({"stories": "4", "stories done": "0"})
+
+    got = script.next_progress(None, fields, now.astimezone(zone))
+
+    want = progress({"stories done": "0", "started": written, "timed to": written, "worked": "0", "waited": "0"})
+    assert got == (want, None), "expected both times in UTC, got %r" % (got,)
+
+
+def timed(times):
+    return {} if times is None else {"story times": times}
+
+
+@pytest.mark.parametrize(
+    "before,times_before,after,worked,times_after",
+    [
+        ("0", None, "0", "3600", None),
+        ("0", None, "1", "3600", "3600"),
+        ("1", "3600", "2", "6000", "3600 2400"),
+        ("1", "3600", "1", "6000", "3600"),
+        ("0", None, "2", "3601", "1800 1800"),
+        ("2", "3600 2400", "1", "7000", "3600 2400"),
+        ("2", "1800 1800", "3", "5000", "1800 1800 1400"),
+        ("2", None, "3", "900", "900"),
+        ("3", None, "4", "900", "900"),
+    ],
+    ids=[
+        "no story finished, so none is timed",
+        "the first finished story gets all the work time",
+        "a second story gets the work time since the first",
+        "a write with no newly finished story keeps the times",
+        "two stories finishing together share the time, rounded down",
+        "a count that goes down keeps the times",
+        "seconds left over from rounding go to the next story",
+        "a story finishing after untimed ones is the only one timed",
+        "the last story of the feature is timed",
+    ],
+)
+def test_a_finished_story_gets_the_work_time_not_yet_in_story_times(
+    before, times_before, after, worked, times_after
+):
+    previous = previous_record(
+        dict(
+            timed(times_before),
+            **{"stories done": before, "timed to": "2026-12-26T07:50:00Z", "worked": str(int(worked) - 600)},
+        )
+    )
+
+    got = script.next_progress(previous, working({"stories done": after}), at(8))
+
+    want = progress(dict(timed(times_after), **{"stories done": after, "worked": worked}))
+    assert got == (want, None), "expected story times %r, got %r" % (times_after, got)
+
+
+@pytest.mark.parametrize(
+    "previous,fields",
+    [
+        ({}, blocked()),
+        ({"standing": "blocked", "waiting on": "work"}, done()),
+    ],
+    ids=["a working record written blocked", "a blocked record written done"],
+)
+def test_a_write_that_names_no_counts_keeps_the_counts_last_step_and_story_times(previous, fields):
+    carried = {"last step": "bs-x.2", "story times": "3600"}
+    record = previous_record(dict(previous, **carried))
+
+    got = script.next_progress(record, fields, at(8))
+
+    assert got == (progress(carried), None), "expected the group carried over, got %r" % (got,)
+
+
+@pytest.mark.parametrize(
+    "passed,group",
+    [
+        ({"stories": "5"}, {"stories": "5", "story times": "600"}),
+        ({"stories done": "2"}, {"stories done": "2", "story times": "600 0"}),
+    ],
+    ids=["stories alone keeps stories done", "stories done alone keeps stories"],
+)
+def test_a_write_that_names_one_count_keeps_the_other(passed, group):
+    previous = previous_record({"story times": "600"})
+
+    got = script.next_progress(previous, working(passed), at(8))
+
+    assert got == (progress(group), None), "expected the other count kept, got %r" % (got,)
+
+
+BROKEN_GROUPS = {
+    "a value that is no number": previous_record({"story times": "600", "worked": "ten"}),
+    "no timed to line": previous_record({"story times": "600"}, without=("timed to",)),
+    "a started that is no time": previous_record({"story times": "600", "started": "yesterday"}),
+    "a story time that is no number": previous_record({"story times": "600 x"}),
+}
+
+
+@pytest.mark.parametrize(
+    "previous",
+    [previous_record(without=NO_GROUP), *BROKEN_GROUPS.values()],
+    ids=["no progress group", *BROKEN_GROUPS],
+)
+def test_a_record_with_no_readable_group_starts_the_count_afresh(previous):
+    fields = working({"stories": "4", "stories done": "2"})
+
+    got = script.next_progress(previous, fields, at(8))
+
+    want = progress(
+        {"stories done": "2", "started": "2026-12-26T08:00:00Z", "worked": "0", "waited": "0"}
+    )
+    assert got == (want, None), "expected a new count, got %r" % (got,)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [blocked({"stories": "4", "stories done": "0"}), done({"stories": "4", "stories done": "0"})],
+    ids=["blocked", "done"],
+)
+def test_a_first_record_that_is_not_working_has_no_last_step(fields):
+    got = script.next_progress(previous_record(without=NO_GROUP), fields, at(8))
+
+    assert got == (
+        {
+            "stories": "4",
+            "stories done": "0",
+            "started": "2026-12-26T08:00:00Z",
+            "timed to": "2026-12-26T08:00:00Z",
+            "worked": "0",
+            "waited": "0",
+        },
+        None,
+    ), "expected no last step, whatever step the record before had, got %r" % (got,)
+
+
+@pytest.mark.parametrize(
+    "previous,fields",
+    [
+        (None, working()),
+        (previous_record(without=NO_GROUP), working()),
+        (BROKEN_GROUPS["a value that is no number"], working()),
+        (previous_record(), landed()),
+    ],
+    ids=[
+        "no counts and no record before",
+        "no counts over a record with no group",
+        "no counts over a record with a group that cannot be read",
+        "a landed record over a record with a group",
+    ],
+)
+def test_a_record_that_is_to_have_no_group_gets_none(previous, fields):
+    got = script.next_progress(previous, fields, at(8))
+
+    assert got == ({}, None), "expected no progress group and no refusal, got %r" % (got,)
+
+
+@pytest.mark.parametrize(
+    "previous,passed,named",
+    [
+        (previous_record(without=NO_GROUP), {"stories": "4"}, "stories done"),
+        (previous_record(without=NO_GROUP), {"stories done": "0"}, "stories"),
+        (previous_record(without=NO_GROUP), {"stories": "4", "stories done": "5"}, "stories done"),
+        (previous_record(), {"stories done": "5"}, "stories done"),
+        (previous_record({"stories done": "2"}), {"stories": "1"}, "stories"),
+        (BROKEN_GROUPS["a value that is no number"], {"stories": "4"}, "stories done"),
+    ],
+    ids=[
+        "stories alone with no group is refused naming stories done",
+        "stories done alone with no group is refused naming stories",
+        "more done than stories, both passed, is refused naming stories done",
+        "more done than the record's stories is refused naming stories done",
+        "fewer stories than the record's done is refused naming stories",
+        "one count over a group that cannot be read is refused naming the other",
+    ],
+)
+def test_counts_that_do_not_fit_the_record_are_refused(previous, passed, named):
+    group, refusal = script.next_progress(previous, working(passed), at(8))
+
+    assert str(refusal).startswith(named + ":") and "\n" not in refusal, (
+        "expected a one-line refusal naming %s, got %r %r" % (named, group, refusal)
+    )
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        working({"stories": "1", "stories done": "0"}),
+        blocked({"stories": "1", "stories done": "0"}),
+        done({"stories": "1", "stories done": "0"}),
+        working({"stories": "9999", "stories done": "9999"}),
+    ],
+    ids=[
+        "a working record takes the two counts",
+        "a blocked record takes the two counts",
+        "a done record takes the two counts",
+        "counts of four digits are taken",
+    ],
+)
+def test_a_working_blocked_or_done_record_takes_the_two_counts(fields):
+    got = script.validate(fields)
+
+    assert got is None, "expected the counts to be valid, got %r" % got
+
+
+@pytest.mark.parametrize(
+    "fields,named",
+    [
+        (working({"stories": "0", "stories done": "0"}), "stories"),
+        (working({"stories": "four", "stories done": "0"}), "stories"),
+        (working({"stories": "4", "stories done": "-1"}), "stories done"),
+        (landed({"stories": "4", "stories done": "4"}), "stories"),
+        (working({"worked": "60"}), "worked"),
+        (working({"stories": "10000", "stories done": "0"}), "stories"),
+        (working({"stories": "4", "stories done": "10000"}), "stories done"),
+        (working({"stories": "1" * 5000, "stories done": "0"}), "stories"),
+    ],
+    ids=[
+        "no stories at all",
+        "a stories that is no number",
+        "a negative stories done",
+        "counts on a landed record",
+        "a time the writer works out",
+        "a stories of five digits",
+        "a stories done of five digits",
+        "a stories of thousands of digits",
+    ],
+)
+def test_a_count_of_the_wrong_form_or_place_is_refused_naming_it(fields, named):
+    got = script.validate(fields)
+
+    assert str(got).startswith(named + ":"), (
+        "expected a refusal of %s, got %r" % (named, got)
+    )
+
+
+def test_render_puts_the_group_between_asked_and_step():
+    full = working({"version": "1", "unit": "bs-x", "project": "/tmp/p", "asked": "0", **progress()})
+
+    got = script.render(full)
+
+    assert got.endswith(
+        "state: running\n"
+        "asked: 0\n"
+        "stories: 4\n"
+        "stories done: 1\n"
+        "last step: review round 2\n"
+        "started: 2026-12-26T06:00:00Z\n"
+        "timed to: 2026-12-26T08:00:00Z\n"
+        "worked: 600\n"
+        "waited: 120\n"
+        "step: review round 2\n"
+    ), "expected the group's lines in order after asked, got %r" % got
+
+
+def test_render_puts_story_times_last_in_the_group_and_before_the_standings_fields():
+    full = done(
+        {"version": "1", "unit": "bs-x", "project": "/tmp/p", "asked": "0", **progress({"story times": "3600 2400"})}
+    )
+
+    got = script.render(full)
+
+    assert got.endswith("waited: 120\nstory times: 3600 2400\nland: feature bs-x\nbranch: worktree-bs-x-feed\nat: %s\n" % HEAD), (
+        "expected story times after waited and before land, got %r" % got
+    )

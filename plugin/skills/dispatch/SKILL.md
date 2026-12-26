@@ -129,6 +129,15 @@ Build each write-record command with every `<field>=<value>` argument
 single-quoted, an embedded `'` written `'\''`, as work-status says:
 story titles and headings can hold `$(...)`, backticks or `$var`.
 
+Every write of the feature's record as working, blocked or done passes
+`'stories=<n>'` and `'stories done=<m>'`, the one record of a story with
+no epic included; a landed write and the record of one story of an epic
+pass neither. `<m>` is the stories the ledger records landed on the
+feature branch; `<n>` is `<m>` plus the stories still open by the three
+rules above and not turned down: the epic's, or for a story with no epic,
+that story and those added to its chain. Count both again on every such
+write.
+
 A story with no epic writes no working story record: the feature's
 record below has the story's id as its unit and is the only record of
 that chain. Its parked record, above, is that same file, and counts as
@@ -1790,10 +1799,11 @@ report for the user to act on; do not apply them.
 paths, rounds, and findings that were fixed die with it. While the
 feature has not reached main, delete everything in it except
 `ledger.md`, trimmed to the feature branch, its worktree, the
-recorded main head, the cleanup lines not yet run and the stories the
-user's answer created, with what each one's brief adds, so the dispatch
-that continues the epic finds them. Once the feature has reached
-main, the final report alone carries the cleanup lines. Keep the
+recorded main head, the stories landed on the feature branch, the
+cleanup lines not yet run and the stories the user's answer created, with
+what each one's brief adds, so the dispatch that continues the epic finds
+them. Once the feature has reached main, the final report alone carries
+the cleanup lines. Keep the
 directory's `work-status/` whether or not the feature reached main:
 it holds the feature's record, which the owner reads.
 

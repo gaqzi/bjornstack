@@ -21,8 +21,7 @@ because readers are shell scripts and the owner ruled out JSON.
   for the repository they name instead of the one at the path it is run
   in.
 - The writer replaces the file whole through a temporary file in the
-  same directory, so a reader never sees half a record. It stamps no
-  time and decides nothing by the time.
+  same directory, so a reader never sees half a record.
 - A refusal (exit 2) is the caller's to fix; a failure (exit 1) is the
   machine's. Neither touches the previous record.
 - A coordinator clears a record when the unit leaves its hands because
@@ -41,7 +40,7 @@ because readers are shell scripts and the owner ruled out JSON.
   work, and the record says which: `waiting on` holds `human`, the
   wake-up time, or `work`. The time keeps the offset it was given, as the
   owner ruled, so the owner reads the time they were told; the writer
-  only checks that it is ISO 8601 with an offset and reads no clock. Only
+  only checks, by its form alone, that it is ISO 8601 with an offset. Only
   a wait on the owner has an `answer in`: no session takes an answer to a
   wait on a time or on other work.
 - A wait on other work asks the owner nothing, so it does not read as
@@ -64,3 +63,30 @@ because readers are shell scripts and the owner ruled out JSON.
   `.gitignore`: records must never be left for a commit to pick up, and
   `.gitignore` is a tracked file, so editing it would put a change in
   the project's next commit.
+- A feature's record can hold a progress group, so the owner sees how far
+  a dispatch has come. The writer owns it, because it alone decides what
+  is valid and writes it; a reader only reads, and works out any
+  estimate. The writer stamps the times, not the coordinator, because a
+  coordinator is an agent and estimates times.
+- The group is whole or absent, as a record is refused when it lacks a
+  field of its group; eight optional fields were turned down.
+- A passed count is at most 9999: `story times` gets one entry per
+  finished story, and a wrong count such as a date would grow the record
+  past what a reader takes.
+- `timed to` is in the record although a written time is otherwise kept
+  out as a process fact: it is what `worked` and `waited` count up to,
+  and no session file can tell it.
+- The time after a working record is not counted when another session pid
+  writes the next one, or a dispatch that died at night would show the
+  night as work. The work done since its last record is lost, which is
+  the smaller error.
+- A wait on the owner is counted whoever writes next: a waiting
+  dispatcher is stopped when idle, and the wait is real. Pauses for usage
+  and waits on other work count as neither: they are not work, and not
+  the owner's to shorten.
+- A story's time runs from the landing of the story before it, rather
+  than being timed by the story's id: a parked story is left and taken up
+  again, and this way the times still add up to the work done, but for
+  seconds lost to rounding until the next story finishes.
+- A stop between two writes loses nothing, as the next write counts from
+  the record on disk.

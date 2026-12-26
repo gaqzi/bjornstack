@@ -640,6 +640,33 @@ def test_a_wait_on_work_shows_its_work_work_project_and_why_escaped():
     )
 
 
+PROGRESS_LINES = (
+    "stories: 4\n"
+    "stories done: 2\n"
+    "last step: bs-x.2\n"
+    "started: 2026-12-26T06:00:00Z\n"
+    "timed to: 2026-12-26T08:00:00Z\n"
+    "worked: 6000\n"
+    "waited: 120\n"
+    "story times: 3600 2400\n"
+)
+
+
+def test_a_record_with_a_progress_group_lists_the_line_it_lists_without_it(tmp_path, capsys):
+    directory = tmp_path / ".dispatch" / "bs-x-feed" / "work-status"
+    directory.mkdir(parents=True)
+    (directory / "bs-x.2").write_text(BLOCKED_TEXT.replace("asked: 0\n", "asked: 0\n" + PROGRESS_LINES))
+
+    got = lister.main([str(tmp_path)])
+
+    out, err = capsys.readouterr()
+    assert (got, out, err) == (
+        0,
+        "blocked\t/tmp/p\tbs-x.2\tRefuse a late booking\twaiting on human: 2 questions; answer in 3f2a9c1e\n",
+        "",
+    ), "expected the group to change nothing in the listing"
+
+
 @pytest.mark.parametrize(
     "line,field",
     [

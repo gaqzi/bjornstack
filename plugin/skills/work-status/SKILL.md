@@ -37,6 +37,62 @@ Common group, in every record:
   no previous record) plus `--asked-add <n>` (`n` is `0` when the option
   is not given)
 
+Progress group, which a working, blocked or done record of a feature
+may hold. Its lines stand after `asked`, in this order, before the fields
+of the record's standing:
+
+- `stories`: how many stories the feature holds before its feature
+  review, a whole number of 1 or more
+- `stories done`: how many of them have landed on the feature branch, a
+  whole number from 0 to `stories`
+- `last step`: the `step` of the latest working record that had the
+  group; no line until there was one
+- `started`: when the first record with the group was written, in UTC to
+  the second, such as `2026-12-26T08:10:00Z`
+- `timed to`: when this record was written, in the same form
+- `worked`: the whole seconds the feature stood `working` from `started`
+  to `timed to`
+- `waited`: the whole seconds it stood `blocked` with `waiting on: human`
+  from `started` to `timed to`
+- `story times`: the whole seconds of `worked` that each finished story
+  took, in the order they finished, one space between two; no line until
+  one is timed
+
+A record has the group whole or not at all; only `last step` and `story
+times` may be missing from it. A record without the group is valid, and a
+landed record never has one. A reader that finds another line of the
+group missing, or a value it cannot read, treats the record as one
+without the group.
+
+The coordinator passes `stories` and `stories done`; the writer works out
+the rest from its clock and the record it replaces, and a caller cannot
+pass them. The reader adds the time since `timed to`, and works out any
+estimate. No record holds an estimate.
+
+- A write with one count keeps the other from the record it replaces, and
+  a write with neither keeps both.
+- A record with no group, or one that cannot be read, starts it afresh
+  from a write that passes both counts: `worked` and `waited` 0 and no
+  story times. A write with neither count then gets no group.
+- Refused with exit 2: one count alone when there is no group to keep the
+  other from; `stories` below 1 or `stories done` above `stories`; either
+  count passed above 9999; either count on a landed record. One count
+  alone with no group to keep the other from is refused naming the
+  missing count. A pair with `stories done` above `stories` names the
+  count the caller passed, and `stories done` when it passed both.
+- A first record with the group that is not working has no `last step`.
+- A landed record drops the group, so the next working record of that
+  unit starts afresh.
+- Stories that finish in one write share the work time not yet in `story
+  times` equally, each share rounded down; the seconds left over go to the
+  next story that finishes. A count that goes down keeps the story times.
+- The time since `timed to` counts as worked when the record replaced was
+  working and written by the same `session pid`, and as waited when it was
+  blocked waiting on `human`, whichever session writes next. All other
+  time, pauses and waits on other work included, counts as neither. When
+  the writer's clock is earlier than `timed to`, `worked` and `waited`
+  stay as they were and `timed to` becomes the earlier time.
+
 Working group:
 
 - `step`: what the unit is doing, one line
@@ -126,7 +182,9 @@ as `'\''`: a bead title or heading can hold `$(...)`, backticks or
 shell. A field name with a space stays inside the quotes, such as
 `'waiting on=human'`. The writer works out `version`, `unit`, `project`
 and `asked` (the previous record's count plus `--asked-add n`, a whole
-number of 0 or more, default 0; a caller cannot pass `asked`), and the `leftover` lines; pass the rest. Exit 0: written. Exit 2: refused, one stderr
+number of 0 or more, default 0; a caller cannot pass `asked`), the
+progress group's lines other than `stories` and `stories done`, and the
+`leftover` lines; pass the rest. Exit 0: written. Exit 2: refused, one stderr
 line names the field; it also covers no session file for any parent
 process, or a session file with no `sessionId`. Exit 1: could not write. A refusal or failure
 leaves the previous record as it was.

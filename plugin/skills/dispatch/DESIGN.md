@@ -329,8 +329,9 @@ the deferred ones and the epic unclosed, and asks whether to review
 them now (bs-wmli).
 A chain that ends with the feature unmerged (the week's pause, a
 declined ruling) keeps the chain ledger's branch,
-worktree and main head at close-out, so the next dispatch can continue
-and the feature review's main check has its reference. A chain that
+worktree, main head and landed stories at close-out, so the next dispatch
+can continue, does not count the landed stories from 0, and the feature
+review's main check has its reference. A chain that
 finishes while its epic has open stories leaves the branch, worktree and
 ledgers in place and is not closed out; the feature review and the
 landing on main wait until the epic has no open story the ledger does
@@ -338,6 +339,13 @@ not record as landed. The epic's whole diff is then reviewed once, where
 a review per chain would see only that chain's slice (observed on
 wf-mid, whose feature review was run by hand). Shipping part of an epic
 early is left to the user's hand. wf-5xw.
+
+**The coordinator counts the feature record's stories anew on every
+write.** A story another session reopened or deferred is then not missed,
+and no last count has to be kept. `stories` is the landed stories plus
+those still open and not turned down: the epic's, or for a story with no
+epic, that story and those added to its chain, as the writer refuses more
+stories done than stories.
 
 **The chain's stories land on a feature branch; main takes the finished
 feature.** The branch, `<feature-branch>`, is made from main in its own

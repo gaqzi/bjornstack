@@ -5,6 +5,7 @@ test_write_record_unit.py and test_list_records_unit.py.
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -432,6 +433,57 @@ def test_a_story_under_review_is_written_working_with_its_step_and_listed(projec
         0,
         "working\t%s\tbs-x.2\tRefuse a late booking\treview round 2\n" % project,
     ), "expected a working line ending in the step; stderr: %r" % listed.stderr
+
+
+def test_the_first_record_with_the_counts_starts_timing_the_feature(project, ledger):
+    written = write_record(
+        project, ledger, "bs-x", running("bs-x.1") + ["stories=4", "stories done=0"]
+    )
+
+    assert written.returncode == 0, "expected the counts to be taken; stderr: %r" % written.stderr
+    path = ledger / "work-status" / "bs-x"
+    started = fields_of(path).get("started", "<no started line>")
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", started), (
+        "expected started in UTC to the second, got %r" % started
+    )
+    assert path.read_text() == (
+        "version: 1\n"
+        "unit: bs-x\n"
+        "title: Refuse a late booking\n"
+        "mode: in-session\n"
+        "project: %s\n"
+        "session: 3f2a9c1e\n"
+        "session pid: 4242\n"
+        "standing: working\n"
+        "state: running\n"
+        "asked: 0\n"
+        "stories: 4\n"
+        "stories done: 0\n"
+        "last step: bs-x.1\n"
+        "started: %s\n"
+        "timed to: %s\n"
+        "worked: 0\n"
+        "waited: 0\n"
+        "step: bs-x.1\n"
+    ) % (project, started, started), "expected the group, timed to equal to started"
+
+
+def test_more_stories_done_than_the_record_holds_is_refused_and_the_record_is_kept(project, ledger):
+    first = write_record(
+        project, ledger, "bs-x", running("bs-x.1") + ["stories=4", "stories done=0"]
+    )
+    assert first.returncode == 0, "setup: expected the first write to exit 0; stderr: %r" % first.stderr
+    path = ledger / "work-status" / "bs-x"
+    before = path.read_bytes()
+
+    refused = write_record(project, ledger, "bs-x", running("bs-x.1") + ["stories done=5"])
+
+    assert (
+        refused.returncode,
+        len(refused.stderr.splitlines()),
+        refused.stderr.startswith("write-record: stories done:"),
+        path.read_bytes() == before,
+    ) == (2, 1, True, True), "expected exit 2, one stderr line naming stories done and the record unchanged; stderr: %r" % refused.stderr
 
 
 def test_an_answered_story_written_working_drops_its_waiting_fields(project, ledger):

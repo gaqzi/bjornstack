@@ -21,7 +21,8 @@ Fields are passed as one argument each, so every <field>=<value> argument
 is quoted in single quotes: 'waiting on=human' (an embedded ' is written
 '\\''), because $(...), backticks and $var are expanded inside double
 quotes. The writer works out `version`, `unit`,
-`project` and `asked` itself; the caller passes the rest. `asked` is the
+`project`, `asked` and the lines of the progress group other than
+`stories` and `stories done` itself; the caller passes the rest. `asked` is the
 previous record's `asked` plus `--asked-add <n>` (a whole number, 0 or
 more; 0 when the option is absent), counting from 0 when there is no
 previous record or its `asked` line is not a whole number of 0 or more;
@@ -48,6 +49,28 @@ project) and any number of `leftover` arguments. A leftover is a branch
 name or an absolute worktree path; the record keeps each as
 `leftover: <it> on main` or `leftover: <it> not on main`, in the order
 given, by whether its commit is an ancestor of `main at`.
+
+A working, blocked or done record may hold a progress group, after
+`asked`: `stories` (1 or more), `stories done` (0 to `stories`), `last
+step`, `started`, `timed to`, `worked`, `waited` and `story times`. The
+caller passes `stories` and `stories done`, each at most 9999, or one of
+them to keep the other from the record being replaced, or neither to keep
+both. A group
+that cannot be read counts as none; with none, one count alone is
+refused naming the missing one, and a record given neither gets no group.
+A refusal of `stories done` above `stories` names the count the caller
+passed, and `stories done` when it passed both. A landed record takes
+neither count and holds no group.
+
+The writer works out the other lines from its clock, read once, and the
+record being replaced. `started` is when the group began and `timed to`
+is now, both in UTC to the second. The seconds since the previous `timed
+to` (none when the clock is behind it) go to `worked` when that record
+was `working` with the same `session pid`, to `waited` when it was
+`blocked` waiting on `human`, and otherwise to neither. `last step` is
+the `step` of the latest working record that had the group. When `stories
+done` goes up, the stories that finished share equally, rounded down, the
+part of `worked` not yet in `story times`.
 
 `session` and `session pid` are given together or neither (otherwise the
 write is refused with exit 2: `session: give session and session pid
@@ -114,6 +137,8 @@ UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 WHOLE_NUMBER = re.compile(r"(0|[1-9][0-9]*)\Z")
 POSITIVE_INT = re.compile(r"[1-9][0-9]*\Z")
+# `story times` gets one entry per finished story, so a passed count is bounded.
+STORY_COUNT = re.compile(r"(0|[1-9][0-9]{0,3})\Z")
 
 # Git's location variables would point git at another repository than the one
 # it is run in; the same list as make-ledger.
@@ -138,11 +163,14 @@ WORKING = ["step"]
 CHECKED = ["work", "work project", "why"]
 DONE = ["land", "branch", "at"]
 LANDED = ["main at"]
+COUNTS = ["stories", "stories done"]
+PROGRESS = COUNTS + ["last step", "started", "timed to", "worked", "waited", "story times"]
+UTC_SECOND = "%Y-%m-%dT%H:%M:%SZ"
 GROUPS = {"working": WORKING, "blocked": BLOCKED_ON_HUMAN, "done": DONE, "landed": LANDED}
-GROUP_FIELDS = WORKING + BLOCKED_ON_HUMAN + BLOCKED_ON_WORK + DONE + LANDED + ["leftover"]
+GROUP_FIELDS = WORKING + BLOCKED_ON_HUMAN + BLOCKED_ON_WORK + DONE + LANDED + COUNTS + ["leftover"]
 RENDER_ORDER = [
     "version", "unit", "title", "mode", "project", "session", "session pid",
-    "standing", "state", "asked", "land", "branch", "at", "step", "waiting on",
+    "standing", "state", "asked", *PROGRESS, "land", "branch", "at", "step", "waiting on",
     "work", "work project", "why", "answer in", "main at",
 ]
 
@@ -185,6 +213,10 @@ def check_value(field, value):
         return "must be 8 hex characters or a UUID"
     if field == "session pid" and not POSITIVE_INT.match(value):
         return "must be a positive integer"
+    if field == "stories" and (value == "0" or not STORY_COUNT.match(value)):
+        return "must be a whole number from 1 to 9999"
+    if field == "stories done" and not STORY_COUNT.match(value):
+        return "must be a whole number from 0 to 9999"
     if field == "standing" and value not in GROUPS:
         return "must be working, blocked, done or landed"
     if field in ("at", "main at") and not GIT_HASH.match(value):
@@ -224,6 +256,8 @@ def validate(fields):
         if group == BLOCKED_ON_WORK:
             # The writer fills `work project` when the caller passes none.
             optional = ["work project"]
+    if kind != "landed":
+        optional = optional + COUNTS
     required = [f for f in COMMON + group if f not in optional]
     allowed = required + optional
     for field in fields:
@@ -286,6 +320,107 @@ def next_asked(previous_text, add):
                 count = int(line[len("asked: "):])
             break
     return str(count + add)
+
+
+def record_fields(text):
+    """Return the `<field>: <value>` lines of a record's text as a dict."""
+    split = (line.partition(": ") for line in (text or "").split("\n"))
+    return {field: value for field, colon, value in split if colon}
+
+
+def parse_utc_second(text):
+    """Return the aware datetime `text` names in UTC_SECOND form, or None."""
+    try:
+        parsed = datetime.datetime.strptime(text, UTC_SECOND)
+    except ValueError:
+        return None
+    return parsed.replace(tzinfo=datetime.timezone.utc)
+
+
+def readable_group(record):
+    """Return the progress group of the `record` fields, or None when it has none or it cannot be read."""
+    group = {field: record[field] for field in PROGRESS if field in record}
+    if any(field not in group for field in PROGRESS if field not in ("last step", "story times")):
+        return None
+    numbers = [group["stories done"], group["worked"], group["waited"]]
+    if "story times" in group:
+        numbers += group["story times"].split(" ")
+    if not POSITIVE_INT.match(group["stories"]) or not all(WHOLE_NUMBER.match(n) for n in numbers):
+        return None
+    if int(group["stories done"]) > int(group["stories"]):
+        return None
+    if parse_utc_second(group["started"]) is None or parse_utc_second(group["timed to"]) is None:
+        return None
+    return group
+
+
+def refuse_counts(counts, passed):
+    """Return a one-line refusal when `counts`, partly from `passed`, are no fitting pair, else None."""
+    for field in COUNTS:
+        if field not in counts:
+            return "%s: required, as the record has no progress group to take it from" % field
+    if int(counts["stories done"]) <= int(counts["stories"]):
+        return None
+    named = "stories done" if "stories done" in passed else "stories"
+    return "%s: stories done %s is more than stories %s" % (named, counts["stories done"], counts["stories"])
+
+
+def add_elapsed_time(record, group, session_pid, now):
+    """Return (worked, waited) seconds: `group`'s plus the time from its `timed to` to `now`, by what `record` stood as."""
+    elapsed = max(0, int((now - parse_utc_second(group["timed to"])).total_seconds()))
+    worked, waited = int(group["worked"]), int(group["waited"])
+    # Another session pid after a working record may mean the first one died,
+    # so that time is not known to be work.
+    if record.get("standing") == "working" and record.get("session pid") == session_pid:
+        worked += elapsed
+    if record.get("standing") == "blocked" and record.get("waiting on") == "human":
+        waited += elapsed
+    return worked, waited
+
+
+def add_story_times(group, done, worked):
+    """Return the `story times` text once `done` stories of `group` have finished, or None when none is timed."""
+    times = group["story times"].split(" ") if "story times" in group else []
+    finished = done - int(group["stories done"])
+    if finished > 0:
+        untimed = worked - sum(int(t) for t in times)
+        times += [str(untimed // finished)] * finished
+    return " ".join(times) or None
+
+
+def next_progress(previous_text, fields, now):
+    """Return (progress group, refusal) for the record of `fields` that replaces `previous_text` at `now`.
+
+    The group is {} when the record is to have none, and on a refusal.
+    """
+    if fields["standing"] == "landed":
+        return {}, None
+    record = record_fields(previous_text)
+    previous = readable_group(record)
+    passed = {field: fields[field] for field in COUNTS if field in fields}
+    if previous is None and not passed:
+        return {}, None
+    counts = {field: previous[field] for field in COUNTS} if previous else {}
+    counts.update(passed)
+    refusal = refuse_counts(counts, passed)
+    if refusal:
+        return {}, refusal
+    now = now.astimezone(datetime.timezone.utc).replace(microsecond=0)
+    timed_to = now.strftime(UTC_SECOND)
+    if previous is None:
+        group = dict(counts, started=timed_to, worked="0", waited="0")
+    else:
+        worked, waited = add_elapsed_time(record, previous, fields["session pid"], now)
+        group = dict(counts, started=previous["started"], worked=str(worked), waited=str(waited))
+        times = add_story_times(previous, int(counts["stories done"]), worked)
+        if times:
+            group["story times"] = times
+        if "last step" in previous:
+            group["last step"] = previous["last step"]
+    group["timed to"] = timed_to
+    if fields["standing"] == "working":
+        group["last step"] = fields["step"]
+    return group, None
 
 
 def render(record):
@@ -613,8 +748,14 @@ def main(argv):
                 previous_text = previous.read()
         except (FileNotFoundError, NotADirectoryError):
             previous_text = None
+        now = datetime.datetime.now(datetime.timezone.utc)
+        progress, refusal = next_progress(previous_text, fields, now)
+        if refusal:
+            print("write-record: " + refusal, file=sys.stderr)
+            return 2
         ensure_ignored(ledger_dir, unit)
         record = dict(fields, version="1", unit=unit, project=project, asked=next_asked(previous_text, add))
+        record.update(progress)
         replace_record(directory, unit, render(record))
     except OSError as err:
         print("write-record: could not write %s in %s: %s" % (unit, ledger_dir, err), file=sys.stderr)
