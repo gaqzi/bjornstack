@@ -830,18 +830,21 @@ will see what the session missed.
 When stories are stored as beads, load the beads-workflow skill and
 follow its create checklist. The mapping is:
 
-- In a feature cut into phases, "the epic" below is the story's
-  sub-epic: it holds the verification and design its own stories need.
-  The feature's epic holds only its sentence, its out-of-scope lines
-  and the order of the phases. A boundary an earlier phase has a
-  black-box pair for gets no second pair.
+- In a feature cut into phases, "the epic" below is the story's sub-epic
+  and "the feature" its phase, so the sub-epic holds its phase's
+  sentence and everything its stories need; what two phases need is in
+  both. For a boundary an earlier phase has a black-box pair for, it
+  names that pair by the earlier sub-epic's id and adds none. The
+  feature's epic holds only the feature's sentence and out-of-scope
+  lines. Each sub-epic takes a `blocks` dependency on each earlier one
+  it needs.
 - The feature's story sentence and out-of-scope lines go in the epic's
   `--description`, followed by its assumptions and open decisions
   under their headings; a story with no epic carries them in its own.
-- The verification decisions from phase 2 (entry point, observed state,
-  stubs, the feature-level happy and unhappy scenarios) go in the
-  epic's `--acceptance`. That is the evaluation protocol, which
-  beads-workflow places in acceptance, not design.
+- The verification decisions from the Verification phase (entry point,
+  observed state, stubs, the feature-level happy and unhappy scenarios)
+  go in the epic's `--acceptance`. That is the evaluation protocol,
+  which beads-workflow places in acceptance, not design.
 - When the Architecture phase ran, its answers, each with its source,
   and its open decisions, under a heading "Architecture", with shared
   contracts, the language and harness the unit tests run in
@@ -927,8 +930,9 @@ The `ready:dispatch` label lets an unattended run pick a story up, so
 it comes off what is being changed:
 
 - A labelled story: take it off the story and off its epic.
-- An epic: take it off the epic and off every open child, as
-  [Review mode](#review-mode-review-bead-id) step 2 counts them.
+- An epic: take it off the epic and off every open child, as [Review
+  mode](#review-mode-review-bead-id) step 2 counts them; with no open
+  child, do the same for each open sub-epic.
 - An unlabelled story: change no label, not on it, its epic or a sibling.
 
 Remove it with `bd label remove <id> ready:dispatch`, before the write
@@ -949,16 +953,16 @@ and changes no field other than the `ready:dispatch` label: run no
 other `bd` command that writes, fix no story and spawn no second
 reviewer. The rest of the handoff checklist is not run.
 
-1. Read the bead with `bd show <id> --json`. An epic whose children are
-   sub-epics is reviewed as each open sub-epic in turn, and never gets
-   the label itself. Any other epic is reviewed as every open child of
-   it; a story is reviewed alone. Either way the reviewer also gets the
-   epic's text, when there is an epic.
+1. Read the bead with `bd show <id> --json`. An epic is reviewed as
+   every open child of it or, when it has none, as each open sub-epic in
+   turn; a story is reviewed alone. Either way the reviewer also gets
+   the epic's text, when there is an epic.
 2. `bd list --parent <epic> --all --limit 0 --json` lists the epic's
-   children. A child is open when its status is open, in progress,
-   blocked or hooked. "This chain", in the dependency check, is the
-   epic's open children in dependency order, for a one-story review
-   too. A story with no epic is its own chain.
+   children; a sub-epic is not counted as one, but is an epic of its
+   own. A child is open when its status is open, in progress, blocked or
+   hooked. "This chain", in the dependency check, is the epic's open
+   children in dependency order, for a one-story review too. A story
+   with no epic is its own chain.
 3. Spawn the reviewer as the last part of the
    [Handoff checklist](#handoff-checklist), from "Then have a
    reviewer", says to spawn and ask it, up to its one line per failure
@@ -969,12 +973,16 @@ reviewer. The rest of the handoff checklist is not run.
      not apply.
    - Give it the epic and each story as `bd show <id> --json` holds
      them: title, description, acceptance, design, notes and blocking
-     dependencies, each dependency with its id and status, and no
+     dependencies, each dependency with its id, status and epic, and no
      comments.
    - Give it the chain's ids in order. The repository's path lets it
      check whether a dependency outside the chain has landed.
    - For a one-story review, also give it the chain's stories before
      that one, as context, and ask it to check only that one.
+   - Also give it, as context, each story of every sub-epic that blocks
+     the reviewed stories' sub-epic, directly or through another, and
+     say that an entry point such a story builds counts as built by an
+     earlier story in the set.
    - It names each story by its bead id.
    - Nothing is fixed afterwards.
 4. Set the labels from the reviewer's return yourself, with

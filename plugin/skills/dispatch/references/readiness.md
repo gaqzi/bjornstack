@@ -12,7 +12,9 @@ it files them. Both skills read this one file.
   the story's constraints or notes, or the epic.
 - It is one rule, structural or behavioural, not both.
 - Its dependencies have landed on main or on its epic's open feature
-  branch, or are earlier in this chain.
+  branch, are earlier in this chain, or, except when dispatch runs this
+  check, are stories of an earlier phase: a sub-epic that blocks its
+  own, directly or through another.
 
 How to read them:
 

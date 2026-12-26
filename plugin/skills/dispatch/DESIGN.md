@@ -313,9 +313,19 @@ features are not sent back: the coordinator tells the user each
 feature is its own dispatch and asks which to run first.
 The human's ruling, 2026-11-02: it removes cross-feature ordering,
 waiting, and per-feature bookkeeping from the chain.
-An epic whose children are sub-epics is not dispatched itself, since the
+
+**A phased feature is dispatched one sub-epic at a time (bs-2mkn).** The
 owner's rule makes each phase a sub-epic "dispatched and landed by
-itself" (bs-2mkn).
+itself", so an epic with open sub-epics and no open story of its own is
+not dispatched. One with an open feature branch and ledger still is, or
+an epic holding both kinds, with its own stories built but not on main,
+could never be continued or landed. Neither is a sub-epic while an epic
+it is blocked by is open: story-definition labels a later phase's
+stories at filing, so dispatch is what holds them until the earlier
+phase is closed; a deferred story keeps it unclosed. Both are checked
+before readiness, and a dispatcher, with nobody to ask, stops before Set
+up. Do not make either a readiness refusal: it takes off
+`ready:dispatch`, which nothing puts back.
 
 **An epic dispatched over several chains is one feature branch and one
 ledger.** The branch is `<epic-id>-<short-summary-slug>` (a story with
@@ -421,6 +431,14 @@ feature. A project with no tracker gets no close. This
 replaces leaving ticket closing to the user, under which landed
 stories stayed open after the feature reached main. The human's
 ruling, 2026-11-03. wf-e4h.
+
+**The feature's epic closes with its last sub-epic (bs-2mkn).** Without
+it, a finished feature stays open in the tracker. An epic with an
+unclosed sub-epic stays open too when its own stories land, since it has
+work left. The feature's epic closes only when every child is a closed
+sub-epic, so a feature with a deferred phase and a long-running epic
+with stories of its own stay open. A feature whose next phase is not
+filed yet closes too, and is reopened when that phase is filed.
 
 **A story's implementer gets its own isolated worktree (wf-r03q.2).**
 The coordinator spawns each story's

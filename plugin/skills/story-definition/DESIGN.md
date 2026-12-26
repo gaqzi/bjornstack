@@ -85,15 +85,16 @@ user, so a disagreement does not loop. Untested by eval.
 
 **A review mode runs the readiness checks on filed stories
 (bs-c1ef.1).** `review <bead id>` takes a story, or an epic's open
-children, through one reviewer round and reports what dispatch would
-refuse. The owner: "story-definition has to make sure it has a story
-review mode that does the same kind of review as dispatch does before it
-starts, because now a lot of stories gets pushed back during dispatch
-becasue they haven't been defined properly." It cites the handoff
-checklist's reviewer instead of describing its own, so the two reviews
-cannot drift. It fixes nothing: it answers what would be refused, and a
-fix is a change the user has not asked for. The only thing it writes is
-the `ready:dispatch` label. Which children are open follows dispatch's
+children or, when it has none, those of each open sub-epic in turn,
+through one reviewer round and reports what dispatch would refuse. The
+owner: "story-definition has to make sure it has a story review mode
+that does the same kind of review as dispatch does before it starts,
+because now a lot of stories gets pushed back during dispatch becasue
+they haven't been defined properly." It cites the handoff checklist's
+reviewer instead of describing its own, so the two reviews cannot drift.
+It fixes nothing: it answers what would be refused, and a fix is a
+change the user has not asked for. The only thing it writes is the
+`ready:dispatch` label. Which children are open follows dispatch's
 Chains rules on tracker status (open, in progress, blocked, hooked). The
 reviewer gets the fields Filing puts a story in and no comments, so a
 story passes only on what was filed as part of it. A one-story review
@@ -132,9 +133,10 @@ an unattended run never finds changed text under the label. The owner:
 "so it's clear that we're working on the bead and it doesn't get
 accidentally get picked up. The goal is to make sure things don't get
 worked on by accident while we're changing". An epic's text reaches
-every child's review, so editing it unlabels the open children too. An
-edit the prompt spells out gets no second showing, and no review follows
-it: labelling again is a review the user asks for.
+every child's review, so editing it unlabels the open children too or,
+when it has none, the open sub-epics and their open children. An edit
+the prompt spells out gets no second showing, and no review follows it:
+labelling again is a review the user asks for.
 
 **Ask for intent, look up facts.** The user holds the mental model;
 the codebase holds the facts. An earlier "ask before proposing" made
@@ -164,10 +166,37 @@ finding smaller and more valuable deliveries is more worthwhile overall
 so definitely where we want to push it", and on the shape in the
 tracker, "sub-epics yes". Forced by epics of 8 to 10 stories that took
 23 to 42 hours to reach main, their finished stories waiting for the
-last one. Each sub-epic holds the verification and design its own
-stories need, because reviewers read only a story's direct epic. A
-review of the feature's epic goes through its sub-epics and never labels
-it. Untested by eval.
+last one. Untested by eval.
+
+**A sub-epic holds everything its stories need (bs-2mkn).** Reviewers
+and implementers read only a story's direct epic, so a phase's sentence,
+assumptions, open decisions, verification and design are on its
+sub-epic, and what two phases need is in both. A later phase names an
+earlier phase's black-box pair by that sub-epic's id, so a session that
+reads one sub-epic does not write a second pair. Do not keep any of this
+on the feature's epic alone: no reviewer would see it there.
+
+**The order of phases is `blocks` dependencies between sub-epics
+(bs-2mkn).** A later phase's story passes the readiness check at filing
+when it depends on an earlier phase that blocks its own, so it gets
+`ready:dispatch` then, and the dependency keeps it out of `bd ready`
+until the earlier sub-epic closes. The reviewer also gets each story of
+every sub-epic that blocks the reviewed stories' sub-epic, directly or
+through another, because an entry point one of them builds does not exist
+yet, and the story would fail the entry-point check for it. The
+sub-epic's `blocks` picks them, not the story's own dependencies: it
+carries the phase order, while a story-level edge may be missing or
+indirect. Reviews found this and no single prompt shows it, so it is
+checked by review only. Before, it failed at filing and nothing reviewed
+it again after the earlier phase landed. Do not retry that later review:
+it costs a run per landing, dispatch never adds the label, and a session
+that stops first loses the label unseen.
+
+**An epic's own open stories decide how it is handled (bs-2mkn).**
+Review mode and Editing count a sub-epic as an epic of its own, never as
+a story, and go through the sub-epics only when the epic has no open
+story. Do not test for "an epic whose children are sub-epics": it leaves
+a long-running epic that holds both kinds undefined.
 
 **Gherkin versus checklist is a decision rule, not a vibe.** Scenarios
 when there is more than one actor or system state to hold, or when the

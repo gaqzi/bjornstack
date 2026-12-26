@@ -95,9 +95,13 @@ chain's end: report the stories landed on the branch and the epic's open
 stories, and leave the branch, its worktree, and the ledgers for the
 dispatch that continues the epic.
 
-An epic whose children are sub-epics is not dispatched itself: each
-sub-epic is its own feature. Name the open sub-epics in dependency
-order and ask which to run first.
+An epic with open sub-epics, no open story of its own and no open
+feature branch and ledger is not dispatched itself: each sub-epic is its
+own feature. Name the open sub-epics in dependency order and ask which
+to run first. A sub-epic with a `blocks` dependency on an epic that is
+not closed is not dispatched either, nor is a story of it: name the
+blocker and leave the labels on. Check both before readiness; in a
+dispatcher each is a stop before Set up.
 
 When a story stops with `NEEDS_DECISION`, park it, unless What reaches
 the user takes it (its Take or ask, or under the grant). Continue with the
@@ -441,21 +445,21 @@ longest recorded run of that command. With no such line write no mark, so the
 first long run is never marked. Drop the mark at the next `status` write after
 the command ends.
 
-This section specifies these states: `running`; `ready to land`, as
-the landing paragraph says; `paused until <time>`, which a `PAUSE`
-writes and schedules its wake-up as Pacing says; `paused until <date
-time>`, which a `PAUSE_WEEK` writes and schedules nothing, as Pacing
-says; `waiting on other work`, which a pause message writes (Pause); and
+This section specifies these states: `running`; `ready to land`, as the
+landing paragraph says; `paused until <time>`, which a `PAUSE` writes
+and schedules its wake-up as Pacing says; `paused until <date time>`,
+which a `PAUSE_WEEK` writes and schedules nothing, as Pacing says;
+`waiting on other work`, which a pause message writes (Pause); and
 `failed`, which a `BLOCKED`, a broken environment or a readiness refusal
 writes with the reason as a `questions.md` entry, then stops (while a
 wait on other work stands, only a readiness refusal writes it, see
-Chains). Every
-other stop, when no story can run, writes state `waiting on the human`,
-or keeps `waiting on other work` while a wait stands, asks nothing in
-this session, and stops. A stop before Set up writes
-nothing and says so in one clause: two ledgers for the epic (step 2),
-or a close-out start that finds no ledger. A readiness refusal is no
-such stop; it writes as Readiness refusal says.
+Chains). Every other stop, when no story can run, writes state `waiting
+on the human`, or keeps `waiting on other work` while a wait stands,
+asks nothing in this session, and stops. A stop before Set up writes
+nothing and says so in one clause: two ledgers for the epic (step 2), an
+epic or story Chains does not dispatch, with the open sub-epics or the
+blocker named, or a close-out start that finds no ledger. A readiness
+refusal is no such stop; it writes as Readiness refusal says.
 
 Schedule a pause's wake-up yourself, since a wake-up fires only in the
 session that scheduled it. If it cannot be scheduled with
@@ -1511,17 +1515,18 @@ in the human's session after the human's yes.
    step: Main landed checks main against the head last reported ready
    to land.
 7. Once step 6's check passes, leave each deferred story the ledgers do
-   not record landed as it is, and the epic unclosed while one is
-   left; when such stories are all the epic has unclosed after the
-   closes below, the final report says so, names them, and asks
-   whether to review them now. Close every other story of the epic
-   the ledgers record landed in the project's tracker, then the epic,
-   the way the project's instructions say to close work, each with a
-   reason naming main's new head. A story with no epic is closed
-   alone. Write a close the tracker refuses to the chain ledger as
-   open, leave the epic open if a story's close was refused, and carry
-   on landing. A project whose instructions name no tracker gets no
-   close.
+   not record landed as it is, and the epic unclosed while a deferred
+   story or an unclosed sub-epic is left; when such stories are all the
+   epic has unclosed after the closes below, the final report says so,
+   names them, and asks whether to review them now. Close every other
+   story of the epic the ledgers record landed in the project's tracker,
+   then the epic, then its parent when every child of the parent is a
+   closed sub-epic, the way the project's instructions say to close
+   work, each with a reason naming main's new head. A story with no epic
+   is closed alone. Write a close the tracker refuses to the chain
+   ledger as open, leave the epic open if a story's close was refused,
+   and carry on landing. A project whose instructions name no tracker
+   gets no close.
 8. If a fix round ran, append its implementer's ledger,
    `.dispatch/ledger.md` in the feature's worktree, to the feature
    ledger after your own lines and write one line saying so to the
