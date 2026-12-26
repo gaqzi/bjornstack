@@ -17,6 +17,9 @@ because readers are shell scripts and the owner ruled out JSON.
 - The writer works out the project from git, never from its caller. The
   caller passes the session id and pid, because a coordinator may not
   yet hold its id from a message.
+- The writer clears git's location variables first, or git would answer
+  for the repository they name instead of the one at the path it is run
+  in.
 - The writer replaces the file whole through a temporary file in the
   same directory, so a reader never sees half a record. It stamps no
   time and decides nothing by the time.

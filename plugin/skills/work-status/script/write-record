@@ -60,6 +60,10 @@ The project is the parent of `git rev-parse --path-format=absolute
 ancestor. The record is <ledger dir>/work-status/<unit id>, replaced as
 a whole: a temporary file in that directory is renamed over it.
 
+Git's location variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR` and
+the rest of the list make-ledger drops) are cleared first, so every git
+command here acts on the repository of the path it is run in.
+
 Every field is checked before anything is written. A leftover git cannot
 resolve, or a `main at` that is no commit in the project, is refused.
 
@@ -96,6 +100,15 @@ UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 ASKED_COUNT = re.compile(r"(0|[1-9][0-9]*)\Z")
 POSITIVE_INT = re.compile(r"[1-9][0-9]*\Z")
+
+# Git's location variables would point git at another repository than the one
+# it is run in; the same list as make-ledger.
+GIT_ENV_TO_DROP = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_OBJECT_DIRECTORY GIT_DIR "
+    "GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE GIT_INDEX_FILE "
+    "GIT_NO_REPLACE_OBJECTS GIT_REPLACE_REF_BASE GIT_PREFIX "
+    "GIT_SHALLOW_FILE GIT_COMMON_DIR"
+).split()
 
 TIME_WITH_OFFSET = re.compile(
     r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?"
@@ -461,6 +474,8 @@ def clear(argv):
 
 
 def main(argv):
+    for name in GIT_ENV_TO_DROP:
+        os.environ.pop(name, None)
     if argv and argv[0] == "--clear":
         return clear(argv[1:])
     add = 0
