@@ -112,7 +112,7 @@ GIT_HASH = re.compile(r"([0-9a-f]{40}|[0-9a-f]{64})\Z")
 HEX8 = re.compile(r"[0-9a-f]{8}\Z")
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
 UNIT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-ASKED_COUNT = re.compile(r"(0|[1-9][0-9]*)\Z")
+WHOLE_NUMBER = re.compile(r"(0|[1-9][0-9]*)\Z")
 POSITIVE_INT = re.compile(r"[1-9][0-9]*\Z")
 
 # Git's location variables would point git at another repository than the one
@@ -272,7 +272,7 @@ def leftover_line(leftover, on_main):
 
 def parse_asked_add(text):
     """Return (number, refusal) from the `--asked-add` value `text`."""
-    if not ASKED_COUNT.match(text):
+    if not WHOLE_NUMBER.match(text):
         return None, "asked-add: must be a whole number of 0 or more, got %r" % text
     return int(text), None
 
@@ -282,7 +282,7 @@ def next_asked(previous_text, add):
     count = 0
     for line in (previous_text or "").split("\n"):
         if line.startswith("asked: "):
-            if ASKED_COUNT.match(line[len("asked: "):]):
+            if WHOLE_NUMBER.match(line[len("asked: "):]):
                 count = int(line[len("asked: "):])
             break
     return str(count + add)
