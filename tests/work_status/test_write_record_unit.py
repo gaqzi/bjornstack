@@ -1341,15 +1341,20 @@ def test_a_finished_story_gets_the_work_time_not_yet_in_story_times(
 
 
 @pytest.mark.parametrize(
-    "previous,fields",
+    "previous,group,fields",
     [
-        ({}, blocked()),
-        ({"standing": "blocked", "waiting on": "work"}, done()),
+        ({}, {"story times": "3600"}, blocked()),
+        ({"standing": "blocked", "waiting on": "work"}, {"story times": "3600"}, done()),
+        ({}, {"stories done": "4", "worked": "6000", "story times": "1500 1500 1500 1500"}, done()),
     ],
-    ids=["a working record written blocked", "a blocked record written done"],
+    ids=[
+        "a working record written blocked",
+        "a blocked record written done",
+        "a record with every story done written done",
+    ],
 )
-def test_a_write_that_names_no_counts_keeps_the_counts_last_step_and_story_times(previous, fields):
-    carried = {"last step": "bs-x.2", "story times": "3600"}
+def test_a_write_that_names_no_counts_keeps_the_counts_last_step_and_story_times(previous, group, fields):
+    carried = dict(group, **{"last step": "bs-x.2"})
     record = previous_record(dict(previous, **carried))
 
     got = script.next_progress(record, fields, at(8))
@@ -1378,6 +1383,8 @@ BROKEN_GROUPS = {
     "no timed to line": previous_record({"story times": "600"}, without=("timed to",)),
     "a started that is no time": previous_record({"story times": "600", "started": "yesterday"}),
     "a story time that is no number": previous_record({"story times": "600 x"}),
+    "more stories done than stories": previous_record({"story times": "600", "stories done": "5"}),
+    "a timed to that is no time": previous_record({"story times": "600", "timed to": "yesterday"}),
 }
 
 
