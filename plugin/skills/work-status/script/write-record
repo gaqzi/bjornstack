@@ -193,16 +193,24 @@ def validate(fields):
     for field in required:
         if field not in fields:
             return "%s: required and missing" % field
-    for field in required:
+    refusal = refuse_values(fields, required)
+    if refusal:
+        return refusal
+    for value in fields.get("leftover", []):
+        if not is_plain_line(value):
+            return "leftover: %s, got %r" % (PLAIN_LINE, value)
+    return None
+
+
+def refuse_values(fields, names):
+    """Return a one-line refusal for the first of `names` in `fields` with an invalid value, or None."""
+    for field in [f for f in names if f in fields]:
         value = fields[field]
         if not is_plain_line(value):
             return "%s: %s" % (field, PLAIN_LINE)
         why = check_value(field, value)
         if why:
             return "%s: %s, got %r" % (field, why, value)
-    for value in fields.get("leftover", []):
-        if not is_plain_line(value):
-            return "leftover: %s, got %r" % (PLAIN_LINE, value)
     return None
 
 
