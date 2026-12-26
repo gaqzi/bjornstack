@@ -58,6 +58,22 @@ Blocked group, waiting on a time:
 
 A time wait has no `answer in`; the writer refuses one.
 
+Blocked group, waiting on other work:
+
+- `waiting on`: `work`
+- `work`: the bead id of the work waited for, or its unit id when it has
+  no bead, in the form `unit` has
+- `work project`: the main checkout of that work's project; the writer
+  sets it to the record's own project when the caller passes none, and
+  otherwise to the main checkout of the git repository at the absolute
+  path the caller passes. A path that is not absolute, with no git
+  repository there, with no main checkout to name (a bare repository, a
+  submodule, any git directory not named `.git`), or whose main
+  checkout's path is not one line as below, is refused.
+- `why`: one line naming the work in words
+
+A wait on other work has no `answer in`; the writer refuses one.
+
 Done group, a unit ready to land:
 
 - `land`: what to land, one line, such as `feature bs-x`
@@ -119,6 +135,17 @@ Before its first write the writer makes sure `.dispatch/` is
 git-ignored, through the project's `.git/info/exclude`, never
 `.gitignore`.
 
+To ask, before changing anything, whether a wait on other work's values
+would be accepted:
+
+```
+<this skill's dir>/script/write-record --check 'work=<id>' ['work project=<path>'] ['why=<line>']
+```
+
+It takes these three fields, `work` required, needs no ledger dir and
+writes nothing. Exit 0: the writer would accept them. Exit 2: refused,
+one stderr line names the field.
+
 To remove a record, when the unit leaves the coordinator's hands:
 
 ```
@@ -141,12 +168,16 @@ the detail, which for a working record is its `step`, for a blocked
 record waiting on the owner is `waiting on human: <why>; answer in
 <answer in>`, for a blocked record waiting on a time is `waiting until
 <time>: <why>`, for a
+blocked record waiting on other work is `waiting on work <work> in <work
+project>: <why>`, for a
 done record is `land <land>: <branch> at <at>`, and for a landed record
 is `<n> not on main: <leftover>, <leftover>` naming each leftover not on
 main in the order given, or `nothing left` when none is. A control
 character in a value shows as a visible `\xNN` escape. Lines run done, blocked, working, landed, then
 by project and unit. A file it cannot read gets `skipped <path>:
-<reason>` on stderr and exit 1; the rest are listed.
+<reason>` on stderr and exit 1; the rest are listed. So does a record
+waiting on work that lacks `work` or `work project`, with the reason
+`missing field <field>`.
 
 With no project, `list-records [--sessions <dir>]` reads the session
 files `<dir>/*.json` (default `~/.claude/sessions`; the file's name is

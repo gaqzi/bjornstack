@@ -597,3 +597,73 @@ def test_a_pid_too_large_for_the_system_does_not_run():
 
 def test_the_ledger_pattern_is_the_first_pattern():
     assert lister.LEDGER_PATTERN == lister.PATTERNS[0], "expected the cwd ledger pattern named"
+
+
+WAITS_ON_WORK_TEXT = (
+    "version: 1\n"
+    "unit: bs-x\n"
+    "title: Feed\n"
+    "mode: dispatcher\n"
+    "project: /tmp/p\n"
+    "session: 3f2a9c1e\n"
+    "session pid: 4242\n"
+    "standing: blocked\n"
+    "state: waiting on other work\n"
+    "asked: 0\n"
+    "waiting on: work\n"
+    "work: worker-log-format\n"
+    "work project: /tmp/q\n"
+    "why: the new log format reaches main first\n"
+)
+
+
+def test_a_record_waiting_on_work_ends_naming_the_work_its_project_and_why():
+    got = lister.format_line(lister.parse_record(WAITS_ON_WORK_TEXT))
+
+    assert got == (
+        "blocked\t/tmp/p\tbs-x\tFeed\t"
+        "waiting on work worker-log-format in /tmp/q: the new log format reaches main first"
+    ), "expected the detail waiting on work <work> in <work project>: <why>"
+
+
+def test_a_wait_on_work_shows_its_work_work_project_and_why_escaped():
+    text = (
+        WAITS_ON_WORK_TEXT.replace("worker-log-format", "w\x1b")
+        .replace("/tmp/q", "/tmp/q\x07")
+        .replace("the new log format reaches main first", "y\r")
+    )
+
+    got = lister.format_line(lister.parse_record(text))
+
+    assert got == "blocked\t/tmp/p\tbs-x\tFeed\twaiting on work w\\x1b in /tmp/q\\x07: y\\x0d", (
+        "expected the three values of the detail escaped"
+    )
+
+
+@pytest.mark.parametrize(
+    "line,field",
+    [
+        ("work: worker-log-format\n", "work"),
+        ("work project: /tmp/q\n", "work project"),
+    ],
+    ids=[
+        "a wait on work without its work is skipped naming work",
+        "a wait on work without its work project is skipped naming it",
+    ],
+)
+def test_a_record_waiting_on_work_that_lacks_a_field_is_skipped_and_the_others_are_listed(
+    tmp_path, capsys, line, field
+):
+    directory = tmp_path / ".dispatch" / "bs-x-feed" / "work-status"
+    directory.mkdir(parents=True)
+    (directory / "bs-x").write_text(WAITS_ON_WORK_TEXT.replace(line, ""))
+    (directory / "bs-x.2").write_text(BLOCKED_TEXT)
+
+    got = lister.main([str(tmp_path)])
+
+    out, err = capsys.readouterr()
+    assert (got, out, err) == (
+        1,
+        "blocked\t/tmp/p\tbs-x.2\tRefuse a late booking\twaiting on human: 2 questions; answer in 3f2a9c1e\n",
+        "skipped %s: missing field %s\n" % (directory / "bs-x", field),
+    ), "expected the record lacking %s skipped, the other listed and exit 1" % field

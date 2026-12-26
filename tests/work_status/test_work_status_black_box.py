@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from work_status.git_repo import git
+from work_status.git_repo import fields_of, git
 from work_status.script_shim import LIST_RECORDS, WRITE_RECORD
 
 pytestmark = pytest.mark.slow
@@ -1746,3 +1746,68 @@ def test_the_session_is_found_when_the_session_process_is_a_grandparent(project,
         True,
         True,
     ), "expected the session two levels up found; stderr: %r" % written.stderr
+
+
+WAITS_ON_WORK = [
+    "title=Feed",
+    "mode=dispatcher",
+    "session=3f2a9c1e",
+    "session pid=4242",
+    "standing=blocked",
+    "state=waiting on other work",
+    "waiting on=work",
+]
+
+
+def test_a_run_paused_for_other_work_is_written_and_listed_as_waiting_on_that_work(project, ledger):
+    first = write_record(project, ledger, "bs-x", running("build"))
+    assert first.returncode == 0, "setup: expected the working write to exit 0; stderr: %r" % first.stderr
+
+    written = write_record(
+        project,
+        ledger,
+        "bs-x",
+        WAITS_ON_WORK + ["work=bs-y.2", "why=the new log format reaches main first"],
+    )
+
+    listed = list_records(project, project)
+    assert written.returncode == 0, "expected the wait on other work to be written; stderr: %r" % written.stderr
+    assert (fields_of(ledger / "work-status" / "bs-x"), listed.returncode, listed.stdout) == (
+        {
+            "version": "1",
+            "unit": "bs-x",
+            "title": "Feed",
+            "mode": "dispatcher",
+            "project": str(project),
+            "session": "3f2a9c1e",
+            "session pid": "4242",
+            "standing": "blocked",
+            "state": "waiting on other work",
+            "asked": "0",
+            "waiting on": "work",
+            "work": "bs-y.2",
+            "work project": str(project),
+            "why": "the new log format reaches main first",
+        },
+        0,
+        "blocked\t%s\tbs-x\tFeed\twaiting on work bs-y.2 in %s: the new log format reaches main first\n"
+        % (project, project),
+    ), "expected the record naming the work and its project, no answer in, and the listing's one line; stderr: %s" % (
+        listed.stderr,
+    )
+
+
+def test_a_wait_on_other_work_without_the_work_is_refused_and_the_record_stays_working(project, ledger):
+    first = write_record(project, ledger, "bs-x", running("build"))
+    assert first.returncode == 0, "setup: expected the working write to exit 0; stderr: %r" % first.stderr
+    path = ledger / "work-status" / "bs-x"
+    before = path.read_bytes()
+
+    refused = write_record(project, ledger, "bs-x", WAITS_ON_WORK + ["why=log first"])
+
+    assert (
+        refused.returncode,
+        len(refused.stderr.splitlines()),
+        refused.stderr.startswith("write-record: work:"),
+        path.read_bytes() == before,
+    ) == (2, 1, True, True), "expected exit 2, one stderr line naming work and the record unchanged; stderr: %r" % refused.stderr

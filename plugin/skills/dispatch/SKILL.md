@@ -100,7 +100,8 @@ stories that do not depend on it, and park the ones that do. When no
 runnable story is left, stop the chain and report every parked story
 with its packet, so the user answers them in one sitting. The stop is
 not the chain's end; the ledgers stay (see Closing out). The chain
-ledger records the order, each story's status, and the pause state.
+ledger records the order, each story's status, the pause state, and a
+wait on other work (below).
 
 Every write of any record by the coordinator, whatever its standing,
 passes `--asked-add <n>`, with `n` the number of questions put to the
@@ -174,6 +175,12 @@ record:
   seconds) written as `date -d @<resets_at> --iso-8601=seconds`, why
   `usage pause`; for a `PAUSE_WEEK` the same, with why `weekly usage
   pause`;
+- `waiting on other work`: standing `blocked`, state `waiting on other
+  work`, waiting on `work`, with `work`, `work project` and `why` the
+  `<work id>`, `<project>` and `<why>` of the standing wait's chain-ledger
+  line (Waiting on other work, below); when that `<project>` is the
+  chain's own main checkout, leave out `work project`, and the writer
+  fills it in;
 - `waiting on the human`: standing `blocked`, waiting on `human`, why
   `<n> questions` with `n` the entries open in `questions.md` (in the
   user's own session, the questions put to the user and not yet
@@ -189,8 +196,53 @@ record:
   the rounds from 1) or `landing`. Write it at Set up step 1 (the first
   story's id), at each implementer spawn (that story's id), at each
   feature review round and feature fix round, at Land the feature
-  step 1, and again each time a pause ends or an answer lets the chain
-  run, with the step it is then on.
+  step 1, and again each time a pause or a wait on other work ends or an
+  answer lets the chain run, with the step it is then on.
+
+Waiting on other work. A chain can be told to wait until a piece of work
+outside it is done. A dispatcher's chain is paused and its wait ended by
+messages (Running as a dispatcher); in the user's own session, the user,
+or the skill that runs the dispatch for them, does both.
+
+- On a pause, before anything is stored, ask whether the record writer
+  would refuse its values: load work-status by name and run its check,
+  one plain command, `<work-status skill's dir>/script/write-record
+  --check 'work=<work id>' 'work project=<project path>' 'why=<why>'`,
+  leaving out the `work project` argument when the pause names no
+  project, and quoting each argument as for any write-record command,
+  since the words are the sender's. Pass the `why` as it is, neither
+  cleaned up nor shortened. On exit 2 there is no pause and nothing
+  changes: a dispatcher replies that the message does not match, and in
+  the user's own session you tell the user what was refused.
+- Then write the chain-ledger line `<time> waits for <work id> in
+  <project>: <why>`, `<project>` being the path the pause names, or the
+  main checkout's when it names none. The wait stands until a later line
+  `<time> wait for <work id> over`. A second pause replaces the first. An
+  accepted pause gets no reply.
+- While a wait stands, spawn, resume and land nothing, also when a usage
+  pause's wake-up fires. An agent already running finishes and hands
+  back.
+- Right after that ledger line, also while an agent still finishes, the
+  state becomes `waiting on other work`, in `status` too, and the
+  feature's record is written (the `waiting on other work` record
+  above). A dispatcher stops once no agent runs. The pause asks nothing:
+  write no `questions.md` entry, send no notice for it and add nothing to
+  `asked`.
+- A story parked behind another gets no record. Otherwise the record of a
+  story in flight is written the same way once its agent has handed back,
+  and a parked story's once it has no open question.
+- A story with an open question keeps its record waiting on `human`
+  until the question is answered. A story with no epic has only the
+  feature's record, so that one names the other work even with a
+  question open.
+- An answer that arrives while a wait stands is recorded and its entry
+  removed as usual. The state stays `waiting on other work`, and the
+  story runs once the wait is over.
+- While a wait stands, a `BLOCKED` or any other failure but a readiness
+  refusal leaves the state `waiting on other work`, not `failed`: its
+  reason is a `questions.md` entry with the usual notice (in the user's
+  own session, a message to the user).
+- A wait on other work is not the chain's end: the ledgers stay.
 
 A story added to the chain during the dispatch, one the user's
 request did not name, is filed and briefed, then handled by the first
@@ -258,9 +310,9 @@ any file is written, Set up step 1 included, in this order:
    and skip steps 3 and 4 and the restore paragraph below (not the
    ledger-path paragraph after it); the rest of
    this section (`status`, `questions.md`, `calls.md`, Notice, Answer,
-   Land request, Main landed, Continue, Re-address) applies as written,
-   with `.dispatch/` at the project root. With no such line, search from
-   `<repo>` with the Glob tool for
+   Land request, Main landed, Continue, Re-address, Pause) applies as
+   written, with `.dispatch/` at the project root. With no such line,
+   search from `<repo>` with the Glob tool for
    `.claude/worktrees/<epic-id>-*/.dispatch/<epic-id>-*/ledger.md` and
    for `.dispatch/<epic-id>-*/ledger.md`. The continue line is a
    separate message and may not have arrived yet, so this search is also
@@ -318,8 +370,8 @@ A restore does not start a new worktree. `claude respawn` takes no
 settings and a respawned session looks continuous, so you cannot see
 that a stop happened, and any message may find the session outside the
 worktree. Before acting on every answer, land request, "main landed",
-Continue, Re-address or pause's wake-up, run `pwd`; when it does not
-print the worktree's path, run `EnterWorktree` with that `path`. The
+Continue, Re-address, Pause or pause's wake-up, run `pwd`; when it does
+not print the worktree's path, run `EnterWorktree` with that `path`. The
 check ends with Closing out's final report: a message after it gets
 no `pwd` and no `EnterWorktree`.
 
@@ -345,7 +397,8 @@ written: 2026-11-16T14:03
 ```
 
 `state` is one of `running`, `paused until <time>`,
-`waiting on the human`, `ready to land`, `landed`, `failed`. `story`
+`waiting on other work`, `waiting on the human`, `ready to land`,
+`landed`, `failed`. `story`
 is the story in flight and is left out when none runs. `questions` is
 the number of entries in `questions.md` (0 when it is absent).
 `written` is the local time the file was written, to the minute. Write
@@ -378,11 +431,14 @@ This section specifies these states: `running`; `ready to land`, as
 the landing paragraph says; `paused until <time>`, which a `PAUSE`
 writes and schedules its wake-up as Pacing says; `paused until <date
 time>`, which a `PAUSE_WEEK` writes and schedules nothing, as Pacing
-says; and `failed`, which a `BLOCKED`, a broken environment or a
-readiness refusal writes with the reason as a `questions.md` entry,
-then stops. Every other stop,
-when no story can run, writes state `waiting on the human`, asks
-nothing in this session, and stops. A stop before Set up writes
+says; `waiting on other work`, which a pause message writes (Pause); and
+`failed`, which a `BLOCKED`, a broken environment or a readiness refusal
+writes with the reason as a `questions.md` entry, then stops (while a
+wait on other work stands, only a readiness refusal writes it, see
+Chains). Every
+other stop, when no story can run, writes state `waiting on the human`,
+or keeps `waiting on other work` while a wait stands, asks nothing in
+this session, and stops. A stop before Set up writes
 nothing and says so in one clause: two ledgers for the epic (step 2),
 or a close-out start that finds no ledger. A readiness refusal is no
 such stop; it writes as Readiness refusal says.
@@ -414,7 +470,8 @@ reason for state `failed`, and `Land wf-X on main?` below), is an entry
 here instead of a message, and is not also written to the ledger: the
 file holds it until the human's answer reaches you. While other stories
 can still run, state stays `running`; `waiting on the human` is written
-when none can.
+when none can. While a wait on other work stands, state stays `waiting
+on other work` in both cases.
 
 `calls.md` sits beside `questions.md` and holds every call you took
 without asking the human: a call a rule settled, with or without the
@@ -492,8 +549,8 @@ notice and is never answered.
 Notice. The recorded address of the human's session is the `from` of
 majordomo's opening message, of the latest Continue, or of the latest
 Re-address, whichever came last: every notice goes to it, and Answer,
-Land request and Main landed act only on messages from it. After each
-write of `status` that changes `questions`, send it one SendMessage
+Land request, Main landed and Pause act only on messages from it. After
+each write of `status` that changes `questions`, send it one SendMessage
 line: `<epic>: <n> questions waiting`, with the new count (0 included). It is a hint, so a lost one loses nothing, but if it
 cannot be sent, build no workaround: write state `failed` with a
 `questions.md` entry saying the notice could not be sent, then stop;
@@ -538,8 +595,10 @@ the options put (the entry is about to be deleted) and the answer and
 the why, if given, both in the user's own words, verbatim, in quotes; remove that entry from `questions.md`,
 delete the file when no entry remains, rewrite `status` with the new
 count, and with state `running` once the ruling lets a story run
-(`ready to land` is left as it is, except by Land request), send the notice the count change
-calls for, then act on the ruling as the section on the kind of
+(`ready to land` is left as it is, except by Land request, and `waiting
+on other work` while a wait stands), send the notice the count change
+calls for, then act on the ruling, once any standing wait is over, as the
+section on the kind of
 question says (a parked packet's ruling is appended to the brief under
 "Rulings" and resumes its implementer, or spawns a fresh one as
 Build's Worktree gone says, and a resume that fails is
@@ -620,8 +679,21 @@ ledger path; for any other path reply that it does not match and change
 nothing. Its `from`, majordomo's session, which may have restarted since,
 becomes the recorded address of the human's session (Notice). Its
 line `Grant: unattended`, if any, is the grant (Set up status above). It
-means a reboot, a crash or the idle stop of a waiting session stopped
-the chain. Continue it from the ledger at that path, which decides where the chain stands,
+means the chain stopped, by a reboot, a crash, the idle stop of a
+waiting session or a wait on other work.
+
+A Continue ends a standing wait when it also carries the line `Wait
+over: <work id>` naming the work that wait names: write the `over` line,
+then take up the chain from the ledger as below. A story whose turn
+comes later keeps its record until it runs again. An agent still running
+from before the pause is not started again. When that line names other
+work, or no wait stands, a Continue gets the reply that it does not
+match and changes nothing; in an opening message the line is ignored and
+the rest is acted on, so a new dispatcher is never left idle by it. A
+Continue without the line, as after a reboot, leaves the wait standing.
+
+Continue the chain from the ledger at that path, which decides where the
+chain stands,
 whatever `status` says. First run the readiness check again on each
 story with a Readiness refusal entry: for one that now passes, remove
 its entry (deleting the file when none remains) and write the
@@ -643,10 +715,14 @@ with your session id and the first of these states that holds, not
    counts as lost, so the entry is added when none is open, and the
    human answers it again.
    Rewrite the feature's done record (above).
-4. `waiting on the human`, when no story can run and entries are open.
-5. For any pause state, run Pacing again, which pauses and schedules
+4. `waiting on other work`, when a wait stands: rewrite the records
+   (Chains, Waiting on other work) with your session, resume nothing and
+   stop. A story whose agent died is recorded as waiting on the other
+   work, as if it had handed back.
+5. `waiting on the human`, when no story can run and entries are open.
+6. For any pause state, run Pacing again, which pauses and schedules
    its own wake-up or lets the chain run.
-6. `running`, otherwise.
+7. `running`, otherwise.
 
 Keep the other entries in `questions.md`, and take up the stories the
 ledger does not record as landed; a story whose readiness entry was
@@ -698,6 +774,18 @@ change nothing. Its `from` becomes the recorded address of the
 human's session (Notice); it rewrites `status` whole (only `written`
 changes) and replies `re-addressed`. Nothing else changes: no state, entry, story,
 implementer or notice, and a pending land request stays pending.
+
+Pause. A message whose first line is `pause <epic-id> for <work id> in
+<project path>: <why>`, with ` in <project path>` left out when the work
+is in the same project, pauses the chain (Chains, Waiting on other
+work). Act on it only when `from` is the recorded address of the human's
+session, as Answer says; any other sender gets the `sender mismatch`
+reply. A line without a work id or a `<why>`, or with a work id, project
+path or `<why>` the record writer would refuse (the check that opens
+Chains, Waiting on other work, tells), or naming an epic that is not this
+dispatcher's, gets the reply that it does not match. None of these
+changes anything. In state `ready to land`, `landed` or `failed` nothing
+runs to pause: reply `<epic-id> not held: <state>` and change nothing.
 
 When close-out runs it deletes `status`, `questions.md`, `calls.md` and
 `long-commands` with the ledger.
@@ -774,7 +862,8 @@ pacing off. The script prints one line:
   which for a dispatcher is the one in its feature worktree. If cron
   tools are unavailable, run `sleep <seconds until then>` in the
   background instead. On waking, re-read the ledger and the usage
-  file and continue from the recorded state.
+  file and continue from the recorded state. A wait on other work that
+  still stands holds the chain whatever the usage (Chains).
 - `PAUSE_WEEK <used> <resets_at> <date time>`: the seven-day window
   is at the threshold and the reset is too far to wait for. Finish
   what is running, land what is clean, write the pause line with the
@@ -1595,7 +1684,8 @@ user's own session it also ends on "not now" to `Land wf-X on main?`
 (Land the feature step 5). Until then the ledgers stay. A chain stop
 that puts parked packets to the user is not an end: the ledgers stay until the user rules or
 declines. Nor is a chain whose stories have landed while its epic
-still has open stories (see Chains). When the chain ends, read every
+still has open stories (see Chains), nor one with a standing wait on
+other work (Chains, Waiting on other work). When the chain ends, read every
 ledger back, and an implementer's ledger still in a worktree unless
 its story or feature ledger records that it was appended, and do
 four things, and a fifth when you are a dispatcher.

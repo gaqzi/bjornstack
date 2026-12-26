@@ -37,12 +37,24 @@ because readers are shell scripts and the owner ruled out JSON.
   has to look at.
 - Process facts (alive, address, last activity) are not written;
   readers take them from Claude Code's session files.
-- A chain that cannot go on waits on the owner or on a time, and the
-  record says which: `waiting on` holds `human`, or the wake-up time. The
-  time keeps the offset it was given, as the owner ruled, so the owner
-  reads the time they were told; the writer only checks that it is ISO
-  8601 with an offset and reads no clock. Only a wait on the owner has
-  an `answer in`: no session takes an answer to a wait on a time.
+- A chain that cannot go on waits on the owner, on a time or on other
+  work, and the record says which: `waiting on` holds `human`, the
+  wake-up time, or `work`. The time keeps the offset it was given, as the
+  owner ruled, so the owner reads the time they were told; the writer
+  only checks that it is ISO 8601 with an offset and reads no clock. Only
+  a wait on the owner has an `answer in`: no session takes an answer to a
+  wait on a time or on other work.
+- A wait on other work asks the owner nothing, so it does not read as
+  one that does. The work's id has a field of its own, `work`, because
+  `waiting on` already holds the fixed word `human`, which an id can
+  read as. `work project` is in every such record and the writer fills
+  it, since a group has no optional field; a path the caller passes is
+  resolved to its main checkout by git, as the record's own project is.
+  A path in a repository with no main checkout to name, a bare one or a
+  submodule, is refused.
+- `--check` lets a coordinator learn that a wait's work id, project path
+  or why would be refused before it stores the wait, without a second
+  copy of the rules.
 - Whether a session is live is read from its session file and its pid
   when listing; with no project the listing finds records through the
   working directories of sessions whose pid runs and marks a working or

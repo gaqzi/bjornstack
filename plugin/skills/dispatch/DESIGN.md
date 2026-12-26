@@ -1061,14 +1061,40 @@ the formats and the order; majordomo's `references/dispatch-contract.md`
 records the files and messages majordomo relies on, and changes with
 them.
 
-**One general rule covers every stop.** Only `running`, `ready to land`,
-the two pauses and `failed` (`BLOCKED` or a broken environment, with the
-reason as an entry) are specified; every other stop writes `waiting on
-the human` and asks nothing in the session. A `PAUSE` schedules its own
+**One general rule covers every stop but a wait on other work.** Only
+`running`, `ready to land`, the two pauses, `waiting on other work` and
+`failed` (`BLOCKED` or a broken environment, with the reason as an
+entry) are specified; every other stop writes `waiting on the human` and
+asks nothing in the session. A `PAUSE` schedules its own
 wake-up, since a wake-up fires only in the session that scheduled it,
 and writes `failed` with an entry if it cannot; a `PAUSE_WEEK` schedules
 nothing. Enumerating dispatch's tell-the-user sites would re-specify its
 stop rules (see Lessons).
+
+**A chain waiting on other work does not read as waiting on the
+owner.** A dispatcher told to stop until another session's change reached
+main had only two things a blocked record could wait on, the owner or a
+time, so it wrote a question nobody needed to answer. The owner: "why do
+I see two […] sessions blocked on me when I see no open threads […]?"
+(bs-6vj5). So a pause names the work and why, the state is `waiting on
+other work`, and no question is written. The feature's record names the
+other work even while a question is open, because an answer alone does
+not let the chain run and a search of the records must find every wait. A
+running agent finishes, as at a usage pause, since stopping it leaves
+half-done work; unlike a usage pause nothing lands, since the other work
+may change what is being built. Only a Continue naming the awaited work
+ends the wait, so a reboot's Continue leaves it standing, and dispatch
+never takes another unit's record or bead as the sign it is over, because
+a landing does not always update them (bs-aqew). Finding out that the
+work landed is the sender's job. One story cannot be paused while the
+rest of its chain runs, and a wait names one piece of work; `why` can
+name what else must hold. A `BLOCKED` or other failure during a wait
+keeps the state, since `failed` waits on the owner and would hide the
+wait. The coordinator, in either mode, asks the writer's check whether it
+would refuse a pause's work id, path or why before it stores anything: a
+dispatcher may run no `git -C`, and a refusal after the ledger line would
+leave a wait that no record shows. A refused why is not cleaned up or
+shortened; there is no pause. Untested by eval.
 
 **The dispatcher never lands main.** It stops after Land the feature
 step 4 with state `ready to land` and a `Land wf-X on main?` entry,
@@ -1124,9 +1150,9 @@ majordomo's `claude respawn` restarts the session without a Continue.
 Decision wf-yiz.
 
 **Messages are acted on only from the human's session.** Any local
-session can send a message, so Answer, Land request and Main landed are
-acted on only when `from` is the recorded address of the human's
-session, and a premature "main landed" is checked against main's head
+session can send a message, so Answer, Land request, Main landed and
+Pause are acted on only when `from` is the recorded address of the
+human's session, and a premature "main landed" is checked against main's head
 and the head last reported ready to land before the ledgers are
 deleted. Continue may change the address, because the human's session
 can restart, but only when it carries the dispatcher's own ledger path.

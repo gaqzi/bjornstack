@@ -37,7 +37,8 @@ title, then a detail by standing. Lines are ordered done, blocked,
 working, landed, then by project, then by unit. This listing shows
 done records, whose detail is `land <land>: <branch> at <at>`, blocked
 records, whose detail is `waiting on human: <why>; answer in
-<answer in>` or, waiting on a time, `waiting until <time>: <why>`, working records,
+<answer in>`, waiting on other work, `waiting on work <work> in <work
+project>: <why>`, or, waiting on a time, `waiting until <time>: <why>`, working records,
 whose detail is the step, and landed records, whose detail is
 `<n> not on main: <a>, <b>` naming each leftover not on main in order,
 or `nothing left` when none is.
@@ -109,7 +110,7 @@ def parse_record(text):
 KNOWN = {
     "version", "unit", "title", "mode", "project", "session", "session pid",
     "standing", "state", "asked", "step", "waiting on", "why", "answer in",
-    "land", "branch", "at", "main at",
+    "land", "branch", "at", "main at", "work", "work project",
 }
 
 
@@ -126,6 +127,10 @@ def detail(record):
         return visible(record["step"])
     if record["waiting on"] == "human":
         return "waiting on human: %s; answer in %s" % (visible(record["why"]), visible(record["answer in"]))
+    if record["waiting on"] == "work":
+        return "waiting on work %s in %s: %s" % (
+            visible(record["work"]), visible(record["work project"]), visible(record["why"]),
+        )
     return "waiting until %s: %s" % (visible(record["waiting on"]), visible(record["why"]))
 
 
@@ -145,6 +150,8 @@ def refusal_of(record):
         needed += ["waiting on", "why"]
         if record.get("waiting on") == "human":
             needed += ["answer in"]
+        elif record.get("waiting on") == "work":
+            needed += ["work", "work project"]
     for field in needed:
         if field not in record:
             return "missing field %s" % field

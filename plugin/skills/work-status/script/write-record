@@ -15,6 +15,7 @@ exit 2
 
 Usage: write-record [--asked-add <n>] [--sessions <dir>] <ledger dir> <unit id> <field>=<value>...
        write-record --clear <ledger dir> <unit id>
+       write-record --check 'work=<id>' ['work project=<path>'] ['why=<line>']
 
 Fields are passed as one argument each, so every <field>=<value> argument
 is quoted in single quotes: 'waiting on=human' (an embedded ' is written
@@ -29,11 +30,18 @@ each leftover is one non-empty line with no control character (C0
 including tab and CR, DEL, C1, U+2028, U+2029) and no leading or
 trailing space.
 A working record is the common fields and `step`; a blocked record is
-the common fields and `waiting on`, `why`, and, when `waiting on` is
-`human`, `answer in`. `waiting on` is `human` or an ISO 8601 date and
-time with an offset (`Z` or `+hh:mm`, a real date), kept as given; a
-wait on a time takes no `answer in` and is refused naming it, and any
-other `waiting on` is refused naming `waiting on`. A done record is the common
+the common fields, `waiting on`, `why`, and the fields of what it waits
+on: `answer in` for `human`; `work` (the form of a unit id) and `work
+project` for `work`; none for a time. `waiting on` is `human`, `work` or
+an ISO 8601 date and time with an offset (`Z` or `+hh:mm`, a real date),
+kept as given; any other `waiting on` is refused naming `waiting on`, and
+a field of another wait is refused naming it and what the record waits
+on. `work project` is the record's own project when the caller passes
+none, and otherwise the main checkout of the git repository at the
+absolute path passed; a path that is not absolute or is in no git
+repository, a git common directory not named `.git` (a submodule, a bare
+repository) and a main checkout whose path is not such a line are refused
+naming `work project`. A done record is the common
 fields and `land`, `branch` and `at` (40 or 64 lowercase hex); a landed record is
 the common fields, `main at` (40 or 64 lowercase hex, a commit in the
 project) and any number of `leftover` arguments. A leftover is a branch
@@ -77,7 +85,13 @@ left unwritten.
 --clear removes <ledger dir>/work-status/<unit id>. It needs no git, and
 creates nothing when the record or the ledger dir is absent.
 
-Exit 0: the record was written, or (--clear) is no longer there.
+--check says, by the same rules as a write, whether these fields of a
+wait on work would be accepted. `work` is required, `work project` and
+`why` are optional and no other field is taken. It needs no ledger dir or
+session and writes nothing.
+
+Exit 0: the record was written, or (--clear) is no longer there, or
+        (--check) the values are accepted, with no output.
 Exit 1: the record could not be written (no git repository, a file
         error, the ignore step failing), or (--clear) could not be
         removed; the previous record is as it was.
@@ -117,16 +131,19 @@ TIME_WITH_OFFSET = re.compile(
 
 COMMON = ["title", "mode", "session", "session pid", "standing", "state"]
 BLOCKED_ON_HUMAN = ["waiting on", "why", "answer in"]
+BLOCKED_ON_WORK = ["waiting on", "work", "work project", "why"]
 BLOCKED_ON_TIME = ["waiting on", "why"]
+BLOCKED_GROUPS = {"human": BLOCKED_ON_HUMAN, "work": BLOCKED_ON_WORK}
 WORKING = ["step"]
+CHECKED = ["work", "work project", "why"]
 DONE = ["land", "branch", "at"]
 LANDED = ["main at"]
 GROUPS = {"working": WORKING, "blocked": BLOCKED_ON_HUMAN, "done": DONE, "landed": LANDED}
-GROUP_FIELDS = WORKING + BLOCKED_ON_HUMAN + DONE + LANDED + ["leftover"]
+GROUP_FIELDS = WORKING + BLOCKED_ON_HUMAN + BLOCKED_ON_WORK + DONE + LANDED + ["leftover"]
 RENDER_ORDER = [
     "version", "unit", "title", "mode", "project", "session", "session pid",
     "standing", "state", "asked", "land", "branch", "at", "step", "waiting on",
-    "why", "answer in", "main at",
+    "work", "work project", "why", "answer in", "main at",
 ]
 
 
@@ -172,8 +189,12 @@ def check_value(field, value):
         return "must be working, blocked, done or landed"
     if field in ("at", "main at") and not GIT_HASH.match(value):
         return "must be 40 or 64 lowercase hex characters"
-    if field == "waiting on" and value != "human" and not is_time_with_offset(value):
-        return "must be human or an ISO 8601 date and time with an offset such as 2026-12-18T14:45:00+01:00"
+    if field == "waiting on" and value not in BLOCKED_GROUPS and not is_time_with_offset(value):
+        return "must be human, work or an ISO 8601 date and time with an offset such as 2026-12-18T14:45:00+01:00"
+    if field == "work" and not UNIT.match(value):
+        return "must match [A-Za-z0-9][A-Za-z0-9._-]*"
+    if field == "work project" and not os.path.isabs(value):
+        return "must be the absolute path of a git repository"
     if field == "answer in" and not (
         is_session_id(value) or (value.startswith("uds:/") and len(value) > 5)
     ):
@@ -189,24 +210,31 @@ def validate(fields):
     if kind not in GROUPS:
         return "standing: %s, got %r" % (check_value("standing", kind), kind)
     group = GROUPS[kind]
-    if kind == "blocked" and fields.get("waiting on") != "human":
-        group = BLOCKED_ON_TIME
+    optional = ["leftover"] if kind == "landed" else []
+    described = kind + " record"
+    if kind == "blocked":
         if "waiting on" not in fields:
             return "waiting on: required and missing"
         why = check_value("waiting on", fields["waiting on"])
         if why:
             return "waiting on: %s, got %r" % (why, fields["waiting on"])
-    required = COMMON + group
-    allowed = required + (["leftover"] if kind == "landed" else [])
+        group = BLOCKED_GROUPS.get(fields["waiting on"], BLOCKED_ON_TIME)
+        waited_on = fields["waiting on"] if fields["waiting on"] in BLOCKED_GROUPS else "a time"
+        described += " waiting on " + waited_on
+        if group == BLOCKED_ON_WORK:
+            # The writer fills `work project` when the caller passes none.
+            optional = ["work project"]
+    required = [f for f in COMMON + group if f not in optional]
+    allowed = required + optional
     for field in fields:
         if field in GROUP_FIELDS and field not in allowed:
-            return "%s: not a field of a %s record" % (field, kind)
+            return "%s: not a field of a %s" % (field, described)
         if field not in allowed:
             return "%s: not a field the writer takes" % field
     for field in required:
         if field not in fields:
             return "%s: required and missing" % field
-    refusal = refuse_values(fields, required)
+    refusal = refuse_values(fields, [f for f in allowed if f != "leftover"])
     if refusal:
         return refusal
     for value in fields.get("leftover", []):
@@ -225,6 +253,16 @@ def refuse_values(fields, names):
         if why:
             return "%s: %s, got %r" % (field, why, value)
     return None
+
+
+def validate_check(fields):
+    """Return a one-line refusal for the `--check` `fields`, or None when they are valid."""
+    for field in fields:
+        if field not in CHECKED:
+            return "%s: not a field --check takes" % field
+    if "work" not in fields:
+        return "work: required and missing"
+    return refuse_values(fields, CHECKED)
 
 
 def leftover_line(leftover, on_main):
@@ -331,14 +369,39 @@ def parse_arguments(args):
 
 def project_of(ledger_dir):
     """Return the main checkout's path, from git, run in the nearest existing ancestor."""
-    where = nearest_existing(ledger_dir)
+    return os.path.dirname(git_common_dir(ledger_dir))
+
+
+def git_common_dir(path):
+    """Return the git common directory's path, from git, run in `path` or its nearest existing ancestor."""
+    where = nearest_existing(path)
     out = subprocess.run(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
         cwd=where, capture_output=True, text=True,
     )
     if out.returncode != 0:
         raise OSError("no git repository at %s: %s" % (where, out.stderr.strip()))
-    return os.path.dirname(out.stdout.strip())
+    return out.stdout.strip()
+
+
+def resolve_work_project(path):
+    """Return (main checkout, refusal) for the git repository at `path`."""
+    refusal = "work project: must be the absolute path of a git repository, got %r" % path
+    if not os.path.isdir(path):
+        return None, refusal
+    try:
+        common_dir = git_common_dir(path)
+    except OSError as err:
+        # git's message can span lines; a refusal is one line.
+        return None, "%s: %s" % (refusal, " ".join(str(err).split()))
+    # A submodule's or a bare repository's common dir is not `.git`, so its
+    # parent is no main checkout.
+    main_checkout = os.path.dirname(common_dir)
+    if os.path.basename(common_dir) != ".git":
+        return None, "work project: no main checkout, its git directory is %r, not .git" % common_dir
+    if not is_plain_line(main_checkout):
+        return None, "work project: the main checkout's path must be one plain line, got %r" % main_checkout
+    return main_checkout, None
 
 
 def nearest_existing(path):
@@ -473,9 +536,24 @@ def clear(argv):
     return 0
 
 
+def check(argv):
+    """Accept or refuse the `--check` arguments, writing nothing; return the exit code."""
+    fields, refusal = parse_arguments(argv)
+    if refusal is None:
+        refusal = validate_check(fields)
+    if refusal is None and "work project" in fields:
+        _, refusal = resolve_work_project(fields["work project"])
+    if refusal:
+        print("write-record: " + refusal, file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv):
     for name in GIT_ENV_TO_DROP:
         os.environ.pop(name, None)
+    if argv and argv[0] == "--check":
+        return check(argv[1:])
     if argv and argv[0] == "--clear":
         return clear(argv[1:])
     add = 0
@@ -521,6 +599,14 @@ def main(argv):
             if refusal:
                 print("write-record: " + refusal, file=sys.stderr)
                 return 2
+        if fields.get("waiting on") == "work":
+            if "work project" in fields:
+                fields["work project"], refusal = resolve_work_project(fields["work project"])
+                if refusal:
+                    print("write-record: " + refusal, file=sys.stderr)
+                    return 2
+            else:
+                fields["work project"] = project
         directory = os.path.join(ledger_dir, "work-status")
         try:
             with open(os.path.join(directory, unit)) as previous:

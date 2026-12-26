@@ -1050,3 +1050,108 @@ def test_fill_session_fields_keeps_an_answer_in_that_was_given(tmp_path):
     script.fill_session_fields(fields, str(tmp_path), 500, parents({500: 300}))
 
     assert fields["answer in"] == "other", "expected the given answer in kept, got %r" % fields
+
+
+def waits_on_work(overrides=None):
+    fields = blocked(
+        {
+            "state": "waiting on other work",
+            "waiting on": "work",
+            "why": "log first",
+            "work": "bs-y",
+        }
+    )
+    del fields["answer in"]
+    fields.update(overrides or {})
+    return fields
+
+
+def waits_on_work_without(field):
+    fields = waits_on_work()
+    del fields[field]
+    return fields
+
+
+@pytest.mark.parametrize(
+    "fields,refusal",
+    [
+        (waits_on_work_without("why"), "why: required and missing"),
+        (
+            waits_on_work({"work": "the log change"}),
+            "work: must match [A-Za-z0-9][A-Za-z0-9._-]*, got 'the log change'",
+        ),
+        (
+            waits_on_work({"work project": "../q"}),
+            "work project: must be the absolute path of a git repository, got '../q'",
+        ),
+        (
+            waits_on_work({"answer in": "3f2a9c1e"}),
+            "answer in: not a field of a blocked record waiting on work",
+        ),
+        (blocked({"work": "bs-y"}), "work: not a field of a blocked record waiting on human"),
+        (
+            paused({"work project": "/tmp/p"}),
+            "work project: not a field of a blocked record waiting on a time",
+        ),
+        (
+            waits_on_work({"waiting on": "other"}),
+            "waiting on: must be human, work or an ISO 8601 date and time with an offset "
+            "such as 2026-12-18T14:45:00+01:00, got 'other'",
+        ),
+    ],
+    ids=[
+        "a wait on work without a why is refused naming why",
+        "a work that is not in the form of a unit id is refused naming work",
+        "a relative work project is refused naming work project",
+        "a wait on work with an answer in is refused saying it waits on work",
+        "a wait on the human with a work is refused saying it waits on human",
+        "a wait on a time with a work project is refused saying it waits on a time",
+        "a wait on anything else is refused naming waiting on",
+    ],
+)
+def test_a_blocked_record_with_a_field_missing_wrong_or_of_another_wait_is_refused(fields, refusal):
+    got = script.validate(fields)
+
+    assert got == refusal, "expected the refusal %r, got %r" % (refusal, got)
+
+
+@pytest.mark.parametrize(
+    "fields,refusal",
+    [
+        ({"work": "bs-y", "why": "log first"}, None),
+        ({}, "work: required and missing"),
+        ({"work project": "/tmp/q"}, "work: required and missing"),
+        ({"work": "bs-y", "title": "Feed"}, "title: not a field --check takes"),
+        ({"work": "bs-y", "colour": "red"}, "colour: not a field --check takes"),
+        ({"work": "bs-y", "work project": "/tmp/q/a\tb"}, "work project: " + CONTROL_SENTENCE),
+        ({"work": "bs-y", "work project": "/tmp/q/sub "}, "work project: " + CONTROL_SENTENCE),
+        ({"work": "bs-y", "why": "log\tfirst"}, "why: " + CONTROL_SENTENCE),
+    ],
+    ids=[
+        "a why beside the work is accepted",
+        "a check of nothing is refused naming work",
+        "a work project without a work is refused naming work",
+        "a field of the record that the check does not take is refused naming it",
+        "a field the writer does not know is refused naming it",
+        "a work project with a control character is refused",
+        "a work project with an edge space is refused",
+        "a why with a tab is refused naming why",
+    ],
+)
+def test_a_check_takes_a_work_a_work_project_and_a_why_and_refuses_the_rest(fields, refusal):
+    got = script.validate_check(fields)
+
+    assert got == refusal, "expected %r from the check of %r, got %r" % (refusal, fields, got)
+
+
+def test_render_puts_work_and_work_project_between_waiting_on_and_why():
+    full = waits_on_work(
+        {"version": "1", "unit": "bs-x", "project": "/tmp/p", "asked": "0", "work project": "/tmp/q"}
+    )
+
+    got = script.render(full)
+
+    assert got.endswith(
+        "state: waiting on other work\nasked: 0\n"
+        "waiting on: work\nwork: bs-y\nwork project: /tmp/q\nwhy: log first\n"
+    ), "expected waiting on, work, work project, why in that order and no answer in, got %r" % got
