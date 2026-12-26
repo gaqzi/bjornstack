@@ -80,6 +80,32 @@ rules interact needs the strongest model and more effort; checking
 text against files needs a solid middle tier; reading cold works
 best on a small model. Models change; the roles don't.
 
+## SKILL TEXT CHANGES
+
+Skill text is what an agent loads: a SKILL.md, a skill's references/
+and plugin/agents/*.md. A protocol follows LAYER REVIEWS instead.
+Before committing a change to skill text:
+
+1. Run script/test; a failure blocks the commit.
+2. Have one sonnet agent review the diff. Have opus review it too when
+   the change adds or changes a rule (an agent would act differently),
+   or when sonnet's finding is disputed. Use fable only when the two
+   disagree whether a finding is major.
+3. A finding is major when an agent would apply a rule differently
+   because of it. Redraft and review again. After major findings in
+   three reviews, take the change to the owner.
+4. Run no eval by default. A fix for an observed defect gets one sonnet
+   run, on the new text, of the prompt that showed it. When no single
+   prompt shows it, review only and say so in the skill's DESIGN.md.
+5. Before more than six eval runs, tell the owner the count and the
+   reason, and wait.
+6. Bring the skill's DESIGN.md up to date: the rule and why, what not to
+   retry, superseded text removed.
+
+Run all of a skill's stored evals only when the owner says yes. Suggest
+it once, with the count, at the end of a feature that changed a rule in
+that skill.
+
 ## COMMIT STYLE
 
 Load the /commit-style skill before writing any commit message. One change per commit, tests land with it; structural changes (refactors that leave behaviour unchanged) in their own commits, except a refactor of code that is not pushed and has not landed on the main branch, which is squashed into the commit that wrote it. Fix unpushed commits with --fixup; autosquash before they leave the branch; never rewrite pushed commits unless the project's instructions allow rewriting pushed branches. Tim Pope style: imperative mood, capitalized, 50-char subject hard limit, no trailing period, no conventional commit prefixes (feat:, fix:, etc.). Wrap body at 72 chars. Always use HEREDOC formatting.
