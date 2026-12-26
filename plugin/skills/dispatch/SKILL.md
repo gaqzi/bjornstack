@@ -81,7 +81,8 @@ decided by the first of these that fits, tried in order:
 3. Any other status, deferred and closed included: not open.
 
 The status decides, not whether a tracker listing shows the story. A
-story with no epic is its own epic.
+story with no epic is its own epic. A sub-epic is never one of its
+epic's stories.
 
 An epic may be dispatched over several chains. A dispatch of an epic
 that already has an open feature branch and ledger, found by the epic id
@@ -93,6 +94,10 @@ stories have all landed while its epic still has open stories is not the
 chain's end: report the stories landed on the branch and the epic's open
 stories, and leave the branch, its worktree, and the ledgers for the
 dispatch that continues the epic.
+
+An epic whose children are sub-epics is not dispatched itself: each
+sub-epic is its own feature. Name the open sub-epics in dependency
+order and ask which to run first.
 
 When a story stops with `NEEDS_DECISION`, park it, unless What reaches
 the user takes it (its Take or ask, or under the grant). Continue with the

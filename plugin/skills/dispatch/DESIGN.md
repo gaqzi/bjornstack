@@ -313,6 +313,9 @@ features are not sent back: the coordinator tells the user each
 feature is its own dispatch and asks which to run first.
 The human's ruling, 2026-11-02: it removes cross-feature ordering,
 waiting, and per-feature bookkeeping from the chain.
+An epic whose children are sub-epics is not dispatched itself, since the
+owner's rule makes each phase a sub-epic "dispatched and landed by
+itself" (bs-2mkn).
 
 **An epic dispatched over several chains is one feature branch and one
 ledger.** The branch is `<epic-id>-<short-summary-slug>` (a story with
@@ -323,7 +326,9 @@ story the ledger records landed is not open, whatever its tracker
 status, since landed stories stay claimed in the tracker until the
 feature reaches main and the coordinator closes them. Otherwise its
 tracker status decides: open, in progress, blocked or hooked is open;
-any other, deferred included, is not. A deferred story holds no
+any other, deferred included, is not. A sub-epic is never one of its
+epic's stories, or an open one would hold up the feature review of
+stories that do not need it (bs-2mkn). A deferred story holds no
 feature review; landing closes only the stories that landed, leaves
 the deferred ones and the epic unclosed, and asks whether to review
 them now (bs-wmli).
