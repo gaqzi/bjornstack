@@ -157,6 +157,18 @@ feature. Forced by a live run whose sentence listed every field
 written and had three "and"s in the outcome. The pair in the skill is
 that sentence and its repair.
 
+**A feature lands in phases, each a sub-epic (bs-2mkn).** A phase is
+the smallest delivery worth landing, and it lands by itself, so a
+finished story waits only for its own phase. The owner: "I think
+finding smaller and more valuable deliveries is more worthwhile overall
+so definitely where we want to push it", and on the shape in the
+tracker, "sub-epics yes". Forced by epics of 8 to 10 stories that took
+23 to 42 hours to reach main, their finished stories waiting for the
+last one. Each sub-epic holds the verification and design its own
+stories need, because reviewers read only a story's direct epic. A
+review of the feature's epic goes through its sub-epics and never labels
+it. Untested by eval.
+
 **Gherkin versus checklist is a decision rule, not a vibe.** Scenarios
 when there is more than one actor or system state to hold, or when the
 outcome depends on the setup. Checklist when one actor, default

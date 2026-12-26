@@ -221,6 +221,14 @@ session as its own epic, filed with this one, with its own sentence,
 black-box pair, design answers and stories. Only a second feature
 nobody asked for goes out of scope.
 
+**A phase is the smallest delivery worth landing.** It holds the fewest
+stories that are useful to the actor once they are on main, usually two
+to four. A feature that needs more is cut into phases in dependency
+order, each useful with only the earlier ones landed. The feature is
+one epic, and each phase is a sub-epic under it with its own sentence,
+dispatched and landed by itself. A feature of one phase has no
+sub-epics. Never merge or cut a story to reach the number.
+
   Not a sentence:  As a human ending a session, I need a pick in the
                    close dialog to land in the log as the outcome, my
                    words if I gave any, and where they came from, so
@@ -822,6 +830,11 @@ will see what the session missed.
 When stories are stored as beads, load the beads-workflow skill and
 follow its create checklist. The mapping is:
 
+- In a feature cut into phases, "the epic" below is the story's
+  sub-epic: it holds the verification and design its own stories need.
+  The feature's epic holds only its sentence, its out-of-scope lines
+  and the order of the phases. A boundary an earlier phase has a
+  black-box pair for gets no second pair.
 - The feature's story sentence and out-of-scope lines go in the epic's
   `--description`, followed by its assumptions and open decisions
   under their headings; a story with no epic carries them in its own.
@@ -882,8 +895,8 @@ too, follows
 
 Once filing is done, dependencies and id references included, run
 [Review mode](#review-mode-review-bead-id) in this session on each epic
-you filed into, and on each story you filed that has no epic, as
-`review <bead id>` would, without being asked. Label from that run's
+you filed stories into, and on each story you filed that has no epic,
+as `review <bead id>` would, without being asked. Label from that run's
 result alone: the handoff checklist's earlier reviewer rounds set no
 label. Stories not filed as beads are not reviewed.
 
@@ -936,9 +949,11 @@ and changes no field other than the `ready:dispatch` label: run no
 other `bd` command that writes, fix no story and spawn no second
 reviewer. The rest of the handoff checklist is not run.
 
-1. Read the bead with `bd show <id> --json`. An epic is reviewed as
-   every open child of it; a story is reviewed alone. Either way the
-   reviewer also gets the epic's text, when there is an epic.
+1. Read the bead with `bd show <id> --json`. An epic whose children are
+   sub-epics is reviewed as each open sub-epic in turn, and never gets
+   the label itself. Any other epic is reviewed as every open child of
+   it; a story is reviewed alone. Either way the reviewer also gets the
+   epic's text, when there is an epic.
 2. `bd list --parent <epic> --all --limit 0 --json` lists the epic's
    children. A child is open when its status is open, in progress,
    blocked or hooked. "This chain", in the dependency check, is the

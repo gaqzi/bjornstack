@@ -892,6 +892,10 @@ follow from the rules below alone. Order them so
 each is demonstrable on top of what came before, retiring the biggest
 unknown first and otherwise in the order the actor would notice.
 
+Once the stories are ordered, group them into delivery phases, as Goal
+in SKILL.md says. These are not the phases of this session: "phase 3's
+cut" is always the Architecture phase's.
+
 Each story is either structural (reorganising code that exists, no
 behaviour change) or behavioural (new or changed behaviour), never
 both. When a behaviour needs structural work first, that is a separate
