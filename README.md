@@ -251,6 +251,13 @@ wrapped at 72 columns, and leaves managed blocks
 takes every tracked file. With `CI` set nothing is written, and each
 tracked file that is not formatted fails the run.
 
+After all formatters it fails each file that is over 2,000 lines and has
+more lines than where the branch left main. It counts the files changed
+since then, committed or not, and the new files git does not ignore, with
+and without `--all` and `CI`; binary files are left out. With nothing to
+compare with, such as in a shallow clone, every file over 2,000 lines
+fails.
+
 Formatters only that project needs go in `script/fmt.d/`, at the
 repository's root. Each executable file there is one formatter; other
 files are skipped, and `markdown` and `size` are refused as names,

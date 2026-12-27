@@ -1,10 +1,10 @@
-"""Reading which paths of the working directory's repository have changed."""
+"""Reading what has changed in the working directory's repository."""
 
 import os
 import subprocess
 from pathlib import Path
 
-from bs_checks.selection import Changes
+from bs_checks.selection import Changes, Comparison
 
 
 class GitError(Exception):
@@ -26,6 +26,47 @@ def read_changes():
     base = _where_branch_left_main(root) or "HEAD"
     changed = _paths(root, "diff", "--name-only", base, "--")
     return root, Changes(changed, untracked, tracked)
+
+
+def read_comparison(root):
+    """Return the Comparison of root's working tree as it is now.
+
+    Raises GitError.
+    """
+    tracked = _paths(root, "ls-files")
+    untracked = _paths(root, "ls-files", "--others", "--exclude-standard")
+    base = None
+    if _commit_exists(root, "HEAD"):
+        base = _where_branch_left_main(root)
+    if base is None:
+        return Comparison(None, (), {}, frozenset(), untracked, tracked)
+    changed, renamed = _changed_since(root, base)
+    on_base = frozenset(_paths(root, "ls-tree", "-r", "--name-only", base))
+    return Comparison(base, changed, renamed, on_base, untracked, tracked)
+
+
+def read_committed(root, commit, path):
+    """Return the bytes of the file at path in commit. Raises GitError."""
+    return _git_bytes(root, "cat-file", "blob", f"{commit}:{path}")
+
+
+def _changed_since(root, base):
+    """Return the tracked paths that differ from base, and the renames.
+
+    The renames map each new path to its old one.
+    """
+    # The flag keeps a user's diff.renames from changing what is a rename.
+    fields = iter(
+        _paths(root, "diff", "--name-status", "--find-renames", base, "--")
+    )
+    changed, renamed = [], {}
+    for status in fields:
+        path = next(fields)
+        if status.startswith("R"):
+            old, path = path, next(fields)
+            renamed[path] = old
+        changed.append(path)
+    return tuple(changed), renamed
 
 
 def _where_branch_left_main(root):
@@ -52,6 +93,12 @@ def _paths(root, command, *args):
 
 
 def _git(directory, *args, none_status=None):
+    """Run git as _git_bytes does, and return its stdout as a str."""
+    said = _git_bytes(directory, *args, none_status=none_status)
+    return None if said is None else os.fsdecode(said)
+
+
+def _git_bytes(directory, *args, none_status=None):
     """Run git in directory and return its stdout.
 
     Returns None when git exits with none_status, its way of saying there is
@@ -71,4 +118,4 @@ def _git(directory, *args, none_status=None):
         raise GitError(
             f"{' '.join(command)}: exit status {done.returncode}: {said}"
         )
-    return os.fsdecode(done.stdout)
+    return done.stdout

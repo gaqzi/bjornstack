@@ -1,4 +1,4 @@
-"""Which paths a formatter run takes, from what git lists."""
+"""Which paths a run takes, from what git lists."""
 
 import pytest
 
@@ -90,3 +90,64 @@ def test_formatter_files_picks_what_a_formatter_is_run_with(
     file_types, paths, want
 ):
     assert selection.formatter_files(file_types, paths) == want
+
+
+@pytest.mark.parametrize(
+    "comparison,want",
+    [
+        pytest.param(
+            selection.Comparison(
+                base="1a2b3c4",
+                changed=("c.txt", "a.txt"),
+                renamed={},
+                on_base=frozenset({"a.txt", "c.txt", "same.txt"}),
+                untracked=("b.txt", "a.txt"),
+                tracked=("a.txt", "c.txt", "same.txt"),
+            ),
+            [("a.txt", "a.txt"), ("b.txt", None), ("c.txt", "c.txt")],
+            id="changed and untracked files are counted, sorted, each once,"
+            " and one the base lacks has no path there",
+        ),
+        pytest.param(
+            selection.Comparison(
+                base="1a2b3c4",
+                changed=("new.txt",),
+                renamed={"new.txt": "old.txt"},
+                on_base=frozenset({"old.txt"}),
+                untracked=(),
+                tracked=("new.txt",),
+            ),
+            [("new.txt", "old.txt")],
+            id="a renamed file is paired with its old path",
+        ),
+        pytest.param(
+            selection.Comparison(
+                base="1a2b3c4",
+                changed=(),
+                renamed={},
+                on_base=frozenset({"a.txt"}),
+                untracked=("a.txt",),
+                tracked=(),
+            ),
+            [("a.txt", "a.txt")],
+            id="an untracked file the base has is paired with itself",
+        ),
+        pytest.param(
+            selection.Comparison(
+                base=None,
+                changed=(),
+                renamed={},
+                on_base=frozenset(),
+                untracked=("b.txt",),
+                tracked=("c.txt", "a.txt"),
+            ),
+            [("a.txt", None), ("b.txt", None), ("c.txt", None)],
+            id="with nothing to compare with every tracked and untracked file"
+            " is counted as new",
+        ),
+    ],
+)
+def test_counted_files_pairs_each_counted_path_with_its_base_path(
+    comparison, want
+):
+    assert selection.counted_files(comparison) == want

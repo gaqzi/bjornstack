@@ -2,12 +2,18 @@
 
 import os
 import sys
+from functools import partial
 
 from bs_checks import markdown
-from bs_checks.files import format_file
+from bs_checks.files import format_file, length_report
 from bs_checks.formatters import DIRECTORY, formatter_names, run_formatter
-from bs_checks.repository import GitError, read_changes
-from bs_checks.selection import markdown_files, taken_paths
+from bs_checks.repository import (
+    GitError,
+    read_changes,
+    read_committed,
+    read_comparison,
+)
+from bs_checks.selection import counted_files, markdown_files, taken_paths
 
 # The names of the shared checks, which a project's formatter may not take.
 _SHARED_CHECKS = ("markdown", "size")
@@ -19,7 +25,7 @@ def main(
     environ=None,
     format_markdown=markdown.format_markdown,
 ) -> int:
-    """Format the files of the working directory's repository.
+    """Format and check the files of the working directory's repository.
 
     argv is the arguments after the command's name, sys.argv's when None, and
     environ the environment CI is read from, os.environ when None.
@@ -32,10 +38,14 @@ def main(
     string, every tracked file is checked and the formatters are told to
     write nothing. A lone `--version` prints the version.
 
+    Last, in every mode, each file changed since the branch left main that is
+    too long and has grown is refused; with nothing to compare with, each
+    file that is too long.
+
     Returns the exit status: 0 when every file and formatter passed, 1 when
-    one did not, with a line on stderr for each, and 2 for another argument,
-    a git failure or a formatter named like a shared check, with no file
-    changed.
+    one did not or git failed after the formatters ran, with an `Error:` on
+    stderr for each, and 2 for another argument, a git failure before that or
+    a formatter named like a shared check, with no file changed.
     """
     args = sys.argv[1:] if argv is None else argv
     if args == ["--version"]:
@@ -77,9 +87,36 @@ def main(
             shown = _printable(name)
             print(f"Error: {DIRECTORY}/{shown} failed", file=sys.stderr)
             status = 1
+    if not _check_lengths(root):
+        status = 1
     return status
 
 
 def _printable(text):
     """Return text with each non-printable character as repr writes it."""
     return "".join(c if c.isprintable() else repr(c)[1:-1] for c in text)
+
+
+def _check_lengths(root):
+    """Report each file refused for its length and say whether all passed.
+
+    A git failure is reported too, and does not pass.
+    """
+    passed = True
+    try:
+        comparison = read_comparison(root)
+        for name, old in counted_files(comparison):
+            read_on_main = None
+            if old is not None:
+                read_on_main = partial(
+                    read_committed, root, comparison.base, old
+                )
+            report = length_report(root, name, read_on_main)
+            if report is not None:
+                shown = _printable(name)
+                print(f'Error: File "{shown}" {report}', file=sys.stderr)
+                passed = False
+    except GitError as err:
+        print(f"Error: {_printable(str(err))}", file=sys.stderr)
+        return False
+    return passed

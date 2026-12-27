@@ -1,4 +1,4 @@
-"""Which of the paths git lists a formatter run takes."""
+"""Which of the paths git lists a run takes."""
 
 from dataclasses import dataclass
 
@@ -17,6 +17,43 @@ class Changes:
     changed: tuple[str, ...]
     untracked: tuple[str, ...]
     tracked: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """The working tree beside the commit where the branch left main.
+
+    base is that commit, or None when there is nothing to compare with, and
+    then changed, renamed and on_base are empty. changed are the tracked
+    paths that differ from base, renamed maps the new path of each renamed
+    file to its old one, and on_base are the paths base has. untracked and
+    tracked are as in Changes.
+    """
+
+    base: str | None
+    changed: tuple[str, ...]
+    renamed: dict[str, str]
+    on_base: frozenset[str]
+    untracked: tuple[str, ...]
+    tracked: tuple[str, ...]
+
+
+def counted_files(comparison):
+    """Return the files the size check counts, sorted by path, each once.
+
+    They are the changed and the untracked paths, or the tracked and the
+    untracked ones when there is nothing to compare with. Each comes as a
+    pair of the path and the path it has in base, or None when base does not
+    have it.
+    """
+    paths = comparison.changed
+    if comparison.base is None:
+        paths = comparison.tracked
+    counted = []
+    for path in sorted(set(paths + comparison.untracked)):
+        old = comparison.renamed.get(path, path)
+        counted.append((path, old if old in comparison.on_base else None))
+    return counted
 
 
 def taken_paths(changes, take_all):

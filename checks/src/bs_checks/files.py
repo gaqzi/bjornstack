@@ -1,9 +1,10 @@
-"""Formatting one markdown file on disk."""
+"""Formatting and measuring one file on disk."""
 
 from pathlib import Path
 
 from bs_checks.blocks import BrokenBlock, format_around_blocks
 from bs_checks.markdown import FormatError
+from bs_checks.size import size_report
 
 
 def is_plain_file(root, name):
@@ -49,3 +50,24 @@ def format_file(root, name, format_markdown, write):
     except FormatError as err:
         return f"could not be formatted: {err}"
     return None
+
+
+def length_report(root, name, read_on_main):
+    """Return what to report about the length of name in root, or None.
+
+    read_on_main returns the file's bytes on main, and is called only when
+    they decide the answer; it is None when main does not have the file. A
+    file that is_plain_file says no to is left alone. The report is the rest
+    of a sentence that starts with the file's name.
+    """
+    if not is_plain_file(root, name):
+        return None
+    path = root / name
+    try:
+        content = path.read_bytes()
+    except OSError as err:
+        return f"could not be read: {err.strerror}."
+    report = size_report(content, None)
+    if report is None or read_on_main is None:
+        return report
+    return size_report(content, read_on_main())
