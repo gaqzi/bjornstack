@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bs-checks"
+# Unused: the commit is the version, and `bs-fmt --version` prints it.
+version = "0.0.0"
+description = "The checks bjornstack ships to projects"
+# flake.nix refuses to build when its nixpkgs has another mdformat.
+dependencies = [
+    "mdformat==1.0.0",
+    "mdformat-gfm",
+    "mdformat-frontmatter",
+]
+
+[project.scripts]
+bs-fmt = "bs_checks.cli:main"

@@ -13,7 +13,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "checks/src"]
 addopts = "-ra --strict-markers -m 'not slow'"
 markers = [
     "slow: over 50 ms alone; deselected by a bare pytest, run by script/test (pytest -m slow)",

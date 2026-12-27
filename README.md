@@ -190,12 +190,16 @@ and runs them to landed. It is a copy of workflow's dispatch at commit
 text is unchanged apart from the plugin name. Its `test-writer`, `green` and
 `reviewer-quality` agents are still workflow's.
 
-bjornstack reaches a project through two channels. The agent-facing
-rules (skills, agents, hooks, tenets, strategies, languages) come
-through this plugin. The Go guards come as one Go module,
-`github.com/gaqzi/bjornstack/guards/go`; see
-[bs-cr1k](docs/decisions.md) for the decision. Pin it in a project,
-and update it later with `@latest`:
+bjornstack reaches a project through three channels: the plugin, the
+Go module and the flake; see [bs-qpbl](docs/decisions.md) for the
+decision.
+
+The agent-facing rules (skills, agents, hooks, tenets, strategies,
+languages) come through this plugin.
+
+The Go guards come as one Go module,
+`github.com/gaqzi/bjornstack/guards/go`. Pin it in a project, and
+update it later with `@latest`:
 
 ```bash
 go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@<version>
@@ -209,6 +213,30 @@ on PATH, and keeps only its go.mod and go.sum lines and its own
 
 The guards have their own semver version, from 0.1.0, which
 `bs-guards-go -version` prints.
+
+The shared checks, which any project can use whatever its languages,
+come as a package in this repo's Nix flake, holding the command
+`bs-fmt`. Add bjornstack as an input in the project's `flake.nix`:
+
+```nix
+inputs.bjornstack.url = "github:gaqzi/bjornstack";
+```
+
+and put the package in its dev shell:
+
+```nix
+packages = [ bjornstack.packages.${system}.default ];
+```
+
+Do not override bjornstack's nixpkgs (no
+`inputs.bjornstack.inputs.nixpkgs.follows`): the package carries the
+tools its checks run at the versions bjornstack tested. The project's
+flake.lock pins a commit, `bs-fmt --version` prints it, and this moves
+it to the newest commit on main:
+
+```bash
+nix flake update bjornstack
+```
 
 A project that uses the method keeps its records about the project in
 a `.bjornstack/` directory; see

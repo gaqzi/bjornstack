@@ -9,6 +9,42 @@
       forEachSystem = nixpkgs.lib.genAttrs systems;
     in
     {
+      # The shared checks a project puts in its dev shell.
+      packages = forEachSystem (system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          python = pkgs.python315;
+          checksProject =
+            (builtins.fromTOML (builtins.readFile ./checks/pyproject.toml)).project;
+          mdformat =
+            assert nixpkgs.lib.assertMsg
+              (builtins.elem "mdformat==${pkgs.mdformat.version}" checksProject.dependencies)
+              "mdformat is ${pkgs.mdformat.version}, checks/pyproject.toml names another version: pin it in flake.nix";
+            pkgs.mdformat.withPlugins (plugins: [
+              plugins.mdformat-gfm
+              plugins.mdformat-frontmatter
+            ]);
+          # -I keeps the project's PYTHONPATH out, and the source goes on
+          # sys.path in the process so no variable reaches what bs-fmt runs.
+          start = ''
+            import sys
+            source, version, *args = sys.argv[1:]
+            sys.path.insert(0, source)
+            from bs_checks.cli import main
+            sys.exit(main(args, version=version))
+          '';
+        in
+        {
+          default = pkgs.writeShellApplication {
+            name = "bs-fmt";
+            runtimeInputs = [ mdformat ];
+            text = ''
+              exec ${python}/bin/python3 -I -c ${nixpkgs.lib.escapeShellArg start} \
+                ${./checks/src} ${nixpkgs.lib.escapeShellArg (self.rev or (self.dirtyRev or "unknown"))} "$@"
+            '';
+          };
+        });
+
       devShells = forEachSystem (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
