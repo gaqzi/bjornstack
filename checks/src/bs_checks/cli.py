@@ -5,7 +5,8 @@ import sys
 from functools import partial
 
 from bs_checks import markdown
-from bs_checks.files import format_file, length_report
+from bs_checks.exemptions import BrokenList, is_exempt, parse_exemptions
+from bs_checks.files import format_file, length_report, read_if_present
 from bs_checks.formatters import DIRECTORY, formatter_names, run_formatter
 from bs_checks.repository import (
     GitError,
@@ -17,6 +18,8 @@ from bs_checks.selection import counted_files, markdown_files, taken_paths
 
 # The names of the shared checks, which a project's formatter may not take.
 _SHARED_CHECKS = ("markdown", "size")
+# The project's list of the files that a shared check leaves alone.
+_EXEMPTIONS = ".bjornstack/checks.toml"
 
 
 def main(
@@ -42,10 +45,15 @@ def main(
     too long and has grown is refused; with nothing to compare with, each
     file that is too long.
 
+    The shared checks, markdown and size, leave alone the files that the
+    repository's .bjornstack/checks.toml lists for them; the project's own
+    formatters still get them.
+
     Returns the exit status: 0 when every file and formatter passed, 1 when
     one did not or git failed after the formatters ran, with an `Error:` on
-    stderr for each, and 2 for another argument, a git failure before that or
-    a formatter named like a shared check, with no file changed.
+    stderr for each, and 2 for another argument, a git failure before that, a
+    formatter named like a shared check or a list that cannot be read or is
+    broken, with no file changed.
     """
     args = sys.argv[1:] if argv is None else argv
     if args == ["--version"]:
@@ -69,10 +77,15 @@ def main(
         )
     if refused:
         return 2
+    exemptions = _read_exemptions(root)
+    if exemptions is None:
+        return 2
     ci = bool((os.environ if environ is None else environ).get("CI"))
     take_all = ci or args == ["--all"]
     status = 0
     for name in markdown_files(changes, take_all):
+        if is_exempt(name, "markdown", exemptions):
+            continue
         report = format_file(root, name, format_markdown, write=not ci)
         if report is not None:
             shown = _printable(name)
@@ -87,7 +100,7 @@ def main(
             shown = _printable(name)
             print(f"Error: {DIRECTORY}/{shown} failed", file=sys.stderr)
             status = 1
-    if not _check_lengths(root):
+    if not _check_lengths(root, exemptions):
         status = 1
     return status
 
@@ -97,7 +110,27 @@ def _printable(text):
     return "".join(c if c.isprintable() else repr(c)[1:-1] for c in text)
 
 
-def _check_lengths(root):
+def _read_exemptions(root):
+    """Return the exemptions root's list holds, none without the list.
+
+    A list that cannot be read or is broken is reported, and gives None.
+    """
+    try:
+        content = read_if_present(root / _EXEMPTIONS)
+        if content is None:
+            return ()
+        return parse_exemptions(content, _SHARED_CHECKS)
+    except OSError as err:
+        mistakes = [f"could not be read: {err.strerror}."]
+    except BrokenList as err:
+        mistakes = err.mistakes
+    for mistake in mistakes:
+        shown = _printable(mistake)
+        print(f'Error: File "{_EXEMPTIONS}" {shown}', file=sys.stderr)
+    return None
+
+
+def _check_lengths(root, exemptions):
     """Report each file refused for its length and say whether all passed.
 
     A git failure is reported too, and does not pass.
@@ -106,6 +139,8 @@ def _check_lengths(root):
     try:
         comparison = read_comparison(root)
         for name, old in counted_files(comparison):
+            if is_exempt(name, "size", exemptions):
+                continue
             read_on_main = None
             if old is not None:
                 read_on_main = partial(

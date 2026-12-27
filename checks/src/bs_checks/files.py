@@ -21,6 +21,17 @@ def is_plain_file(root, name):
     return (root / relative).is_file()
 
 
+def read_if_present(path):
+    """Return the bytes of the file at path, or None when there is none.
+
+    Raises OSError when there is one that cannot be read.
+    """
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
 def format_file(root, name, format_markdown, write):
     """Format the file name in root and return what to report, or None.
 

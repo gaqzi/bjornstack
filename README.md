@@ -258,6 +258,11 @@ and without `--all` and `CI`; binary files are left out. With nothing to
 compare with, such as in a shallow clone, every file over 2,000 lines
 fails.
 
+A project can list files that the markdown check, the size check or both
+leave alone, each with a reason, in
+[`.bjornstack/checks.toml`](docs/WORKFLOW.md#project-records). The
+project's own formatters still get them.
+
 Formatters only that project needs go in `script/fmt.d/`, at the
 repository's root. Each executable file there is one formatter; other
 files are skipped, and `markdown` and `size` are refused as names,

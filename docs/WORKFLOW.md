@@ -251,7 +251,7 @@ Filenames use kebab-case: `no-conditional-test-logic.md`,
 
 A project that uses the method keeps the method's records about it in
 one `.bjornstack/` directory at the project root, so it is clear they
-belong to this way of working. It holds two files, each created when
+belong to this way of working. It holds three files, each created when
 its first entry is needed:
 
 - `.bjornstack/conventions.md`: the project's standing choices where
@@ -264,6 +264,23 @@ its first entry is needed:
   names, and why the members are kept separate. A family with fewer
   than three cases is an abstraction deferred on purpose. Earned
   Abstraction reads and updates it.
+- `.bjornstack/checks.toml`: the files a shared check of `bs-fmt`
+  leaves alone, because they are rightly different. `bs-fmt` reads it.
+  Each entry has a `path` from the repository's root, the `checks` that
+  skip it (`markdown`, `size` or both) and `why`:
+
+  ```toml
+  [[exempt]]
+  path = "testdata/recorded/**"
+  checks = ["markdown", "size"]
+  why = "recorded output, compared byte for byte"
+  ```
+
+  In `path`, `*` matches within one folder and `**` across any number
+  of folders, none included; every other character stands for itself.
+  An entry that lacks one of the three, an unknown key or check, or a
+  file that is not TOML stops the run with exit 2 before any file
+  changes.
 
 ## Supported languages
 
