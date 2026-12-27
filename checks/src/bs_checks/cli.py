@@ -15,6 +15,7 @@ from bs_checks.repository import (
     read_comparison,
 )
 from bs_checks.selection import counted_files, markdown_files, taken_paths
+from bs_checks.size import is_lock_file
 
 # The names of the shared checks, which a project's formatter may not take.
 _SHARED_CHECKS = ("markdown", "size")
@@ -43,7 +44,8 @@ def main(
 
     Last, in every mode, each file changed since the branch left main that is
     too long and has grown is refused; with nothing to compare with, each
-    file that is too long.
+    file that is too long. A known lock file and a file that says it is
+    generated are never refused for their length.
 
     The shared checks, markdown and size, leave alone the files that the
     repository's .bjornstack/checks.toml lists for them; the project's own
@@ -139,7 +141,7 @@ def _check_lengths(root, exemptions):
     try:
         comparison = read_comparison(root)
         for name, old in counted_files(comparison):
-            if is_exempt(name, "size", exemptions):
+            if is_lock_file(name) or is_exempt(name, "size", exemptions):
                 continue
             read_on_main = None
             if old is not None:

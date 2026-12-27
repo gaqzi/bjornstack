@@ -254,9 +254,11 @@ tracked file that is not formatted fails the run.
 After all formatters it fails each file that is over 2,000 lines and has
 more lines than where the branch left main. It counts the files changed
 since then, committed or not, and the new files git does not ignore, with
-and without `--all` and `CI`; binary files are left out. With nothing to
-compare with, such as in a shallow clone, every file over 2,000 lines
-fails.
+and without `--all` and `CI`; binary files, files that say they are
+generated and known lock files are left out
+([which those are](docs/WORKFLOW.md#project-records)). With nothing to
+compare with, such as in a shallow clone, every other file over 2,000
+lines fails.
 
 A project can list files that the markdown check, the size check or both
 leave alone, each with a reason, in

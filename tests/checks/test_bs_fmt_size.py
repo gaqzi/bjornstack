@@ -195,6 +195,13 @@ def test_a_long_file_behind_a_symlinked_directory_is_not_counted(run):
     assert run() == PASSED
 
 
+def test_a_long_lock_file_is_not_refused(run):
+    commit()
+    write("web/package-lock.json", lines(2001))
+
+    assert run() == PASSED
+
+
 def test_a_file_the_markdown_formatter_makes_too_long_is_refused(run):
     commit()
     write("big.md", lines(1998) + "messy\n")
