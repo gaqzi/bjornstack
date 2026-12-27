@@ -39,6 +39,31 @@ def replace_with_link(directory, target):
     Path(directory).symlink_to(target)
 
 
+def formatter(name, types="*", on_types="", on_fmt="", executable=True):
+    """Write script/fmt.d/<name>; call with the repository's root as cwd.
+
+    on_types and on_fmt are shell lines run at the end of the file-types
+    call and of any other call. Each call is recorded beside the repository.
+    """
+    logs = Path.cwd().parent
+    path = Path("script/fmt.d") / name
+    write(
+        path,
+        f"""#!/usr/bin/env sh
+if [ "$1" = file-types ]; then
+  echo '{name}' >> '{logs}/asked'
+  printf '%s\\n' '{types}'
+  {on_types}
+else
+  printf '%s|' '{name}' "$@" >> '{logs}/calls'
+  echo >> '{logs}/calls'
+  {on_fmt}
+fi
+""",
+    )
+    path.chmod(0o755 if executable else 0o644)
+
+
 def commit(**files):
     """Write and commit files, each given as stem="text" for stem.md.
 

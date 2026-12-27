@@ -29,6 +29,21 @@ def taken_paths(changes, take_all):
     return sorted(set(paths))
 
 
+def formatter_files(file_types, paths):
+    """Return the paths a project's formatter is run with, or None for no run.
+
+    file_types is what the formatter printed: file types without the dot,
+    with spaces between them, or `*` alone for a formatter that takes no
+    file and always runs, which gives []. Otherwise the paths ending in a
+    dot and one of the types are returned, in the order given.
+    """
+    types = file_types.split()
+    if types == ["*"]:
+        return []
+    suffixes = tuple(f".{word}" for word in types)
+    return [path for path in paths if path.endswith(suffixes)] or None
+
+
 def markdown_files(changes, take_all):
     """Return the markdown paths among the taken ones, sorted."""
     return [

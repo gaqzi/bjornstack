@@ -30,21 +30,26 @@
           mdformat = mdformatFor pkgs;
           # -I keeps the project's PYTHONPATH out, and the source goes on
           # sys.path in the process so no variable reaches what bs-fmt runs.
+          # mdformat goes in by its path, not on PATH: a project's own
+          # formatters see the PATH of its dev shell.
           start = ''
+            import functools
             import sys
-            source, version, *args = sys.argv[1:]
+            source, version, mdformat, *args = sys.argv[1:]
             sys.path.insert(0, source)
             from bs_checks.cli import main
-            sys.exit(main(args, version=version))
+            from bs_checks.markdown import format_markdown
+            run_mdformat = functools.partial(format_markdown, mdformat=mdformat)
+            sys.exit(main(args, version=version, format_markdown=run_mdformat))
           '';
         in
         {
           default = pkgs.writeShellApplication {
             name = "bs-fmt";
-            runtimeInputs = [ mdformat ];
             text = ''
               exec ${python}/bin/python3 -I -c ${nixpkgs.lib.escapeShellArg start} \
-                ${./checks/src} ${nixpkgs.lib.escapeShellArg (self.rev or (self.dirtyRev or "unknown"))} "$@"
+                ${./checks/src} ${nixpkgs.lib.escapeShellArg (self.rev or (self.dirtyRev or "unknown"))} \
+                ${mdformat}/bin/mdformat "$@"
             '';
           };
         });

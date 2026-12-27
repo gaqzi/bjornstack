@@ -10,16 +10,17 @@ class FormatError(Exception):
     """mdformat could not format the text; the message says why."""
 
 
-def format_markdown(text):
+def format_markdown(text, mdformat=COMMAND[0]):
     """Return text as mdformat writes it, with LF line endings.
 
+    mdformat is the program to run, found on PATH when it is a bare name.
     Raises FormatError.
     """
     # A project's PYTHONPATH would swap the modules of the tested mdformat.
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     try:
         done = subprocess.run(
-            COMMAND,
+            (mdformat, *COMMAND[1:]),
             input=text.encode(),
             env=env | {"PYTHONUTF8": "1"},
             capture_output=True,

@@ -251,6 +251,29 @@ wrapped at 72 columns, and leaves managed blocks
 takes every tracked file. With `CI` set nothing is written, and each
 tracked file that is not formatted fails the run.
 
+Formatters only that project needs go in `script/fmt.d/`, at the
+repository's root. Each executable file there is one formatter; other
+files are skipped, and `markdown` and `size` are refused as names,
+because the shared checks have them. They run in name order, after the
+markdown formatter, with the repository's root as working directory and
+the `PATH` and `PYTHONPATH` of the project's dev shell. A formatter is
+called twice:
+
+- `<formatter> file-types` prints the file types it formats, without the
+  dot and with spaces between them, such as `go` or `ts tsx`, or `*`
+  alone.
+- `<formatter> fmt <file>...` formats the files. With `CI` set the call
+  is `<formatter> fmt --check <file>...`, which reports and writes
+  nothing.
+
+The files are those of the run whose names end in one of the types, all
+in one call, as paths from the repository's root; with none, `fmt` is
+not called. A path that starts with `-` is given with `./` in front, so
+that it is not read as an option. A formatter that prints `*` takes no
+files and runs in every run. One that exits with anything but 0, from
+either call, or cannot be started fails the run, and the others still
+run.
+
 A project that uses the method keeps its records about the project in
 a `.bjornstack/` directory; see
 [Project records](docs/WORKFLOW.md#project-records).
