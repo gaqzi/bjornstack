@@ -7,6 +7,19 @@
     let
       systems = [ "x86_64-linux" "aarch64-darwin" ];
       forEachSystem = nixpkgs.lib.genAttrs systems;
+      # The markdown formatter bs-fmt ships with, which the tests run too.
+      mdformatFor = pkgs:
+        let
+          checksProject =
+            (builtins.fromTOML (builtins.readFile ./checks/pyproject.toml)).project;
+        in
+        assert nixpkgs.lib.assertMsg
+          (builtins.elem "mdformat==${pkgs.mdformat.version}" checksProject.dependencies)
+          "mdformat is ${pkgs.mdformat.version}, checks/pyproject.toml names another version: pin it in flake.nix";
+        pkgs.mdformat.withPlugins (plugins: [
+          plugins.mdformat-gfm
+          plugins.mdformat-frontmatter
+        ]);
     in
     {
       # The shared checks a project puts in its dev shell.
@@ -14,16 +27,7 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           python = pkgs.python315;
-          checksProject =
-            (builtins.fromTOML (builtins.readFile ./checks/pyproject.toml)).project;
-          mdformat =
-            assert nixpkgs.lib.assertMsg
-              (builtins.elem "mdformat==${pkgs.mdformat.version}" checksProject.dependencies)
-              "mdformat is ${pkgs.mdformat.version}, checks/pyproject.toml names another version: pin it in flake.nix";
-            pkgs.mdformat.withPlugins (plugins: [
-              plugins.mdformat-gfm
-              plugins.mdformat-frontmatter
-            ]);
+          mdformat = mdformatFor pkgs;
           # -I keeps the project's PYTHONPATH out, and the source goes on
           # sys.path in the process so no variable reaches what bs-fmt runs.
           start = ''
@@ -61,7 +65,7 @@
         {
           default = pkgs.mkShell {
             packages = [
-              python go pkgs.uv pkgs.jq golangci-lint
+              python go pkgs.uv pkgs.jq golangci-lint (mdformatFor pkgs)
               # The scripts use GNU flags (stat -c, date -d); macOS gets them here.
               pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.gnugrep pkgs.findutils
               pkgs.gnutar pkgs.diffutils pkgs.bash pkgs.util-linux pkgs.getconf

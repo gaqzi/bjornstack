@@ -238,6 +238,19 @@ it to the newest commit on main:
 nix flake update bjornstack
 ```
 
+The project's `script/fmt`, executable, is this text and nothing more:
+
+```sh
+#!/usr/bin/env -S nix develop --no-warn-dirty -c sh
+cd "$(dirname "$0")/.." && exec bs-fmt "$@"
+```
+
+It rewrites the markdown that changed since the branch left main,
+wrapped at 72 columns, and leaves managed blocks
+(`<!-- owner:name -->` to `<!-- /owner:name -->`) as they are. `--all`
+takes every tracked file. With `CI` set nothing is written, and each
+tracked file that is not formatted fails the run.
+
 A project that uses the method keeps its records about the project in
 a `.bjornstack/` directory; see
 [Project records](docs/WORKFLOW.md#project-records).
