@@ -1,0 +1,66 @@
+# feature-design: design record
+
+## What and why
+
+The owner is interviewed about a feature until its stories can be
+written and built without them in the normal case (bs-au40.1). It leaves
+a record that story-definition's next version (bs-au40.2) starts from.
+
+## Decisions
+
+- **It says what to reach, not the steps.** bs-au40 asks for goals and a
+  shared design in place of step lists. A new rule goes in only when
+  the owner asks for it or an interview went wrong without it.
+- **Built from one interview that was run before the text existed:**
+  another project's Trends page, 2026-12-28.
+- **A walk through one real use, beside the drawing.** In Trends the
+  drawing settled the look, and the wish to open on yesterday and link
+  to a day came after the stories were written.
+- **It runs only when the owner invokes it.** Their call, 2026-12-28: it
+  would not come into play by itself. So story-definition's description
+  does not send anyone here.
+- **Words and shape come right after the purpose, and the ideas are
+  named:** domain-driven design, what changes together sits together,
+  open for extension and closed for modification. The owner found the
+  first text light on them. A model knows what stands behind the names,
+  so the text gives no steps for them.
+- **Each concept has one reason to change, and the record says which.**
+  Asked for by the owner on 2026-12-29: together with open/closed it has
+  been their best bet for code that stays easy to maintain. It is
+  written down because the story writer and the builders were not there.
+- **A phase is small enough to write its stories in one go,** about
+  eight at most. It is a sign to look again and not a limit. A whole
+  feature given as one phase became 16 and 21 stories in the comparison
+  that the next version of story-definition was tried in.
+- **The record names what the feature touches, and each tenet it goes
+  against with the owner's answer.** The next skill asks the owner when
+  stories would differ from what was settled, when something cannot be
+  settled, and when something goes against a tenet. The record tells it
+  what was settled and which exceptions the owner already allowed.
+- **It leaves an epic and a sub-epic for each phase.** The owner called
+  them a means and not the goal, and then found a record described
+  without them too generic (2026-12-28). A project without epics uses
+  what it has.
+- **Meanings are bound to a part, and information has to be valid.**
+  Both asked for by the owner on 2026-12-28: a page and a server do not
+  always mean the same by one concept, and digging into a feature starts
+  with what it needs to know and how that is known to be right.
+- **It loads the decisions of the areas** with script/context, so that
+  the design is made with them in mind.
+- **Starting a new project is a skill of its own** (bs-au40.3).
+
+## Not to retry
+
+- A rule against asking twice. It happened in Trends, and the owner put
+  it down to the asks moving from chat to a board midway.
+
+## How it was checked
+
+No eval has been run, and it has not yet been used on a feature. Two
+reviews read it on 2026-12-28, one cold and one against the Trends
+record. Words and shape were added after that and reviewed the same way;
+applied to Trends, they found three design faults in its stories.
+Meanings, information, script/context and the epics came next; applied
+to Trends, they found stories that would compare incomplete costs. One
+reason to change and the size of a phase came on 2026-12-29 and were
+reviewed, not applied to a feature.
