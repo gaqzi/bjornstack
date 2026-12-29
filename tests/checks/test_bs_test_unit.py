@@ -320,9 +320,74 @@ def test_a_reports_folder_that_cannot_be_removed_does_not_end_the_run(
 
 
 @pytest.mark.parametrize(
-    "fmt_ends,suite_ends,lines,status",
+    "names,ran,lines",
     [
         (
+            ["go"],
+            "fmt\ngo\n",
+            (
+                "script/fmt: ok (1.2 s)",
+                "go: ok (1.2 s), no report",
+                "script/test: passed: go; full output in LOG",
+            ),
+        ),
+        (
+            ["node", "elm"],
+            "fmt\nelm\nnode\n",
+            (
+                "script/fmt: ok (1.2 s)",
+                "elm: ok (1.2 s), no report",
+                "node: ok (1.2 s), no report",
+                "script/test: passed: elm, node; full output in LOG",
+            ),
+        ),
+        (
+            ["go", "go"],
+            "fmt\ngo\n",
+            (
+                "script/fmt: ok (1.2 s)",
+                "go: ok (1.2 s), no report",
+                "script/test: passed: go; full output in LOG",
+            ),
+        ),
+        (
+            [],
+            "fmt\nelm\ngo\nnode\n",
+            (
+                "script/fmt: ok (1.2 s)",
+                "elm: ok (1.2 s), no report",
+                "go: ok (1.2 s), no report",
+                "node: ok (1.2 s), no report",
+                "script/test: all passed; full output in LOG",
+            ),
+        ),
+    ],
+    ids=[
+        "a named suite runs alone",
+        "named suites run in name order, not the order given",
+        "a suite named twice runs once",
+        "with no names every suite runs and all passed",
+    ],
+)
+def test_only_the_named_suites_run_after_script_fmt(
+    names, ran, lines, capfd, project
+):
+    ran_in = project.parent / "ran"
+    ran_in.write_text("")
+    fmt(f"echo fmt >> '{ran_in}'")
+    for name in ("elm", "go", "node"):
+        suite(name, body=f"echo {name} >> '{ran_in}'")
+
+    got, _ = run(capfd, argv=names)
+
+    assert (got, ran_in.read_text()) == (Outcome(0, screen(*lines), ""), ran)
+
+
+@pytest.mark.parametrize(
+    "argv,fmt_ends,suite_ends,lines,status",
+    [
+        (
+            [],
             "exit 1",
             {"a": "exit 0"},
             (
@@ -334,6 +399,7 @@ def test_a_reports_folder_that_cannot_be_removed_does_not_end_the_run(
             1,
         ),
         (
+            [],
             "exit 0",
             {"a": "exit 1", "b": "exit 0", "c": "exit 1"},
             (
@@ -348,6 +414,7 @@ def test_a_reports_folder_that_cannot_be_removed_does_not_end_the_run(
             1,
         ),
         (
+            [],
             "exit 1",
             {"a": "exit 1"},
             (
@@ -359,21 +426,34 @@ def test_a_reports_folder_that_cannot_be_removed_does_not_end_the_run(
             ),
             1,
         ),
+        (
+            ["go"],
+            "exit 0",
+            {"elm": "exit 1", "go": "exit 1"},
+            (
+                "script/fmt: ok (1.2 s)",
+                "go: FAILED (1.2 s), no report; last lines:",
+                *NOTHING_PRINTED,
+                "script/test: failed: go; full output in LOG",
+            ),
+            1,
+        ),
     ],
     ids=[
         "a failing script/fmt is named and the suites still run",
         "a failing suite does not stop the suites after it",
         "script/fmt is named first among what failed",
+        "a named suite that fails is the one named as failed",
     ],
 )
 def test_the_last_line_names_what_failed(
-    fmt_ends, suite_ends, lines, status, capfd, project
+    argv, fmt_ends, suite_ends, lines, status, capfd, project
 ):
     fmt(fmt_ends)
     for name, ends in suite_ends.items():
         suite(name, ends=ends)
 
-    got, _ = run(capfd)
+    got, _ = run(capfd, argv=argv)
 
     assert got == Outcome(status, screen(*lines), "")
 
@@ -533,7 +613,34 @@ def no_fmt_and_a_suite_not_executable():
 @pytest.mark.parametrize(
     "mistake,argv,message",
     [
-        (lambda: None, ["go"], "usage: script/test"),
+        (
+            lambda: None,
+            ["go", "css"],
+            'Error: No suite "css". The suites are: elm, go, node.',
+        ),
+        (
+            lambda: None,
+            ["--target=go"],
+            'Error: No suite "--target=go". The suites are: elm, go, node.',
+        ),
+        (
+            lambda: None,
+            ["script/test.d/go"],
+            'Error: No suite "script/test.d/go".'
+            " The suites are: elm, go, node.",
+        ),
+        (
+            lambda: None,
+            ["rust", "css"],
+            'Error: No suite "rust". The suites are: elm, go, node.\n'
+            'Error: No suite "css". The suites are: elm, go, node.',
+        ),
+        (
+            lambda: os.remove("script/fmt"),
+            ["css"],
+            'Error: No suite "css". The suites are: elm, go, node.\n'
+            'Error: File "script/fmt" does not exist or is not executable.',
+        ),
         (
             lambda: shutil.rmtree("script/test.d"),
             [],
@@ -563,7 +670,11 @@ def no_fmt_and_a_suite_not_executable():
         ),
     ],
     ids=[
-        "an argument is refused with the usage line",
+        "a name that is no suite runs nothing, not even the suite named",
+        "an option is no suite",
+        "a suite's path is no suite",
+        "each unknown name gets a line, in the order given",
+        "unknown names are said before the other mistakes",
         "a project with no script/test.d/ has no suite",
         "a script/test.d/ holding only .keep has no suite",
         "a suite that is not executable stops the run",
@@ -577,8 +688,8 @@ def test_a_run_that_cannot_start_runs_nothing(
 ):
     ran = project.parent / "ran"
     fmt(f"echo fmt >> '{ran}'")
-    suite("a", body=f"echo a >> '{ran}'")
-    suite("go", body=f"echo go >> '{ran}'")
+    for name in ("elm", "go", "node"):
+        suite(name, body=f"echo {name} >> '{ran}'")
     mistake()
 
     got, _ = run(capfd, argv=argv)

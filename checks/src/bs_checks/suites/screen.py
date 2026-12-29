@@ -103,9 +103,18 @@ def _escaped(text):
     return "\t".join(printable(part) for part in text.split("\t"))
 
 
-def last_line(failed, log):
-    """Return the last line of a run in which the names in failed failed."""
-    said = "all passed"
+def unknown_suite(name, suites):
+    """Return the mistake of asking for name, which is none of suites."""
+    return f'No suite "{name}". The suites are: {", ".join(suites)}.'
+
+
+def last_line(failed, named, log):
+    """Return the last line of a run in which the names in failed failed.
+
+    named holds the suites that ran because they were named, and is empty when
+    none was.
+    """
+    said = f"passed: {', '.join(named)}" if named else "all passed"
     if failed:
         said = f"failed: {', '.join(failed)}"
     return printable(f"script/test: {said}; full output in {log}")

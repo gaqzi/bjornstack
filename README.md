@@ -299,13 +299,20 @@ unless it has to install something before `script/fmt` can run:
 cd "$(dirname "$0")/.." && exec bs-test "$@"
 ```
 
-It runs `script/fmt`, then the project's suites one after the other in
-name order, and prints whether each passed, how long it took and which
-tests failed. All they print goes to a log in `tmp/test/`. For a failure
-that no failed test explains, the last lines of the output are shown. Each
-file directly in `script/test.d/` is a suite, a script that must be
-executable; subfolders and names that start with a dot are not suites. A
-suite is given these flags:
+Run it with no names for every suite, or name the ones to run:
+
+```sh
+script/test
+script/test go node
+```
+
+It runs `script/fmt`, with suite names or without, then the suites one
+after the other in name order, and prints whether each passed, how long
+it took and which tests failed. All they print goes to a log in
+`tmp/test/`. For a failure that no failed test explains, the last lines of
+the output are shown. Each file directly in `script/test.d/` is a suite, a
+script that must be executable; subfolders and names that start with a dot
+are not suites. A suite is given these flags:
 
 | flag              | given          | what the suite does with it                                                                                        |
 | ----------------- | -------------- | ------------------------------------------------------------------------------------------------------------------ |

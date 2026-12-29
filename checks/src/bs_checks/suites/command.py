@@ -15,6 +15,7 @@ from bs_checks.suites.project import (
     LOGS,
     SUITES,
     GitError,
+    chosen_suites,
     find_suites,
     make_log,
     project_files,
@@ -36,13 +37,14 @@ def main(
     each run. A lone `--version` prints the version.
 
     Each executable file directly in script/test.d/ whose name does not start
-    with a dot is a suite, run in name order after script/fmt. All they print
-    goes to a new log in tmp/test/, with the whole error of each failed test
-    under its suite's. A line for each is printed when it ends, and under a
-    suite's each failed test with its place and its error, cut when long. The
-    last lines of the output are printed when script/fmt fails, and when a
-    suite that was started fails with a report that cannot be read or with no
-    failed test in its reports. When
+    with a dot is a suite, run in name order after script/fmt. Every other
+    argument names a suite: only the named ones run, each once, or all of them
+    when none is named. All they print goes to a new log in tmp/test/, with
+    the whole error of each failed test under its suite's. A line for each is
+    printed when it ends, and under a suite's each failed test with its place
+    and its error, cut when long. The last lines of the output are printed
+    when script/fmt fails, and when a suite that was started fails with a
+    report that cannot be read or with no failed test in its reports. When
     git cannot list the project's files, which places are found among, an
     `Error:` line says so and no place is shown. A suite is given
     `--reports=<dir>`, and `--keep-going` when CI is set to anything but the
@@ -51,21 +53,23 @@ def main(
     Returns the exit status: 0 when everything passed, 1 when script/fmt or a
     suite failed, 130 or 143 when Ctrl-C or SIGTERM stopped the run, either
     of which sends what is running SIGTERM, and 2 when it could not start,
-    with a line on stderr for each mistake and nothing run: an argument, no
-    script/fmt or suite, a suite that is not executable, a git failure or a
-    log that cannot be made. It is also 2 when the log cannot be written:
-    what is running is stopped and an `Error:` line says so. A stopped run
-    keeps its status then.
+    with a line on stderr for each mistake and nothing run: a name that is no
+    suite, no script/fmt or suite, a suite that is not executable, a git
+    failure or a log that cannot be made. It is also 2 when the log cannot be
+    written: what is running is stopped and an `Error:` line says so. A
+    stopped run keeps its status then.
     """
     args = sys.argv[1:] if argv is None else argv
     if args == ["--version"]:
         print(f"bs-test {version}")
         return 0
-    if args:
-        print("usage: script/test", file=sys.stderr)
-        return 2
     root = Path.cwd()
     names, mistakes = find_suites(root)
+    chosen, unknown = chosen_suites(args, names)
+    if names:
+        # With no suite there is none to list, and find_suites says so.
+        unknown_lines = [screen.unknown_suite(name, names) for name in unknown]
+        mistakes = [*unknown_lines, *mistakes]
     if mistakes:
         return _refuse(*mistakes)
     try:
@@ -82,7 +86,7 @@ def main(
         show = partial(_show_failed, runner, root, env, log)
         try:
             failed = _run_all(
-                runner, names, bool(env.get("CI")), show, log
+                runner, chosen, bool(env.get("CI")), show, log
             )
         except LogError as err:
             _complain(f'The log "{log}" cannot be written: {err}.')
@@ -91,7 +95,7 @@ def main(
         if stop.number is not None:
             _say(screen.stopped_line(log))
             return 128 + stop.number
-    _say(screen.last_line(failed, log))
+    _say(screen.last_line(failed, chosen if args else (), log))
     return 1 if failed else 0
 
 

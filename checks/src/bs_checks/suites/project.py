@@ -46,6 +46,18 @@ def find_suites(root):
     return names, mistakes
 
 
+def chosen_suites(asked, names):
+    """Return the suites to run and the names in asked that are no suite.
+
+    The suites are those of names that are in asked, each once and in the order
+    of names, or all of them when asked is empty. The unknown names keep the
+    order of asked.
+    """
+    chosen = [name for name in names if not asked or name in asked]
+    unknown = [name for name in asked if name not in names]
+    return chosen, unknown
+
+
 def without_git_location(environ):
     """Return environ without the variables that point git at a repository.
 
