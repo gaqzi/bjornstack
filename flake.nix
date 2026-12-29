@@ -95,7 +95,10 @@
           default = pkgs.mkShell {
             packages = [
               python go pkgs.uv pkgs.jq golangci-lint (mdformatFor pkgs)
-              # bs-test's black-box test runs a Go suite with it.
+              # This flake's own bs-fmt and bs-test, so that the script/test
+              # of a change to them runs the changed ones.
+              self.packages.${system}.default
+              # The Go suite and bs-test's black-box test run it.
               pkgs.gotestsum
               # The scripts use GNU flags (stat -c, date -d); macOS gets them here.
               pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.gnugrep pkgs.findutils

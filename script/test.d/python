@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+# The tests not marked slow, then the slow ones with two workers.
+reports=
+keep_going=
+for flag in "$@"; do
+	case "$flag" in
+	--reports=*) reports=${flag#--reports=} ;;
+	--keep-going) keep_going=yes ;;
+	esac
+done
+
+failed=0
+uv run --frozen pytest -m "not slow" --junitxml="$reports/fast.xml" ||
+	failed=1
+if [ "$failed" -ne 0 ] && [ -z "$keep_going" ]; then
+	exit 1
+fi
+uv run --frozen pytest -m slow -n 2 --junitxml="$reports/slow.xml" || failed=1
+exit "$failed"

@@ -362,6 +362,9 @@ the repo, then run `script/bootstrap`. The flake pins Python, Go, uv and
 jq, and provides `bd` for a machine that has none; bootstrap installs the
 Python dev dependencies and sets up the eval folder and its Claude login.
 
+Run `script/test` for every suite, or name one, as in `script/test go`.
+File a bead for a suite that is over budget.
+
 <!--
 ## Planned guards (Go)
 

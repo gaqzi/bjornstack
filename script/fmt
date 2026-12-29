@@ -1,0 +1,2 @@
+#!/usr/bin/env -S nix develop --no-warn-dirty -c sh
+cd "$(dirname "$0")/.." && exec bs-fmt "$@"

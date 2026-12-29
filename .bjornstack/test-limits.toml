@@ -1,0 +1,7 @@
+[go]
+warn = 10
+fail = 20
+
+[python]
+warn = 30
+fail = 45

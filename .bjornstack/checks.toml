@@ -1,0 +1,4 @@
+[[exempt]]
+path = "**/*.md"
+checks = ["markdown"]
+why = "bs-s8us: bjornstack's own markdown does not go through script/fmt yet"
