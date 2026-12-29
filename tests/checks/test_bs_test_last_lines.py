@@ -8,6 +8,7 @@ import pytest
 from checks.suite_runs import (
     FAILED,
     Outcome,
+    executable,
     fmt,
     report,
     run,
@@ -152,5 +153,37 @@ def test_a_failing_script_fmt_shows_its_last_lines(capfd, project):
             "go: ok (1.2 s), no report",
             "script/test: failed: script/fmt; full output in LOG",
         ),
+        "",
+    )
+
+
+def test_a_script_fmt_that_cannot_be_started_fails_and_shows_why(
+    capfd, project
+):
+    executable("script/fmt", "#!/nonexistent/sh\n")
+    suite("go")
+
+    got, _ = run(capfd)
+
+    lines = got.stdout.splitlines()
+    # The line shown ends in a path, so only the facts in it are checked.
+    shown = [line for line in lines if line.startswith("    ")]
+    assert (
+        got.status,
+        [line for line in lines if line not in shown],
+        [
+            ("cannot be started" in line, "No such file or directory" in line)
+            for line in shown
+        ],
+        got.stderr,
+    ) == (
+        1,
+        screen(
+            "script/fmt: FAILED (1.2 s); last lines:",
+            *under_last_lines(),
+            "go: ok (1.2 s), no report",
+            "script/test: failed: script/fmt; full output in LOG",
+        ).splitlines(),
+        [(True, True)],
         "",
     )
