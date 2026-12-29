@@ -75,9 +75,9 @@ type stepSpec struct {
 	Run func(stdout, stderr io.Writer) int
 }
 
-// ciStatus is ci's exit code: 2 when any step exited above 1, else 1
+// stepsStatus is ci's exit code: 2 when any step exited above 1, else 1
 // when any exited 1, else 0.
-func ciStatus(results []stepResult) int {
+func stepsStatus(results []stepResult) int {
 	status := 0
 	for _, r := range results {
 		if r.code > 1 {
@@ -218,7 +218,7 @@ func runCI(args []string, stdout, stderr io.Writer) int {
 		printOutput(stdout, res.output)
 		results = append(results, res)
 	}
-	status := ciStatus(results)
+	status := stepsStatus(results)
 	if status == 2 {
 		fmt.Fprintln(stderr, "ci: a tool or the build failed in a step; see the output above")
 	}

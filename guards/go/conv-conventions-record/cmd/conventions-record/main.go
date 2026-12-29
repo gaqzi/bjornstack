@@ -36,7 +36,7 @@ func main() {
 			os.Exit(2)
 		}
 		for _, p := range record.Check(string(text), today) {
-			fmt.Printf("%s:%s (c-old-forms-review, strategies/recorded-old-forms.md)\n", path, p)
+			fmt.Println(p.Finding(path))
 			status = 1
 		}
 	}

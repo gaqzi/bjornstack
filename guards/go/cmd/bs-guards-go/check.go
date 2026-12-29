@@ -71,10 +71,10 @@ type toolResult struct {
 	output string
 }
 
-// exitStatus is check's exit code from the two tool runs: 2 when
-// either tool failed rather than found something, else 1 when either
-// is nonzero, else 0.
-func exitStatus(vet, lint toolResult) int {
+// lintStatus is the exit code of the two tool runs, vet and
+// golangci-lint: 2 when either tool failed rather than found something,
+// else 1 when either is nonzero, else 0.
+func lintStatus(vet, lint toolResult) int {
 	// vet exits 1 for findings; a package that does not type-check is
 	// reported as "vet: <error>". golangci-lint exits 3 when its config
 	// or the load fails; a package that does not parse or type-check is
@@ -112,24 +112,14 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		patterns = []string{"./..."}
 	}
 
-	lint, err := exec.LookPath("golangci-lint")
-	if err != nil {
-		fmt.Fprintf(stderr, "check: golangci-lint is not on PATH (v2 is needed): %v\n", err)
-		return 2
-	}
-	self, err := os.Executable()
-	if err != nil {
-		fmt.Fprintf(stderr, "check: finding this binary: %v\n", err)
-		return 2
-	}
-	config, uncheckedWork, cleanup, err := configFile()
+	lint, err := setUpLint()
 	if err != nil {
 		fmt.Fprintf(stderr, "check: %v\n", err)
 		return 2
 	}
-	defer cleanup()
-	if uncheckedWork != "" {
-		fmt.Fprintf(stderr, "check: there is no go.mod and %s applies, so the project import rules were not checked; run check inside each module for them\n", uncheckedWork)
+	defer lint.cleanup()
+	if lint.uncheckedWork != "" {
+		fmt.Fprintf(stderr, "check: there is no go.mod and %s applies, so the project import rules were not checked; run check inside each module for them\n", lint.uncheckedWork)
 	}
 	env, err := toolEnv()
 	if err != nil {
@@ -137,19 +127,53 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
+	return runLint(lint, env, patterns, stdout, stderr).code
+}
+
+// lintSetup is what vet and golangci-lint need to run. uncheckedWork is
+// as configFile returns it. cleanup removes the config made for them.
+type lintSetup struct {
+	golangciLint  string
+	self          string
+	config        string
+	uncheckedWork string
+	cleanup       func()
+}
+
+// setUpLint finds golangci-lint and this binary and makes the config. It
+// fails when one of them cannot be had; the caller then owes no cleanup.
+func setUpLint() (lintSetup, error) {
+	golangciLint, err := exec.LookPath("golangci-lint")
+	if err != nil {
+		return lintSetup{}, fmt.Errorf("golangci-lint is not on PATH (v2 is needed): %w", err)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return lintSetup{}, fmt.Errorf("finding this binary: %w", err)
+	}
+	config, uncheckedWork, cleanup, err := configFile()
+	if err != nil {
+		return lintSetup{}, err
+	}
+	return lintSetup{golangciLint: golangciLint, self: self, config: config, uncheckedWork: uncheckedWork, cleanup: cleanup}, nil
+}
+
+// runLint runs vet and then golangci-lint over the patterns, each under
+// its "== <name>" line, and returns the one result of both.
+func runLint(lint lintSetup, env, patterns []string, stdout, stderr io.Writer) stepResult {
 	fmt.Fprintln(stdout, "== vet")
-	vet := runTool(env, "go", append([]string{"vet", "-vettool=" + self}, patterns...)...)
+	vet := runTool(env, "go", append([]string{"vet", "-vettool=" + lint.self}, patterns...)...)
 	printOutput(stdout, vet.output)
 
 	fmt.Fprintln(stdout, "== golangci-lint")
-	lintRes := runTool(env, lint, append([]string{"run", "-c", config}, patterns...)...)
-	printOutput(stdout, lintRes.output)
+	res := runTool(env, lint.golangciLint, append([]string{"run", "-c", lint.config}, patterns...)...)
+	printOutput(stdout, res.output)
 
-	status := exitStatus(vet, lintRes)
+	status := lintStatus(vet, res)
 	if status == 2 {
 		fmt.Fprintln(stderr, "check: a tool, its config or a package load failed; see the output above")
 	}
-	return status
+	return stepResult{name: "vet and golangci-lint", code: status}
 }
 
 // configFile returns the path of the golangci-lint config to use and
@@ -307,7 +331,14 @@ func toolEnv() ([]string, error) {
 // runTool runs one tool and returns its exit code and combined output;
 // a tool that cannot start counts as exit 2 with the error as output.
 func runTool(env []string, name string, args ...string) toolResult {
+	return runToolIn(env, "", name, args...)
+}
+
+// runToolIn is runTool with dir as the tool's working directory; an empty
+// dir is this process's.
+func runToolIn(env []string, dir, name string, args ...string) toolResult {
 	cmd := exec.Command(name, args...)
+	cmd.Dir = dir
 	cmd.Env = env
 	var buf bytes.Buffer
 	cmd.Stdout = &buf

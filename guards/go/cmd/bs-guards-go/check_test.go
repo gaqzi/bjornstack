@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestExitStatus_Classification(t *testing.T) {
+func TestLintStatus_Classification(t *testing.T) {
 	tests := []struct {
 		name string
 		vet  toolResult
@@ -68,9 +68,9 @@ func TestExitStatus_Classification(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := exitStatus(tt.vet, tt.lint)
+			got := lintStatus(tt.vet, tt.lint)
 
-			require.Equal(t, tt.want, got, "expected exitStatus for vet %+v and golangci-lint %+v", tt.vet, tt.lint)
+			require.Equal(t, tt.want, got, "expected lintStatus for vet %+v and golangci-lint %+v", tt.vet, tt.lint)
 		})
 	}
 }

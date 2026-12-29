@@ -15,7 +15,7 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-func TestCIStatus_Classification(t *testing.T) {
+func TestStepsStatus_Classification(t *testing.T) {
 	tests := []struct {
 		name    string
 		results []stepResult
@@ -62,9 +62,9 @@ func TestCIStatus_Classification(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ciStatus(tt.results)
+			got := stepsStatus(tt.results)
 
-			require.Equal(t, tt.want, got, "expected ciStatus for %+v", tt.results)
+			require.Equal(t, tt.want, got, "expected stepsStatus for %+v", tt.results)
 		})
 	}
 }

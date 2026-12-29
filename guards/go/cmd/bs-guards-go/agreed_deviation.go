@@ -36,18 +36,7 @@ func runAgreedDeviation(args []string, stdout, stderr io.Writer) int {
 		dir = args[0]
 	}
 
-	var agreed []string
-	path := filepath.Join(dir, conventionsRecord)
-	text, err := os.ReadFile(path)
-	switch {
-	case err == nil:
-		agreed = record.Subjects(string(text), "deviation")
-	case !errors.Is(err, fs.ErrNotExist):
-		fmt.Fprintf(stderr, "agreed-deviation: reading the conventions record: %v\n", err)
-		return 2
-	}
-
-	findings, err := agreeddeviation.CheckDir(dir, agreed)
+	findings, err := agreedDeviations(dir)
 	if err != nil {
 		fmt.Fprintf(stderr, "agreed-deviation: %v\n", err)
 		return 2
@@ -59,4 +48,19 @@ func runAgreedDeviation(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// agreedDeviations returns the nolints under dir that the conventions
+// record beside them does not agree to; a missing record agrees to none.
+// It fails when the record or a file cannot be read.
+func agreedDeviations(dir string) ([]agreeddeviation.PathFinding, error) {
+	var agreed []string
+	text, err := os.ReadFile(filepath.Join(dir, conventionsRecord))
+	switch {
+	case err == nil:
+		agreed = record.Subjects(string(text), "deviation")
+	case !errors.Is(err, fs.ErrNotExist):
+		return nil, fmt.Errorf("reading the conventions record: %w", err)
+	}
+	return agreeddeviation.CheckDir(dir, agreed)
 }

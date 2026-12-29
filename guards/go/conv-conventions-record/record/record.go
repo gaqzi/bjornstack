@@ -39,6 +39,11 @@ func (p Problem) String() string {
 	return fmt.Sprintf("%d: %s", p.Line, p.Msg)
 }
 
+// Finding is the line that reports p in the record at path.
+func (p Problem) Finding(path string) string {
+	return fmt.Sprintf("%s:%s (c-old-forms-review, strategies/recorded-old-forms.md)", path, p)
+}
+
 // Kinds an entry may have.
 var Kinds = []string{"old-form", "exception", "deviation"}
 

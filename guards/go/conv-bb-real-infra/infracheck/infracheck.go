@@ -14,6 +14,7 @@
 package infracheck
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -37,6 +38,14 @@ type Problem struct {
 	File string
 	Line int
 	Msg  string
+}
+
+// String is "<file>:<line>: <message>", without the line when it is 0.
+func (p Problem) String() string {
+	if p.Line > 0 {
+		return fmt.Sprintf("%s:%d: %s", p.File, p.Line, p.Msg)
+	}
+	return fmt.Sprintf("%s: %s", p.File, p.Msg)
 }
 
 // Check returns the problems in one black-box test package, given its
