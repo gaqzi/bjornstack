@@ -28,6 +28,22 @@ a record that story-definition's next version (bs-au40.2) starts from.
   Asked for by the owner on 2026-12-29: together with open/closed it has
   been their best bet for code that stays easy to maintain. It is
   written down because the story writer and the builders were not there.
+- **A new word comes with its owner and its nearest neighbour:** the
+  area that would own it, and the nearest word the project has with why
+  that one does not fit. The owner asked on 2026-12-28 for features to
+  be mapped onto the words a project has, and for finding the right
+  term to count for more than carrying on. Before this, new words came
+  without the nearest one, and at times without an area.
+- **Words can also go.** When words the feature touches mean the same,
+  or one adds too little of its own, the session suggests merging or
+  dropping, says what is lost, and the owner decides. Asked for by the
+  owner on 2026-12-29. Words the feature does not touch are left alone,
+  so an interview does not become a review of the whole vocabulary.
+- **The record says what happens to the areas file.** The story that
+  first builds a new word adds it there; a word that goes is taken out,
+  there and everywhere it is used, by a story of its own. The interview
+  changes no file of words itself, and whoever builds from the record
+  was not there.
 - **A phase is small enough to write its stories in one go,** about
   eight at most. It is a sign to look again and not a limit. A whole
   feature given as one phase became 16 and 21 stories in the comparison
@@ -56,7 +72,7 @@ a record that story-definition's next version (bs-au40.2) starts from.
 
 ## How it was checked
 
-No eval has been run, and it has not yet been used on a feature. Two
+No eval is stored, and it has not yet been used on a feature. Two
 reviews read it on 2026-12-28, one cold and one against the Trends
 record. Words and shape were added after that and reviewed the same way;
 applied to Trends, they found three design faults in its stories.
@@ -64,3 +80,15 @@ Meanings, information, script/context and the epics came next; applied
 to Trends, they found stories that would compare incomplete costs. One
 reason to change and the size of a phase came on 2026-12-29 and were
 reviewed, not applied to a feature.
+
+The rules on new words and on words that go were run by hand on
+2026-12-29, sonnet, in a repo holding only an areas file of a small
+library, in three cases: new words asked for, the record of a settled
+new word, and two pairs of words that mean the same, one pair touched by
+the feature. Each case was run once without the rules, and all three
+failed. With them, each was run twice, and all six runs met the case's
+checks. In the second merge run the rule on the nearest word was still
+missed: `reservation`, a new word, was compared with no word from the
+areas file, and `book`, new to the file, was set against `copy` without
+calling it the nearest. Watch for that when the record is asked for in
+the same turn as the words.

@@ -43,6 +43,13 @@ the decision this would go against, the part that has to change.
   already uses for something else is not free. A concept that is hard to
   name is often two, or not understood yet: stay with it, as few things
   you settle are worth more.
+  Bring the owner each new word with the area that would own it, where
+  the project has areas, and the nearest word the project has, with
+  why that one does not fit.
+  When words the feature touches, new or already in the project, mean
+  the same, or one adds too little of its own, suggest merging them or
+  dropping that one, and say what is lost. The owner decides. Leave the
+  project's other words alone.
 - **Where each meaning holds.** One product concept is not always
   quite the same thing in two parts: a page and a server work with it in
   different ways, and need different things of it. Where they differ,
@@ -110,7 +117,12 @@ this conversation.
 The epic holds the big picture:
 
 - what the feature is for, as one sentence and in the owner's words;
-- its words, with where each meaning holds;
+- its words, with where each meaning holds, and which of them are new;
+  where the project's areas file lists words, say of each new one that
+  the story that first builds it adds it there;
+  of each word merged away or dropped, say what is used instead, and
+  that a story of its own takes it out of the areas file and out of
+  every place that uses it;
 - its shape: where each concept lives, and its one reason to change;
 - what it is not;
 - what it touches: the parts that change, what may depend on what, the
