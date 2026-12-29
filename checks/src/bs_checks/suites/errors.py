@@ -8,6 +8,11 @@ _COLOUR = re.compile("(?:\x1b|#x1B|\ufffd)\\[[0-9;:]*m")
 _GO_MARKERS = ("=== RUN", "=== PAUSE", "=== CONT", "=== NAME", "--- FAIL:")
 
 
+def without_colour(text):
+    """Return text without its terminal colour codes."""
+    return _COLOUR.sub("", text)
+
+
 def error_text(failures):
     """Return the error that failures say, without colour codes.
 
@@ -16,7 +21,7 @@ def error_text(failures):
     """
     lines = []
     for message, text in failures:
-        lines += _lines(_COLOUR.sub("", message), _COLOUR.sub("", text))
+        lines += _lines(without_colour(message), without_colour(text))
     while lines and not lines[0].strip():
         del lines[0]
     while lines and not lines[-1].strip():
