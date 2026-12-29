@@ -42,15 +42,22 @@
             run_mdformat = functools.partial(format_markdown, mdformat=mdformat)
             sys.exit(main(args, version=version, format_markdown=run_mdformat))
           '';
-        in
-        {
-          default = pkgs.writeShellApplication {
+          bs-fmt = pkgs.writeShellApplication {
             name = "bs-fmt";
             text = ''
               exec ${python}/bin/python3 -I -c ${nixpkgs.lib.escapeShellArg start} \
                 ${./checks/src} ${nixpkgs.lib.escapeShellArg (self.rev or (self.dirtyRev or "unknown"))} \
                 ${mdformat}/bin/mdformat "$@"
             '';
+          };
+        in
+        {
+          default = pkgs.symlinkJoin {
+            name = "bjornstack-checks";
+            # Each command is a Python package of its own, wrapped above.
+            paths = [ bs-fmt ];
+            # What `nix run` starts.
+            meta.mainProgram = "bs-fmt";
           };
         });
 
