@@ -709,6 +709,18 @@ def mistake(said):
         ),
         ("[go]\nwarn = 20\nmax = 35\n", 'has the unknown key "max" for "go".'),
         ("go = 20\n", 'has a "go" that is not a table.'),
+        (
+            "[go]\nwarn = -1\nfail = 35\n",
+            'has a warn for "go" that is not a number above 0.',
+        ),
+        (
+            "[go]\nwarn = 0.0\nfail = 35\n",
+            'has a warn for "go" that is not a number above 0.',
+        ),
+        (
+            "[go]\nwarn = 0\n",
+            'has a warn for "go" that is not a number above 0.',
+        ),
     ],
     ids=[
         "a fail of 0 is refused",
@@ -718,6 +730,9 @@ def mistake(said):
         "a warn above its fail is refused",
         "an unknown key is refused",
         "a suite's entry that is not a table is refused",
+        "a warn below 0 is refused",
+        "a warn of 0.0 is refused",
+        "a warn of 0 is refused without a fail",
     ],
 )
 def test_a_broken_limits_file_runs_nothing(text, said, capfd, project):
