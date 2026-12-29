@@ -605,6 +605,25 @@ def test_a_log_that_cannot_be_made_ends_the_run_before_script_fmt(
     )
 
 
+def test_without_git_on_path_the_run_ends_before_script_fmt(capfd, project):
+    ran = project.parent / "ran"
+    fmt(f"echo fmt >> '{ran}'")
+    suite("a", body=f"echo a >> '{ran}'")
+
+    got, _ = run(capfd, environ={"PATH": str(project.parent / "no-programs")})
+
+    assert (
+        got.status,
+        got.stdout,
+        [
+            (line.startswith("Error: git "), "No such file" in line)
+            for line in got.stderr.splitlines()
+        ],
+        ran.exists(),
+        Path("tmp").exists(),
+    ) == (2, "", [(True, True)], False, False)
+
+
 def not_executable(name):
     Path(name).chmod(0o644)
 

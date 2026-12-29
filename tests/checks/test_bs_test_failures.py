@@ -6,6 +6,7 @@ by @ROOT@, and the host name by "host". The others are written here, for the
 cases no sample gives.
 """
 
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
@@ -14,6 +15,7 @@ import pytest
 
 from checks.repos import git, init, write
 from checks.suite_runs import (
+    FAILED,
     FLAKY,
     PASSED,
     SKIPPED,
@@ -929,3 +931,34 @@ def test_the_log_holds_the_whole_error_of_each_failed_test_under_its_suite(
         long_line in b,
         long_error in b,
     ) == (True, True, False, True, True, False)
+
+
+def test_when_git_cannot_list_the_files_the_run_says_why(capfd, project):
+    shutil.rmtree(".git")
+    suite("go", reports={"go.xml": report(FAILED)}, ends="exit 1")
+
+    got, _ = run(capfd)
+
+    assert (
+        got.status,
+        got.stdout,
+        [
+            (
+                line.startswith("Error: git ls-files "),
+                "not a git repository" in line,
+            )
+            for line in got.stderr.splitlines()
+        ],
+    ) == (
+        1,
+        screen(
+            "script/fmt: ok (1.2 s)",
+            "go: FAILED (1.2 s), 1 of 1 tests failed",
+            "",
+            "  shop test_0",
+            "    boom",
+            "",
+            "script/test: failed: go; full output in LOG",
+        ),
+        [(True, True)],
+    )
