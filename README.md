@@ -191,7 +191,7 @@ text is unchanged apart from the plugin name. Its `test-writer`, `green` and
 `reviewer-quality` agents are still workflow's.
 
 bjornstack reaches a project through three channels: the plugin, the
-Go module and the flake; see [bs-qpbl](docs/decisions.md) for the
+Go module and the flake; see [bs-l28a](docs/decisions.md) for the
 decision.
 
 The agent-facing rules (skills, agents, hooks, tenets, strategies,
