@@ -1,15 +1,21 @@
 """bs-test holding a suite to the limits of .bjornstack/test-limits.toml.
 
+A suite without both limits is held to the defaults, and the run says so.
+
 Run through bs_checks.suites.main in a temporary repository. The times, the
 load and the core count are passed in as data, and the suites are a few lines
 of sh, so nothing here needs Nix.
 """
 
 import os
+import re
+import sys
+from io import StringIO
 from pathlib import Path
 
 import pytest
 
+from bs_checks.suites import main
 from checks.repos import write
 from checks.suite_runs import (
     FAILED,
@@ -19,9 +25,11 @@ from checks.suite_runs import (
     Outcome,
     clock_of,
     fmt,
+    report,
     run,
     screen,
     suite,
+    ticking,
     under_last_lines,
 )
 
@@ -80,6 +88,7 @@ def run_go(capfd, milliseconds, load=3.1):
         clock=clock_of(1200, milliseconds),
         load=loaded(load),
         cores=16,
+        all_errors=True,
     )
     return got
 
@@ -449,6 +458,7 @@ def test_each_suite_has_its_own_limits_and_the_load_read_as_it_starts(
         clock=clock_of(1200, 6000, 11_000),
         load=lambda: float(now.read_text()),
         cores=16,
+        all_errors=True,
     )
 
     assert got == Outcome(
@@ -476,7 +486,7 @@ def test_without_a_load_and_cores_the_machines_are_read(
     monkeypatch.setattr(os, "process_cpu_count", lambda: 2, raising=False)
     monkeypatch.setattr(os, "sched_getaffinity", lambda _: {0}, raising=False)
 
-    got, _ = run(capfd, clock=clock_of(1200, 36_000))
+    got, _ = run(capfd, clock=clock_of(1200, 36_000), all_errors=True)
 
     assert got == Outcome(
         0,
@@ -488,26 +498,173 @@ def test_without_a_load_and_cores_the_machines_are_read(
     )
 
 
+def no_limits(name):
+    return (
+        'Error: File ".bjornstack/test-limits.toml" does not set both warn and'
+        f' fail for "{name}", so 30 s and 45 s are used. Set both.\n'
+    )
+
+
+def no_suite(name):
+    return (
+        'Error: File ".bjornstack/test-limits.toml" has limits for'
+        f' "{name}", which is no suite in script/test.d/.\n'
+    )
+
+
+def run_elm(capfd, milliseconds):
+    """Run main on a machine that is not busy, where elm takes milliseconds."""
+    got, _ = run(
+        capfd,
+        clock=clock_of(1200, milliseconds),
+        load=loaded(3.1),
+        cores=16,
+        all_errors=True,
+    )
+    return got
+
+
 @pytest.mark.parametrize(
     "text",
-    [
-        "[go]\nwarn = 20\n",
-        "[go]\nfail = 35\n",
-        "[css]\nwarn = 1\nfail = 2\n",
-    ],
+    [None, "", "[elm]\nwarn = 10\n", "[elm]\nfail = 10\n"],
     ids=[
-        "a suite with only a warn is only timed",
-        "a suite with only a fail is only timed",
-        "an entry that names no suite is passed over",
+        "a suite with no limits file is said to have no limits",
+        "a suite with no entry is said to have no limits",
+        "a suite with only a warn gets both defaults",
+        "a suite with only a fail gets both defaults",
     ],
 )
-def test_a_suite_without_both_limits_is_only_timed(text, capfd, project):
-    limits(text)
+def test_a_suite_without_both_limits_is_held_to_the_defaults_and_said(
+    text, capfd, project
+):
+    if text is not None:
+        limits(text)
+    suite("elm", reports={"elm.xml": report(PASSED)})
+
+    got = run_elm(capfd, 12_000)
+
+    assert got == Outcome(
+        0,
+        screen("script/fmt: ok (1.2 s)", "elm: ok (12.0 s)", ALL_PASSED),
+        no_limits("elm"),
+    )
+
+
+@pytest.mark.parametrize(
+    "milliseconds,line,under,last,status",
+    [
+        (30_000, "elm: ok (30.0 s)", (), ALL_PASSED, 0),
+        (
+            30_100,
+            "elm: ok (30.1 s)",
+            (f"elm: over budget (30.1 s > 30 s); {SLOWEST}; {NOT_BUSY}",),
+            ALL_PASSED,
+            0,
+        ),
+        (
+            45_000,
+            "elm: ok (45.0 s)",
+            (f"elm: over budget (45.0 s > 30 s); {SLOWEST}; {NOT_BUSY}",),
+            ALL_PASSED,
+            0,
+        ),
+        (
+            45_100,
+            "elm: FAILED (45.1 s)",
+            (f"elm: over budget (45.1 s > 45 s); {SLOWEST}; {NOT_BUSY}",),
+            "script/test: failed: elm; full output in LOG",
+            1,
+        ),
+    ],
+    ids=[
+        "30 s is within the default warn",
+        "above 30 s is over budget and the suite ok",
+        "45 s is within the default fail",
+        "above 45 s fails the suite",
+    ],
+)
+def test_the_default_limits_hold(
+    milliseconds, line, under, last, status, capfd, project
+):
+    suite("elm", reports={"elm.xml": THREE_TESTS})
+
+    got = run_elm(capfd, milliseconds)
+
+    assert got == Outcome(
+        status,
+        screen("script/fmt: ok (1.2 s)", line, *under, last),
+        no_limits("elm"),
+    )
+
+
+def test_a_suite_that_was_not_named_is_still_said_to_have_no_limits(
+    capfd, project
+):
+    ran = project.parent / "ran"
+    go_limits()
+    for name in ("elm", "go"):
+        suite(name, body=f"echo {name} >> '{ran}'")
+
+    got, _ = run(capfd, argv=["go"], all_errors=True)
+
+    assert (got, ran.read_text()) == (
+        Outcome(
+            0,
+            screen(
+                "script/fmt: ok (1.2 s)",
+                "go: ok (1.2 s), no report",
+                "script/test: passed: go; full output in LOG",
+            ),
+            no_limits("elm"),
+        ),
+        "go\n",
+    )
+
+
+def test_an_entry_that_names_no_suite_is_said_and_the_run_goes_on(
+    capfd, project
+):
+    limits("[go]\nwarn = 20\nfail = 35\n\n[old]\nwarn = 20\nfail = 35\n")
     suite("go")
 
-    got = run_go(capfd, 99_000)
+    got = run_go(capfd, 1200)
 
-    assert got == Outcome(0, go_screen("go: ok (99.0 s), no report"), "")
+    assert got == Outcome(
+        0, go_screen("go: ok (1.2 s), no report"), no_suite("old")
+    )
+
+
+def test_the_errors_of_the_limits_come_in_order_before_all_of_stdout(
+    project, monkeypatch
+):
+    # The entries are out of name order, and one of no suite has only a warn.
+    limits(
+        "[old]\nwarn = 1\n\n[go]\nwarn = 20\nfail = 35\n\n"
+        "[css]\nwarn = 1\nfail = 2\n"
+    )
+    for name in ("node", "go", "elm"):
+        suite(name)
+    both = StringIO()
+
+    with monkeypatch.context() as patched:
+        patched.setattr(sys, "stdout", both)
+        patched.setattr(sys, "stderr", both)
+        main([], environ={"PATH": os.environ["PATH"]}, clock=ticking())
+
+    printed = re.sub(r"tmp/test/\S+\.log", "LOG", both.getvalue())
+    assert printed == (
+        no_limits("elm")
+        + no_limits("node")
+        + no_suite("css")
+        + no_suite("old")
+        + screen(
+            "script/fmt: ok (1.2 s)",
+            "elm: ok (1.2 s), no report",
+            "go: ok (1.2 s), no report",
+            "node: ok (1.2 s), no report",
+            ALL_PASSED,
+        )
+    )
 
 
 def refused(capfd, project, argv=()):
@@ -516,7 +673,9 @@ def refused(capfd, project, argv=()):
     fmt(f"echo fmt >> '{ran}'")
     suite("go", body=f"echo go >> '{ran}'")
 
-    got, _ = run(capfd, argv=argv, load=loaded(3.1), cores=16)
+    got, _ = run(
+        capfd, argv=argv, load=loaded(3.1), cores=16, all_errors=True
+    )
 
     return got, ran.exists(), Path("tmp").exists()
 
@@ -651,10 +810,16 @@ def test_a_limits_file_that_cannot_be_read_runs_nothing(capfd, project):
                 mistake('has a "go" that is not a table.'),
             ],
         ),
+        (
+            "[old]\nwarn = 1\nfail = 2\n",
+            ["css"],
+            ['Error: No suite "css". The suites are: go.'],
+        ),
     ],
     ids=[
         "each mistake of the file gets a line",
         "the file's mistakes are said with the other mistakes",
+        "a run that cannot start says nothing of defaults or unused entries",
     ],
 )
 def test_every_mistake_is_said_before_anything_runs(

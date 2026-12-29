@@ -13,6 +13,14 @@ LOG_LINE = re.compile(
     r"\Ascript/test: full output in (tmp/test/\d{8}T\d{6}Z\.[^./\s]+\.log)\n"
 )
 
+# What bs-test says on every run of a suite that has no limits of its own.
+# Most tests are about something else and give their suites none.
+NO_LIMITS = re.compile(
+    r'^Error: File "\.bjornstack/test-limits\.toml" does not set both warn and'
+    r' fail for "[^"\n]*", so 30 s and 45 s are used\. Set both\.\n',
+    re.MULTILINE,
+)
+
 PASSED = ""
 FAILED = '<failure message="boom">boom</failure>'
 ERRORED = '<error message="boom">boom</error>'
@@ -80,11 +88,18 @@ class Outcome:
     stderr: str
 
 
-def run(capfd, argv=(), environ=None, clock=None, **machine):
+def without_no_limits(stderr):
+    return NO_LIMITS.sub("", stderr)
+
+
+def run(
+    capfd, argv=(), environ=None, clock=None, all_errors=False, **machine
+):
     """Run main and return its Outcome, with LOG for the log's path.
 
     Also returns the log's path, None when the first line names none. machine
-    holds main's load and cores, for a test that is about them.
+    holds main's load and cores, for a test that is about them. The lines for
+    suites without limits are left out of stderr unless all_errors.
     """
     status = main(
         list(argv),
@@ -98,7 +113,8 @@ def run(capfd, argv=(), environ=None, clock=None, **machine):
     if named:
         log = Path(named[1])
         stdout = stdout.replace(named[1], "LOG")
-    return Outcome(status, stdout, printed.err), log
+    stderr = printed.err if all_errors else without_no_limits(printed.err)
+    return Outcome(status, stdout, stderr), log
 
 
 def under_last_lines(*shown):

@@ -39,6 +39,7 @@ from checks.suite_runs import (
     suite,
     ticking,
     under_last_lines,
+    without_no_limits,
 )
 
 pytestmark = pytest.mark.slow
@@ -583,17 +584,25 @@ def test_a_log_that_cannot_be_made_ends_the_run_before_script_fmt(
     suite("a", body=f"echo a >> '{ran}'")
     write("tmp", "a file where the folder should be\n")
 
-    got, _ = run(capfd)
+    got, _ = run(capfd, all_errors=True)
 
+    lines = got.stderr.splitlines()
     assert (
         got.status,
         got.stdout,
-        [
-            (line.startswith("Error: "), "tmp/test" in line)
-            for line in got.stderr.splitlines()
-        ],
+        lines[:1],
+        [(line.startswith("Error: "), "tmp/test" in line) for line in lines[1:]],
         ran.exists(),
-    ) == (2, "", [(True, True)], False)
+    ) == (
+        2,
+        "",
+        [
+            'Error: File ".bjornstack/test-limits.toml" does not set both warn'
+            ' and fail for "a", so 30 s and 45 s are used. Set both.'
+        ],
+        [(True, True)],
+        False,
+    )
 
 
 def not_executable(name):
@@ -692,7 +701,7 @@ def test_a_run_that_cannot_start_runs_nothing(
         suite(name, body=f"echo {name} >> '{ran}'")
     mistake()
 
-    got, _ = run(capfd, argv=argv)
+    got, _ = run(capfd, argv=argv, all_errors=True)
 
     assert (got, ran.exists(), Path("tmp").exists()) == (
         Outcome(2, "", f"{message}\n"),
@@ -962,7 +971,7 @@ def finished(child):
     if named:
         stdout = stdout.replace(named[1], "LOG")
         stderr = stderr.replace(named[1], "LOG")
-    return Outcome(child.returncode, stdout, stderr)
+    return Outcome(child.returncode, stdout, without_no_limits(stderr))
 
 
 @pytest.mark.parametrize(

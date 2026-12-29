@@ -305,7 +305,9 @@ its first entry is needed:
 
   A limit is a number above 0, and `warn` is not above `fail`. Another
   key, an entry that is not a table, or a file that is not TOML stops the
-  run with exit 2 before anything runs.
+  run with exit 2 before anything runs. A suite without both limits gets
+  30 and 45, and every run prints an `Error:` line for it, as it does for
+  an entry that names no suite; neither fails the run.
 
 ## Supported languages
 

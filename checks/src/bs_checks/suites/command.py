@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from bs_checks.suites import screen
-from bs_checks.suites.limits import parse_limits, shown_load
+from bs_checks.suites.limits import limits_for, parse_limits, shown_load
 from bs_checks.suites.places import files_by_name, find_place
 from bs_checks.suites.processes import LogError, Runner, stop_signals
 from bs_checks.suites.project import (
@@ -63,8 +63,11 @@ def main(
     seconds, warn and fail, compared with the time as shown. A suite over warn
     gets an over-budget line, naming the three slowest tests of its reports and
     the load read as it started. One over fail also fails, unless it passed and
-    that load, to 0.1, is at least cores. A suite without both limits is only
-    timed, and an entry that names no suite is passed over.
+    that load, to 0.1, is at least cores. A suite without both limits gets 30 s
+    and 45 s. Before anything is printed on stdout, an `Error:` line says so for
+    each such suite, named or not, and then one for each entry that names no
+    suite. Neither fails the run. A run refused for its arguments, script/fmt,
+    script/test.d/ or the limits file says neither.
 
     Returns the exit status: 0 when everything passed, 1 when script/fmt or a
     suite failed, 130 or 143 when Ctrl-C or SIGTERM stopped the run, either
@@ -86,10 +89,13 @@ def main(
         # With no suite there is none to list, and find_suites says so.
         unknown_lines = [screen.unknown_suite(name, names) for name in unknown]
         mistakes = [*unknown_lines, *mistakes]
-    limits, limit_mistakes = _read_limits(root)
+    entries, limit_mistakes = _read_limits(root)
     mistakes += limit_mistakes
     if mistakes:
         return _refuse(*mistakes)
+    limits, wrong_limits = limits_for(names, entries)
+    for wrong in wrong_limits:
+        _complain(f'File "{LIMITS}" {wrong}')
     try:
         env = without_git_location(os.environ if environ is None else environ)
     except GitError as err:
@@ -126,13 +132,13 @@ def main(
 
 
 def _read_limits(root):
-    """Return the limits of root's suites and the mistakes of their file."""
+    """Return the entries of root's limits file and the file's mistakes."""
     try:
         content = limits_content(root)
     except OSError as err:
         return {}, [f'File "{LIMITS}" cannot be read: {err.strerror}.']
-    limits, mistakes = parse_limits(content)
-    return limits, [f'File "{LIMITS}" {mistake}' for mistake in mistakes]
+    entries, mistakes = parse_limits(content)
+    return entries, [f'File "{LIMITS}" {mistake}' for mistake in mistakes]
 
 
 def _refuse(*mistakes):
@@ -184,8 +190,7 @@ def _run_suite(runner, name, *, ci, show, limits, read_load, cores, log):
     """Run the suite, print what it came to and say whether it passed.
 
     show takes the failed tests and returns the lines that show them. limits
-    holds the Limits of the suites that have them. Returns None when it was
-    stopped.
+    holds the Limits of each suite. Returns None when it was stopped.
     """
     load = shown_load(_load_now(read_load))
     # A process the suite left may still hold the folder, which must not end
@@ -200,7 +205,7 @@ def _run_suite(runner, name, *, ci, show, limits, read_load, cores, log):
         if ran is None:
             return None
         files = report_files(folder)
-    judged = verdict(ran, files, limits.get(name), load, cores)
+    judged = verdict(ran, files, limits[name], load, cores)
     result = judged.result
     line = screen.check_line(
         name, judged.passed, ran.milliseconds, result.notes

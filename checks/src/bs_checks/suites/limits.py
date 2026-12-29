@@ -31,12 +31,16 @@ class Overrun:
     cores: int
 
 
-def parse_limits(content):
-    """Return the limits in content, the bytes of the file, and its mistakes.
+_DEFAULTS = Limits(Decimal(30), Decimal(45))
 
-    The limits are {suite: Limits}, for each suite that has both. Each mistake
-    is worded to follow the file's name in an error message, and with any of
-    them there are no limits.
+
+def parse_limits(content):
+    """Return the entries in content, the bytes of the file, and its mistakes.
+
+    The entries are {suite: Limits}, one for each table of the file, with None
+    for a table that does not have both warn and fail. Each mistake is worded
+    to follow the file's name in an error message, and with any of them there
+    are no entries.
     """
     try:
         document = tomllib.loads(content.decode(), parse_float=Decimal)
@@ -56,12 +60,37 @@ def parse_limits(content):
     ]
     if mistakes:
         return {}, mistakes
-    limits = {
-        suite: Limits(Decimal(table["warn"]), Decimal(table["fail"]))
-        for suite, table in document.items()
-        if all(key in table for key in _KEYS)
-    }
-    return limits, []
+    entries = {suite: _limits_of(table) for suite, table in document.items()}
+    return entries, []
+
+
+def _limits_of(table):
+    if not all(key in table for key in _KEYS):
+        return None
+    return Limits(Decimal(table["warn"]), Decimal(table["fail"]))
+
+
+def limits_for(suites, entries):
+    """Return the limits of each of suites, and what is wrong with entries.
+
+    suites are the names of the project's suites, in order, and entries those
+    of parse_limits. The limits are {suite: Limits}, with 30 s and 45 s for a
+    suite whose entry does not set both. Each thing wrong is worded to follow
+    the file's name in an error message: first the suites given the defaults,
+    then the entries that name no suite, each in name order.
+    """
+    unset = [suite for suite in suites if entries.get(suite) is None]
+    wrong = [
+        f'does not set both warn and fail for "{suite}", so'
+        f" {_DEFAULTS.warn} s and {_DEFAULTS.fail} s are used. Set both."
+        for suite in unset
+    ]
+    wrong += [
+        f'has limits for "{name}", which is no suite in script/test.d/.'
+        for name in sorted(set(entries) - set(suites))
+    ]
+    limits = {suite: entries.get(suite) or _DEFAULTS for suite in suites}
+    return limits, wrong
 
 
 def _table_mistakes(suite, table):
@@ -104,10 +133,9 @@ def overrun(seconds, limits, load, cores, passed):
     """Return the Overrun of a suite that took seconds, or None.
 
     seconds is the time as shown and load the shown_load read as the suite
-    started. limits is None for a suite without them. passed says whether the
-    suite would be ok without its limits.
+    started. passed says whether the suite would be ok without its limits.
     """
-    if limits is None or seconds <= limits.warn:
+    if seconds <= limits.warn:
         return None
     if seconds <= limits.fail:
         return Overrun(limits.warn, False, False, load, cores)
