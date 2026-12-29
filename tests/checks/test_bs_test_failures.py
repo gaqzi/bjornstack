@@ -538,6 +538,14 @@ class Place:
             shown="  a cart total",
         ),
         Place(
+            files=("a/Tests/x.py",),
+            class_name="a cart",
+            name="total",
+            error="../My Tests/x.py:3: boom",
+            file="",
+            shown="  a cart total",
+        ),
+        Place(
             files=("web/x.py",),
             class_name="a cart",
             name="total",
@@ -604,6 +612,7 @@ class Place:
         "a partial path with a space matches the file that ends with all of it",
         "a path outside the root with a space is not matched from its end",
         "nor is it matched as the project path that it ends with",
+        "a relative path out of the project is not matched from its end",
         "a path after the word at is found",
         "a path inside quotes is found",
         "a path after an outside one and ordinary words is found",
