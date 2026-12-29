@@ -154,7 +154,7 @@ Before asking the owner, test each option against tenets/, strategies/,
 languages/go.md, the ruling beads, and the epic's and story's goals and
 design. Take the first case that fits:
 
-1. Landing on main (except a rule text, below), pushing, a release, the
+1. Landing on main (except a rule text, below), a release, the
    text of a decision bead, a permission or a hook: ask.
 2. An option goes against an agreed design, goal or decision: ask.
 3. One option follows from those sources and none goes against them:
