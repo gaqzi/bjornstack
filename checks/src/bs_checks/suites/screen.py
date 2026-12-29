@@ -18,12 +18,17 @@ def first_line(log):
     return f"script/test: full output in {log}"
 
 
+def shown_seconds(milliseconds):
+    """Return the time as the screen shows it, such as "6.8"."""
+    # Tenths of a second, with a half rounded upwards.
+    tenths = (milliseconds + 50) // 100
+    return f"{tenths // 10}.{tenths % 10}"
+
+
 def check_line(name, passed, milliseconds, notes=()):
     """Return the line of script/fmt or of a suite that has ended."""
     said = "ok" if passed else "FAILED"
-    # Tenths of a second, with a half rounded upwards.
-    tenths = (milliseconds + 50) // 100
-    line = f"{name}: {said} ({tenths // 10}.{tenths % 10} s)"
+    line = f"{name}: {said} ({shown_seconds(milliseconds)} s)"
     return printable(", ".join((line, *notes)))
 
 
