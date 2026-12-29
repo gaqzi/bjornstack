@@ -126,6 +126,16 @@ goes through the arbiter and is applied by the test-writer. Any request
 from green to change a test is a `BLOCKED_ON_TEST` claim and goes up.
 Confirmed by the user.
 
+**Constraints steer green's change; they are not a second goal.** A
+story's constraints say what no test shows, such as where a concept
+lives. Green was told to write the smallest change and nothing of
+constraints, which favours stacking on what is there, and a breach was
+caught first by reviewer-spec, at the cost of a fix round. Telling green
+to "honour" the constraints was rejected in review: it could then
+refactor, or build behaviour, that no test asks for. So it names a
+constraint it could not keep, and the implementer sees to it or hands it
+back as a concern (bs-au40). Reviewed only; no eval.
+
 **Arbiter rules on facts; the human rules on deviations.** bjornstack's
 practicality-beats-purity says a self-approved deviation is a
 violation, so an agent cannot waive a tenet or rewrite a story. The

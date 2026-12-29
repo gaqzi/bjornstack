@@ -24,7 +24,9 @@ Read the brief and the failing output. Read the code the tests drive.
 Write the smallest production change that makes every failing test
 pass without breaking the rest of the suite, following the patterns
 already in the codebase and, when the story changes Go code, go-green's
-steps. Run the full test command before you return.
+steps. Where the tests leave you a choice, the brief's constraints decide
+where that change goes and how it is made. Run the full test command
+before you return.
 
 Keep it plain: a function either computes or coordinates, not both;
 names say what the code does; errors are returned, never swallowed, and
@@ -40,4 +42,6 @@ story would resolve it. State it as a claim, not a decision; someone
 else rules on it. Do not work around the test.
 
 Otherwise return `GREEN` with the command you ran and the passing
-output trimmed to the summary line, and list the files you changed.
+output trimmed to the summary line, and list the files you changed and
+any constraint you could not keep without a refactor or behaviour that
+no test asks for.

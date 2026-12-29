@@ -160,6 +160,9 @@ to any other language or a new test dependency. Per layer:
    test output. It returns `GREEN` with the passing output, or
    `BLOCKED_ON_TEST` with a claim. The step is done when those tests and
    every other test pass.
+   When green names a constraint it could not keep, see to it by step 1
+   or 2 once this layer is committed, or return `DONE_WITH_CONCERNS`
+   naming it.
 4. **Guard.** After green returns, diff the test files. Any change is a
    violation: revert it, record it in the ledger, and resume the green
    agent with the revert noted. Twice is a stop: return
