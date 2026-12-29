@@ -38,11 +38,13 @@ from checks.suite_runs import (
     screen,
     suite,
     ticking,
+    under_last_lines,
 )
 
 pytestmark = pytest.mark.slow
 
 SOURCE = Path(__file__).resolve().parents[2] / "checks" / "src"
+NOTHING_PRINTED = under_last_lines("(it printed nothing)")
 
 
 def test_version_prints_the_name_and_the_version(capfd, repo):
@@ -54,7 +56,7 @@ def test_version_prints_the_name_and_the_version(capfd, repo):
     )
 
 
-def test_the_screen_of_a_run_has_each_result_in_name_order_and_no_output(
+def test_the_screen_of_a_run_has_results_by_name_and_only_broken_output(
     capfd, project
 ):
     fmt("echo formatting")
@@ -78,7 +80,8 @@ def test_the_screen_of_a_run_has_each_result_in_name_order_and_no_output(
         screen(
             "script/fmt: ok (1.2 s)",
             "elm: ok (6.8 s)",
-            "go: FAILED (9.4 s), no failed test in its report",
+            "go: FAILED (9.4 s), no failed test in its report; last lines:",
+            *under_last_lines("go says"),
             "node: ok (8.1 s), 3 skipped, 1 flaky",
             "script/test: failed: go; full output in LOG",
         ),
@@ -170,26 +173,28 @@ def test_a_suites_lines_are_printed_before_the_next_suite_runs(
         (
             {"go.xml": report(PASSED, PASSED, PASSED)},
             "exit 1",
-            "go: FAILED (9.4 s), no failed test in its report",
+            "go: FAILED (9.4 s), no failed test in its report; last lines:",
             1,
         ),
-        ({}, "exit 1", "go: FAILED (9.4 s), no report", 1),
+        ({}, "exit 1", "go: FAILED (9.4 s), no report; last lines:", 1),
         (
             {"go.xml": ""},
             "exit 0",
-            "go: FAILED (9.4 s), its report go.xml cannot be read",
+            "go: FAILED (9.4 s), its report go.xml cannot be read;"
+            " last lines:",
             1,
         ),
         (
             {"go.xml": "<html></html>\n"},
             "exit 0",
-            "go: FAILED (9.4 s), its report go.xml cannot be read",
+            "go: FAILED (9.4 s), its report go.xml cannot be read;"
+            " last lines:",
             1,
         ),
         (
             {"b.xml": "", "a.xml": ""},
             "exit 1",
-            "go: FAILED (9.4 s), its report a.xml cannot be read",
+            "go: FAILED (9.4 s), its report a.xml cannot be read; last lines:",
             1,
         ),
         (
@@ -209,14 +214,14 @@ def test_a_suites_lines_are_printed_before_the_next_suite_runs(
         (
             {},
             "kill -9 $$",
-            "go: FAILED (9.4 s), no report, stopped by signal 9",
+            "go: FAILED (9.4 s), no report, stopped by signal 9; last lines:",
             1,
         ),
         (
             {"go.xml": report(PASSED)},
             "kill -15 $$",
             "go: FAILED (9.4 s), no failed test in its report,"
-            " stopped by signal 15",
+            " stopped by signal 15; last lines:",
             1,
         ),
         (
@@ -228,7 +233,8 @@ def test_a_suites_lines_are_printed_before_the_next_suite_runs(
         (
             {"go.xml": ""},
             "kill -9 $$",
-            "go: FAILED (9.4 s), its report go.xml cannot be read",
+            "go: FAILED (9.4 s), its report go.xml cannot be read;"
+            " last lines:",
             1,
         ),
     ],
@@ -320,7 +326,8 @@ def test_a_reports_folder_that_cannot_be_removed_does_not_end_the_run(
             "exit 1",
             {"a": "exit 0"},
             (
-                "script/fmt: FAILED (1.2 s)",
+                "script/fmt: FAILED (1.2 s); last lines:",
+                *NOTHING_PRINTED,
                 "a: ok (1.2 s), no report",
                 "script/test: failed: script/fmt; full output in LOG",
             ),
@@ -331,9 +338,11 @@ def test_a_reports_folder_that_cannot_be_removed_does_not_end_the_run(
             {"a": "exit 1", "b": "exit 0", "c": "exit 1"},
             (
                 "script/fmt: ok (1.2 s)",
-                "a: FAILED (1.2 s), no report",
+                "a: FAILED (1.2 s), no report; last lines:",
+                *NOTHING_PRINTED,
                 "b: ok (1.2 s), no report",
-                "c: FAILED (1.2 s), no report",
+                "c: FAILED (1.2 s), no report; last lines:",
+                *NOTHING_PRINTED,
                 "script/test: failed: a, c; full output in LOG",
             ),
             1,
@@ -342,8 +351,10 @@ def test_a_reports_folder_that_cannot_be_removed_does_not_end_the_run(
             "exit 1",
             {"a": "exit 1"},
             (
-                "script/fmt: FAILED (1.2 s)",
-                "a: FAILED (1.2 s), no report",
+                "script/fmt: FAILED (1.2 s); last lines:",
+                *NOTHING_PRINTED,
+                "a: FAILED (1.2 s), no report; last lines:",
+                *NOTHING_PRINTED,
                 "script/test: failed: script/fmt, a; full output in LOG",
             ),
             1,

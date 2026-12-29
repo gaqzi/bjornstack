@@ -301,8 +301,9 @@ cd "$(dirname "$0")/.." && exec bs-test "$@"
 
 It runs `script/fmt`, then the project's suites one after the other in
 name order, and prints whether each passed, how long it took and which
-tests failed. All they print goes to a log in `tmp/test/`. Each file
-directly in `script/test.d/` is a suite, a script that must be
+tests failed. All they print goes to a log in `tmp/test/`. For a failure
+that no failed test explains, the last lines of the output are shown. Each
+file directly in `script/test.d/` is a suite, a script that must be
 executable; subfolders and names that start with a dot are not suites. A
 suite is given these flags:
 

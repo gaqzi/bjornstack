@@ -39,7 +39,10 @@ def main(
     with a dot is a suite, run in name order after script/fmt. All they print
     goes to a new log in tmp/test/, with the whole error of each failed test
     under its suite's. A line for each is printed when it ends, and under a
-    suite's each failed test with its place and its error, cut when long. When
+    suite's each failed test with its place and its error, cut when long. The
+    last lines of the output are printed when script/fmt fails, and when a
+    suite that was started fails with a report that cannot be read or with no
+    failed test in its reports. When
     git cannot list the project's files, which places are found among, an
     `Error:` line says so and no place is shown. A suite is given
     `--reports=<dir>`, and `--keep-going` when CI is set to anything but the
@@ -78,7 +81,9 @@ def main(
         runner = Runner(root, env, output, stop, clock)
         show = partial(_show_failed, runner, root, env, log)
         try:
-            failed = _run_all(runner, names, bool(env.get("CI")), show)
+            failed = _run_all(
+                runner, names, bool(env.get("CI")), show, log
+            )
         except LogError as err:
             _complain(f'The log "{log}" cannot be written: {err}.')
             if stop.number is None:
@@ -105,7 +110,7 @@ def _say(*lines):
         print(line, flush=True)
 
 
-def _run_all(runner, names, ci, show):
+def _run_all(runner, names, ci, show, log):
     """Run script/fmt and the named suites until done or stopped.
 
     Returns the names of those that failed, in the order they ran.
@@ -113,9 +118,9 @@ def _run_all(runner, names, ci, show):
     failed = []
     for name in (FMT, *names):
         passed = (
-            _run_fmt(runner)
+            _run_fmt(runner, log)
             if name == FMT
-            else _run_suite(runner, name, ci, show)
+            else _run_suite(runner, name, ci, show, log)
         )
         if passed is None:
             break
@@ -124,7 +129,7 @@ def _run_all(runner, names, ci, show):
     return failed
 
 
-def _run_fmt(runner):
+def _run_fmt(runner, log):
     """Run script/fmt, print its line and say whether it passed.
 
     Returns None when it was stopped.
@@ -133,11 +138,13 @@ def _run_fmt(runner):
     if ran is None:
         return None
     passed = ran.returncode == 0
-    _say(screen.check_line(FMT, passed, ran.milliseconds))
+    line = screen.check_line(FMT, passed, ran.milliseconds)
+    output = None if passed else ran.output
+    _say(*screen.ended_lines(line, [], output, log))
     return passed
 
 
-def _run_suite(runner, name, ci, show):
+def _run_suite(runner, name, ci, show, log):
     """Run the suite, print what it came to and say whether it passed.
 
     show takes the failed tests and returns the lines that show them.
@@ -163,10 +170,11 @@ def _run_suite(runner, name, ci, show):
             for file, content in files
         ]
         result = suite_result(reports, ran.returncode)
-    _say(
-        screen.check_line(name, result.passed, ran.milliseconds, result.notes),
-        *show(result.failed),
+    line = screen.check_line(
+        name, result.passed, ran.milliseconds, result.notes
     )
+    output = ran.output if result.unexplained else None
+    _say(*screen.ended_lines(line, show(result.failed), output, log))
     return result.passed
 
 

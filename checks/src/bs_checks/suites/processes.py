@@ -46,12 +46,15 @@ class Ran:
     """A run that was not stopped.
 
     returncode is as subprocess gives it, and None when the program could not
-    be started, for which not_started is the system's reason.
+    be started, for which not_started is the system's reason. output is what
+    the log got under the heading, with a byte that is not UTF-8 kept as a
+    surrogate.
     """
 
     milliseconds: int
     returncode: int | None = None
     not_started: str | None = None
+    output: str = ""
 
 
 class Runner:
@@ -77,6 +80,7 @@ class Runner:
         if self._stop.number is not None:
             return None
         self._write(os.fsencode(f"== {heading}\n"))
+        printed_from = self._log.seek(0, os.SEEK_END)
         started = self._clock()
         returncode, not_started = None, None
         try:
@@ -90,7 +94,8 @@ class Runner:
         self._end_the_line()
         if self._stop.number is not None:
             return None
-        return Ran(milliseconds, returncode, not_started)
+        output = self._read_from(printed_from)
+        return Ran(milliseconds, returncode, not_started, output)
 
     def record(self, text):
         """Write text to the log, under what the last program printed.
@@ -165,6 +170,10 @@ class Runner:
                 _wait_for_group(child, pipe, _drop)
                 raise
         return child.returncode
+
+    def _read_from(self, offset):
+        self._log.seek(offset)
+        return self._log.read().decode(errors="surrogateescape")
 
     def _end_the_line(self):
         # A suite may have emptied the log by its name.

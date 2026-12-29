@@ -10,11 +10,14 @@ class Result:
     """Whether a suite passed, what its line says and which tests failed.
 
     notes are the parts of the line after the suite's time, in order.
+    unexplained says that the failed tests do not tell all that broke, so the
+    end of the suite's output is to be shown.
     """
 
     passed: bool
     notes: tuple[str, ...]
     failed: tuple[Case, ...] = ()
+    unexplained: bool = False
 
 
 def not_started(reason):
@@ -39,15 +42,16 @@ def suite_result(reports, returncode):
     )
     if failed:
         count = f"{len(failed)} of {len(cases)} tests failed"
-        return Result(False, (count, *_counts(cases), *cannot_read), failed)
+        notes = (count, *_counts(cases), *cannot_read)
+        return Result(False, notes, failed, unexplained=bool(cannot_read))
     if cannot_read:
-        return Result(False, cannot_read)
+        return Result(False, cannot_read, unexplained=True)
     if returncode != 0:
         reason = "no failed test in its report" if reports else "no report"
         signalled = ()
         if returncode < 0:
             signalled = (f"stopped by signal {-returncode}",)
-        return Result(False, (reason, *signalled))
+        return Result(False, (reason, *signalled), unexplained=True)
     if not reports:
         return Result(True, ("no report",))
     if not cases:

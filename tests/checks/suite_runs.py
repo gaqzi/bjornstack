@@ -99,6 +99,17 @@ def run(capfd, argv=(), environ=None, clock=None):
     return Outcome(status, stdout, printed.err), log
 
 
+def under_last_lines(*shown):
+    """The lines under one that announces the last lines shown."""
+    return (
+        "",
+        *(f"    {line}" for line in shown),
+        "",
+        "  full output in LOG",
+        "",
+    )
+
+
 def screen(*lines):
     """The whole stdout of a run that made a log."""
     return "".join(

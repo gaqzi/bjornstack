@@ -1,8 +1,12 @@
 """The lines bs-test prints."""
 
+from bs_checks.suites.errors import without_colour
+
 # How many lines of a long error are shown from its start and from its end.
 _LINES_KEPT = 10
 _LINE_LENGTH = 200
+# How many lines of an output are shown from its end.
+_LAST_LINES = 20
 
 
 def printable(text):
@@ -21,6 +25,35 @@ def check_line(name, passed, milliseconds, notes=()):
     tenths = (milliseconds + 50) // 100
     line = f"{name}: {said} ({tenths // 10}.{tenths % 10} s)"
     return printable(", ".join((line, *notes)))
+
+
+def ended_lines(line, failed_tests, output, log):
+    """Return all that is printed when script/fmt or a suite has ended.
+
+    line is its check_line and failed_tests the lines of its failed tests.
+    output is what it printed when the end of that is to be shown, else None,
+    and log the path of the log, which holds all of it.
+    """
+    if output is None:
+        return [line, *failed_tests]
+    last = _last_lines(output, log)
+    if failed_tests:
+        return [line, *failed_tests, "  last lines:", *last]
+    return [f"{line}; last lines:", *last]
+
+
+def _last_lines(output, log):
+    lines = without_colour(output).split("\n")
+    while lines and not lines[-1].strip():
+        del lines[-1]
+    shown = [_shown_line(line) for line in lines[-_LAST_LINES:]]
+    return [
+        "",
+        *(f"    {line}" for line in shown or ["(it printed nothing)"]),
+        "",
+        printable(f"  full output in {log}"),
+        "",
+    ]
 
 
 def failed_test_lines(cases, places, log):

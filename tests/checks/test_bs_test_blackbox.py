@@ -58,18 +58,25 @@ PYTEST_SUITE = SUITE_FLAGS + (
 )
 
 
+# A pytest suite that breaks before it starts pytest, so writes no report.
+BROKEN_SUITE = SUITE_FLAGS + "echo cannot start\nexit 3\n"
+
+
 def executable(name, text):
     write(name, text)
     Path(name).chmod(0o755)
 
 
-def new_project():
-    """Commit, in the current repository, a project with a failing pytest."""
+def new_project(pytest_suite=PYTEST_SUITE):
+    """Commit, in the current repository, a project with a failing pytest.
+
+    go-test passes and pytest_suite is the text of the suite named pytest.
+    """
     write("flake.nix", PROJECT_FLAKE.replace("@REPO@", str(REPO)))
     executable("script/fmt", "#!/usr/bin/env sh\nexit 0\n")
     executable("script/test", ENTRY_POINT)
     executable("script/test.d/go-test", GO_TEST_SUITE)
-    executable("script/test.d/pytest", PYTEST_SUITE)
+    executable("script/test.d/pytest", pytest_suite)
     write("go.mod", "module example.com/shop\n\ngo 1.27\n")
     write(
         "order/order_test.go",
@@ -88,6 +95,7 @@ class Outcome:
     last_line: str
     names_the_test: bool
     shows_the_error: bool
+    shows_cannot_start: bool
     logs: int
 
 
@@ -124,6 +132,9 @@ def run_script_test(project):
             line.startswith("    ") and "assert 41 == 42" in line
             for line in lines
         ),
+        # Indented, under the line of pytest, which runs last.
+        shows_cannot_start="    cannot start"
+        in "\n".join(lines).partition("\npytest:")[2].splitlines(),
         logs=len(logs),
     )
     return outcome, done.stdout + done.stderr
@@ -169,5 +180,26 @@ def test_a_failing_test_is_named_with_its_error(repo):
         last_line="script/test: failed: pytest; full output in LOG",
         names_the_test=True,
         shows_the_error=True,
+        shows_cannot_start=False,
+        logs=1,
+    ), printed
+
+
+@pytest.mark.slow
+def test_a_suite_that_breaks_before_its_report_still_fails(repo):
+    new_project(pytest_suite=BROKEN_SUITE)
+
+    got, printed = run_script_test(repo)
+
+    assert got == Outcome(
+        exit_code=1,
+        suite_lines=[
+            "go-test: ok (T s)",
+            "pytest: FAILED (T s), no report; last lines:",
+        ],
+        last_line="script/test: failed: pytest; full output in LOG",
+        names_the_test=False,
+        shows_the_error=False,
+        shows_cannot_start=True,
         logs=1,
     ), printed
