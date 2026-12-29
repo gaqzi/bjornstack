@@ -371,6 +371,14 @@ def test_a_suite_that_exits_1_with_no_failed_test_fails_on_a_busy_machine(
             },
             "slowest: p TestA 30.0 s, p TestB 4.0 s, p TestC 0.0 s; ",
         ),
+        (
+            {
+                "go.xml": report_of(
+                    case("TestA", "inf"), case("TestB", "1.0")
+                )
+            },
+            "slowest: p TestB 1.0 s; ",
+        ),
     ],
     ids=[
         "the three slowest of all reports are named, slowest first",
@@ -383,6 +391,7 @@ def test_a_suite_that_exits_1_with_no_failed_test_fails_on_a_busy_machine(
         "a test without a class name is named by its name",
         "a character that cannot be printed is shown escaped",
         "a time written as a whole number is shown with its tenth",
+        "an infinite time leaves its test out",
     ],
 )
 def test_the_over_budget_line_names_the_slowest_tests(
@@ -401,6 +410,24 @@ def test_the_over_budget_line_names_the_slowest_tests(
         ),
         "",
     )
+
+
+def test_a_time_too_long_for_its_tenth_still_gets_an_over_budget_line(
+    capfd, project
+):
+    go_limits()
+    suite("go", reports={"go.xml": report_of(case("TestA", "1e30"))})
+
+    got = run_go(capfd, 21_000)
+
+    # How such a time is written is not settled, so only its digits are read.
+    start = f"go: over budget (21.0 s > 20 s); slowest: p TestA 1{'0' * 30}"
+    lines = got.stdout.splitlines()
+    assert (
+        got.status,
+        [line.startswith(start) for line in lines if "over budget" in line],
+        got.stderr,
+    ) == (0, [True], "")
 
 
 @pytest.mark.parametrize(
