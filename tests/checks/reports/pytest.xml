@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="2" time="0.089" timestamp="2026-12-29T19:00:39.899118+00:00" hostname="host"><testcase classname="tests.test_cart" name="test_empty" time="0.000" /><testcase classname="tests.test_cart" name="test_total" time="0.001"><failure message="assert 41 == 42&#10; +  where 41 = total([20, 21])">def test_total():
+&gt;       assert total(PRICES) == 42
+E       assert 41 == 42
+E        +  where 41 = total([20, 21])
+
+tests/test_cart.py:14: AssertionError</failure></testcase></testsuite></testsuites>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="4" failures="3" errors="0" time="0.040190">
+	<testsuite tests="2" failures="2" time="0.040000" name="example.com/shop/board" timestamp="2026-12-29T19:00:58+00:00">
+		<properties>
+			<property name="go.version" value="go1.27.4 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.com/shop/board" name="TestBoard/moves_a_card" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestBoard/moves_a_card&#xA;    move_test.go:88: want 3 cards, got 2&#xA;--- FAIL: TestBoard/moves_a_card (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/board" name="TestBoard" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestBoard&#xA;--- FAIL: TestBoard (0.00s)&#xA;</failure>
+		</testcase>
+	</testsuite>
+	<testsuite tests="2" failures="1" time="0.028000" name="example.com/shop/order" timestamp="2026-12-29T19:00:58+00:00">
+		<properties>
+			<property name="go.version" value="go1.27.4 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.com/shop/order" name="TestTotal" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestTotal&#xA;    total_test.go:41: want 42.50, got 41.00&#xA;--- FAIL: TestTotal (0.00s)&#xA;</failure>
+		</testcase>
+		<testcase classname="example.com/shop/order" name="TestEmpty" time="0.000000"></testcase>
+	</testsuite>
+</testsuites>

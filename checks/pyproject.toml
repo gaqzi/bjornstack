@@ -16,3 +16,4 @@ dependencies = [
 
 [project.scripts]
 bs-fmt = "bs_checks.cli:main"
+bs-test = "bs_checks.suites:main"

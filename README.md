@@ -217,8 +217,9 @@ The guards have their own semver version, from 0.1.0, which
 `bs-guards-go -version` prints.
 
 The shared checks, which any project can use whatever its languages,
-come as a package in this repo's Nix flake, holding the command
-`bs-fmt`. Add bjornstack as an input in the project's `flake.nix`:
+come as a package in this repo's Nix flake, holding the commands
+`bs-fmt` and `bs-test`. Add bjornstack as an input in the project's
+`flake.nix`:
 
 ```nix
 inputs.bjornstack.url = "github:gaqzi/bjornstack";
@@ -289,6 +290,35 @@ that it is not read as an option. A formatter that prints `*` takes no
 files and runs in every run. One that exits with anything but 0, from
 either call, or cannot be started fails the run, and the others still
 run.
+
+The project's `script/test`, executable, is this text and nothing more,
+unless it has to install something before `script/fmt` can run:
+
+```sh
+#!/usr/bin/env -S nix develop --no-warn-dirty -c sh
+cd "$(dirname "$0")/.." && exec bs-test "$@"
+```
+
+It runs `script/fmt`, then the project's suites one after the other in
+name order, and prints whether each passed, how long it took and which
+tests failed. All they print goes to a log in `tmp/test/`. Each file
+directly in `script/test.d/` is a suite, a script that must be
+executable; subfolders and names that start with a dot are not suites. A
+suite is given these flags:
+
+| flag              | given          | what the suite does with it                                                                                        |
+| ----------------- | -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `--reports=<dir>` | always         | writes its JUnit XML files there, any number, named `*.xml`; the path is absolute and the folder is new and empty  |
+| `--keep-going`    | when CI is set | runs every step even after one failed, then fails if any did                                                       |
+
+A suite skips a flag it does not know. Its steps run in the order the
+script has them, the slowest last, and without `--keep-going` it stops
+after the first step that fails.
+
+- A Go suite needs `gotestsum` in the project's dev shell, to write its
+  report, and runs `go vet` before it.
+- A Playwright suite sets `PLAYWRIGHT_JUNIT_INCLUDE_RETRIES`, so that
+  its report names the flaky tests.
 
 A project that uses the method keeps its records about the project in
 a `.bjornstack/` directory; see

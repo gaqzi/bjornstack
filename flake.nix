@@ -42,12 +42,29 @@
             run_mdformat = functools.partial(format_markdown, mdformat=mdformat)
             sys.exit(main(args, version=version, format_markdown=run_mdformat))
           '';
+          version = self.rev or (self.dirtyRev or "unknown");
           bs-fmt = pkgs.writeShellApplication {
             name = "bs-fmt";
             text = ''
               exec ${python}/bin/python3 -I -c ${nixpkgs.lib.escapeShellArg start} \
-                ${./checks/src} ${nixpkgs.lib.escapeShellArg (self.rev or (self.dirtyRev or "unknown"))} \
+                ${./checks/src} ${nixpkgs.lib.escapeShellArg version} \
                 ${mdformat}/bin/mdformat "$@"
+            '';
+          };
+          # No runtimeInputs: the suites see the PATH of the project's dev
+          # shell, so its Go, Python and gotestsum are the ones they run.
+          startTest = ''
+            import sys
+            source, version, *args = sys.argv[1:]
+            sys.path.insert(0, source)
+            from bs_checks.suites import main
+            sys.exit(main(args, version=version))
+          '';
+          bs-test = pkgs.writeShellApplication {
+            name = "bs-test";
+            text = ''
+              exec ${python}/bin/python3 -I -c ${nixpkgs.lib.escapeShellArg startTest} \
+                ${./checks/src} ${nixpkgs.lib.escapeShellArg version} "$@"
             '';
           };
         in
@@ -55,7 +72,7 @@
           default = pkgs.symlinkJoin {
             name = "bjornstack-checks";
             # Each command is a Python package of its own, wrapped above.
-            paths = [ bs-fmt ];
+            paths = [ bs-fmt bs-test ];
             # What `nix run` starts.
             meta.mainProgram = "bs-fmt";
           };
@@ -78,6 +95,8 @@
           default = pkgs.mkShell {
             packages = [
               python go pkgs.uv pkgs.jq golangci-lint (mdformatFor pkgs)
+              # bs-test's black-box test runs a Go suite with it.
+              pkgs.gotestsum
               # The scripts use GNU flags (stat -c, date -d); macOS gets them here.
               pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.gnugrep pkgs.findutils
               pkgs.gnutar pkgs.diffutils pkgs.bash pkgs.util-linux pkgs.getconf

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="1" failures="1" errors="0" time="0.002017">
+	<testsuite tests="1" failures="1" time="0.002000" name="example.com/c" timestamp="2026-12-29T19:02:30+00:00">
+		<properties>
+			<property name="go.version" value="go1.27.4 linux/amd64"></property>
+		</properties>
+		<testcase classname="example.com/c" name="TestColour" time="0.000000">
+			<failure message="Failed" type="">=== RUN   TestColour&#xA;    c_test.go:6: �[31mred�[0m&#xA;--- FAIL: TestColour (0.00s)&#xA;</failure>
+		</testcase>
+	</testsuite>
+</testsuites>

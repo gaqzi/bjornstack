@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.016" timestamp="2026-12-29T19:02:29.596620+00:00" hostname="host"><testcase classname="test_c" name="test_colour" time="0.000"><failure message="AssertionError: #x1B[31mred#x1B[0m">def test_colour():
+&gt;       raise AssertionError("\x1b[31mred\x1b[0m")
+E       AssertionError: #x1B[31mred#x1B[0m
+
+test_c.py:2: AssertionError</failure></testcase></testsuite></testsuites>

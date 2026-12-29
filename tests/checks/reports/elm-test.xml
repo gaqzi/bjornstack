@@ -1,0 +1,5 @@
+<?xml version="1.0"?><testsuite name="elm-test" package="elm-test" tests="2" failures="1" errors="0" time="218"><testcase classname="CartTest a cart" name="total" time="0"><failure>42
+
+was not equal to
+
+41</failure></testcase><testcase classname="CartTest a cart" name="is empty" time="0.001"/></testsuite>
