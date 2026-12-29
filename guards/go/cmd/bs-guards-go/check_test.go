@@ -306,3 +306,18 @@ func TestModulePath_an_invalid_path_is_rejected(t *testing.T) {
 		})
 	}
 }
+
+func TestGuardEnv_sets_GOTMPDIR_for_the_tools_and_this_process(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	// Setenv first, so that the test's end restores what Unsetenv removes.
+	t.Setenv("GOTMPDIR", "")
+	require.NoError(t, os.Unsetenv("GOTMPDIR"), "expected to unset GOTMPDIR")
+	want := filepath.Join(home, ".cache", "go-tmp")
+
+	got, err := guardEnv()
+
+	require.NoError(t, err, "expected the environment of a run of the guards")
+	require.Contains(t, got, "GOTMPDIR="+want, "expected the tools' environment to name GOTMPDIR under HOME")
+	require.Equal(t, want, os.Getenv("GOTMPDIR"), "expected GOTMPDIR to be set in this process")
+}

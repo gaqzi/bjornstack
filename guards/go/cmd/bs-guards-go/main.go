@@ -1,8 +1,8 @@
 // Command bs-guards-go runs the bjornstack Go guards. Its first
-// argument picks a mode: check runs go vet with these analyzers plus
-// golangci-lint, ci runs the guards as CI steps, agreed-deviation checks that
-// each nolint deviation names an agreement, and -version prints the
-// version. -help, --help, -h or no arguments print the usage, and help
+// argument picks a mode: check runs every guard that does not run the tests
+// again, ci runs those and then tz-matrix and shuffle, agreed-deviation
+// checks that each nolint deviation names an agreement, and -version prints
+// the version. -help, --help, -h or no arguments print the usage, and help
 // prints it ahead of the multichecker's own help. With any other
 // arguments it is a multichecker over every guard.
 package main

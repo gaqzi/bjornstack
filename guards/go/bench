@@ -11,7 +11,7 @@
 # print with a note and no verdict.
 #
 # check runs on a copy of rogpeppe/go-internal (REAL, default
-# /home/ba/exp-guards/real, commit f8a0a97), copied once to
+# /home/ba/exp-guards/real, commit 38c169d), copied once to
 # $HOME/exp-guards/s66/bench-real; REAL itself is never modified.
 # Each timed run first appends ONE comment line to
 # cmd/testscript/main.go in the copy (the "one line added" of the

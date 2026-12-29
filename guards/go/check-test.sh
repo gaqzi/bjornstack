@@ -1,8 +1,8 @@
 #!/bin/sh
 # check-test.sh: contract test of `bs-guards-go check`.
 #
-#   0  vet and golangci-lint are both clean
-#   1  either tool has findings
+#   0  every guard check runs is clean
+#   1  a guard has findings
 #   2  a tool, its config or the build fails: golangci-lint is not on
 #      PATH, golangci-lint cannot load its config, or a package does
 #      not type-check
@@ -143,6 +143,52 @@ only_lines() {
 	fi
 }
 
+# headers <name> <want>: pass when the "== " lines of $out are exactly
+# <want>, in this order.
+headers() {
+	got=$(printf '%s\n' "$out" | grep '^== ')
+	if [ "$got" = "$2" ]; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want exactly these lines, in this order:"
+		echo "$2"
+		echo "got:"
+		echo "$got"
+		status=1
+	fi
+}
+
+# section <name>: the part of $out under the "== <name>" line, up to the
+# next "== " line.
+section() {
+	printf '%s\n' "$out" | awk -v header="== $1" '/^== /{ on = ($0 == header); next } on'
+}
+
+# empty_section <name> <guard>: pass when $out holds the "== <guard>" line
+# with nothing under it.
+empty_section() {
+	has_line "$1: the guard ran" "$out" "== $2"
+	body=$(section "$2")
+	if [ -z "$body" ]; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want nothing under == $2, got:"
+		echo "$body" | tail -n 15
+		status=1
+	fi
+}
+
+# agreed <dir> <name>...: write <dir>'s conventions record with a
+# deviation entry for each <name>.
+agreed() {
+	dir=$1
+	shift
+	mkdir -p "$dir/.bjornstack"
+	for name in "$@"; do
+		printf -- '- deviation: %s\n  packages: .\n  why: the code needs it\n  trigger: the code changes\n  review-by: 2099-01-01\n\n' "$name"
+	done >"$dir/.bjornstack/conventions.md"
+}
+
 clean=$(project clean <<'GO'
 // Package tiny is a throwaway package.
 package tiny
@@ -193,6 +239,7 @@ GO
 
 bare_enum=$(enum_project enum-bare '')
 nolinted_enum=$(enum_project enum-nolint '//nolint:enumstart // zero is the unset state (agreed enum-zero-unset)')
+agreed "$nolinted_enum" enum-zero-unset
 
 # The zero member is gone and its nolint stayed behind.
 stale_enum=$(project enum-stale <<'GO'
@@ -249,6 +296,7 @@ import "context"
 // FetchContext returns one.
 func FetchContext(context.Context) int { return 1 }
 GO
+agreed "$test_only" fetch-ctx export-test
 
 # A stale nolint beside in-package tests, and beside only an external
 # test package.
@@ -336,6 +384,7 @@ scenario "a broken golangci-lint config exits 2" 2 "$clean" '"$BIN" check' "BIN=
 scenario "a package that does not type-check exits 2" 2 "$syntax" '"$BIN" check' "BIN=$bin"
 scenario "golangci-lint missing from PATH exits 2" 2 "$clean" 'env PATH="$NOLINT" "$BIN" check' "BIN=$bin" "NOLINT=$nolint"
 contains "the missing golangci-lint is named on stderr" "$err" "golangci-lint"
+lacks "without golangci-lint check runs no guard" "$out" "== "
 
 # golangci-lint shows at most 3 findings with the same text and 50 per
 # linter unless the config lifts both caps.
@@ -401,18 +450,21 @@ count_lines "all five same-text errcheck findings are shown" "$out" 5 'Error ret
 scenario "sixty errcheck findings exit 1" 1 "$many_texts" '"$BIN" check' "BIN=$bin"
 count_lines "all sixty errcheck findings are shown" "$out" 60 '(errcheck)'
 
-# The install: a project with the tool directive and a replace that
-# points at this checkout, no network.
+# installed <name> <dir>: copy <dir>'s files into a tidy module that has
+# the tool directive and a replace that points at this checkout, with no
+# network. Prints its directory.
 mod=github.com/gaqzi/bjornstack/guards/go
 installed() {
 	dir="$work/installed-$1"
 	mkdir -p "$dir"
-	cp "$2/go.mod" "$2/tiny.go" "$dir/"
+	(cd "$2" && tar cf - .) | (cd "$dir" && tar xf -)
 	(
 		cd "$dir" &&
 			export GOWORK=off GOPROXY=off GOFLAGS=-mod=mod &&
 			go mod edit -replace "$mod=$here" &&
-			go get -tool "$mod/cmd/bs-guards-go"
+			go get -tool "$mod/cmd/bs-guards-go" &&
+			go mod tidy &&
+			go mod tidy -diff
 	) >"$work/install.log" 2>&1 || {
 		echo "FAIL install bs-guards-go as a tool in $1"
 		tail -n 15 "$work/install.log"
@@ -431,6 +483,7 @@ scenario "installed: a vet finding exits 1" 1 "$i_finding" "$tool" GOWORK=off GO
 has_line "installed: the finding is chan-size's line with its position" "$out" "$finding_line"
 scenario "installed: golangci-lint missing from PATH exits 2" 2 "$i_nolint" "env PATH=\"\$NOLINT\" go tool bs-guards-go check ./..." GOWORK=off GOPROXY=off GOFLAGS=-mod=mod CGO_ENABLED=0 GOTOOLCHAIN=local "NOLINT=$nolint"
 contains "installed: the missing golangci-lint is named on stderr" "$err" "golangci-lint"
+lacks "installed: without golangci-lint check runs no guard" "$out" "== "
 
 # The install adds only what the tool needs: the example module that
 # conv-bb-real-infra ships must not put its test dependencies into the
@@ -1015,14 +1068,10 @@ workspace() {
 	echo "$dir"
 }
 
-# says_unchecked <name>: pass when $err holds one line from check, which
-# says the project import rules were not checked and what to do.
+# says_unchecked <name> <workspace>: pass when $err holds one line from
+# check, which says what ran at the go.work root and what to do.
 says_unchecked() {
-	count_lines "$1: stderr holds one line from check" "$err" 1 'check:'
-	line=$(printf '%s\n' "$err" | grep -F 'check:')
-	contains "$1: the line names go.work" "$line" "go.work"
-	contains "$1: the line says the import rules were not checked" "$line" "not checked"
-	contains "$1: the line says to run check inside each module" "$line" "inside each module"
+	only_lines "$1: stderr holds check's one line on what ran" "$err" 'check:' "check: there is no go.mod and $2/go.work applies, so only vet and golangci-lint ran, without the project import rules; run check inside each module for the rest"
 }
 
 ws_clean=$(workspace ws-clean "$clean" "$clean")
@@ -1030,11 +1079,17 @@ ws_finding=$(workspace ws-finding "$finding" "$remove")
 work_check='"$BIN" check ./one/... ./two/...'
 
 scenario "a clean go.work root exits 0" 0 "$ws_clean" "$work_check" "BIN=$bin" $in_work
-says_unchecked "a clean go.work root"
+says_unchecked "a clean go.work root" "$ws_clean"
+headers "a go.work root runs only vet and golangci-lint" "== vet
+== golangci-lint"
 scenario "a go.work root with findings exits 1" 1 "$ws_finding" "$work_check" "BIN=$bin" $in_work
 contains "vet ran over the go.work root" "$out" "one/$finding_line"
 contains "golangci-lint ran over the go.work root" "$out" 'Error return value of `os.Remove` is not checked (errcheck)'
-says_unchecked "a go.work root with findings"
+says_unchecked "a go.work root with findings" "$ws_finding"
+# With the project's own config there are no project import rules to miss.
+scenario "a go.work root with GUARDS_CONFIG exits 0" 0 "$ws_clean" "$work_check" "BIN=$bin" "GUARDS_CONFIG=$work/own.yml" $in_work
+only_lines "with GUARDS_CONFIG the line leaves out the import rules" "$err" 'check:' "check: there is no go.mod and $ws_clean/go.work applies, so only vet and golangci-lint ran; run check inside each module for the rest"
+
 scenario "a go.work root with GOWORK=off exits 2" 2 "$ws_clean" "$work_check" "BIN=$bin" $offline
 contains "with GOWORK=off the missing go.mod is named on stderr" "$err" "go.mod"
 
@@ -1049,7 +1104,7 @@ printf 'go 1.27\n\nuse ./svc\n' >"$ws_infra/go.work"
 
 scenario "a black-box test importing miniredis at a go.work root exits 1" 1 "$ws_infra" '"$BIN" check ./svc/...' "BIN=$bin" $in_work
 matches "bb-real-infra reports it at the go.work root" "$out" "svc/internal/test/cache_test\.go:[0-9]+:[0-9]+: import 'github\.com/alicebob/miniredis/v2' is not allowed from list 'bb-real-infra'"
-says_unchecked "a go.work root with a black-box finding"
+says_unchecked "a go.work root with a black-box finding" "$ws_infra"
 
 # Inside a module of a workspace, that module's path fills the rules.
 ws_shop="$work/ws-shop"
@@ -1059,7 +1114,7 @@ printf 'go 1.27\n\nuse ./shop\n' >"$ws_shop/go.work"
 
 scenario "check inside a workspace module exits 1" 1 "$ws_shop/shop" '"$BIN" check' "BIN=$bin" $in_work
 reports "check inside a workspace module reports its imports" "$out" "$shop_want"
-lacks "check inside a workspace module checks the import rules" "$err" "not checked"
+lacks "check inside a workspace module checks the import rules" "$err" "without the project import rules"
 
 # A module path fills the embedded config, so one that is no import path
 # fails check before either tool runs. A quoted module statement can hold
@@ -1142,8 +1197,268 @@ scenario "encoding/json in an unrecorded package exits 1" 1 "$unrecorded" '"$BIN
 matches "the finding names the unrecorded package's file" "$out" "^internal/other/other\.go:[0-9]+:[0-9]+: import 'encoding/json' is not allowed from list 'new-stdlib'"
 
 i_recorded=$(installed recorded "$recorded")
-cp -r "$recorded/internal" "$recorded/.bjornstack" "$i_recorded/"
 
 scenario "installed: a recorded package importing encoding/json exits 0" 0 "$i_recorded" "$tool" GOWORK=off GOPROXY=off GOFLAGS=-mod=mod
+
+# The guards of every project, in the order check runs them.
+every_project='== go-mod-tidy
+== vet
+== golangci-lint
+== cmd-layout
+== test-sections
+== goleak-present
+== go-fix
+== bb-real-infra
+== compliance-names
+== errors-is-as
+== cover-script
+== agreed-deviation'
+in_project='GOWORK=off GOPROXY=off GOFLAGS='
+
+# go.mod requires a module that nothing imports, so only go-mod-tidy has
+# something to say. go's default flags, as a project runs check.
+untidy=$(installed untidy "$clean")
+mkdir -p "$untidy/gone"
+printf 'module example.com/gone\n\ngo 1.27\n' >"$untidy/gone/go.mod"
+printf '\nrequire example.com/gone v0.0.0\n\nreplace example.com/gone => ./gone\n' >>"$untidy/go.mod"
+cp -R "$untidy" "$work/untidy-before"
+
+scenario "a quick guard fails check" 1 "$untidy" "$tool" $in_project
+contains "the difference is under == go-mod-tidy" "$(section go-mod-tidy)" "diff current/go.mod tidy/go.mod"
+contains "a later guard runs after the finding" "$(printf '%s\n' "$out" | sed -n '/^== go-mod-tidy$/,$p')" "== agreed-deviation"
+if diff -r "$work/untidy-before" "$untidy" >"$work/changed" 2>&1; then
+	echo "ok check changes no file of the project"
+else
+	echo "FAIL check changes no file of the project:"
+	tail -n 15 "$work/changed"
+	status=1
+fi
+
+writes=$(project writes <"$clean/tiny.go")
+cat >"$writes/tiny_test.go" <<'GO'
+package tiny_test
+
+import (
+	"os"
+	"testing"
+)
+
+func TestRan(t *testing.T) {
+	t.Parallel()
+
+	writeAndFail(t)
+}
+
+func writeAndFail(t *testing.T) {
+	t.Helper()
+
+	if err := os.WriteFile("ran.txt", nil, 0o600); err != nil { //nolint:testwrites // the run is seen from outside (agreed ran-file)
+		t.Fatal(err)
+	}
+	t.Fatal("the test ran")
+}
+GO
+agreed "$writes" ran-file
+i_writes=$(installed writes "$writes")
+
+scenario "check runs no test" 0 "$i_writes" "$tool" $in_project
+if [ -e "$i_writes/ran.txt" ]; then
+	echo "FAIL check runs no test: the test wrote ran.txt"
+	status=1
+else
+	echo "ok check writes no ran.txt"
+fi
+
+# A built binary in a project that does not name the guards module, so a
+# guard that needs go run of that module cannot run.
+alone=$(project alone <"$clean/tiny.go")
+agreed "$alone" enum-zero-unset
+
+scenario "check works in a project that has not installed the guards" 0 "$alone" '"$BIN" check' "BIN=$bin" $in_project
+headers "check runs each quick guard, in order, and no slow one" "$every_project
+== conventions-record"
+
+# The main package is outside the pattern, and the caller that handles
+# package a's error is in package b.
+narrow=$(project narrow <"$clean/tiny.go")
+mkdir -p "$narrow/a" "$narrow/b" "$narrow/cmd/app"
+cat >"$narrow/a/a.go" <<'GO'
+// Package a finds nothing.
+package a
+
+import "errors"
+
+// ErrGone says that what was asked for is gone.
+var ErrGone = errors.New("gone")
+
+// Find returns ErrGone.
+func Find() error { return ErrGone }
+GO
+cat >"$narrow/b/b.go" <<'GO'
+// Package b handles package a's error.
+package b
+
+import (
+	"errors"
+
+	"example.com/tiny/a"
+)
+
+// Gone reports whether Find's thing is gone.
+func Gone() bool { return errors.Is(a.Find(), a.ErrGone) }
+GO
+cat >"$narrow/cmd/app/main.go" <<'GO'
+// Command app says whether it is gone.
+package main
+
+import "example.com/tiny/b"
+
+func main() {
+	println(b.Gone())
+}
+GO
+i_narrow=$(installed narrow "$narrow")
+
+scenario "a narrower pattern gives no false finding" 0 "$i_narrow" 'go tool bs-guards-go check ./a' $in_project
+empty_section "errors-is-as sees the caller outside the pattern" errors-is-as
+has_line "a main package outside the pattern still calls for external-tests" "$out" "== external-tests"
+
+sub_record=$(project sub-record <"$clean/tiny.go")
+mkdir -p "$sub_record/internal/a"
+cat >"$sub_record/internal/a/status.go" <<'GO'
+// Package a holds where a job stands.
+package a
+
+// Status is where a job stands.
+type Status int
+
+// The statuses; the first is the unset state.
+const (
+	Unset Status = iota //nolint:enumstart // zero is the unset state (agreed enum-zero-unset)
+	Active
+	Done
+)
+GO
+agreed "$sub_record" enum-zero-unset
+i_sub_record=$(installed sub-record "$sub_record")
+
+scenario "check in a subdirectory reads the project's record" 0 "$i_sub_record/internal" "$tool" $in_project
+empty_section "the agreement in the module root's record holds" agreed-deviation
+has_line "the module root's record still calls for conventions-record" "$out" "== conventions-record"
+
+# Findings of whole-module guards outside internal/, where check runs, and
+# a go fix rewrite on either side of it.
+sub_findings=$(project sub-findings <"$clean/tiny.go")
+mkdir -p "$sub_findings/internal/a" "$sub_findings/store" "$sub_findings/.bjornstack"
+cat >"$sub_findings/internal/a/inner.go" <<'GO'
+// Package a counts keys.
+package a
+
+// Keys counts the entries of m.
+func Keys(m map[string]interface{}) int {
+	return len(m)
+}
+GO
+cat >"$sub_findings/store/outer.go" <<'GO'
+package store
+
+// Keys counts the entries of m.
+func Keys(m map[string]interface{}) int {
+	return len(m)
+}
+GO
+cat >"$sub_findings/store/store.go" <<'GO'
+// Package store holds an interface with two implementations.
+package store
+
+import "errors"
+
+// ErrLost says that a value is lost.
+var ErrLost = errors.New("lost")
+
+// Store keeps a value.
+type Store interface {
+	// Get returns the value.
+	Get() (int, error)
+}
+
+// Mem keeps the value in memory.
+type Mem struct{}
+
+// Get returns the value.
+func (Mem) Get() (int, error) { return 1, nil }
+
+// Disk keeps the value on disk.
+type Disk struct{}
+
+// Get returns the value.
+func (Disk) Get() (int, error) { return 0, ErrLost }
+
+// Status is where a job stands.
+type Status int
+
+// The statuses; the first is the unset state.
+const (
+	Unset Status = iota //nolint:enumstart // zero is the unset state
+	Active
+	Done
+)
+GO
+printf -- '- old-form: encoding/json v1\n  why: v2 changes wire output\n  review-by: 2020-01-01\n' >"$sub_findings/.bjornstack/conventions.md"
+i_sub_findings=$(installed sub-findings "$sub_findings")
+
+# root_path <guard> <file>: pass when a line under "== <guard>" starts
+# with <file>'s path from the module root.
+root_path() {
+	matches "$1 shows $2 from the module root" "$(section "$1")" "^(\./)?$2:[0-9]+"
+}
+
+scenario "findings from a subdirectory exit 1" 1 "$i_sub_findings/internal" "$tool" $in_project
+root_path compliance-names 'store/store\.go'
+root_path errors-is-as 'store/store\.go'
+contains "the errors-is-as section names the unhandled identity" "$(section errors-is-as)" "store.ErrLost"
+root_path agreed-deviation 'store/store\.go'
+root_path conventions-record '\.bjornstack/conventions\.md'
+contains "the conventions-record section holds the overdue entry" "$(section conventions-record)" "was due for review on 2020-01-01"
+contains "go-fix takes the patterns from the subdirectory" "$(section go-fix)" "inner.go"
+lacks "go-fix leaves out what the patterns do" "$(section go-fix)" "outer.go"
+
+# A go.work root with no go.mod at or above it.
+ws_one="$work/ws-one"
+mkdir -p "$ws_one"
+cp -r "$clean" "$ws_one/a"
+printf 'go 1.27\n\nuse ./a\n' >"$ws_one/go.work"
+
+scenario "check at a go.work root runs what it can" 0 "$ws_one" '"$BIN" check ./a/...' "BIN=$bin" $in_work
+headers "only vet and golangci-lint are headed" "== vet
+== golangci-lint"
+says_unchecked "check at a go.work root" "$ws_one"
+
+embeds=$(project embeds <"$clean/tiny.go")
+cat >"$embeds/asset.go" <<'GO'
+package tiny
+
+import _ "embed"
+
+//go:embed missing.txt
+var asset string
+
+// Asset returns the embedded text.
+func Asset() string { return asset }
+GO
+agreed "$embeds" enum-zero-unset
+i_embeds=$(installed embeds "$embeds")
+listing=$(cd "$i_embeds" && env GOWORK=off GOPROXY=off GOFLAGS= go list -f '{{.Name}}' ./... 2>&1)
+
+scenario "a package that does not load hides no other result" 2 "$i_embeds" "$tool" $in_project
+contains "the vet section names the missing file" "$(section vet)" "missing.txt"
+has_line "the guards after vet run" "$out" "== agreed-deviation"
+contains "stderr says which guards were not run and why" "$err" "check: listing the packages of [./...]: go list exited 1: $listing; external-tests, flag-registry, test-scope and conventions-record were not run"
+lacks "conventions-record is not run" "$out" "== conventions-record"
+
+scenario "check -h exits 0" 0 "$clean" '"$BIN" check -h' "BIN=$bin"
+for guard in go-mod-tidy vet golangci-lint cmd-layout test-sections goleak-present go-fix bb-real-infra compliance-names errors-is-as cover-script agreed-deviation external-tests flag-registry test-scope conventions-record tz-matrix shuffle cache; do
+	contains "check -h names $guard" "$out" "$guard"
+done
 
 exit "$status"

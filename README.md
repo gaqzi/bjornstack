@@ -206,10 +206,12 @@ go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@<version>
 go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@latest
 ```
 
-Run `go tool bs-guards-go check` beside `go test`, and
-`go tool bs-guards-go ci` in CI. The project provides golangci-lint v2
-on PATH, and keeps only its go.mod and go.sum lines and its own
-`.bjornstack/` records.
+Run `go tool bs-guards-go check` beside `go test`: it runs every guard
+that does not run the tests again. Run `go tool bs-guards-go ci` in CI:
+it runs what `check` runs, then the tests in several time zones and
+shuffled under `-race`, which are apart because they cannot use go's test
+cache. The project provides golangci-lint v2 on PATH, and keeps only its
+go.mod and go.sum lines and its own `.bjornstack/` records.
 
 The guards have their own semver version, from 0.1.0, which
 `bs-guards-go -version` prints.

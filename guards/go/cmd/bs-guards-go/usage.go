@@ -8,8 +8,8 @@ import (
 const usage = `bs-guards-go runs the bjornstack Go guards.
 
 Commands:
-  check             run go vet with these analyzers, then golangci-lint
-  ci                run the guards as CI steps, check among them
+  check             run every guard that does not run the tests again
+  ci                run what check runs, then tz-matrix and shuffle
   agreed-deviation  check that each nolint deviation names an agreement
   -version          print the version of this binary
 

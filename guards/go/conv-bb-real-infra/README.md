@@ -54,7 +54,7 @@ not count. SQLite drivers and fakes have nothing to start and are left
 out. With no `go.mod` at or above the root, nothing is reported.
 
 An `// indirect` comment on a client the module imports is wrong, and
-`bs-guards-go ci` catches it in its go-mod-tidy step (`go mod tidy
+`bs-guards-go check` and `ci` catch it in their go-mod-tidy step (`go mod tidy
 -diff`). This guard run on its own does not.
 
 - Databases:

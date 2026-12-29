@@ -58,7 +58,7 @@ A nolint naming only errcheck is the rule's own allowed case and is
 left alone. A nolint with no linter list is left to a-nolint-reason
 (`guards/nolint-reason`, nolintlint's `require-explanation`). Exit 0
 when clean, 1 when a nolint is reported, 2 when the record or a file
-cannot be read. `bs-guards-go ci` runs it as a step.
+cannot be read. `bs-guards-go check` and `ci` run it.
 
 The entry's own fields and review date are checked by
 conv-conventions-record, which accepts `deviation` as a kind.

@@ -160,6 +160,39 @@ installed() {
 	echo "$dir"
 }
 
+# headers <name> <want>: pass when the "== " lines of $out are exactly
+# <want>, in this order. The "== TZ=" lines are tz-matrix's own, one per
+# zone, and head no step, so they are left out.
+headers() {
+	got=$(printf '%s\n' "$out" | grep '^== ' | grep -v '^== TZ=')
+	if [ "$got" = "$2" ]; then
+		echo "ok $1"
+	else
+		echo "FAIL $1: want exactly these lines, in this order:"
+		echo "$2"
+		echo "got:"
+		echo "$got"
+		status=1
+	fi
+}
+
+# The lines that head what check runs in every project, as ci prints them.
+check_headers='== check
+== go-mod-tidy
+== vet
+== golangci-lint
+== cmd-layout
+== test-sections
+== goleak-present
+== go-fix
+== bb-real-infra
+== compliance-names
+== errors-is-as
+== cover-script
+== agreed-deviation'
+slow_headers='== tz-matrix
+== shuffle'
+
 clean=$(project clean <<'GO'
 // Package tiny is a throwaway package.
 package tiny
@@ -597,7 +630,24 @@ with_file "$service" .bjornstack/conventions.md <<'MD'
   review-by: 2099-01-01
 MD
 
+# A package that embeds a file that does not exist cannot be listed. The
+# record would call for conventions-record.
+embeds=$(project embeds <"$clean/tiny.go")
+with_file "$embeds" .bjornstack/conventions.md <"$record/.bjornstack/conventions.md"
+with_file "$embeds" asset.go <<'GO'
+package tiny
+
+import _ "embed"
+
+//go:embed missing.txt
+var asset string
+
+// Asset returns the embedded text.
+func Asset() string { return asset }
+GO
+
 i_clean=$(installed clean "$clean")
+i_embeds=$(installed embeds "$embeds")
 i_service=$(installed service "$service")
 i_auckland=$(installed auckland "$auckland")
 i_leaky=$(installed leaky "$leaky")
@@ -664,19 +714,9 @@ scenario "the project stays tidy after ci" 0 "$i_service" 'go mod tidy -diff' GO
 
 # shellcheck disable=SC2086
 scenario "clean project exits 0" 0 "$i_clean" "$tool" $offline
-contains "ci prints the check step" "$out" "== check"
-contains "ci prints the tz-matrix step" "$out" "== tz-matrix"
-contains "ci prints the shuffle step" "$out" "== shuffle"
-contains "ci prints the goleak-present step" "$out" "== goleak-present"
-contains "ci prints the errors-is-as step" "$out" "== errors-is-as"
-contains "ci prints the agreed-deviation step" "$out" "== agreed-deviation"
-lacks "ci skips the conventions-record step without a record" "$out" "== conventions-record"
-lacks "ci skips external-tests without a main package" "$out" "== external-tests"
-lacks "ci skips flag-registry without a flags package" "$out" "== flag-registry"
-lacks "ci skips test-scope without a test directory" "$out" "== test-scope"
-for step in cmd-layout test-sections go-fix bb-real-infra compliance-names cover-script; do
-	contains "ci prints the $step step" "$out" "== $step"
-done
+contains "== check is ci's first line" "$(printf '%s\n' "$out" | head -n 1)" "== check"
+headers "ci heads each step once: check's guards, then the slow ones" "$check_headers
+$slow_headers"
 
 # shellcheck disable=SC2086
 scenario "a test that fails only east of UTC exits 1" 1 "$i_auckland" "$tool" $offline
@@ -689,7 +729,6 @@ lacks "tz-matrix does not name Asia/Tokyo" "$out" "Asia/Tokyo"
 scenario "a goroutine without goleak exits 1" 1 "$i_leaky" "$tool" $offline
 in_section "the goleak-present section holds its finding" goleak-present "$goleak_line"
 in_section "the goleak-present finding names the guard" goleak-present "(b-goleak-present, "
-not_in_section "check does not hold the goleak-present finding" check "$goleak_line"
 
 # shellcheck disable=SC2086
 scenario "a test that fails when run twice exits 1" 1 "$i_shuffled" "$tool" $offline
@@ -704,6 +743,11 @@ not_in_section "tz-matrix runs without -race" tz-matrix "DATA RACE"
 
 # shellcheck disable=SC2086
 scenario "a project that breaks every step exits 1" 1 "$i_multi" "$tool" $offline
+headers "ci runs the conditional guards of check before the slow ones" "$check_headers
+== external-tests
+== flag-registry
+== test-scope
+$slow_headers"
 in_section "cmd-layout flags the pkg directory" cmd-layout "b-cmd-layout"
 in_section "test-sections flags the section comment" test-sections "b-test-sections"
 in_section "go-fix shows the rewrite of interface{}" go-fix "interface{}"
@@ -740,6 +784,16 @@ in_section "the agreed-deviation section holds the read error" agreed-deviation 
 
 scenario "golangci-lint missing from PATH exits 2" 2 "$i_nolint" "env PATH=\"\$NOLINT\" go tool bs-guards-go ci ./..." GOWORK=off GOPROXY=off GOFLAGS=-mod=mod CGO_ENABLED=0 GOTOOLCHAIN=local "NOLINT=$nolint"
 contains "the missing golangci-lint is named on stderr" "$err" "golangci-lint"
+for step in go-mod-tidy cmd-layout test-sections goleak-present go-fix bb-real-infra compliance-names errors-is-as cover-script agreed-deviation tz-matrix shuffle; do
+	has_line "ci without golangci-lint still runs $step" "== $step"
+done
+
+# shellcheck disable=SC2086
+scenario "packages that cannot be listed exit 2" 2 "$i_embeds" "$tool" $offline
+contains "ci says which listing failed" "$err" "ci: listing the packages of [./...]: go list exited 1: "
+contains "ci names the guards it did not run" "$err" "external-tests, flag-registry, test-scope and conventions-record were not run"
+headers "ci leaves out only the conditional guards" "$check_headers
+$slow_headers"
 
 # The go-mod-tidy scenarios run under -mod=mod, where go list and the
 # other steps rewrite a wrong comment: the tidy step must see go.mod
@@ -747,13 +801,13 @@ contains "the missing golangci-lint is named on stderr" "$err" "golangci-lint"
 client_indirect="$client v9.0.0 // indirect"
 
 # indirect_scenario <importer> <dir>: ci fails on <dir> through
-# go-mod-tidy, which runs before check and stops no later step.
+# go-mod-tidy, the first guard of check, which stops no later step.
 indirect_scenario() {
 	# shellcheck disable=SC2086
 	scenario "a wrong // indirect on a client $1 imports exits 1" 1 "$2" "$tool" $offline
 	in_section "the go-mod-tidy section shows a diff for the client $1 imports" go-mod-tidy "diff current/go.mod tidy/go.mod"
 	in_section "the diff names the client $1 imports" go-mod-tidy "$client_indirect"
-	precedes "ci runs go-mod-tidy before check for $1" "== go-mod-tidy" "== check"
+	precedes "ci runs go-mod-tidy as part of check for $1" "== check" "== go-mod-tidy"
 	contains "ci runs the later steps after the finding for $1" "$out" "== agreed-deviation"
 }
 
@@ -767,8 +821,112 @@ scenario "a tidy module with a client exits 0" 0 "$i_infra" "$tool" $offline
 contains "ci prints the go-mod-tidy step" "$out" "== go-mod-tidy"
 not_in_section "the go-mod-tidy section of a tidy module holds no diff" go-mod-tidy "diff "
 
+# root_path <guard> <file>: pass when a line under "== <guard>" starts
+# with <file>'s path from the module root.
+root_path() {
+	body=$(printf '%s\n' "$out" | awk -v header="== $1" '/^== /{ on = ($0 == header); next } on')
+	if printf '%s\n' "$body" | grep -qE -- "^(\./)?$2:[0-9]+"; then
+		echo "ok $1 shows $2 from the module root"
+	else
+		echo "FAIL $1 shows $2 from the module root, got:"
+		echo "$body" | tail -n 15
+		status=1
+	fi
+}
+
+# Findings of whole-module guards outside internal/, where ci runs, and a
+# go fix rewrite on either side of it.
+sub_findings=$(project sub-findings <"$clean/tiny.go")
+with_file "$sub_findings" internal/a/inner.go <<'GO'
+// Package a counts keys.
+package a
+
+// Keys counts the entries of m.
+func Keys(m map[string]interface{}) int {
+	return len(m)
+}
+GO
+with_file "$sub_findings" store/outer.go <<'GO'
+package store
+
+// Keys counts the entries of m.
+func Keys(m map[string]interface{}) int {
+	return len(m)
+}
+GO
+with_file "$sub_findings" store/store.go <<'GO'
+// Package store holds an interface with two implementations.
+package store
+
+import "errors"
+
+// ErrLost says that a value is lost.
+var ErrLost = errors.New("lost")
+
+// Store keeps a value.
+type Store interface {
+	// Get returns the value.
+	Get() (int, error)
+}
+
+// Mem keeps the value in memory.
+type Mem struct{}
+
+// Get returns the value.
+func (Mem) Get() (int, error) { return 1, nil }
+
+// Disk keeps the value on disk.
+type Disk struct{}
+
+// Get returns the value.
+func (Disk) Get() (int, error) { return 0, ErrLost }
+
+// Status is where a job stands.
+type Status int
+
+// The statuses; the first is the unset state.
+const (
+	Unset Status = iota //nolint:enumstart // zero is the unset state
+	Active
+	Done
+)
+GO
+with_file "$sub_findings" .bjornstack/conventions.md <<'MD'
+- old-form: encoding/json v1
+  why: v2 changes wire output
+  review-by: 2020-01-01
+MD
+i_sub_findings=$(installed sub-findings "$sub_findings")
+
+# shellcheck disable=SC2086
+scenario "ci from a subdirectory exits 1" 1 "$i_sub_findings/internal" "$tool" $offline
+root_path compliance-names 'store/store\.go'
+root_path errors-is-as 'store/store\.go'
+root_path agreed-deviation 'store/store\.go'
+root_path conventions-record '\.bjornstack/conventions\.md'
+in_section "ci's conventions-record section holds the overdue entry" conventions-record "was due for review on 2020-01-01"
+in_section "ci's go-fix takes the patterns from the subdirectory" go-fix "inner.go"
+not_in_section "ci's go-fix leaves out what the patterns do" go-fix "outer.go"
+
+# A go.work root with no go.mod at or above it, using the clean module.
+ws="$work/ws-one"
+mkdir -p "$ws"
+cp -R "$i_clean" "$ws/a"
+(cd "$ws" && env GOWORK= go work init ./a) >"$work/work.log" 2>&1 || {
+	echo "FAIL go work init"
+	tail -n 15 "$work/work.log"
+	status=1
+}
+
+scenario "ci at a go.work root with no go.mod exits 2" 2 "$ws" 'go tool bs-guards-go ci ./a/...' GOWORK= GOPROXY=off GOFLAGS=
+headers "ci at a go.work root still runs every step" "$check_headers
+$slow_headers"
+
 # shellcheck disable=SC2086
 scenario "ci -h exits 0" 0 "$i_clean" 'go tool bs-guards-go ci -h' $offline
 contains "ci -h prints usage" "$out$err" "ci"
+contains "ci -h names tz-matrix" "$out" "tz-matrix"
+contains "ci -h names shuffle" "$out" "shuffle"
+contains "ci -h says why they are apart from check" "$out" "cache"
 
 exit "$status"

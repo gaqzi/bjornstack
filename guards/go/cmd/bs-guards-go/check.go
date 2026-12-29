@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -21,20 +22,34 @@ var embeddedConfig []byte
 
 const checkUsage = `Usage: bs-guards-go check [-h|--help] [package pattern...]   (default ./...)
 
-Run from inside a project. check:
-  1. runs: go vet -vettool=<this binary> <patterns>
-  2. runs: golangci-lint run -c <config> <patterns>
-Both run even when the first finds something; each one's output is
-headed by a "== vet" or "== golangci-lint" line. golangci-lint v2 must
-be on PATH.
+Run from inside a project, beside go test. check runs every guard that
+does not run the tests again, in this order, each one headed by a
+"== <name>" line, and never stops at the first that finds something:
+  go-mod-tidy        go.mod and go.sum are tidy (go mod tidy -diff)
+  vet                go vet -vettool=<this binary> <patterns>
+  golangci-lint      golangci-lint run -c <config> <patterns>
+  cmd-layout, test-sections, goleak-present, go-fix
+  bb-real-infra, compliance-names, errors-is-as, cover-script
+  agreed-deviation   every nolint but errcheck's names an agreed deviation
+and, when the project calls for it:
+  external-tests     the module has a main package
+  flag-registry      a non-test .go file lies under a directory named flags
+  test-scope         ./internal/test exists
+  conventions-record .bjornstack/conventions.md exists
+
+vet, golangci-lint, goleak-present and go-fix take the patterns, from the
+directory check is run in. The other guards, and the conditions above,
+look at the whole module of the nearest go.mod, whatever the patterns,
+and their paths are relative to its root. golangci-lint v2 must be on
+PATH, or check runs no guard.
 
 The embedded config's import rules get the module path of the project,
 read from the nearest go.mod. With no go.mod but a go.work in effect,
-the tools run with the rules unfilled: check says on stderr that the
-project import rules were not checked (run check inside each module for
-them) and exits as the tools do; the rules that name no module path
-still apply. With neither file check exits 2, as it does when the module
-path is not a valid import path.
+only vet and golangci-lint run, with the rules unfilled: check says on
+stderr that the other guards and the project import rules were left out
+(run check inside each module for them) and exits as the two tools do;
+the rules that name no module path still apply. With neither file check
+exits 2, as it does when the module path is not a valid import path.
 
 With the embedded config, .bjornstack/conventions.md beside that go.mod
 is read: an "- old-form: encoding/json v1" entry stops new-stdlib
@@ -49,16 +64,17 @@ Environment:
                  in this binary), used as written
   GOTMPDIR       go's temporary files (default $HOME/.cache/go-tmp)
 
-Exit: 0 when both are clean, 1 when either has findings, 2 when
+Exit: 0 when every guard is clean, 1 when a guard has findings, 2 when
 golangci-lint is missing, a tool or its config fails, or a package does
-not load or type-check (a tool or build error, not a finding).
+not load or type-check (a tool or build error, not a finding); 2 wins
+over 1. When the packages cannot be listed, the conditional guards are
+left out and named on stderr.
 
-Not part of check, because they cannot use go's test cache and run in
-CI only:
+Not part of check, because they run the tests again and cannot use go's
+test cache; "bs-guards-go ci" runs them after what check runs:
   - tz-matrix: runs the tests with -count=1 once per time zone, since
     the test cache ignores TZ;
-  - paralleltest's shuffle (-race -shuffle=on -count=2): it re-runs
-    the tests.
+  - shuffle: paralleltest's go test -race -shuffle=on -count=2.
 `
 
 // errNoGoMod is nearestGoMod's error when there is no go.mod at or
@@ -100,12 +116,28 @@ func hasLine(output string, match func(string) bool) bool {
 	return false
 }
 
+// refuseFlags fails on the first of args that starts with "-". check and
+// ci take package patterns only, and a flag among them would reach the
+// tools: go fix -diff=false rewrites the project's files.
+func refuseFlags(args []string) error {
+	for _, arg := range args {
+		if strings.HasPrefix(arg, "-") {
+			return fmt.Errorf("%q is a flag; the arguments are package patterns (see -h)", arg)
+		}
+	}
+	return nil
+}
+
 // runCheck is the check subcommand: args are what follows "check". It
 // returns the process exit code.
 func runCheck(args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
 		fmt.Fprint(stdout, checkUsage)
 		return 0
+	}
+	if err := refuseFlags(args); err != nil {
+		fmt.Fprintf(stderr, "check: %v\n", err)
+		return 2
 	}
 	patterns := args
 	if len(patterns) == 0 {
@@ -118,16 +150,49 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	defer lint.cleanup()
-	if lint.uncheckedWork != "" {
-		fmt.Fprintf(stderr, "check: there is no go.mod and %s applies, so the project import rules were not checked; run check inside each module for them\n", lint.uncheckedWork)
-	}
-	env, err := toolEnv()
+	module, hasGoMod, err := wholeModuleOf(patterns)
 	if err != nil {
 		fmt.Fprintf(stderr, "check: %v\n", err)
 		return 2
 	}
+	env, err := guardEnv()
+	if err != nil {
+		fmt.Fprintf(stderr, "check: %v\n", err)
+		return 2
+	}
+	if !hasGoMod {
+		work, err := goWork(".")
+		if err != nil {
+			fmt.Fprintf(stderr, "check: %v\n", err)
+			return 2
+		}
+		if work != "" {
+			return runCheckAtWorkRoot(lint, work, env, patterns, stdout, stderr)
+		}
+	}
+	scripts, err := os.MkdirTemp("", "bs-guards-go-scripts-*")
+	if err != nil {
+		fmt.Fprintf(stderr, "check: making a directory for the embedded scripts: %v\n", err)
+		return 2
+	}
+	defer os.RemoveAll(scripts)
 
-	return runLint(lint, env, patterns, stdout, stderr).code
+	run := guardRun{command: "check", module: module, patterns: patterns, env: env, scripts: scripts, now: time.Now()}
+	return stepsStatus(run.checkGuards(&lint, stdout, stderr))
+}
+
+// runCheckAtWorkRoot is check at the root of the go.work at work, where
+// there is no module for the other guards to look at: it runs vet and
+// golangci-lint, says so on stderr and returns the exit code.
+func runCheckAtWorkRoot(lint lintSetup, work string, env, patterns []string, stdout, stderr io.Writer) int {
+	res := runLint(lint, env, patterns, stdout, stderr)
+	// uncheckedWork is empty with GUARDS_CONFIG, whose rules are used as written.
+	without := ""
+	if lint.uncheckedWork != "" {
+		without = ", without the project import rules"
+	}
+	fmt.Fprintf(stderr, "check: there is no go.mod and %s applies, so only vet and golangci-lint ran%s; run check inside each module for the rest\n", work, without)
+	return res.code
 }
 
 // lintSetup is what vet and golangci-lint need to run. uncheckedWork is
@@ -326,6 +391,26 @@ func toolEnv() ([]string, error) {
 		return nil, fmt.Errorf("making GOTMPDIR %s: %w", dir, err)
 	}
 	return append(env, "GOTMPDIR="+dir), nil
+}
+
+// guardEnv is toolEnv for a run of the guards. It also sets GOTMPDIR in
+// this process: compliance-names and errors-is-as run go list from it,
+// with its environment.
+func guardEnv() ([]string, error) {
+	env, err := toolEnv()
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range env {
+		dir, found := strings.CutPrefix(entry, "GOTMPDIR=")
+		if !found {
+			continue
+		}
+		if err := os.Setenv("GOTMPDIR", dir); err != nil {
+			return nil, fmt.Errorf("setting GOTMPDIR to %s: %w", dir, err)
+		}
+	}
+	return env, nil
 }
 
 // runTool runs one tool and returns its exit code and combined output;

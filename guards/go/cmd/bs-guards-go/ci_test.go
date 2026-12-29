@@ -10,6 +10,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/mod/modfile"
@@ -70,58 +71,101 @@ func TestStepsStatus_Classification(t *testing.T) {
 }
 
 func TestPlanSteps_Selection(t *testing.T) {
-	always := []string{
-		"tz-matrix", "shuffle", "cmd-layout", "test-sections", "goleak-present",
-		"go-fix", "bb-real-infra", "compliance-names", "errors-is-as", "cover-script", "agreed-deviation",
+	// The in-process steps are compared without their Findings funcs, which
+	// cannot be compared.
+	always := []stepSpec{
+		{Name: "cmd-layout", Script: "cmd-layout/check.sh", Args: []string{"."}, AtRoot: true},
+		{Name: "test-sections", Script: "test-sections/check.sh", Args: []string{"."}, AtRoot: true},
+		{Name: "goleak-present", Script: "goleak-present/check.sh", Args: []string{"./a", "./b/..."}},
+		{Name: "go-fix", Command: []string{"go", "fix", "-diff", "-atomictypes=false", "./a", "./b/..."}},
+		{Name: "bb-real-infra"},
+		{Name: "compliance-names"},
+		{Name: "errors-is-as"},
+		{Name: "cover-script", Script: "conv-cover-script/check.sh", Args: []string{"."}, AtRoot: true},
+		{Name: "agreed-deviation"},
+	}
+	external := stepSpec{Name: "external-tests", Script: "conv-external-tests/check.sh", Args: []string{"./..."}, AtRoot: true, Deadcode: true}
+	flags := stepSpec{Name: "flag-registry", Script: "conv-flag-registry/check.sh", Args: []string{"."}, AtRoot: true}
+	scope := stepSpec{Name: "test-scope", Script: "conv-test-scope/check.sh", Args: []string{"internal/test"}, AtRoot: true}
+	record := stepSpec{Name: "conventions-record"}
+	with := func(more ...stepSpec) []stepSpec {
+		return append(slices.Clone(always), more...)
 	}
 	tests := []struct {
 		name  string
 		facts projectFacts
-		want  []string
+		want  []stepSpec
 	}{
 		{
 			name:  "a project with none of the conditions runs the always steps",
 			facts: projectFacts{HasMain: false, HasFlagsPackage: false, HasTestDir: false, HasConventionsRecord: false},
-			want:  always,
+			want:  with(),
 		},
 		{
 			name:  "a main package adds external-tests",
 			facts: projectFacts{HasMain: true, HasFlagsPackage: false, HasTestDir: false, HasConventionsRecord: false},
-			want:  append(append([]string{}, always...), "external-tests"),
+			want:  with(external),
 		},
 		{
 			name:  "a flags package adds flag-registry",
 			facts: projectFacts{HasMain: false, HasFlagsPackage: true, HasTestDir: false, HasConventionsRecord: false},
-			want:  append(append([]string{}, always...), "flag-registry"),
+			want:  with(flags),
 		},
 		{
 			name:  "a test directory adds test-scope",
 			facts: projectFacts{HasMain: false, HasFlagsPackage: false, HasTestDir: true, HasConventionsRecord: false},
-			want:  append(append([]string{}, always...), "test-scope"),
+			want:  with(scope),
 		},
 		{
 			name:  "a conventions record adds conventions-record",
 			facts: projectFacts{HasMain: false, HasFlagsPackage: false, HasTestDir: false, HasConventionsRecord: true},
-			want:  append(append([]string{}, always...), "conventions-record"),
+			want:  with(record),
 		},
 		{
 			name:  "every condition adds its step in the order external-tests, flag-registry, test-scope, conventions-record",
 			facts: projectFacts{HasMain: true, HasFlagsPackage: true, HasTestDir: true, HasConventionsRecord: true},
-			want:  append(append([]string{}, always...), "external-tests", "flag-registry", "test-scope", "conventions-record"),
+			want:  with(external, flags, scope, record),
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			steps := planSteps(tt.facts, []string{"./..."})
-			var got []string
-			for _, s := range steps {
-				got = append(got, s.Name)
-			}
+			module := wholeModule{root: "/m", patterns: []string{"./..."}}
 
-			require.Equal(t, tt.want, got, "expected the step names planSteps picks for %+v", tt.facts)
+			got := withoutFindings(planSteps(tt.facts, module, []string{"./a", "./b/..."}, time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)))
+
+			require.Equal(t, tt.want, got, "expected the steps planSteps plans for %+v", tt.facts)
 		})
 	}
+}
+
+// withoutFindings is steps with their Findings funcs cleared.
+func withoutFindings(steps []stepSpec) []stepSpec {
+	for i := range steps {
+		steps[i].Findings = nil
+	}
+	return steps
+}
+
+func TestSlowSteps_runs_the_tests_again_over_the_patterns(t *testing.T) {
+	want := []stepSpec{
+		{Name: "tz-matrix", Script: "tz-matrix/check.sh", Args: []string{"./a", "./b/..."}},
+		{Name: "shuffle", Command: []string{"go", "test", "-race", "-shuffle=on", "-count=2", "./a", "./b/..."}},
+	}
+
+	got := slowSteps([]string{"./a", "./b/..."})
+
+	require.Equal(t, want, got, "expected slowSteps to plan tz-matrix and shuffle over the patterns")
+}
+
+func TestWholeModuleOf_keeps_the_callers_patterns_without_a_go_mod(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	got, hasGoMod, err := wholeModuleOf([]string{"./a/..."})
+
+	require.NoError(t, err, "expected a directory without a go.mod to be no error")
+	require.False(t, hasGoMod, "expected no go.mod to be found")
+	require.Equal(t, wholeModule{root: ".", patterns: []string{"./a/..."}}, got, "expected the working directory and the caller's patterns")
 }
 
 func TestFindProjectFacts_Conditions(t *testing.T) {
@@ -191,12 +235,31 @@ func TestFindProjectFacts_Conditions(t *testing.T) {
 			env, err := toolEnv()
 			require.NoError(t, err, "expected the tool environment")
 
-			got, err := findProjectFacts(env, []string{"./..."})
+			got, err := findProjectFacts(env, dir, []string{"./..."})
 
 			require.NoError(t, err, "expected the facts of %s", tt.name)
 			require.Equal(t, tt.want, got, "expected the facts of the project in %s", dir)
 		})
 	}
+}
+
+func TestFindProjectFacts_looks_at_the_root_not_the_working_directory(t *testing.T) {
+	dir := t.TempDir()
+	writeProject(t, dir, "module example.com/tiny\n\ngo 1.27\n", map[string]string{
+		"main.go":                      "package main\n\nfunc main() {}\n",
+		"flags/flags.go":               "package flags\n",
+		"internal/test/orders_test.go": "package test\n",
+		".bjornstack/conventions.md":   "# Conventions\n",
+		"sub/sub.go":                   "package sub\n",
+	})
+	t.Chdir(filepath.Join(dir, "sub"))
+	env, err := toolEnv()
+	require.NoError(t, err, "expected the tool environment")
+
+	got, err := findProjectFacts(env, dir, []string{"./..."})
+
+	require.NoError(t, err, "expected the facts of the project at its root")
+	require.Equal(t, projectFacts{HasMain: true, HasFlagsPackage: true, HasTestDir: true, HasConventionsRecord: true}, got, "expected the facts of the whole module from sub")
 }
 
 func TestProjectFactsFrom_Rules(t *testing.T) {
@@ -350,7 +413,7 @@ func TestFindProjectFacts_GoListFailure(t *testing.T) {
 	env, err := toolEnv()
 	require.NoError(t, err, "expected the tool environment")
 
-	_, err = findProjectFacts(env, []string{"./..."})
+	_, err = findProjectFacts(env, dir, []string{"./..."})
 
 	require.ErrorContains(t, err, "invalid go version 'notaversion'", "expected findProjectFacts to quote the go list output when go list fails")
 }

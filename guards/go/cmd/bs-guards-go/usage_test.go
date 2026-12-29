@@ -94,12 +94,12 @@ func TestRunUsage_usage_text(t *testing.T) {
 		pattern string
 	}{
 		{
-			name:    "check has a line saying what it does",
-			pattern: `(?m)^[ \t]*(bs-guards-go )?check([ \t]+[^ \t\n]+){2,}`,
+			name:    "check is said to run every guard that does not run the tests again",
+			pattern: `(?m)^  check             run every guard that does not run the tests again$`,
 		},
 		{
-			name:    "ci has a line saying what it does",
-			pattern: `(?m)^[ \t]*(bs-guards-go )?ci([ \t]+[^ \t\n]+){2,}`,
+			name:    "ci is said to run what check runs and the two slow guards",
+			pattern: `(?m)^  ci                run what check runs, then tz-matrix and shuffle$`,
 		},
 		{
 			name:    "agreed-deviation has a line saying what it does",

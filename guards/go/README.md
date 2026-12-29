@@ -95,30 +95,56 @@ beside `go test`, from the version its `go.mod` records:
 
 ```sh
 go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@<version>
-go mod tidy                           # ci fails on an untidy go.mod
+go mod tidy                           # check fails on an untidy go.mod
 go tool bs-guards-go check ./...      # patterns default to ./...
 ```
 
 `go tool bs-guards-go -help` names the commands. Build the files the
 project embeds before `check` or `ci`, which load its packages.
 
-golangci-lint v2 must be on `PATH`; `check` exits 2 and names it when it
-is missing. `check` runs `go vet -vettool=<bs-guards-go>` and then
-`golangci-lint run -c <config>`, both over the patterns, and prints each
-output under a `== vet` or `== golangci-lint` line. It exits 0 only when
-both are clean, 1 when either has findings, and 2 when golangci-lint is
-missing, a config fails to load or a package does not load or
-type-check.
+`check` runs every guard that does not run the tests again, so it belongs
+with each test run. In this order, each under its `== <name>` line:
+
+1. go-mod-tidy: `go mod tidy -diff`, so go.mod and go.sum must be tidy,
+   and a wrong `// indirect` comment is a finding. It runs first, before
+   another guard can rewrite go.mod.
+2. vet: `go vet -vettool=<bs-guards-go>`.
+3. golangci-lint: `golangci-lint run -c <config>`.
+4. cmd-layout, test-sections, goleak-present, go-fix, bb-real-infra,
+   compliance-names, errors-is-as, cover-script, agreed-deviation.
+5. When the project calls for them: external-tests (the module has a main
+   package), flag-registry (a non-test `.go` file lies under a directory
+   named `flags`), test-scope (`internal/test` exists) and
+   conventions-record (`.bjornstack/conventions.md` exists).
+
+vet, golangci-lint, goleak-present and go-fix take the patterns, from the
+directory the command is run in. Every other guard, and the conditions of
+the conditional ones, look at the whole module of the nearest `go.mod`,
+whatever the patterns, and their paths are relative to its root.
+
+The script guards are embedded in the binary and run with `sh`.
+bb-real-infra, compliance-names, errors-is-as, agreed-deviation and
+conventions-record run inside the binary, so they also run in a project
+that vendors its dependencies or has not installed the guards.
+
+`check` never stops at the first guard that finds something. It exits 0
+when every guard is clean, 1 when one has findings, and 2 when a tool or
+the build fails, such as a config that fails to load or a package that
+does not load or type-check; 2 wins over 1. When the packages cannot be
+listed, only the conditional guards are left out, and stderr names them.
+golangci-lint v2 must be on `PATH`; when it is missing, `check` names it
+and exits 2 before any guard runs.
 
 The config is embedded in the binary: `cmd/bs-guards-go/golangci.yml`,
 which `generate` writes from `.golangci.yml` without its lines ending in
 `# example-only` (the entries that only the guards' own examples need).
 `check` puts the project's module path, from its `go.mod`, into the
 embedded rules, so the import rules name the project's own packages.
-At a `go.work` root with no `go.mod` at or above it, both tools run with
-the rules unfilled. `check` then says on stderr that the project import
-rules were not checked; run it inside each module to check them. The
-rules that name no module path, such as bb-real-infra, still apply.
+At a `go.work` root with no `go.mod` at or above it, `check` runs only vet
+and golangci-lint, with the rules unfilled. It then says on stderr that
+the other guards and the project import rules were left out; run it inside
+each module for them. The rules that name no module path, such as
+bb-real-infra, still apply.
 `check ../svc/...` from a sibling module is accepted, but the rules for
 the test layout (`black-box-no-production-import`,
 `production-no-testsetup`, `testsetup-no-production-import` and
@@ -146,8 +172,9 @@ them: `internal/server` is that package alone, `internal/board/...` it
 and every package below, `.` the root package and `./...` the whole
 module. An absolute pattern, one with `..` or one with a character no
 import path holds makes `check` exit 2. An entry past its `review-by`
-date still counts; `ci` reports the date. The record is not read with
-`GUARDS_CONFIG` set, or at a `go.work` root with no `go.mod`.
+date still counts; the conventions-record guard reports the date. The
+record is not read for this with `GUARDS_CONFIG` set, or at a `go.work`
+root with no `go.mod`.
 
 One limit: a module nested below the recorded one, in a directory that a
 pattern covers, is exempted too, as the file paths do not tell the two
@@ -161,23 +188,21 @@ go run ./cmd/bs-guards-go check
 go build -o bin/bs-guards-go ./cmd/bs-guards-go && cd <project> && <checkout>/guards/go/bin/bs-guards-go check
 ```
 
-tz-matrix and paralleltest's shuffle cannot use the test cache, so
-`check` leaves them out (`bs-guards-go check -h`); CI runs them with
-the rest in one line:
+Two guards are apart from `check`, because they run the tests again and
+cannot use go's test cache: tz-matrix (the tests in three time zones,
+with `-count=1`) and paralleltest's shuffle
+(`go test -race -shuffle=on -count=2`). CI runs them with the rest in one
+line:
 
 ```sh
 go tool bs-guards-go ci ./...
 ```
 
-`ci` runs `go mod tidy -diff` first (the go-mod-tidy step: go.mod and
-go.sum must be tidy, so a wrong `// indirect` comment is a finding),
-before another step can rewrite go.mod. Then come `check`, tz-matrix,
-`go test -race -shuffle=on -count=2`, the script guards (cmd-layout,
-test-sections, goleak-present, go fix) and the conv-* tools, which
-cross-check.sh's header lists. The scripts
-are embedded in the binary and run with `sh`; conv-agreed-deviation
-is the `agreed-deviation` subcommand. `ci` exits 0 when every step is clean, 1 on findings or
-a failing test, 2 when a tool or the build fails (`bs-guards-go ci -h`).
+`ci` prints `== check`, runs what `check` runs, and then tz-matrix and
+shuffle, both over the patterns. Without golangci-lint it still runs every
+guard but vet and golangci-lint, and exits 2. `ci` exits 0 when every step
+is clean, 1 on findings or a failing test, 2 when a tool or the build
+fails (`bs-guards-go ci -h`).
 
 ## Timings
 
@@ -185,21 +210,22 @@ a failing test, 2 when a tool or the build fails (`bs-guards-go ci -h`).
 median of 3 runs. Warm means one earlier run of the same command, with
 no edits since (check's one-line edit aside), has filled the Go build
 cache, the Go test cache and the golangci-lint cache; bench does that
-run first. `check` runs on rogpeppe/go-internal (commit f8a0a97) with
+run first. `check` runs on rogpeppe/go-internal (commit 38c169d) with
 one line added to `cmd/testscript/main.go` before each timed run. The
 limits hold on a box where `nproc` prints 2.
 
 | Command | Limit | Median of 3 | Runs (s) | Available memory (MB) |
 | --- | --- | --- | --- | --- |
-| `bench check` | 10s | 1.25s | 1.25, 1.26, 1.20 | 1066-1105 |
+| `bench check` | 10s | 6.87s | 7.73, 6.87, 5.38 | 55318-56800 |
 | `bench cross-check` | 300s | 207.87s | 207.87, 206.82, 213.80 | 1258-1287 |
 | `bench run-all` | 120s | 106.61s | 106.61, 113.11, 105.73 | 1059-1110 |
 
-Measured 2026-12-17 on a 2-core box that other sessions share, so it
-was not quiet: available memory was 1.1 to 1.3 GB of 3.8 GB, with
-swap in use. The cross-check reports the same findings as before the
-change (same guard, `file:line` and rule id as a cross-check run on
-8801655).
+`bench check` was measured 2026-12-29 on 2 cores of a 16-core box
+(`taskset -c 0,1`). The other two were measured 2026-12-17 on a 2-core
+box that other sessions share, so it was not quiet: available memory
+was 1.1 to 1.3 GB of 3.8 GB, with swap in use. The cross-check reports
+the same findings as before the change (same guard, `file:line` and
+rule id as a cross-check run on 8801655).
 
 ## Guards
 
