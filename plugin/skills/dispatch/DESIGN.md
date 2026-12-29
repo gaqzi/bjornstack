@@ -47,7 +47,8 @@ Non-goals:
   a log, a file); the skill asks the project's instructions, and when
   nothing says, the final report is the record.
 - Parallel waves across stories. Chains are serial.
-- Pushing and pull requests. Project business.
+- Deciding when to push or open a pull request. The project and the
+  user do (see "A push waits to be told").
 
 ## Design (how)
 
@@ -183,6 +184,20 @@ not parked. Every other kind in What reaches the user goes to the user
 as before. The user: "I feel I am answering too many questions right
 now, where the agent's suggestion is already aligned with me most of
 the time". Without the line nothing changes. Untested by eval.
+
+**A push waits to be told, and is never asked for (bs-phbr).** Pushing
+was on the always-asked list, so a push was asked even where the project
+has a standing instruction to push. The user wants it "easily overidden
+by CLAUDE.md or a session, so it doesn't decide that it needs to keep
+asking me to do it". So it is off that list, the grant never covers it,
+and without an instruction the session names what is unpushed instead of
+asking, unless the user or the project says to ask. A spike's push is
+asked each time: its secret check comes after the owner's yes, and
+bs-bic's "push before the first run" would otherwise settle it in
+take-or-ask, so it is named beside the kept kinds there. Do not put
+pushing back on the list: the list beats a standing instruction.
+Majordomo states the same rule for its own session. Reviewed only: no
+single prompt shows the defect.
 
 **A case the story's why settles is a call, not a question.** A case
 the acceptance leaves open that the story's stated why settles is

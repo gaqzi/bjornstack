@@ -501,9 +501,9 @@ lives, how a tool behaves), never one that is the user's call (scope,
 behaviour, taste), and when a memory disagrees with a ruling the
 question is asked. Pacing, the ordinary choices of running the chain and a
 finding handled by the usual rounds are not calls. No recorded source
-settles a kind the grant keeps (the list in What reaches the user) or
-a failing suite on main: those are asked, grant or not. A ruling is
-only a user-ruling line What reaches the user names, a brief's
+settles a kind the grant keeps (the list in What reaches the user), a
+failing suite on main or a spike's push: those are asked, grant or not.
+A ruling is only a user-ruling line What reaches the user names, a brief's
 Rulings entry not marked as taken under the grant or as taken by dispatch, or a closed bead
 labelled `ruling`; a `call` line is never a ruling. Search the ruling
 beads with `bd list --status closed --label ruling --label asked:<category> --limit 0`, the category being the
@@ -1539,9 +1539,12 @@ in the human's session after the human's yes.
    main's new head in the chain ledger.
 9. Close out.
 
-Pushing and opening a pull request are the project's business and
-happen on the user's instruction or the project's instructions, not by
-default.
+A spike's push waits for the user's yes each time, as the brief's Spikes
+line says. Push anything else, or open a pull request, only when the
+user or the project's instructions say to; a standing instruction is the
+go-ahead each time, with nothing asked. Without one, do neither and
+never ask to, even where a push needs approval, unless they say to ask.
+The final report names what is unpushed.
 
 ## Cleanup of landed work
 
@@ -1836,8 +1839,8 @@ why, the rulings (the user's own as ruling beads with their ids, with no
 record proposed; an agent's ruling with its suggested record, also
 awaiting agreement, and a deferred or rejected finding appears here
 once, as a ruling), the promoted learnings with their suggested
-fixes, the cleanup lines not yet run, each in full, any close
-the tracker refused at landing, and each story that landed as more
+fixes, the cleanup lines not yet run, each in full, what is unpushed,
+any close the tracker refused at landing, and each story that landed as more
 than one commit of a kind (structural or behavioural), from its chain
 ledger line, with its commits and the implementer's reason any other
 cut was too much work (a listed example or its own), a
@@ -1917,8 +1920,8 @@ options, as lines of their own. Take-or-ask's slots:
 - recommendation: the escalation packet's recommendation settles an
   ask only under the unattended grant, never the coordinator's own
 - kept: the kinds the grant keeps, listed under The unattended grant
-  (the always-asked list), a failing suite on main, and fix now on a
-  round-five leftover (it runs past the round-five stop)
+  (the always-asked list), a failing suite on main, a spike's push, and
+  fix now on a round-five leftover (it runs past the round-five stop)
 - record: `calls.md`, or the ledger with no dispatcher
 - rulings: the ruling-bead search in "Running as a dispatcher"
 
@@ -1979,8 +1982,8 @@ without the grant:
   now would run past the round-five stop, which waives a rule the
   project holds, so it is asked.
 - Any of these whose option is of a kind the grant keeps is asked, as
-  without the grant: landing on main or pushing, the text of a
-  decision, changing a permission or a hook, anything that contradicts
+  without the grant: landing on main, the text of a decision,
+  changing a permission or a hook, anything that contradicts
   what was agreed (a story's text or acceptance changed, a rule the
   project holds waived), a story with no why, a finding the implementer
   disputes whatever option its reviewer named (a dispatcher writes its
@@ -1989,6 +1992,8 @@ without the grant:
   list; it is stated here because a dispatcher does not load
   majordomo.
 - A failing suite on main is asked, grant or not.
+- No grant or ruling covers a push: the end of Land the feature says
+  when to push and when to ask.
 
 Everything else is yours to decide and record in the ledger. A
 question to the user that you could have answered from the ledger, the
