@@ -321,16 +321,36 @@ collector comment names the accepting record or the unlikely things, and
 promotes the finding when that record changes (accepted) or a run or
 data shows the things lining up (unlikely).
 
-**Per story, spec review; per feature, quality and security once.**
+**Per story, spec review; per feature, quality once, and security when
+the change gives it something to find.**
 A story gets code checks and `bjornstack:reviewer-spec`, which asks
 whether it delivered what it asked. After the epic's last story has
 landed on the feature branch, over every dispatch that continued it
-and follow-ups added to a chain included, one reviewer-quality and one
-reviewer-security run over `<recorded head>..<feature branch>`. A
-story with no epic gets all three lenses before main. Security is per
-feature, never per boundary story. A lens over the whole diff sees
-what three per-story slices miss, with fewer agents. CLAUDE.md tenets
-2 and 3, per decision wf-jdc and epic wf-mid.
+and follow-ups added to a chain included, one reviewer-quality and,
+when its rule fits, one reviewer-security run over
+`<recorded head>..<feature branch>`. A story with no epic gets the same
+before main. Security is per feature, never per boundary story. A lens
+over the whole diff sees what three per-story slices miss, with fewer
+agents. CLAUDE.md tenets 2 and 3, per decision wf-jdc and epic wf-mid.
+
+**The security review runs on new data, changed reach or high risk.**
+The user said it took many tokens and rarely gave anything (bs-au40.4).
+Of 20 past feature reviews 11 found nothing in round one, and 4 found a
+`must`. Sorted by one reader from titles, diffs and ledgers, the rule
+would have skipped about 9, with no `must` lost and two fixed `should`
+findings lost. "Data" includes what a project or a program wrote: a
+`must` came from a module path pasted into a linter config, so reading
+requests alone is too narrow, and so is counting only data never read
+before. Data shown in a new place on a page is left out to keep the
+saving; the cost is that an unsafe display gets no look unless another
+reason fits. High risk cites the model table's row, which changes for
+another reason than this rule does. The coordinator reads no diff, so
+the implementer's `## New data and reach` tells it what was built; the
+section covers the whole story on every hand-back because each report
+replaces the last. In doubt it runs, and a skip is told to the user at
+landing, since a wrong skip is otherwise invisible. Checked by review,
+and by one fresh haiku agent that decided ten example changes and two
+fix rounds as meant; no eval run.
 
 **A chain is one feature.** A dispatch's stories are one epic's, or a
 single story with no epic. Requested stories that span several
@@ -1454,7 +1474,7 @@ defects that the close-out rules answer.
   epic at landing (wf-e4h). The close shows only at the end of a
   multi-turn dispatch, so no single prompt reproduces it.
 - A fix round is re-reviewed only by the lenses whose findings were
-  selected, so a quality fix that removes a guard as dead code gets
+  selected, and by security when its rule fits the round, so a quality fix that removes a guard as dead code gets
   no spec look. Seen once (wf-47m: the feature quality review called
   guards unreachable; spec caught it only because the fix ran as
   story wf-5gs.18). A rule waits for a second case.

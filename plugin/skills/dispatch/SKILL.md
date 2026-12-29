@@ -628,7 +628,8 @@ Land stories on the feature branch only. In Land the feature, run
 steps 1-4 only. Once step 3 has passed (step 2 when main has not
 moved) with no step 4 pending, write state `ready to land`, add the
 entry `Land wf-X on main?` (recommendation: yes, with the review and
-suite result as the why; alternative: not now; the entry names the path
+suite result as the why, a skipped security review named with its
+reason; alternative: not now; the entry names the path
 of `calls.md`, quotes each call no rule settled with all its lines,
 and names each rule-settled call by its heading and its `Source:`
 line, or says there are none of either; it holds each story the
@@ -1056,7 +1057,7 @@ fix round. Any other non-zero exit stops it the same way. Spawn
 in the story's directory, and the absolute path of `review.diff` in
 place of the diff, which the reviewer reads with the Read tool. It
 returns findings with severity or `NO_FINDINGS`. A story is never reviewed for quality or security on
-its own; those lenses run once per feature (see Feature review).
+its own; those lenses belong to the feature (see Feature review).
 
 Triage before any fix. Take findings by lens: spec, then security,
 then quality. Every `must` is selected. A `should` is selected when
@@ -1370,13 +1371,41 @@ The feature review runs once the epic has no open story (see Chains),
 over every dispatch that continued it, a story added during a dispatch
 included. An open story holds it, whether unbuilt, unreviewed or
 parked; a deferred story does not.
-A story with no epic is reviewed right after it lands, so all three
-lenses run before main.
+A story with no epic is reviewed right after it lands, so its feature
+review too comes before main.
+
+The quality review always runs. The security review runs only when
+the change does at least one of these:
+
+1. New data: it reads something it did not read before, such as a
+   request, an argument, an environment variable, or a file, name or
+   report that a project or another program wrote; or it puts such
+   data, new or not, into a command, a query, a path or a config where
+   it did not go before. Showing it in a new place on a page is not
+   this.
+2. Reach: it changes what a session, a caller or a device may reach or
+   run.
+3. High risk: it touches secrets, or anything in the "Touches auth"
+   row of the model table (Set up).
+
+A text that instructs an agent counts as what it has the agent do.
+Judge what was built, from the briefs and the whole of each report,
+`feature/report.md` included when a fix round ran, not from the diff.
+`## New data and reach` in a report names what is new, but `none`
+there does not decide alone: the brief or the rest of the report can
+still show a reason. When you cannot tell, or a report lacks that
+section, run the review. Judge it at every start of the feature
+review, over all it covers, carrying no earlier skip over. Record in
+the feature ledger that the security review was spawned or skipped,
+with the reason that fits. At landing and in the final report it
+counts as skipped when no security reviewer read the whole feature
+diff; when one read only fix rounds, say so.
 
 The review diffs from the commit the feature branch was made from,
 the main head the chain ledger recorded; main may have moved since,
 and the branch is rebased onto it only when the feature lands. Spawn
-`bjornstack:reviewer-quality` and `bjornstack:reviewer-security` in
+`bjornstack:reviewer-quality` and, when it runs,
+`bjornstack:reviewer-security` in
 parallel, one run each, with every story's brief and its `report.md`
 in `.dispatch/<feature-name>/<story-slug>/`, and
 the absolute path of the feature diff in place of the diff, which they
@@ -1412,7 +1441,12 @@ resume is handled as in Fix rounds. Re-review only the fix diff, with
 `feature/report.md`, by the lenses whose findings were selected; the
 resumed reviewers get the absolute path of the round's `fix-<n>.diff`,
 written as above, and read it with the Read tool in place of the diff;
-the limits are those of Fix rounds. The feature's triage, rounds, and leftovers go in the feature
+the limits are those of Fix rounds. Security re-reviews also when what
+this round changed fits the security rule above, recorded in the same
+way. When it fits and no security reviewer has read anything of this
+feature, spawn one with every story's brief and `report.md`,
+`feature/report.md` and the path of this round's `fix-<n>.diff`, not
+the feature diff, and triage its findings with the round's. The feature's triage, rounds, and leftovers go in the feature
 ledger; a story's own findings stay in its story ledger. A fix worth
 tracking gets a comment on its story's ticket saying what was fixed and
 why. When the feature review is clean, at first pass or after a
@@ -1489,7 +1523,8 @@ in the human's session after the human's yes.
    user has not already answered yes to `Land wf-X on main?` for this
    feature (this ask or a dispatcher's entry), first put `Land wf-X on
    main?` to the user, in category `commit-land` (recommendation: yes,
-   with the review and suite result as the why; alternative: not now),
+   with the review and suite result as the why, a skipped security
+   review named with its reason; alternative: not now),
    and leave main at the recorded head until they answer. Otherwise
    that earlier yes, or the dispatch request's sign-off of the landing
    steps, is the approval and nothing is asked. The ask, like a
@@ -1834,7 +1869,8 @@ landed work). A feature that has not reached main keeps its worktree and
 its branch (Name the unmerged) and gets no line.
 
 The final report to the user: what reached main with its commits,
-the feature's branch if it has not reached main, what is parked and
+the feature's branch if it has not reached main, a security review
+that was skipped and why, what is parked and
 why, the rulings (the user's own as ruling beads with their ids, with no
 record proposed; an agent's ruling with its suggested record, also
 awaiting agreement, and a deferred or rejected finding appears here

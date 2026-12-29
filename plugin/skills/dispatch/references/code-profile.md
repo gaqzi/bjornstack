@@ -14,7 +14,7 @@ producer, what counts as green, the lenses, and what landing means.
 | Arbiter | `bjornstack:arbiter` | opus, high | implementer |
 | Lens: spec | `bjornstack:reviewer-spec` | opus, high | coordinator |
 | Lens: quality (per feature) | `bjornstack:reviewer-quality` | opus, high | coordinator |
-| Lens: security (per feature) | `bjornstack:reviewer-security` | opus, high | coordinator |
+| Lens: security (per feature, when SKILL.md's Feature review says so) | `bjornstack:reviewer-security` | opus, high | coordinator |
 
 Green means: the story's tests pass and the full test command passes.
 Landing a story means: the implementer, told "land onto <feature
@@ -163,6 +163,14 @@ Status: DONE | DONE_WITH_CONCERNS | LAND_FAILED | NEEDS_DECISION | BLOCKED
 ## Look here first
 <the file or decision a reviewer should start with>
 
+## New data and reach
+<one bullet each: what the change newly reads from outside, puts into a
+command, query, path or config, or lets a session, caller or device
+reach or run; or the line `none`. A text that instructs an agent
+counts as what it has the agent do. Always the whole story against its
+base, or every round so far of a feature's fix rounds, each bullet
+naming its round>
+
 ## Escalation
 <the packet, only when status is NEEDS_DECISION>
 ```
@@ -180,14 +188,15 @@ run from the coordinator's own checkout, not inside the story worktree.
 `<story dir>` is the story's directory as an absolute path, and
 `<ledger dir>` is the absolute path of `.dispatch/<feature-name>/`, as
 SKILL.md's Review defines them.
-The feature review's two reviewers get every story's brief and its
+The feature review's reviewers get every story's brief and its
 `report.md` in `.dispatch/<feature-name>/<story-slug>/`, and the
 absolute path of the feature diff, written with the call
 `<this skill's dir>/script/save-diff <recorded head> <feature branch> <ledger dir>/feature/feature.diff`.
 On a fix round they get the absolute path of the fix diff, written with
 `<this skill's dir>/script/save-diff <recorded head> <new head> <story dir>/fix-<n>.diff`
 (`<ledger dir>/feature/fix-<n>.diff` for the feature), and the findings
-it fixes. Add the implementer's
+it fixes; a security reviewer new to the feature gets what SKILL.md's
+Feature review names. Add the implementer's
 concerns verbatim when there are any. Do not add your own reading of
 the diff.
 

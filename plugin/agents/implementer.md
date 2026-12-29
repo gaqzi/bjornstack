@@ -359,7 +359,15 @@ Write no report file. With no agent of yours still running, hand
 back a status line, then the report: what was built, every commit
 with its subject, what was tried and dropped and why, the arbiter
 rulings, `NEEDS_DECISION` included, under "Arbiter rulings" if any,
-concerns, and anything the reviewers should look at first. End the
+concerns, and anything the reviewers should look at first. Then the
+section `## New data and reach`: one bullet for each thing the change
+newly reads from outside, puts into a command, query, path or config,
+or lets a session, caller or device reach or run, or the single line
+`none`. A text that instructs an agent counts as what it has the agent
+do. The section covers the whole story against its base, or every
+round so far of a feature's fix rounds, each bullet naming its round,
+on every hand-back, a landing included, since each report replaces the
+last. End the
 report with the section `## Assumed, unchecked, cut`, the last section
 of the hand-back: one bullet per item, each starting with its kind.
 `Assumed:` is a fact you relied on without checking, `Unchecked:` is
