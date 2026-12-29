@@ -9,6 +9,7 @@ from pathlib import Path
 FMT = "script/fmt"
 SUITES = "script/test.d"
 LOGS = "tmp/test"
+LIMITS = ".bjornstack/test-limits.toml"
 
 
 class GitError(Exception):
@@ -44,6 +45,17 @@ def find_suites(root):
         if not os.access(root / SUITES / name, os.X_OK)
     ]
     return names, mistakes
+
+
+def limits_content(root):
+    """Return the bytes of root's limits file, empty when there is none.
+
+    Raises OSError when there is one that cannot be read.
+    """
+    try:
+        return (root / LIMITS).read_bytes()
+    except FileNotFoundError:
+        return b""
 
 
 def chosen_suites(asked, names):

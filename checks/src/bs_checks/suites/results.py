@@ -1,8 +1,13 @@
 """What a suite's run and its reports say about the suite."""
 
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
-from bs_checks.suites.reports import Case
+from bs_checks.suites.limits import Overrun, overrun
+from bs_checks.suites.reports import Case, read_report
+from bs_checks.suites.screen import shown_seconds
+
+_SLOWEST = 3
 
 
 @dataclass(frozen=True)
@@ -20,12 +25,52 @@ class Result:
     unexplained: bool = False
 
 
-def not_started(reason):
+@dataclass(frozen=True)
+class Verdict:
+    """All that was decided about a suite that was not stopped.
+
+    passed is the verdict, with the time limits applied to the result. overrun
+    is None for a suite within its limits, and slowest its _slowest_tests.
+    """
+
+    result: Result
+    passed: bool
+    overrun: Overrun | None
+    slowest: tuple
+
+
+def verdict(ran, files, limits, load, cores):
+    """Return the Verdict on a suite.
+
+    ran is the Ran of the suite and files its report_files. limits, load and
+    cores are as overrun takes them.
+    """
+    if ran.not_started is not None:
+        result, slowest = _not_started(ran.not_started), ()
+    else:
+        reports = [
+            (file, None if content is None else read_report(content))
+            for file, content in files
+        ]
+        result = _suite_result(reports, ran.returncode)
+        slowest = _slowest_tests(reports)
+    over = overrun(
+        Decimal(shown_seconds(ran.milliseconds)),
+        limits,
+        load,
+        cores,
+        result.passed,
+    )
+    passed = result.passed and not (over and over.fails)
+    return Verdict(result, passed, over, slowest)
+
+
+def _not_started(reason):
     """Return the Result of a suite the system could not start."""
     return Result(False, (f"cannot be started: {reason}",))
 
 
-def suite_result(reports, returncode):
+def _suite_result(reports, returncode):
     """Return the Result of a suite that ran to its end.
 
     reports holds a (file name, Cases) pair for each report, in name order,
@@ -57,6 +102,31 @@ def suite_result(reports, returncode):
     if not cases:
         return Result(True, ("no tests in its report",))
     return Result(True, _counts(cases))
+
+
+def _slowest_tests(reports):
+    """Return (Case, seconds) for the three slowest tests, slowest first.
+
+    reports is as _suite_result takes it. seconds is rounded to 0.1, a half
+    upwards, and tests with the same seconds come in the order of class and
+    name. A test without a time is left out.
+    """
+    timed = [
+        (case, _tenths(case.seconds))
+        for _, read in reports
+        if read is not None
+        for case in read
+        if case.seconds is not None
+    ]
+    timed.sort(key=lambda pair: (-pair[1], pair[0].class_name, pair[0].name))
+    return tuple(timed[:_SLOWEST])
+
+
+def _tenths(seconds):
+    # Unlike quantize, this does not raise on a very large number.
+    rounded = seconds.scaleb(1).to_integral_value(ROUND_HALF_UP).scaleb(-1)
+    # A whole number such as 30 stays without its tenth until 0.0 is added.
+    return rounded + Decimal("0.0")
 
 
 def _without_silent_parents(cases):

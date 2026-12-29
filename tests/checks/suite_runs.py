@@ -80,15 +80,17 @@ class Outcome:
     stderr: str
 
 
-def run(capfd, argv=(), environ=None, clock=None):
+def run(capfd, argv=(), environ=None, clock=None, **machine):
     """Run main and return its Outcome, with LOG for the log's path.
 
-    Also returns the log's path, None when the first line names none.
+    Also returns the log's path, None when the first line names none. machine
+    holds main's load and cores, for a test that is about them.
     """
     status = main(
         list(argv),
         environ={"PATH": os.environ["PATH"]} | (environ or {}),
         clock=clock or ticking(),
+        **machine,
     )
     printed = capfd.readouterr()
     stdout, log = printed.out, None

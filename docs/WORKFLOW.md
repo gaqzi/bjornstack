@@ -251,7 +251,7 @@ Filenames use kebab-case: `no-conditional-test-logic.md`,
 
 A project that uses the method keeps the method's records about it in
 one `.bjornstack/` directory at the project root, so it is clear they
-belong to this way of working. It holds three files, each created when
+belong to this way of working. It holds four files, each created when
 its first entry is needed:
 
 - `.bjornstack/conventions.md`: the project's standing choices where
@@ -293,6 +293,19 @@ its first entry is needed:
   `flake.lock`, `go.sum`, `npm-shrinkwrap.json`, `package-lock.json`,
   `pnpm-lock.yaml`, `poetry.lock`, `uv.lock` and `yarn.lock`. The
   markdown check still formats a generated file that is not listed.
+- `.bjornstack/test-limits.toml`: how long each suite of `script/test`
+  may take. `bs-test` reads it. Each table is named for a suite and has
+  `warn` and `fail`, in seconds:
+
+  ```toml
+  [go]
+  warn = 20
+  fail = 35
+  ```
+
+  A limit is a number above 0, and `warn` is not above `fail`. Another
+  key, an entry that is not a table, or a file that is not TOML stops the
+  run with exit 2 before anything runs.
 
 ## Supported languages
 

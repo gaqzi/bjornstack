@@ -328,6 +328,23 @@ after the first step that fails.
 - A Playwright suite sets `PLAYWRIGHT_JUNIT_INCLUDE_RETRIES`, so that
   its report names the flaky tests.
 
+A project can limit how long each suite takes, in seconds, in
+[`.bjornstack/test-limits.toml`](docs/WORKFLOW.md#project-records):
+
+```toml
+[go]
+warn = 20
+fail = 35
+```
+
+A suite that takes longer than `warn` gets an over-budget line under its
+own, with its slowest tests, the machine's 1-minute load as the suite
+started and its core count. One that takes longer than `fail` is also
+FAILED, unless every test passed and the machine was busy, with a load of
+at least its core count: a busy machine only warns. A slow suite always
+runs to its end. An over-budget line is a reason for the agent that sees
+it to file follow-up work on the suite's speed in the project's tracker.
+
 A project that uses the method keeps its records about the project in
 a `.bjornstack/` directory; see
 [Project records](docs/WORKFLOW.md#project-records).

@@ -1,7 +1,9 @@
 """Reading a JUnit XML report from its bytes."""
 
+import math
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from xml.etree import ElementTree
 
 from bs_checks.suites.errors import error_text
@@ -18,7 +20,8 @@ class Case:
     """One test of a report.
 
     error is None unless the test failed, and empty when the report says
-    nothing about why. file is its file attribute, empty without one.
+    nothing about why. file is its file attribute, empty without one. seconds
+    is how long it took, None when the report gives no number.
     """
 
     class_name: str
@@ -27,6 +30,7 @@ class Case:
     skipped: bool
     flaky: bool
     file: str
+    seconds: Decimal | None
 
 
 def read_report(content):
@@ -86,4 +90,16 @@ def _case(element):
             child.tag in ("flakyFailure", "flakyError") for child in element
         ),
         file=element.get("file", ""),
+        seconds=_seconds(element.get("time", "")),
     )
+
+
+def _seconds(text):
+    """Return the number in text, or None when it holds no finite one."""
+    try:
+        # float also refuses what is too large to be written out as a time.
+        finite = math.isfinite(float(text))
+        # Decimal refuses an exponent too long for it, which float reads as 0.
+        return Decimal(text) if finite else None
+    except (ValueError, InvalidOperation):
+        return None

@@ -32,19 +32,48 @@ def check_line(name, passed, milliseconds, notes=()):
     return printable(", ".join((line, *notes)))
 
 
-def ended_lines(line, failed_tests, output, log):
+def over_budget_line(name, milliseconds, overrun, slowest):
+    """Return the line that goes under a suite's when it is over a limit.
+
+    overrun is the suite's Overrun and slowest its _slowest_tests.
+    """
+    seconds = shown_seconds(milliseconds)
+    parts = [f"{name}: over budget ({seconds} s > {overrun.limit:f} s)"]
+    if slowest:
+        tests = ", ".join(f"{_name(case)} {took:f} s" for case, took in slowest)
+        parts.append(f"slowest: {tests}")
+    parts.append(_load_part(overrun))
+    return printable("; ".join(parts))
+
+
+def _load_part(overrun):
+    if overrun.load is None:
+        return "load could not be read"
+    sign = "<"
+    if overrun.load >= overrun.cores:
+        sign = "=" if overrun.load == overrun.cores else ">"
+    excused = "not failed: " if overrun.excused else ""
+    return (
+        f"{excused}load {overrun.load:f} {sign} {overrun.cores},"
+        f" on a {overrun.cores} core machine"
+    )
+
+
+def ended_lines(line, failed_tests, output, log, over_line=None):
     """Return all that is printed when script/fmt or a suite has ended.
 
     line is its check_line and failed_tests the lines of its failed tests.
     output is what it printed when the end of that is to be shown, else None,
-    and log the path of the log, which holds all of it.
+    and log the path of the log, which holds all of it. over_line is a suite's
+    over_budget_line, None when it is within its limits.
     """
+    under = [] if over_line is None else [over_line]
     if output is None:
-        return [line, *failed_tests]
+        return [line, *under, *failed_tests]
     last = _last_lines(output, log)
     if failed_tests:
-        return [line, *failed_tests, "  last lines:", *last]
-    return [f"{line}; last lines:", *last]
+        return [line, *under, *failed_tests, "  last lines:", *last]
+    return [f"{line}; last lines:", *under, *last]
 
 
 def _last_lines(output, log):

@@ -8,33 +8,42 @@ from functools import partial
 from pathlib import Path
 
 from bs_checks.suites import screen
+from bs_checks.suites.limits import parse_limits, shown_load
 from bs_checks.suites.places import files_by_name, find_place
 from bs_checks.suites.processes import LogError, Runner, stop_signals
 from bs_checks.suites.project import (
     FMT,
+    LIMITS,
     LOGS,
     SUITES,
     GitError,
     chosen_suites,
     find_suites,
+    limits_content,
     make_log,
     project_files,
     report_files,
     without_git_location,
 )
-from bs_checks.suites.reports import read_report
-from bs_checks.suites.results import not_started, suite_result
+from bs_checks.suites.results import verdict
 
 
 def main(
-    argv=None, version="unknown", environ=None, clock=time.monotonic_ns
+    argv=None,
+    version="unknown",
+    environ=None,
+    clock=time.monotonic_ns,
+    load=None,
+    cores=None,
 ) -> int:
     """Run script/fmt and the suites of the working directory's project.
 
     argv is the arguments after the command's name, sys.argv's when None, and
     environ the environment script/fmt and the suites get, os.environ when
     None, less git's location variables. clock returns nanoseconds and times
-    each run. A lone `--version` prints the version.
+    each run. load returns the 1-minute load, raising OSError when it cannot be
+    read, and is os.getloadavg's when None; cores is the machine's core count,
+    os.cpu_count() when None. A lone `--version` prints the version.
 
     Each executable file directly in script/test.d/ whose name does not start
     with a dot is a suite, run in name order after script/fmt. Every other
@@ -50,14 +59,21 @@ def main(
     `--reports=<dir>`, and `--keep-going` when CI is set to anything but the
     empty string.
 
+    .bjornstack/test-limits.toml holds a table for each suite with limits, in
+    seconds, warn and fail, compared with the time as shown. A suite over warn
+    gets an over-budget line, naming the three slowest tests of its reports and
+    the load read as it started. One over fail also fails, unless it passed and
+    that load, to 0.1, is at least cores. A suite without both limits is only
+    timed, and an entry that names no suite is passed over.
+
     Returns the exit status: 0 when everything passed, 1 when script/fmt or a
     suite failed, 130 or 143 when Ctrl-C or SIGTERM stopped the run, either
     of which sends what is running SIGTERM, and 2 when it could not start,
     with a line on stderr for each mistake and nothing run: a name that is no
-    suite, no script/fmt or suite, a suite that is not executable, a git
-    failure or a log that cannot be made. It is also 2 when the log cannot be
-    written: what is running is stopped and an `Error:` line says so. A
-    stopped run keeps its status then.
+    suite, no script/fmt or suite, a suite that is not executable, a limits
+    file that is broken or cannot be read, a git failure or a log that cannot
+    be made. It is also 2 when the log cannot be written: what is running is
+    stopped and an `Error:` line says so. A stopped run keeps its status then.
     """
     args = sys.argv[1:] if argv is None else argv
     if args == ["--version"]:
@@ -70,6 +86,8 @@ def main(
         # With no suite there is none to list, and find_suites says so.
         unknown_lines = [screen.unknown_suite(name, names) for name in unknown]
         mistakes = [*unknown_lines, *mistakes]
+    limits, limit_mistakes = _read_limits(root)
+    mistakes += limit_mistakes
     if mistakes:
         return _refuse(*mistakes)
     try:
@@ -84,10 +102,18 @@ def main(
     with open(log, "a+b", buffering=0) as output, stop_signals() as stop:
         runner = Runner(root, env, output, stop, clock)
         show = partial(_show_failed, runner, root, env, log)
+        run_suite = partial(
+            _run_suite,
+            runner,
+            ci=bool(env.get("CI")),
+            show=show,
+            limits=limits,
+            read_load=load or (lambda: os.getloadavg()[0]),
+            cores=os.cpu_count() if cores is None else cores,
+            log=log,
+        )
         try:
-            failed = _run_all(
-                runner, chosen, bool(env.get("CI")), show, log
-            )
+            failed = _run_all(chosen, partial(_run_fmt, runner, log), run_suite)
         except LogError as err:
             _complain(f'The log "{log}" cannot be written: {err}.')
             if stop.number is None:
@@ -97,6 +123,16 @@ def main(
             return 128 + stop.number
     _say(screen.last_line(failed, chosen if args else (), log))
     return 1 if failed else 0
+
+
+def _read_limits(root):
+    """Return the limits of root's suites and the mistakes of their file."""
+    try:
+        content = limits_content(root)
+    except OSError as err:
+        return {}, [f'File "{LIMITS}" cannot be read: {err.strerror}.']
+    limits, mistakes = parse_limits(content)
+    return limits, [f'File "{LIMITS}" {mistake}' for mistake in mistakes]
 
 
 def _refuse(*mistakes):
@@ -114,18 +150,14 @@ def _say(*lines):
         print(line, flush=True)
 
 
-def _run_all(runner, names, ci, show, log):
+def _run_all(names, run_fmt, run_suite):
     """Run script/fmt and the named suites until done or stopped.
 
     Returns the names of those that failed, in the order they ran.
     """
     failed = []
     for name in (FMT, *names):
-        passed = (
-            _run_fmt(runner, log)
-            if name == FMT
-            else _run_suite(runner, name, ci, show, log)
-        )
+        passed = run_fmt() if name == FMT else run_suite(name)
         if passed is None:
             break
         if not passed:
@@ -148,12 +180,14 @@ def _run_fmt(runner, log):
     return passed
 
 
-def _run_suite(runner, name, ci, show, log):
+def _run_suite(runner, name, *, ci, show, limits, read_load, cores, log):
     """Run the suite, print what it came to and say whether it passed.
 
-    show takes the failed tests and returns the lines that show them.
-    Returns None when it was stopped.
+    show takes the failed tests and returns the lines that show them. limits
+    holds the Limits of the suites that have them. Returns None when it was
+    stopped.
     """
+    load = shown_load(_load_now(read_load))
     # A process the suite left may still hold the folder, which must not end
     # the run.
     with tempfile.TemporaryDirectory(
@@ -166,20 +200,27 @@ def _run_suite(runner, name, ci, show, log):
         if ran is None:
             return None
         files = report_files(folder)
-    if ran.not_started is not None:
-        result = not_started(ran.not_started)
-    else:
-        reports = [
-            (file, None if content is None else read_report(content))
-            for file, content in files
-        ]
-        result = suite_result(reports, ran.returncode)
+    judged = verdict(ran, files, limits.get(name), load, cores)
+    result = judged.result
     line = screen.check_line(
-        name, result.passed, ran.milliseconds, result.notes
+        name, judged.passed, ran.milliseconds, result.notes
+    )
+    over_line = judged.overrun and screen.over_budget_line(
+        name, ran.milliseconds, judged.overrun, judged.slowest
     )
     output = ran.output if result.unexplained else None
-    _say(*screen.ended_lines(line, show(result.failed), output, log))
-    return result.passed
+    failed_tests = show(result.failed)
+    _say(*screen.ended_lines(line, failed_tests, output, log, over_line))
+    return judged.passed
+
+
+def _load_now(read_load):
+    """Return what read_load returns, or None when the load cannot be read."""
+    try:
+        return read_load()
+    except OSError:
+        # The over-budget line says that the load could not be read.
+        return None
 
 
 def _show_failed(runner, root, env, log, failed):
