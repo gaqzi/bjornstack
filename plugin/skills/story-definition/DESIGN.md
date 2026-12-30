@@ -24,10 +24,13 @@ design record are in git, before the commit that removed it.
   owner: "that's a big part of what I loved".
 - **The last line of the acceptance is called `Black-box:`** because the
   agents that build and review a story look for it by that name.
-- **It asks the owner in three cases:** a significant difference from
-  what was settled, something that cannot be settled, something against
+- **It asks the owner in three cases:** a change to something they
+  approved, or a significant difference from what was settled, something that cannot be settled, something against
   a tenet, rule or decision that they have not allowed. Strategies are
-  references: going against one is a call to list.
+  references: going against one is a call to list. Any change to what
+  the owner approved was added on 2026-12-30 (docket c1816): stories
+  written again for a landed feature had decided two cases differently,
+  without asking, as neither difference was significant.
 - **The owner sees the calls, not every story.**
 - **It labels the phase, and nothing else keeps a story's label.** The
   owner (docket c1816): "we keep it on the epic and then it just builds

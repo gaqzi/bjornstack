@@ -265,13 +265,16 @@ Shortened:
 
 Only when
 
-- the stories would differ significantly from what was settled,
+- a story would change something they decided or approved, however
+  small, or the stories would differ significantly from what was
+  settled,
 - something cannot be settled from what is there, or
 - something goes against a tenet, rule or decision, and the record does
   not say that they allowed it.
 
-Hold back only the stories that wait for the answer. Take every other
-call yourself, going against a strategy included, and list it.
+Ask with what you suggest and why. Until they answer, what they approved
+stands. Hold back only the stories that wait for the answer. Take every
+other call yourself, going against a strategy included, and list it.
 
 ## Before a story is ready
 
