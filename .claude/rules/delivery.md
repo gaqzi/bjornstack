@@ -41,7 +41,7 @@ When a step changes what it hands on, change its row here too.
 | Feature design | Story definition | What the owner settled, in their words, and what is still open | Less settled means more questions to the owner later |
 | Story definition | Builder | The story's words are right and cover its cases | Clearer stories leave the builder fewer calls; thinner ones leave more |
 | Story definition | Reviewers | The same story, as what the code is judged against | A wrong story passes review unless the reviewer is told to question it |
-| Story definition | Scheduler | The label `ready:dispatch` on what is to be run, with nothing blocking it: an epic with open stories and no open epic under it, or a story with no parent | Without the label it is never started |
+| Story definition | Scheduler | The label `ready:dispatch` on what is to be run, with nothing blocking it: an epic with open stories and no open epic under it, or a story with no parent. It means that no question about it is open. A copy of the label on a story under an epic means nothing | Without the label it is never started |
 | Scheduler | Dispatch | One run is one epic, or one story with no parent. Its prompt names dispatch and gives the owner's yes to land and push. A bead is never started twice | What a run is decides what is built and reviewed together; a failed run is the owner's to pick up |
 | Dispatch | Builder and reviewers | How many stories one builder and one review take | Each hand-over costs reading in again, so smaller stories make this matter more |
 | Builder | Reviewers | The diff with its tests, and the builder's report: its concerns, and what it assumed, did not check or cut | The more the builder proves, the less a review repeats |

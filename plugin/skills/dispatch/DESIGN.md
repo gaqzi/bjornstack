@@ -369,7 +369,8 @@ it is blocked by is open: a later phase's stories can carry
 phase is closed; a deferred story keeps it unclosed. Both are checked
 before readiness, and a dispatcher, with nobody to ask, stops before Set
 up. Do not make either a readiness refusal: it takes off
-`ready:dispatch`, which nothing puts back.
+`ready:dispatch`, which comes back only when story-definition has gone
+through the phase again.
 
 **An epic dispatched over several chains is one feature branch and one
 ledger.** The branch is `<epic-id>-<short-summary-slug>` (a story with

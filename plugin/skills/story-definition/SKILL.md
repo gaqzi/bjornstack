@@ -60,7 +60,8 @@ not. Where the record lacks a reason, put it there first.
 ## How many to write
 
 Write the whole phase, as reading for it is the large cost and is then
-paid once. Stop earlier where
+paid once. Stories it already has are changed in place, and those it no
+longer calls for are closed. Stop earlier where
 
 - what a later story should be cannot be known until something is built,
   in this phase or outside it, or
@@ -68,9 +69,12 @@ paid once. Stop earlier where
   is likely several. Where it divides into parts that each give the
   owner something, write the first and list the division as a call.
 
-What you do not write stays in the record, one line for each story or
-part, with what it waits for. It is written when that has landed, from
-the code as it is then.
+What you do not write becomes a phase of its own, under the same feature
+and right after this one, with a line for each story or part and what it
+waits for. Left in this phase it would be lost, as the phase is closed
+once its stories have landed. It is written when what it waits for has
+landed, from the code as it is then. A story held for the owner's answer
+stays in this phase.
 
 ## A good story
 
@@ -282,3 +286,29 @@ The stories where the project keeps its work, in the form that whatever
 starts them can pick up, in the order they are built, marked with what
 each waits for. For the owner: one line per story, the calls you took,
 and anything that has to happen before any of them can start.
+
+### When the work is kept as beads
+
+A phase is an epic with the stories under it, and its label says which
+step it waits for: `ready:define` until its stories are written,
+`ready:dispatch` once they can be built. Something may start whatever
+has `ready:dispatch`, with nobody watching. Only the phase's own label
+counts, or that of a story with no parent. bd copies an epic's labels to
+the stories created under it; leave the copies alone.
+
+- **It can be built** when its stories are filed, the last fresh reader
+  has nothing left to ask, no question to the owner about it is open,
+  and what its stories need from outside is there, or is a bead that
+  blocks the phase itself. Take `ready:define` off, and then, as the
+  last thing you write, add `ready:dispatch`, to the phase or to a story
+  with no parent. Until then do not add it, and tell the owner what it
+  waits for.
+- **Before you change it,** or add a story to it, take `ready:dispatch`
+  off. It goes back on by the same rule, also for a story that came back
+  from dispatch. For one that came back, tell the owner that docket
+  starts a bead only once, so they may have to start it themselves.
+- **A phase you split off** is blocked by this one and by whatever else
+  it waits for, blocks what this one blocked, and gets `ready:define`
+  last. With no feature above this phase, it is an epic with no
+  parent and not a child of this one: an epic with an open epic under it
+  is not started.

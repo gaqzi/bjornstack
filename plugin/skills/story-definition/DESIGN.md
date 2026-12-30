@@ -29,6 +29,13 @@ design record are in git, before the commit that removed it.
   a tenet, rule or decision that they have not allowed. Strategies are
   references: going against one is a call to list.
 - **The owner sees the calls, not every story.**
+- **It labels the phase, and nothing else keeps a story's label.** The
+  owner (docket c1816): "we keep it on the epic and then it just builds
+  the stories under it". bd copies the labels to the stories, and they
+  are left there: "don't work against the grain with beads". The label
+  goes on last and comes off before a change, as docket starts what has
+  it by itself. What is not written yet becomes a phase of its own,
+  because dispatch closes a phase when its stories have landed.
 - **A fresh read before a story is ready.** On another project's
   Trends page it found gaps in every page story.
 - **An agent may start it by itself.** The owner's choice on 2026-12-30
