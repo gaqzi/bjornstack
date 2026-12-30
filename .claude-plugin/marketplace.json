@@ -8,7 +8,7 @@
     {
       "name": "bjornstack",
       "source": "./plugin",
-      "description": "Engineering judgment as code: the bjornstack tenets and strategies, and the feature-design, story-definition, dispatch, go-red, generic-red, go-green and quality-review skills.",
+      "description": "Engineering judgment as code: the bjornstack tenets and strategies, and the feature-design, triage, story-definition, dispatch, go-red, go-green, quality-review and take-or-ask skills.",
       "version": "0.18.0",
       "author": {
         "name": "gaqzi"

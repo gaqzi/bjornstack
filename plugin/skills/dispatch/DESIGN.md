@@ -48,6 +48,11 @@ the same phases (c1834). The old text is in git, up to 0.18.0.
   it; what is not fixed is kept on the phase, as an unattended session's
   last message is not read.
 
+- **First whole phase, 2026-12-30:** docket's dk-7w3q, five stories, on a
+  copy. A fresh reader would land the result, found no regression and saw
+  its tests catch 4 of 4 planted faults; two narrow cases were wrong. A
+  builder held about two stories before it was replaced.
+
 ## Left out on purpose
 
 - Running under another coordinator, forks, chains of several features,
@@ -85,8 +90,10 @@ Rules in force, and why:
   building agents use; the trial set none.
 - **go-red and go-green are loaded with the Skill tool**, not preloaded,
   so a project in another language does not pay for them. Other
-  languages get no list: the trial's builders had none.
+  languages get no list: the trial's builders had none, and the list for
+  them, generic-red, went with the test-writer (docket c1843). What it said
+  is in the strategies, and the search finds it when asked.
 
-Not proven by any run: that the agent hands back between stories, stops
-on a contradiction, and loads the Go lists unprompted. The epic's trial
-is what shows it.
+In that first run it handed back after each story and loaded the Go lists
+unprompted. When two stories contradicted each other it built one and
+said so, where its text says to stop.

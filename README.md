@@ -99,8 +99,7 @@ See [strategies/FORMAT.md](strategies/FORMAT.md) for the full format spec.
 ### Protocols — WHAT
 
 Short lists of concrete steps for one agent role, such as the builder:
-`go-red` for Go, and `generic-red` for languages with no protocol of their
-own. Instead of one document per strategy per language, each protocol
+`go-red` for tests in Go. Instead of one document per strategy per language, each protocol
 holds only the steps its role takes, grouped by the situation they
 apply to, and each step cites the one rule it applies.
 
@@ -153,8 +152,7 @@ that stay tenets without strategies or protocols.
 | Go         | In progress |
 
 Tenets and strategies are shared across all languages. A protocol is for
-one language, or for each language without its own. Guards are
-language-specific.
+one language, or for any. Guards are language-specific.
 
 ## Installation
 

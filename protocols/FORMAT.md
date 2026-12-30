@@ -8,8 +8,7 @@ rule of its own: each step applies one rule and cites it, so an agent
 opens the rule only when a step is unclear.
 
 A protocol that is not for one language is language-neutral, such as
-`generic-red`, which covers each language with no protocol of its own
-for the role. Its steps name no language and no tool of one, such as a
+`quality-review`, which covers every language. Its steps name no language and no tool of one, such as a
 test framework, and cite only strategies and tenets.
 
 ## Format

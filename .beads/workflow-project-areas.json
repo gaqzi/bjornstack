@@ -113,8 +113,7 @@
       "dirs": [
         "plugin/agents/builder.md",
         "plugin/skills/go-red/",
-        "plugin/skills/go-green/",
-        "plugin/skills/generic-red/"
+        "plugin/skills/go-green/"
       ]
     },
     "review": {

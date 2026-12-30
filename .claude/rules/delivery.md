@@ -6,7 +6,6 @@ paths:
   - "plugin/skills/dispatch/**"
   - "plugin/skills/go-red/**"
   - "plugin/skills/go-green/**"
-  - "plugin/skills/generic-red/**"
   - "plugin/skills/quality-review/**"
   - "plugin/agents/**"
 ---
