@@ -72,31 +72,6 @@ Without these, a verdict measures the setup, not the choice, and a re-run cannot
 
 Lessons of bs-09g.2/bs-09g.3, the owner's ruling on 2026-12-01 against rescoring ("if we allow the old run to pass because we changed the criteria that's bad"). Approval: owner, 2026-12-02: "t19: ok".
 
-### bs-dum: story-definition loads strategies through an index of name, tenet and when each applies, and reads each strategy it picks whole
-
-Areas: plugin, strategies
-
-\## Context
-story-definition's guidance is 25 strategy files and their tenets. bs-09g bet that loading less of it, only when needed, keeps calls as good at lower cost. Recorded under the rule for eval-settled choices (bs-3k3).
-\## Decision
-story-definition first reads an index with one entry per strategy: its name, its tenet, and when it applies (some entries say when to skip it instead). It then reads whole each strategy that applies to a choice. The index text is spikes@e68c8c9:2026-11-28/bs-09g/bs-09g.3-index-wording/variations/w/plugin/skills/story-definition/guidance/index.md.
-\- Chosen under: claude-opus-5-5, 2026-12-01 runs, picked 2026-12-02.
-\- Evidence: evals/story-definition/results.md, bs-09g.3 section, commit 970abf7. Variants, under spikes@e68c8c9:2026-11-28/bs-09g/bs-09g.3-index-wording/variations/: loading everything up front with tenets (front-tenets/, the control), this index (w/), two other index wordings (narrow-1/, narrow-2/). Three briefkasten sessions each, with a stand-in owner.
-\- Verdict: all three indexed variants held against the control, 28 to 32 of 45 labelled choices against the control's 29, within run-to-run spread. This index cost least ($8.65 for three sessions, against $11.00 for the control) and read least (84 KB per session, against 142 KB).
-\- Re-run trigger: the default model changes, or the strategy or tenet text the variants load changes.
-\## Rationale
-The variants matched on design choices, so cost and context decided. Steps-only loading was worse in bs-09g.1: the cases and rationale carry the decisions.
-\## Alternatives Considered
-\- Loading everything up front: same matches at more cost and context. It stays the control only.
-\- Step-only loading (bs-09g.1): fewer matches in every pass.
-\- Applies-when lines alone, or grouped by phase: same matches, more read, more questions.
-
-#### How it was decided
-
-The owner picked it on 2026-12-02 ("t16: w"), choosing between three index wordings. The coordinator had suggested this one as cheapest, least read and tightest spread. It is not yet built into the shipped skill; a build story follows. The design-for-replay text fixes bs-279 and bs-7xs come first: every variant that read that tenet kept a copy of each mail (11 of 12 runs wrong on x1.8). Their landing triggers a re-run per the trigger above.
-Approval: owner, 2026-12-02: "t18: ok".
-Re-pointed 2026-12-02 to the moved spike, per bs-bic. Approval: owner, 2026-12-02: "all sounds good, go"
-
 ### bs-bic: Keep every spike forever on the spikes branch, as pushed main commits plus the files each variation writes
 
 Areas: plugin
@@ -634,6 +609,33 @@ Decided by the owner on 2026-12-30: 'Yes, record it as written' (docket card c18
 ## To decide
 
 ## Superseded or withdrawn
+
+### bs-dum: story-definition loads strategies through an index of name, tenet and when each applies, and reads each strategy it picks whole
+
+Areas: plugin, strategies  
+Closed: no longer in force: the skill it was about was removed on 2026-12-30
+
+\## Context
+story-definition's guidance is 25 strategy files and their tenets. bs-09g bet that loading less of it, only when needed, keeps calls as good at lower cost. Recorded under the rule for eval-settled choices (bs-3k3).
+\## Decision
+story-definition first reads an index with one entry per strategy: its name, its tenet, and when it applies (some entries say when to skip it instead). It then reads whole each strategy that applies to a choice. The index text is spikes@e68c8c9:2026-11-28/bs-09g/bs-09g.3-index-wording/variations/w/plugin/skills/story-definition/guidance/index.md.
+\- Chosen under: claude-opus-5-5, 2026-12-01 runs, picked 2026-12-02.
+\- Evidence: evals/story-definition/results.md, bs-09g.3 section, commit 970abf7. Variants, under spikes@e68c8c9:2026-11-28/bs-09g/bs-09g.3-index-wording/variations/: loading everything up front with tenets (front-tenets/, the control), this index (w/), two other index wordings (narrow-1/, narrow-2/). Three briefkasten sessions each, with a stand-in owner.
+\- Verdict: all three indexed variants held against the control, 28 to 32 of 45 labelled choices against the control's 29, within run-to-run spread. This index cost least ($8.65 for three sessions, against $11.00 for the control) and read least (84 KB per session, against 142 KB).
+\- Re-run trigger: the default model changes, or the strategy or tenet text the variants load changes.
+\## Rationale
+The variants matched on design choices, so cost and context decided. Steps-only loading was worse in bs-09g.1: the cases and rationale carry the decisions.
+\## Alternatives Considered
+\- Loading everything up front: same matches at more cost and context. It stays the control only.
+\- Step-only loading (bs-09g.1): fewer matches in every pass.
+\- Applies-when lines alone, or grouped by phase: same matches, more read, more questions.
+
+#### How it was decided
+
+The owner picked it on 2026-12-02 ("t16: w"), choosing between three index wordings. The coordinator had suggested this one as cheapest, least read and tightest spread. It is not yet built into the shipped skill; a build story follows. The design-for-replay text fixes bs-279 and bs-7xs come first: every variant that read that tenet kept a copy of each mail (11 of 12 runs wrong on x1.8). Their landing triggers a re-run per the trigger above.
+Approval: owner, 2026-12-02: "t18: ok".
+Re-pointed 2026-12-02 to the moved spike, per bs-bic. Approval: owner, 2026-12-02: "all sounds good, go"
+Retired by the owner on 2026-12-30 (docket c1819: 'Yes, retire it'). story-definition-v2 took the name story-definition; it reads the tenets and strategies of the parts a phase touches and has no index. The evidence above still holds for the old skill.
 
 ### bs-smkf: A Go protocol is fit for its agent when a small model, given only the protocol and a change, cites the rules the change needs in 3 of 3 fresh runs
 
