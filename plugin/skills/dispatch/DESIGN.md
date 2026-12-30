@@ -1285,6 +1285,12 @@ story. Then they run unattended to deliver." The removal runs once per
 failing story. Dispatch never adds the label, not even when a refused
 story passes on a Continue (bs-c1ef.3).
 
+**What has landed loses its labels.** The owner, after 169 closed beads
+were found with `ready:dispatch`: "I want to make sure all those labels
+disappear when they're not relevant" (2026-12-30). Both labels go, as bd
+copies an epic's labels to its stories. Before the landing the epic keeps
+its label, since it still waits to be finished (bs-au40.6.3).
+
 ### Alternatives considered
 
 - Adopting superpowers or compound-engineering whole. Rejected: each

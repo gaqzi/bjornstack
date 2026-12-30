@@ -47,11 +47,9 @@ the project's instructions where decisions are recorded (a tracker, a
 decision log, a file). If nothing says, the final report is the record
 and says so.
 
-Each failing story and its epic lose the label `ready:dispatch`, so the
-label never names a story dispatch will push back. For each failing
-story filed as a bead, run `bd label remove <id> ready:dispatch` on the
-story and then on its epic, if it has one. Dispatch never adds that
-label.
+So that the label `ready:dispatch` never names work dispatch pushes
+back, run `bd label remove <id> ready:dispatch` on each failing story
+filed as a bead and then on its epic, if any. Dispatch never adds it.
 
 ## Chains
 
@@ -367,9 +365,8 @@ is written in the feature worktree, never in the main checkout:
 1. Enter or create the worktree as steps 3 and 4 say.
 2. Do Set up step 1, and Build step 1's record for a new worktree,
    then add one chain-ledger line per failing story, `<time> <story
-   id>: refused at the readiness check`. Each failing story and its
-   epic lose the label `ready:dispatch`, removed as Before dispatching
-   says.
+   id>: refused at the readiness check`. Take the label
+   `ready:dispatch` off as Before dispatching says.
 3. Add one `questions.md` entry per failing story. Its first line is
    `## <story id>: <story id> fails the readiness check "<the first
    check it fails, verbatim from the list in
@@ -1558,7 +1555,10 @@ in the human's session after the human's yes.
    then the epic, then its parent when every child of the parent is a
    closed sub-epic, the way the project's instructions say to close
    work, each with a reason naming main's new head. A story with no epic
-   is closed alone. Write a close the tracker refuses to the chain
+   is closed alone. Then `bd label remove <id> <label>` takes
+   `ready:dispatch` and `ready:define` off each bead you closed, and the
+   first off the stories' epic if it stays open; report one that fails
+   and carry on. Write a close the tracker refuses to the chain
    ledger as open, leave the epic open if a story's close was refused,
    and carry on landing. A project whose instructions name no tracker
    gets no close.
