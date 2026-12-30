@@ -1,9 +1,9 @@
 {
-  "release": "33afaab5a955d168585684d256312ad7a86badcb5e6b23a604cb05349cf6f4ea",
+  "release": "590baeff753acc1fa286f4fcdc03ca58c99f70b369092d404979174546e0f1e1",
   "files": {
-    "script/context": "e1d28880498a2bc97b29160d3db51e3219e1e37ce2f817279782d41bde2b250c",
-    "script/decisions": "53b7aae53d711d96c751a9bd98304e5dd32a1732339854e872e230bea68f21a5",
-    ".beads/PRIME.md#block": "f12c9111ef9b22c266630534eaa5bf5fea09ed7e32c6f1c643db36c79407ef3e",
-    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784"
+    "script/context": "2d2dfd428cbae639eca498d310e3f799784b1ffae2454d6c027d1c2ba6b502bc",
+    "script/decisions": "2786b4ad3d7600d9b207a8818eacfa63e6e267358c6ee4fec2e16beb21b0a2dd",
+    ".beads/PRIME.md#block": "e11be723d3ae14aaa582a5a50eb9b6b79249097db4f1d3e47d803d2ace03fe83",
+    "CLAUDE.md#block": "78eff8113d8605ce399794893caa2a7907c888175085c1fca82706625ea052e0"
   }
 }
