@@ -82,7 +82,8 @@
         "delivery"
       ],
       "dirs": [
-        "plugin/skills/dispatch/"
+        "plugin/skills/dispatch/",
+        "plugin/skills/dispatch-v2/"
       ]
     },
     "story-definition": {
@@ -115,6 +116,7 @@
         "plugin/agents/test-writer.md",
         "plugin/agents/green.md",
         "plugin/agents/arbiter.md",
+        "plugin/agents/builder.md",
         "plugin/skills/go-red/",
         "plugin/skills/go-green/",
         "plugin/skills/generic-red/",

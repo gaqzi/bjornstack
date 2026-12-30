@@ -182,6 +182,9 @@ stories. `/bjornstack:triage` sorts the bugs and small changes that wait
 into phases and single stories. workflow no longer ships a story-definition, so with both
 plugins installed there is one, bjornstack's.
 
+`/bjornstack:dispatch-v2` runs one phase to landed with one builder and
+one review. It is being tried beside dispatch.
+
 `/bjornstack:dispatch` hands defined stories to build and review agents
 and runs them to landed. It is a copy of workflow's dispatch at commit
 15133f5 of skills--private, with its `implementer`, `arbiter`,

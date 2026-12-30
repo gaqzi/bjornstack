@@ -4,6 +4,7 @@ paths:
   - "plugin/skills/triage/**"
   - "plugin/skills/story-definition/**"
   - "plugin/skills/dispatch/**"
+  - "plugin/skills/dispatch-v2/**"
   - "plugin/skills/go-red/**"
   - "plugin/skills/go-green/**"
   - "plugin/skills/generic-red/**"

@@ -100,7 +100,7 @@ told to. Use these headings, with "none" where there is nothing:
 - **Calls**: each thing the story left open that you decided, with what
   you chose over what.
 - **Questions**: each place where you think that the story is wrong or
-  silent in a way that matters.
+  silent in a way that matters, with what you suggest.
 - **Not checked**: what you did not prove, and what you took for granted.
 - **New data and reach**: what the change newly reads from outside, puts
   into a command, a query, a path or a setting, or lets someone reach or

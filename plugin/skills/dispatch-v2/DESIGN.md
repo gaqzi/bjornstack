@@ -1,7 +1,54 @@
 # dispatch-v2: design record
 
-For humans developing this skill. Agents never load it. The skill itself
-is not written yet; this records `plugin/agents/builder.md`.
+For humans developing this skill. Agents never load it. It covers
+SKILL.md and `plugin/agents/builder.md`.
+
+## What and why
+
+Runs one phase from written to landed with one builder and one review
+(bs-au40.7). The old dispatch reads in again for each story and reviews
+each by itself, and its text had grown to over 2,000 lines. The owner
+chose to write this one afresh beside it (docket c1824), and a trial
+decides which stays.
+
+## The run
+
+- **One builder, one review of the whole,** the owner's choice on
+  2026-12-30. No test-writer, green or arbiter (docket c1825).
+- **A fresh agent at 250,000 tokens,** between stories. In the trial
+  nothing got worse up to 259,000. The number stands once in the text.
+- **The reviewers question the story** (docket c1826). They judged the
+  code by the story and never saw the builder's calls, so a wrong story
+  passed. What they are told of this stands in this skill's prompt to
+  them; their own texts are unchanged, so the old dispatch reviews as
+  before.
+- **A lost builder is replaced without asking** (bs-6e11), as each
+  finished story is committed.
+- **The grant does not settle everything.** Under it a suggestion must
+  not decide a landing, an open serious finding or a story that
+  contradicts itself: a fresh reader showed that code nobody agreed to
+  could else reach main.
+- **A stuck story leaves its group** when the phase says its stories
+  stand alone, as groups of bugs do (docket c1828).
+- **Only the head that lands is checked,** not each commit of the branch.
+  The old dispatch runs the checks on every commit after a squash. The
+  builder has run them for each story, and main moves once.
+- **The scripts are the old dispatch's,** used from its folder. They move
+  here when it is retired.
+- **Records are the ones docket's Work page reads,** through work-status.
+
+- **Rules that a review or a walk through the commands showed were
+  needed:** nothing uncommitted in the worktree before landing, as the
+  checks pass on a file that main would lack; the base is written again
+  after a rebase, or the squash rewrites others' commits; a conflict is
+  solved by a rebase, as a merge meets it again; a stuck story's commits
+  are kept on a branch; what fails on the new main is looked at there.
+
+## Left out on purpose
+
+- Running under another coordinator, forks, chains of several features,
+  ruling beads and model tables. Each comes back only when a case shows
+  that it is missed.
 
 ## The builder
 
