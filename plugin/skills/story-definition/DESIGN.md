@@ -31,9 +31,15 @@ design record are in git, before the commit that removed it.
 - **The owner sees the calls, not every story.**
 - **A fresh read before a story is ready.** On another project's
   Trends page it found gaps in every page story.
-- **It runs only when it is invoked by hand.** The owner's call,
-  2026-12-29: it is worth something only when it is started on a phase,
-  and is noise otherwise.
+- **An agent may start it by itself.** The owner's choice on 2026-12-30
+  (docket c1818), because the old skill is gone and other skills tell a
+  session to load one. It runs unattended: "story-definition was
+  intended to have all the info it needed to run unattended". So it has
+  no check up front that stops it or sends it to feature-design. One was
+  tried the same day and taken out, as "When to ask the owner" already
+  covers a real gap and holds back only the stories that wait for it.
+- **It says what one change or story gets,** because a review found that
+  it would have written a whole phase again for one story sent back.
 - **It reads the code, and its stories speak of outcomes.** Asked by the
   owner whether it must (2026-12-29). In the comparison below three of
   the six serious faults of the old skill came from not knowing how the

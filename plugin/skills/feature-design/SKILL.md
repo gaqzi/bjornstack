@@ -1,8 +1,7 @@
 ---
 name: feature-design
-description: "Interviews the owner about a feature until its purpose, words, shape, use and phases are settled, so that its stories can be written and built without them."
+description: "Interviews the owner about a feature until its purpose, words, shape, use and phases are settled, so that its stories can be written and built without them. Load when the owner is there and wants to work out a feature, or the next phase of one. Not for writing stories (story-definition)."
 argument-hint: "[feature idea, or the record of a feature under way]"
-disable-model-invocation: true
 ---
 
 # Feature design
@@ -10,6 +9,10 @@ disable-model-invocation: true
 The owner brings a feature. You interview them until someone who was not
 there could write its stories, and have them built, and the owner would
 get what they meant without being asked again.
+
+When the owner is not there to answer, leave the questions, each with
+your suggestion, where they will see them, and stop. Never record your
+own answer as theirs.
 
 How you run the interview is up to you. For a feature under way, start
 from its record: settle the next phase, with what the last one taught.

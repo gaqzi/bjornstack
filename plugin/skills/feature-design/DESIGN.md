@@ -16,9 +16,13 @@ a record that story-definition (bs-au40.2) starts from.
 - **A walk through one real use, beside the drawing.** In Trends the
   drawing settled the look, and the wish to open on yesterday and link
   to a day came after the stories were written.
-- **It runs only when the owner invokes it.** Their call, 2026-12-28: it
-  would not come into play by itself. So story-definition's description
-  does not send anyone here.
+- **An agent may start it by itself.** The owner's choice on 2026-12-30
+  (docket c1818): "it seems like if they want story they might need
+  feature too". It should be rare, as it is "intended to stop and ask
+  me" and most start in sessions where the owner takes part, so nothing
+  in story-definition sends work here. With nobody to answer it leaves
+  its questions and stops, so that no agent's answer is recorded as the
+  owner's.
 - **Words and shape come right after the purpose, and the ideas are
   named:** domain-driven design, what changes together sits together,
   open for extension and closed for modification. The owner found the

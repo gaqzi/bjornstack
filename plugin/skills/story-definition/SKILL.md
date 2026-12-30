@@ -1,16 +1,20 @@
 ---
 name: story-definition
-description: "Turns one settled phase of a feature into stories an agent can build without asking, and works without the owner."
-argument-hint: "[the phase's record]"
-disable-model-invocation: true
+description: "Turns one settled phase of a feature, or one settled change, into stories an agent can build without asking, and works without the owner. Load when a phase or a change has to become stories, or a story needs its acceptance written."
+argument-hint: "[the phase's record, or the change or story]"
 ---
 
 # Story definition
 
-You get one phase of a feature that has been settled with the owner. You
-turn it into stories that an agent can build without asking anyone,
-given only the story, the epic it sits in and the code. What it needs
-from further up, copy down. How you get there is up to you.
+You get one phase of a feature, or one change or story, that has been
+settled with the owner. You turn it into stories that an agent can build
+without asking anyone, given only the story, the epic it sits in and the
+code. What it needs from further up, copy down. How you get there is up
+to you.
+
+Given one change or story, write what it needs, and not the rest of its
+phase. A story that is already filed is changed in place; a second rule
+in it becomes a story of its own.
 
 ## Start from what is settled
 
