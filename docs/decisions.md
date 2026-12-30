@@ -24,6 +24,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-l28a | A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks and tools from the flake | guards, guards-go, plugin, project |
 | bs-16dt | The delivery line is judged as a whole: right behaviour first, then code that is easy to change, then total tokens and time | delivery |
 | bs-57x0 | feature-design interviews the owner in depth, so that story-definition can run unattended later | delivery, story-definition |
+| bs-6e11 | In dispatch-v2 a lost builder is replaced by a fresh one from the last finished story, without asking | delivery, dispatch |
 
 ## Accepted
 
@@ -633,6 +634,32 @@ The owner: "I allow for in-depth interviews with feature-definition in order to 
 #### How it was decided
 
 Decided by the owner on 2026-12-30, in chat. The words quoted are theirs; 'feature-definition' is feature-design.
+
+### bs-6e11: In dispatch-v2 a lost builder is replaced by a fresh one from the last finished story, without asking
+
+Areas: delivery, dispatch
+
+\## Context
+
+A builder can be lost, for instance when the machine restarts. In the old dispatch a builder that cannot be resumed is not replaced: the work waits for the owner, with two exceptions (wf-yiz, in the workflow repository), because a replacement could silently redo or contradict half-done work.
+
+\## Decision
+
+When dispatch-v2 cannot go on with a phase's builder, it starts a fresh one from the last finished story and does not ask the owner. The fresh builder keeps what is committed on the phase's branch, and reads anything uncommitted before it goes on.
+
+The old dispatch keeps its rule for as long as it is used.
+
+\## Rationale
+
+In dispatch-v2 every finished story is committed on the phase's branch, so at most one story is half done, and handing over between builders is ordinary there. Waiting would leave an unattended run standing until the owner notices.
+
+\## Alternatives Considered
+
+\- **Wait for the owner, as in the old dispatch:** safe where half-done work could be lost with its worktree; here it only costs time.
+
+#### How it was decided
+
+Decided by the owner on 2026-12-30: 'Yes, start a fresh one' (docket card c1827).
 
 ## To decide
 
