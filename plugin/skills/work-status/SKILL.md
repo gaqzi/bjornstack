@@ -43,7 +43,7 @@ of the record's standing:
 
 - `stories`: how many stories the feature holds before its feature
   review, a whole number of 1 or more
-- `stories done`: how many of them have landed on the feature branch, a
+- `stories done`: how many of them are built on the feature's branch, a
   whole number from 0 to `stories`
 - `last step`: the `step` of the latest working record that had the
   group; no line until there was one

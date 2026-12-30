@@ -4,13 +4,11 @@ paths:
   - "plugin/skills/triage/**"
   - "plugin/skills/story-definition/**"
   - "plugin/skills/dispatch/**"
-  - "plugin/skills/dispatch-v2/**"
   - "plugin/skills/go-red/**"
   - "plugin/skills/go-green/**"
   - "plugin/skills/generic-red/**"
   - "plugin/skills/quality-review/**"
   - "plugin/agents/**"
-  - "plugin/hooks/**"
 ---
 
 # Changing a step of the delivery line
@@ -48,7 +46,7 @@ When a step changes what it hands on, change its row here too.
 | Story definition | Scheduler | The label `ready:dispatch` on what is to be run, with nothing blocking it: an epic with open stories and no open epic under it, or a story with no parent. It means that no question about it is open. A copy of the label on a story under an epic means nothing | Without the label it is never started |
 | Scheduler | Dispatch | One run is one epic, or one story with no parent. Its prompt names dispatch and gives the owner's yes to land and push. A bead is never started twice | What a run is decides what is built and reviewed together; a failed run is the owner's to pick up |
 | Dispatch | Builder and reviewers | How many stories one builder and one review take | Each hand-over costs reading in again, so smaller stories make this matter more |
-| Builder | Reviewers | The diff with its tests, and the builder's report: its concerns, and what it assumed, did not check or cut | The more the builder proves, the less a review repeats |
+| Builder | Reviewers | The diff with its tests, and what the builder hands back: what it built, its calls and questions, the checks it ran, what it did not check, and new data and reach | The more the builder proves, the less a review repeats |
 
 What the scheduler starts is decided in docket's repo, in
 `internal/backlog/scheduler`. Read it there before relying on its rows.

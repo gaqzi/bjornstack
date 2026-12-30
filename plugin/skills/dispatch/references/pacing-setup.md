@@ -93,8 +93,7 @@ Expect `CONTINUE <used>`, or `PAUSE` if the window really is that full.
   on every message in an interactive session. Headless sessions never
   redraw it.
 - A wake-up scheduled for the reset fires only while the session that
-  scheduled it is open and idle. Closing the terminal ends the chain;
-  reopening and asking to continue the chain resumes it from the
-  ledger.
+  scheduled it is open and idle. Closing the terminal ends the run;
+  dispatching the same phase again goes on from where it was.
 - `rate_limits` appears only for claude.ai Pro and Max accounts, after
   the session's first API response.

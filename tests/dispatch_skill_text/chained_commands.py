@@ -1,7 +1,7 @@
 import re
 
 COMMAND_WORDS = {"git", "bash", "sh", "echo", "cd", "read", "nix"}
-SKILL_SCRIPT_PREFIX = "<this skill's dir>/script/"
+SKILL_SCRIPT_PREFIX = "<scripts>/"
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 PLACEHOLDER = re.compile(r"<[^<>]*>")
 QUOTED = re.compile(r"'[^']*'")

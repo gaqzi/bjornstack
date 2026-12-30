@@ -101,6 +101,7 @@ told to. Use these headings, with "none" where there is nothing:
   you chose over what.
 - **Questions**: each place where you think that the story is wrong or
   silent in a way that matters, with what you suggest.
+- **Checks**: the commands you ran, and the commit they passed on.
 - **Not checked**: what you did not prove, and what you took for granted.
 - **New data and reach**: what the change newly reads from outside, puts
   into a command, a query, a path or a setting, or lets someone reach or

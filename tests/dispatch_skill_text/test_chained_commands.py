@@ -23,7 +23,7 @@ OUTLINE_ROWS = [
     ("cd .claude/worktrees/feat", "cd"),
     ("git diff B F > .dispatch/x/review.diff", ">"),
     ("git log --oneline | tail -1", "|"),
-    ("<this skill's dir>/script/run-suite C L 'true'; ls", ";"),
+    ("<scripts>/run-suite C L 'true'; ls", ";"),
     ("echo '.dispatch/' >> .git/info/exclude", ">>"),
 ]
 
@@ -89,7 +89,7 @@ def test_every_failure_is_listed_not_only_the_first():
         "read a && ls",
         "nix develop && ls",
         "NAME=value git log && ls",
-        "<this skill's dir>/script/save-diff B F && ls",
+        "<scripts>/save-diff B F && ls",
         "/opt/skill/script/save-diff B F && ls",
     ],
 )
@@ -115,7 +115,7 @@ def test_a_span_that_is_not_a_command_span_is_unchecked(span):
 
 
 def test_a_placeholder_apostrophe_opens_no_quote():
-    got = chained_commands(with_span("<this skill's dir>/script/save-diff B F"))
+    got = chained_commands(with_span("<scripts>/save-diff <the phase's base> F"))
 
     assert got == []
 
@@ -136,7 +136,7 @@ def test_a_span_that_is_cd_alone_passes():
     "span",
     [
         "git log --grep 'a; b | c'",
-        "<this skill's dir>/script/run-suite C L '<test command>'",
+        "<scripts>/run-suite C L '<test command>'",
     ],
 )
 def test_semicolon_and_pipe_inside_single_quotes_pass(span):

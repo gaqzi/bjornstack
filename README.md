@@ -98,7 +98,7 @@ See [strategies/FORMAT.md](strategies/FORMAT.md) for the full format spec.
 
 ### Protocols — WHAT
 
-Short lists of concrete steps for one agent role, such as the test-writer:
+Short lists of concrete steps for one agent role, such as the builder:
 `go-red` for Go, and `generic-red` for languages with no protocol of their
 own. Instead of one document per strategy per language, each protocol
 holds only the steps its role takes, grouped by the situation they
@@ -182,21 +182,16 @@ stories. `/bjornstack:triage` sorts the bugs and small changes that wait
 into phases and single stories. workflow no longer ships a story-definition, so with both
 plugins installed there is one, bjornstack's.
 
-`/bjornstack:dispatch-v2` runs one phase to landed with one builder and
-one review. It is being tried beside dispatch.
-
-`/bjornstack:dispatch` hands defined stories to build and review agents
-and runs them to landed. It is a copy of workflow's dispatch at commit
-15133f5 of skills--private, with its `implementer`, `arbiter`,
-`reviewer-spec` and `reviewer-security` agents in `plugin/agents/`; the
-text is unchanged apart from the plugin name. Its `test-writer`, `green` and
-`reviewer-quality` agents are still workflow's.
+`/bjornstack:dispatch` runs one phase from written to landed: one
+`builder` builds its stories in order, and the whole is reviewed once by
+`reviewer-spec`, `reviewer-quality` and, when the change calls for it,
+`reviewer-security`. The agents are in `plugin/agents/`.
 
 bjornstack reaches a project through three channels: the plugin, the
 Go module and the flake; see [bs-l28a](docs/decisions.md) for the
 decision.
 
-The agent-facing rules (skills, agents, hooks, tenets, strategies,
+The agent-facing rules (skills, agents, tenets, strategies,
 languages) come through this plugin.
 
 The Go guards come as one Go module,

@@ -21,13 +21,12 @@ a Go protocol.
 
 How an agent loads its protocol:
 
-- The test-writer has one protocol for Go and one for other languages.
-  It loads the one it needs with the Skill tool once it has read its
-  brief, by the language of the test file it writes. The list in
-  `plugin/agents/test-writer.md` says which; a protocol for one more
-  language adds a line there, before the last.
-- The green and reviewer-quality agents each have one protocol and load
-  it through their `skills:` frontmatter.
+- The builder loads those for the language it works in with the Skill
+  tool, before it writes a test and before it writes code.
+  `plugin/agents/builder.md` says which; a protocol for one more
+  language is named there.
+- The reviewer-quality agent has one protocol and loads it through its
+  `skills:` frontmatter.
 
 ```
 ---
@@ -111,7 +110,7 @@ use the citation forms without the parentheses.
 ```
 ---
 name: go-red
-description: Write failing Go tests. Load only in the test-writer agent.
+description: Write failing Go tests. Load only in the builder agent.
 ---
 ## When the story has no test yet
 1. Write one black-box test that enters through the public interface

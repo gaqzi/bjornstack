@@ -2,7 +2,7 @@
 name: quality-review
 description: Review a diff in any language. Load only in the reviewer-quality agent.
 ---
-## When you get a feature diff; on a fix round's diff, skip only this section
+## When you get a phase's diff; on a fix round's diff, skip only this section
 1. Plant three mutants per story, so six for two, each changing one production
    line it touched that decides an outcome; a line can take several; replace
    any no input can tell from the original (review-by-experiment#plant-mutants).
