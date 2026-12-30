@@ -23,6 +23,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-qpbl | A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks from the flake | guards, guards-go, plugin, project |
 | bs-l28a | A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks and tools from the flake | guards, guards-go, plugin, project |
 | bs-16dt | The delivery line is judged as a whole: right behaviour first, then code that is easy to change, then total tokens and time | delivery |
+| bs-57x0 | feature-design interviews the owner in depth, so that story-definition can run unattended later | delivery, story-definition |
 
 ## Accepted
 
@@ -605,6 +606,33 @@ The owner's words: "good test coverage and fast test suites, and then that we bu
 #### How it was decided
 
 Decided by the owner on 2026-12-30: 'Yes, record it as written' (docket card c1814).
+
+### bs-57x0: feature-design interviews the owner in depth, so that story-definition can run unattended later
+
+Areas: delivery, story-definition
+
+\## Context
+
+Agents were allowed to start both skills on 2026-12-30. A check was then added to story-definition that stopped it when the work did not look settled and sent it to feature-design. The owner had it taken out: "let's keep these changes limited so it doesn't silence the skills too much".
+
+\## Decision
+
+feature-design may interview the owner at length. What the owner wants to build is in the record it leaves, so story-definition runs unattended from that record. story-definition is allowed to stop and ask the owner when the record does not settle something.
+
+Agents may start both skills. If that turns out too finicky, both go back to being started only by the owner, or by docket on the owner's behalf.
+
+\## Rationale
+
+The owner: "I allow for in-depth interviews with feature-definition in order to allow story-definition to run unattended later, because it should have all the info from that interview to understand what I want to build. it is allowed to stop and ask." The owner's time goes where they are present and care, and the rest of the line runs without them.
+
+\## Alternatives Considered
+
+\- **A check at the start of story-definition that sends unsettled work to feature-design:** stops unattended runs, and feature-design should be rare outside sessions the owner takes part in.
+\- **Only the owner or docket starts them:** kept as the way back. Skills that tell a session to load story-definition, such as docket's review-reports, would stop there.
+
+#### How it was decided
+
+Decided by the owner on 2026-12-30, in chat. The words quoted are theirs; 'feature-definition' is feature-design.
 
 ## To decide
 
