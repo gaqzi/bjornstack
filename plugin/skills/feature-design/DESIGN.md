@@ -4,7 +4,7 @@
 
 The owner is interviewed about a feature until its stories can be
 written and built without them in the normal case (bs-au40.1). It leaves
-a record that story-definition's next version (bs-au40.2) starts from.
+a record that story-definition (bs-au40.2) starts from.
 
 ## Decisions
 
@@ -47,7 +47,8 @@ a record that story-definition's next version (bs-au40.2) starts from.
 - **A phase is small enough to write its stories in one go,** about
   eight at most. It is a sign to look again and not a limit. A whole
   feature given as one phase became 16 and 21 stories in the comparison
-  that the next version of story-definition was tried in.
+  that today's story-definition was tried in, against the one it
+  replaced.
 - **The record names what the feature touches, and each tenet it goes
   against with the owner's answer.** The next skill asks the owner when
   stories would differ from what was settled, when something cannot be

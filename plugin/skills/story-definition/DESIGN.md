@@ -1,11 +1,15 @@
-# story-definition-v2: design record
+# story-definition: design record
 
 ## What and why
 
 One settled phase becomes stories that can be built without asking, so
-that the owner is asked only what is theirs to decide (bs-au40.2). It is
-on trial beside story-definition, which stays in use until the owner
-declares this one current.
+that the owner is asked only what is theirs to decide (bs-au40.2).
+
+It replaced an older skill of the same name by the owner's choice on
+2026-12-30, after a build comparison: two builds from its stories had no
+wrong behaviour, where two builds from the older skill's single story
+had 3 each (bs-au40.5). "The old skill" below is that one; its text and
+design record are in git, before the commit that removed it.
 
 ## Decisions
 
@@ -32,7 +36,7 @@ declares this one current.
   and is noise otherwise.
 - **It reads the code, and its stories speak of outcomes.** Asked by the
   owner whether it must (2026-12-29). In the comparison below three of
-  the six serious faults of today's skill came from not knowing how the
+  the six serious faults of the old skill came from not knowing how the
   code behaves after a restart or what it records. The code can change
   before a story is built, so the story does not lean on places in it.
   Automatic checks are looked at only when a story may run into one.
@@ -60,12 +64,12 @@ declares this one current.
 Three reviewers read it on 2026-12-28, one of them against the 29
 mistakes, again after each rewrite.
 
-Then it was compared with story-definition the same day: another
+Then it was compared with the old skill the same day: another
 project's feature, already built, given as its owner had settled it, two
 runs of each on claude-opus-5-6. A judge read the four results without
 knowing which was which.
 
-| | story-definition | this one |
+| | the old skill | this one |
 |---|---|---|
 | Serious faults, in the two runs | 3 and 3 | 1 and 0 |
 | Owner's decisions gone against | 1 and 1 | 1 and 0 |
@@ -86,4 +90,4 @@ also showed that "all reshaping first" would hold the owner's first
 result back, so each now stands right before the story that needs it.
 
 The example comes from another project's Trends page, so that feature
-must not be used to compare it with story-definition.
+must not be used to compare it with another version.

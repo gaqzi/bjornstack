@@ -1,11 +1,11 @@
 ---
-name: story-definition-v2
-description: "Turns one settled phase of a feature into stories an agent can build without asking, and works without the owner. On trial beside story-definition."
+name: story-definition
+description: "Turns one settled phase of a feature into stories an agent can build without asking, and works without the owner."
 argument-hint: "[the phase's record]"
 disable-model-invocation: true
 ---
 
-# Story definition, version 2
+# Story definition
 
 You get one phase of a feature that has been settled with the owner. You
 turn it into stories that an agent can build without asking anyone,

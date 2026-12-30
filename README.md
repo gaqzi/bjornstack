@@ -175,13 +175,11 @@ claude plugin install workflow@gaqzi--private
 ```
 
 The plugin carries `tenets/`, `strategies/`, `languages/` (Go, plus
-the Node and Python conventions, marked unreviewed), `agents/` and two
-skills, `/bjornstack:story-definition` and `/bjornstack:dispatch`. The
-story-definition skill began as a fork of workflow's story-definition
-at commit 963e3e9 of skills--private and has since grown its own design
-phase. workflow no longer ships one, so with both plugins installed
-there is one story-definition, bjornstack's, and it loads without
-being named.
+the Node and Python conventions, marked unreviewed), `agents/` and its
+skills. `/bjornstack:feature-design` settles a feature with its owner,
+and `/bjornstack:story-definition` turns a settled phase of it into
+stories. workflow no longer ships a story-definition, so with both
+plugins installed there is one, bjornstack's.
 
 `/bjornstack:dispatch` hands defined stories to build and review agents
 and runs them to landed. It is a copy of workflow's dispatch at commit
