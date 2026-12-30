@@ -1,6 +1,6 @@
 ---
 name: go-green
-description: Make failing Go tests pass. Load only in the green agent.
+description: Make failing Go tests pass. Load only in the green and builder agents.
 ---
 ## When you start a change
 1. Use only what the `go` directive in `go.mod` offers (go.md go-version).

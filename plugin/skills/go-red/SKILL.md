@@ -1,6 +1,6 @@
 ---
 name: go-red
-description: Write failing Go tests. Load only in the test-writer agent.
+description: Write failing Go tests. Load only in the test-writer and builder agents.
 ---
 ## When an operation in the story has tests, old or just written
 1. At a new case, fold its operation's 3+ (sub)tests or rows varying only in
