@@ -48,6 +48,12 @@ a record that story-definition (bs-au40.2) starts from.
   there and everywhere it is used, by a story of its own. The interview
   changes no file of words itself, and whoever builds from the record
   was not there.
+- **Every phase is labelled `ready:define` when the interview is done.**
+  The owner, of docket's scheduler: "so it knows the expected steps";
+  the first phase too (docket c1822, 2026-12-30). Which phase comes when
+  is said by what blocks it, so the label has one meaning. A later phase
+  has it before it is settled in detail: story-definition asks where it
+  must. It goes on last, as docket may start on it at once.
 - **A phase is small enough to write its stories in one go,** about
   eight at most. It is a sign to look again and not a limit. A whole
   feature given as one phase became 16 and 21 stories in the comparison

@@ -150,4 +150,14 @@ A later phase holds what it gives and what is still open.
 When a phase changes how work itself is done, mark it so and say what
 should get better.
 
-Writing the stories is the next step and not part of this one.
+Writing the stories is the next step and not part of this one. Where the
+work is kept as beads, the label `ready:define` on a phase says that it
+waits for that step, and something may start it with nobody watching:
+
+- each phase is blocked by the phase before it that it builds on;
+- once the record is whole and checked, as the last thing you write, add
+  the label to each phase, but not to the feature's epic. Leave it off
+  one whose stories the owner says they will have written themselves;
+- before you change a phase that has `ready:define` or `ready:dispatch`,
+  take that label off. When you are done it gets `ready:define` by the
+  same rule, as stories it already has must be read against the change.

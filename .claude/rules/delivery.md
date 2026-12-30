@@ -39,6 +39,7 @@ When a step changes what it hands on, change its row here too.
 | From | To | What the next step relies on | When it changes |
 |---|---|---|---|
 | Feature design | Story definition | What the owner settled, in their words, and what is still open | Less settled means more questions to the owner later |
+| Feature design | Scheduler | The label `ready:define` on each phase that waits for its stories, blocked by the phase before it. Docket does not read it yet (dk-hh9d in its repo) | A phase without the label waits for the owner to start it |
 | Story definition | Builder | The story's words are right and cover its cases | Clearer stories leave the builder fewer calls; thinner ones leave more |
 | Story definition | Reviewers | The same story, as what the code is judged against | A wrong story passes review unless the reviewer is told to question it |
 | Story definition | Scheduler | The label `ready:dispatch` on what is to be run, with nothing blocking it: an epic with open stories and no open epic under it, or a story with no parent. It means that no question about it is open. A copy of the label on a story under an epic means nothing | Without the label it is never started |
