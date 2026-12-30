@@ -178,7 +178,8 @@ The plugin carries `tenets/`, `strategies/`, `languages/` (Go, plus
 the Node and Python conventions, marked unreviewed), `agents/` and its
 skills. `/bjornstack:feature-design` settles a feature with its owner,
 and `/bjornstack:story-definition` turns a settled phase of it into
-stories. workflow no longer ships a story-definition, so with both
+stories. `/bjornstack:triage` sorts the bugs and small changes that wait
+into phases and single stories. workflow no longer ships a story-definition, so with both
 plugins installed there is one, bjornstack's.
 
 `/bjornstack:dispatch` hands defined stories to build and review agents

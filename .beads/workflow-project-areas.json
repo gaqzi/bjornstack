@@ -96,6 +96,7 @@
       ],
       "dirs": [
         "plugin/skills/feature-design/",
+        "plugin/skills/triage/",
         "plugin/skills/story-definition/",
         "evals/story-definition/"
       ]

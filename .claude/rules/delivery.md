@@ -1,6 +1,7 @@
 ---
 paths:
   - "plugin/skills/feature-design/**"
+  - "plugin/skills/triage/**"
   - "plugin/skills/story-definition/**"
   - "plugin/skills/dispatch/**"
   - "plugin/skills/go-red/**"
@@ -13,8 +14,8 @@ paths:
 
 # Changing a step of the delivery line
 
-Work passes through these steps, from a feature the owner has settled to
-code on main: feature design, story definition, docket's scheduler,
+Work passes through these steps, from a feature the owner has settled,
+or bugs that wait, to code on main: feature design or triage, story definition, docket's scheduler,
 dispatch, the builder, the reviewers. Together they are the line. A
 change to one moves work to or from the others.
 
@@ -39,6 +40,7 @@ When a step changes what it hands on, change its row here too.
 | From | To | What the next step relies on | When it changes |
 |---|---|---|---|
 | Feature design | Story definition | What the owner settled, in their words, and what is still open | Less settled means more questions to the owner later |
+| Triage | Story definition | Bugs that share a cause or the same code are one phase, and the others stories with no parent. Both have the label `ready:define` while something is still to be written | Looser groups make phases whose stories share nothing to read, and wait for each other |
 | Feature design | Scheduler | The label `ready:define` on each phase that waits for its stories, blocked by the phase before it. Docket does not read it yet (dk-hh9d in its repo) | A phase without the label waits for the owner to start it |
 | Story definition | Builder | The story's words are right and cover its cases | Clearer stories leave the builder fewer calls; thinner ones leave more |
 | Story definition | Reviewers | The same story, as what the code is judged against | A wrong story passes review unless the reviewer is told to question it |
