@@ -62,27 +62,78 @@
         "scripts/"
       ]
     },
-    "dispatch": {
+    "delivery": {
       "loads": [
         "tenets",
         "strategies"
       ],
-      "rules": [],
+      "rules": [
+        "delivery"
+      ],
+      "dirs": []
+    },
+    "dispatch": {
+      "loads": [
+        "delivery",
+        "tenets",
+        "strategies"
+      ],
+      "rules": [
+        "delivery"
+      ],
       "dirs": [
-        "plugin/skills/dispatch/",
-        "plugin/agents/",
-        "plugin/hooks/"
+        "plugin/skills/dispatch/"
       ]
     },
     "story-definition": {
       "loads": [
+        "delivery",
         "tenets",
         "strategies"
       ],
-      "rules": [],
+      "rules": [
+        "delivery"
+      ],
       "dirs": [
+        "plugin/skills/feature-design/",
         "plugin/skills/story-definition/",
         "evals/story-definition/"
+      ]
+    },
+    "implementation": {
+      "loads": [
+        "delivery",
+        "tenets",
+        "strategies"
+      ],
+      "rules": [
+        "delivery"
+      ],
+      "dirs": [
+        "plugin/agents/implementer.md",
+        "plugin/agents/test-writer.md",
+        "plugin/agents/green.md",
+        "plugin/agents/arbiter.md",
+        "plugin/skills/go-red/",
+        "plugin/skills/go-green/",
+        "plugin/skills/generic-red/",
+        "plugin/hooks/"
+      ]
+    },
+    "review": {
+      "loads": [
+        "delivery",
+        "tenets",
+        "strategies"
+      ],
+      "rules": [
+        "delivery"
+      ],
+      "dirs": [
+        "plugin/agents/reviewer-spec.md",
+        "plugin/agents/reviewer-quality.md",
+        "plugin/agents/reviewer-security.md",
+        "plugin/skills/quality-review/"
       ]
     },
     "test-design": {

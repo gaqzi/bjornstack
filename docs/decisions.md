@@ -22,6 +22,7 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-px1l | A protocol is fit for its agent when a small model, given only the protocol and a change, cites the rules the change needs in 3 of 3 fresh runs | plugin |
 | bs-qpbl | A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks from the flake | guards, guards-go, plugin, project |
 | bs-l28a | A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks and tools from the flake | guards, guards-go, plugin, project |
+| bs-16dt | The delivery line is judged as a whole: right behaviour first, then code that is easy to change, then total tokens and time | delivery |
 
 ## Accepted
 
@@ -598,6 +599,37 @@ A flake input does the same for the shared checks: each project has a commit in 
 #### How it was decided
 
 Decided by the owner on the docket, 2026-12-29 (c1609: the map command comes through the flake; c1614: "Approve the text"). It replaces bs-qpbl: the plugin and the Go guards parts are unchanged, and the flake's part now covers tools as well as checks.
+
+### bs-16dt: The delivery line is judged as a whole: right behaviour first, then code that is easy to change, then total tokens and time
+
+Areas: delivery
+
+\## Context
+
+Work goes from a settled feature to stories, a builder, reviews and landing. Each step was improved by itself. On 2026-12-30 a cheaper builder and a story definition that writes more, smaller stories turned out to pull against each other: dispatch gave every story its own builder and review, so the smaller stories could cost more than the builder saved. The owner: "I haven't been looking at the 'whole delivery pipeline' and been overly focused on individual parts."
+
+\## Decision
+
+The line runs from settling a feature to code landed on main. We want, in this order:
+
+1\. The software does what the owner meant. Where the story is unclear or seems wrong, the owner is asked rather than overridden.
+2\. The code is easy to change later: small units with one reason to change, and fast tests that fail when a rule is broken.
+3\. The fewest tokens and the least time in total, over all steps and any rework.
+
+A step may cost more when the whole line gets better by it. No step's method is kept for its own sake.
+
+\## Rationale
+
+The owner's words: "good test coverage and fast test suites, and then that we build things well and without wasting time and tokens when some better up-front work could've been done"; "the main thing I want out of the codebase is that it's maintainable longterm"; "what each step ought to be doing to give the best quality and least tokens". In the build trial of bs-au40.5 clearer stories, not a better builder, removed the wrong behaviour.
+
+\## Alternatives Considered
+
+\- **Tokens and time before code that is easy to change:** offered to the owner and not chosen.
+\- **Judge each step by its own cost:** a step can get cheaper by making the next one dearer.
+
+#### How it was decided
+
+Decided by the owner on 2026-12-30: 'Yes, record it as written' (docket card c1814).
 
 ## To decide
 
