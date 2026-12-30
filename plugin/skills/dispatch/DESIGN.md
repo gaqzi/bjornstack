@@ -41,8 +41,7 @@ Non-goals:
 
 - Defining or slicing stories. story-definition does that, and a story
   that fails the dispatch checks goes back there. The checks are in
-  `references/readiness.md`, which story-definition links to and has
-  a reviewer run before filing (bs-5tta).
+  `references/readiness.md`.
 - Knowing where decisions are stored. The project decides (a tracker,
   a log, a file); the skill asks the project's instructions, and when
   nothing says, the final report is the record.
@@ -365,8 +364,8 @@ itself", so an epic with open sub-epics and no open story of its own is
 not dispatched. One with an open feature branch and ledger still is, or
 an epic holding both kinds, with its own stories built but not on main,
 could never be continued or landed. Neither is a sub-epic while an epic
-it is blocked by is open: story-definition labels a later phase's
-stories at filing, so dispatch is what holds them until the earlier
+it is blocked by is open: a later phase's stories can carry
+`ready:dispatch`, so dispatch is what holds them until the earlier
 phase is closed; a deferred story keeps it unclosed. Both are checked
 before readiness, and a dispatcher, with nobody to ask, stops before Set
 up. Do not make either a readiness refusal: it takes off
@@ -1539,11 +1538,10 @@ defects that the close-out rules answer.
 - Whether the coordinator should triage, or a small triage agent
   should, once findings per round are seen in practice.
 - Parallel waves: how to express which stories can run together
-  (story-definition already emits `Depends on`), and whether the
-  coordinator or a wave agent merges.
-- The story-review profile: reviewers run story-definition's handoff
-  checklist as adversarial implementers, green is zero open questions,
-  landing is filing. Chosen next because a bad story costs a whole
-  implementer run. Open: which agent runs it, one reader or several
-  lenses.
+  (story-definition already marks what each story waits for), and
+  whether the coordinator or a wave agent merges.
+- The story-review profile: reviewers read a story as adversarial
+  implementers, green is zero open questions, landing is filing. Chosen
+  next because a bad story costs a whole implementer run. Open: which
+  agent runs it, one reader or several lenses.
 - Security lens: needs a source and an eval.

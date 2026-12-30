@@ -1,1 +1,0 @@
-../../dispatch/references/readiness.md

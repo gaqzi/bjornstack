@@ -1,7 +1,7 @@
 """script/*, black-box: each dev script puts itself in the flake's dev shell.
 
 Two tests, one per boundary, as the story's two scenarios. The outline
-(bump, context, decisions, guidance, protocol-coverage, source-drift, test;
+(bump, check-ids, context, decisions, protocol-coverage, source-drift, test;
 FLAKE_DEV_SHELL unset or bjornstack) is one parametrised test over the real scripts, run by
 path as executables from the repo's script/ directory with a fake nix as the
 only tool on PATH: no python3, so only the shebang can reach the flake's
@@ -13,7 +13,7 @@ it so that a shebang that looked for the flake by the script's own location
 would succeed, run bump and change the manifests; nix looks from the
 working directory, finds none and fails. The file is small because it
 checks only the shebang: bump and protocol-coverage have their own tests,
-which run copies as python3 <copy>, and context, decisions and guidance
+which run copies as python3 <copy>, and check-ids, context and decisions
 have none under tests/.
 """
 
@@ -79,7 +79,7 @@ def fake_nix_path(tmp_path):
         pytest.param("bump", None, "python3", id="bump, outside the shell"),
         pytest.param("context", None, "python3", id="context, outside the shell"),
         pytest.param("decisions", None, "python3", id="decisions, outside the shell"),
-        pytest.param("guidance", None, "python3", id="guidance, outside the shell"),
+        pytest.param("check-ids", None, "python3", id="check-ids, outside the shell"),
         pytest.param(
             "protocol-coverage", None, "python3", id="protocol-coverage, outside the shell"
         ),

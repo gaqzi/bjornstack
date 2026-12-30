@@ -1,0 +1,84 @@
+#!/usr/bin/env -S nix develop --no-warn-dirty -c python3
+"""Check the ids of strategy steps and tenet violations (decision bs-6mq).
+
+Runs in the dev shell of the flake of the directory it is started in,
+so start it from inside the bjornstack repo.
+
+Usage: script/check-ids
+
+Every step in strategies/ carries an id: a top-level step either has
+one, or is a path whose label has none and whose nested steps each have
+one. Nested items under a step with an id are its cases and carry none.
+Every VIOLATIONS bullet in tenets/ carries one too. Ids are kebab-case
+and unique within their file. Prints each gap and exits 1 when there is
+one.
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SKIP_FILES = {"FORMAT.md", "FUTURES.md", "RELATIONSHIPS.md"}
+ID = r"(?:\*\*([a-z0-9]+(?:-[a-z0-9]+)*)\.\*\* )?"
+STEP = re.compile(r"^(\d+)\. " + ID)
+NESTED = re.compile(r"^   (\d+)\. " + ID)
+VIOLATION = re.compile(r"^- " + ID)
+
+
+def step_ids(text):
+    """The (label, id) of each step that must carry one, and the gaps in
+    the labels of paths."""
+    steps = []
+    for line in text.split("\n"):
+        if line == "---" or line.startswith("OUTCOMES:"):
+            break
+        if m := STEP.match(line):
+            steps.append((m[1], m[2], []))
+        elif steps and (m := NESTED.match(line)):
+            steps[-1][2].append((f"step {steps[-1][0]}.{m[1]}", m[2]))
+    ids, gaps = [], []
+    for n, sid, nested in steps:
+        if any(nested_id for _, nested_id in nested):
+            if sid:
+                gaps.append(f"path label {n} has an id")
+            ids += nested
+        else:
+            ids.append((f"step {n}", sid))
+    return ids, gaps
+
+
+def violation_ids(text):
+    """The (label, id) of each VIOLATIONS bullet."""
+    ids, on = [], False
+    for line in text.split("\n"):
+        if line.startswith("VIOLATIONS:"):
+            on = True
+        elif line.startswith("WHY:"):
+            break
+        elif on and (m := VIOLATION.match(line)):
+            ids.append((f"violation '{line[2:40]}'", m[1]))
+    return ids, []
+
+
+def main():
+    failed = False
+    for folder, read in (("strategies", step_ids), ("tenets", violation_ids)):
+        for path in sorted((ROOT / folder).glob("*.md")):
+            if path.name in SKIP_FILES:
+                continue
+            ids, gaps = read(path.read_text())
+            seen = set()
+            for label, sid in ids:
+                if not sid:
+                    gaps.append(f"{label} has no id")
+                elif sid in seen:
+                    gaps.append(f"id {sid} repeats")
+                seen.add(sid)
+            for gap in gaps:
+                print(f"{folder}/{path.name}: {gap}", file=sys.stderr)
+                failed = True
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

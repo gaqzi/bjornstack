@@ -1838,7 +1838,7 @@ not as the incident. "Stories that touch scheduling must name the
 clock mechanism" is a learning; "the export story didn't say how to
 fake the clock" is evidence, and goes after the rule as one line.
 Where the cause is fixable, say where the fix belongs: a story defect
-points at story-definition's checklist, a wrong test command at the
+points at story-definition, a wrong test command at the
 project's instructions, a missed convention at the conventions file,
 a missing brief field at this skill. Put the suggestions in the final
 report for the user to act on; do not apply them.

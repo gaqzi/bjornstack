@@ -117,7 +117,7 @@ or an eval case cites it as `<file stem>#<id>`, such as
 
 An id is kebab-case, unique within its file, and names the rule the
 step states, not its position. It is never renamed; when the step is
-deleted, its id is retired and not reused. `script/guidance` stops and
+deleted, its id is retired and not reused. `script/check-ids` fails and
 names each step without an id.
 
 ### Rationale section (optional)

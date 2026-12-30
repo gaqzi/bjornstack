@@ -554,10 +554,8 @@ the kebab-case version of the tenet name (e.g., "Fail Early and Loud" →
 
 When writing multiple tenets at once, write all files in parallel.
 
-Add each new tenet's file name, without `.md`, to the `tenets` list in
-`script/guidance.d/steps.json`; for a renamed tenet, replace its old
-name there. Then run `script/guidance` and commit the copies it writes
-with the tenet.
+Then run `script/check-ids`: it names each violation without an id and
+each id that repeats.
 
 ### 3. Update cross-references
 

@@ -46,7 +46,7 @@ under it carry none.
 
 An id is kebab-case, unique within its file, and names the failure
 mode, not its position. It is never renamed; when the violation is
-deleted, its id is retired and not reused. `script/guidance` stops and
+deleted, its id is retired and not reused. `script/check-ids` fails and
 names each violation without an id.
 
 ### Good and Bad cases
