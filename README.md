@@ -193,7 +193,7 @@ repo: `.bjornstack/project-areas.json`, the areas the work is about, and
 `.bjornstack/project-setup.json`, the release the repo is on.
 
 bjornstack reaches a project through three channels: the plugin, the
-Go module and the flake; see [bs-op4r](docs/decisions.md) for the
+Go module and the flake; see [bs-lblc](docs/decisions.md) for the
 decision.
 
 The agent-facing rules (skills, agents, tenets, strategies,

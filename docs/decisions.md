@@ -26,6 +26,8 @@ change the bead and rerun the script. How decisions are made and recorded:
 | bs-57x0 | feature-design interviews the owner in depth, so that story-definition can run unattended later | delivery, story-definition |
 | bs-6e11 | In dispatch a lost builder is replaced by a fresh one from the last finished story, without asking | delivery, dispatch |
 | bs-op4r | A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks and tools, one-language ones included, from the flake | guards, guards-go, plugin, project |
+| bs-lblc | A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks and tools, one-language ones included, from the flake | guards, guards-go, plugin, project |
+| bs-9b0r | bjornstack writes its own programs in Go unless another language has a clear upside | plugin, project |
 
 ## Accepted
 
@@ -615,7 +617,7 @@ In dispatch every finished story is committed on the phase's branch, so at most 
 
 Decided by the owner on 2026-12-30: 'Yes, start a fresh one' (docket card c1827).
 
-### bs-op4r: A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks and tools, one-language ones included, from the flake
+### bs-lblc: A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks and tools, one-language ones included, from the flake
 
 Areas: guards, guards-go, plugin, project
 
@@ -635,7 +637,7 @@ bjornstack reaches a project through three channels.
 
 1\. Agent-facing rules (skills, agents, hooks, tenets, strategies, languages) come through the bjornstack Claude plugin.
 2\. The Go guards come as one Go module, `github.com/gaqzi/bjornstack/guards/go`. The project pins it with `go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@&lt;version>`, updates it with `@latest`, and runs `go tool bs-guards-go check` beside `go test` and `go tool bs-guards-go ci` in CI. The guards module has its own semver version, separate from the plugin's and starting at 0.1.0; its only record is the git tag `guards/go/vX.Y.Z`, and `bs-guards-go -version` prints it. A guards release is tagged with `script/bump --target go major|minor|patch`. It is tagged only when something under guards/go, other than its .md files, changed since the last guards tag. The binary embeds its golangci-lint config and the script guards it runs. The project provides golangci-lint v2 on PATH.
-3\. The shared checks and tools, which any project can use whatever its languages, come as one package in bjornstack's Nix flake: the command `bs-fmt`, and `bs-map`, which draws the map of a project's code. The project adds `github:gaqzi/bjornstack` as a flake input, leaves that input's nixpkgs as it is, and puts `packages.&lt;system>.default` in its dev shell. Its flake.lock pins a commit, `nix flake update bjornstack` moves it to the newest commit on main, and each command's `--version` prints it; the shared checks and tools have no version number and no tag. The package carries the programs its commands run. Its commands are Python packages that the flake wraps, so that uvx can run the same source. The package also carries programs by others that bjornstack's rules rely on, also when they serve one language only. The first is gomagi, for mutation testing in Go. A Go program is pinned in a go.mod of bjornstack's own that lists only tools, and the flake builds it from there with `go install`. A project does not pin it itself: it gets a newer one with `nix flake update bjornstack`.
+3\. The shared checks and tools, which any project can use whatever its languages, come as one package in bjornstack's Nix flake: the command `bs-fmt`, and `bs-map`, which draws the map of a project's code. The project adds `github:gaqzi/bjornstack` as a flake input, leaves that input's nixpkgs as it is, and puts `packages.&lt;system>.default` in its dev shell. Its flake.lock pins a commit, `nix flake update bjornstack` moves it to the newest commit on main, and each command's `--version` prints it; the shared checks and tools have no version number and no tag. The package carries the programs its commands run. Its commands are written in Go and built by the flake from bjornstack's own source; a command not yet ported from Python stays a Python package that the flake wraps. The package also carries programs by others that bjornstack's rules rely on, also when they serve one language only. The first is gomagi, for mutation testing in Go. A Go program is pinned in a go.mod of bjornstack's own that lists only tools, and the flake builds it from there with `go install`. A project does not pin it itself: it gets a newer one with `nix flake update bjornstack`.
 
 The project's `script/fmt` is a short entry point that runs `bs-fmt` in the project's dev shell. No check is copied into the project; formatters only that project needs stay in its `script/fmt.d/`.
 
@@ -660,7 +662,33 @@ A flake input does the same for the shared checks: each project has a commit in 
 
 #### How it was decided
 
-Decided by the owner on the docket, 2026-12-31 (c1923: bjornstack pins gomagi and installs it with go install, and the flake makes it available to all other projects; c1925: "yes, with the text below"). It replaces bs-l28a: only the lines on programs by others, at the end of the third channel, are new.
+Decided by the owner on the docket, 2026-12-31 (c1977: approve the text). It replaces bs-op4r: only the sentence on what the flake's commands are written in is new.
+
+### bs-9b0r: bjornstack writes its own programs in Go unless another language has a clear upside
+
+Areas: plugin, project
+
+\## Context
+
+bjornstack's commands and scripts were Python, while its guards and more and more of its tooling were Go. The owner: "it's mostly about unifying around one language when there's no clear upside to picking another." The flake already brings Go tools to every project.
+
+\## Decision
+
+A new program of bjornstack's own is written in Go unless another language has a clear upside. Existing Python is ported command by command, without changing behaviour. This does not cover programs by others that bjornstack runs, such as mdformat, or the rules and test support for projects written in other languages. A short shell entry point is not a program.
+
+\## Rationale
+
+One language means one toolchain, one set of test habits and one set of rules, and bjornstack's own code is then held to the Go guards and mutation testing it ships.
+
+\## Alternatives Considered
+
+\- Keep Python: two languages and test setups for good, and bjornstack's own code outside its guards.
+\- Go for new tools only: the same split.
+\- Port everything at once: nothing usable until the end, and no point to stop at.
+
+#### How it was decided
+
+Decided by the owner on the docket, 2026-12-31 (c1978: record the text as shown; from c1972).
 
 ## To decide
 
@@ -915,3 +943,52 @@ A flake input does the same for the shared checks: each project has a commit in 
 #### How it was decided
 
 Decided by the owner on the docket, 2026-12-29 (c1609: the map command comes through the flake; c1614: "Approve the text"). It replaces bs-qpbl: the plugin and the Go guards parts are unchanged, and the flake's part now covers tools as well as checks.
+
+### bs-op4r: A project gets bjornstack's rules from the plugin, its Go guards from a Go module and its shared checks and tools, one-language ones included, from the flake
+
+Areas: guards, guards-go, plugin, project  
+Closed: accepted  
+Superseded by: bs-lblc
+
+\## Context
+
+Why: bjornstack ships configs and tools (the Go guards first) that a project must get and keep current. The owner: "figure out how to install and maintain bjornstack in a project so we can update and maintain all these configs and tools. whether it's an install script or something else", and "we can't land it until they are installable and usable".
+
+The shared checks came later (bs-56xc). They are for any language, so the Go module cannot carry them, and they bring tools of their own, such as a markdown formatter. The owner: "there's a whole setup that rightfully belongs with bjornstack for making it easier to setup these kinds of checks", and a check "could just be something that we always ship with as code and not something that sits on the filesystem".
+
+The map came later still (bs-qrly). It is a tool and not a check: it refuses nothing, and a person runs it to see the code. The owner chose the flake for it in c1609.
+
+Scope: how a project gets bjornstack's rules, Go guards, shared checks and tools and keeps them current. Related: bs-lv7 (owner prefers plugin delivery over files stuck in the repo), bs-n8et.66 (guards run on CI and on the dev box beside the tests).
+
+\## Decision
+
+bjornstack reaches a project through three channels.
+
+1\. Agent-facing rules (skills, agents, hooks, tenets, strategies, languages) come through the bjornstack Claude plugin.
+2\. The Go guards come as one Go module, `github.com/gaqzi/bjornstack/guards/go`. The project pins it with `go get -tool github.com/gaqzi/bjornstack/guards/go/cmd/bs-guards-go@&lt;version>`, updates it with `@latest`, and runs `go tool bs-guards-go check` beside `go test` and `go tool bs-guards-go ci` in CI. The guards module has its own semver version, separate from the plugin's and starting at 0.1.0; its only record is the git tag `guards/go/vX.Y.Z`, and `bs-guards-go -version` prints it. A guards release is tagged with `script/bump --target go major|minor|patch`. It is tagged only when something under guards/go, other than its .md files, changed since the last guards tag. The binary embeds its golangci-lint config and the script guards it runs. The project provides golangci-lint v2 on PATH.
+3\. The shared checks and tools, which any project can use whatever its languages, come as one package in bjornstack's Nix flake: the command `bs-fmt`, and `bs-map`, which draws the map of a project's code. The project adds `github:gaqzi/bjornstack` as a flake input, leaves that input's nixpkgs as it is, and puts `packages.&lt;system>.default` in its dev shell. Its flake.lock pins a commit, `nix flake update bjornstack` moves it to the newest commit on main, and each command's `--version` prints it; the shared checks and tools have no version number and no tag. The package carries the programs its commands run. Its commands are Python packages that the flake wraps, so that uvx can run the same source. The package also carries programs by others that bjornstack's rules rely on, also when they serve one language only. The first is gomagi, for mutation testing in Go. A Go program is pinned in a go.mod of bjornstack's own that lists only tools, and the flake builds it from there with `go install`. A project does not pin it itself: it gets a newer one with `nix flake update bjornstack`.
+
+The project's `script/fmt` is a short entry point that runs `bs-fmt` in the project's dev shell. No check is copied into the project; formatters only that project needs stay in its `script/fmt.d/`.
+
+The project keeps only its go.mod and go.sum lines, its flake input and flake.lock entry, its entry points and its own `.bjornstack/` records. Every guard and every shared check is on in every project; a project can list files that a shared check leaves alone, each with a reason, in `.bjornstack/checks.toml`. bjornstack targets greenfield or near-greenfield projects.
+
+\## Rationale
+
+Each alternative below failed on a stated reason: files copied into the repo get stuck there and cannot be updated easily; the plugin alone does not reach CI; `go install` gives no version per project; a go.mod at the repo root makes `@latest` resolve to a tag without Go code; and the owner wants the guards versioned apart from the plugin. A Go module pinned with `go get -tool` gives each project a version in its own go.mod and go.sum, an update with `@latest`, and the same binary on the dev box and in CI.
+
+A flake input does the same for the shared checks: each project has a commit in its own flake.lock, an update is one command, and the tools a check runs come with it at the version bjornstack tested. That is why the project leaves the input's nixpkgs alone: overriding it would swap those tools for untested versions. flake.lock already records the exact commit, so a version number would be a second record to keep.
+
+\## Alternatives Considered
+
+\- An install script that copies files: "they'd be stuck in the repo" (bs-lv7).
+\- Delivery through the plugin only: against "while we will run this on CI" (bs-n8et.66).
+\- `go install` to PATH: no version per project.
+\- A go.mod at the repo root: `@latest` would resolve to the old v0.1.1 tag, which has no Go code.
+\- Guards carrying the plugin's version: owner: "we keep it separate from bjornstack itself".
+\- Shared checks inside the Go guards module: a project without Go could not install them.
+\- Shared checks at tagged versions: each update would be an edit of flake.nix as well as of flake.lock.
+\- Shared checks through uvx alone: it brings Python packages, not other tools a check runs, such as a formatter written in another language.
+
+#### How it was decided
+
+Decided by the owner on the docket, 2026-12-31 (c1923: bjornstack pins gomagi and installs it with go install, and the flake makes it available to all other projects; c1925: "yes, with the text below"). It replaces bs-l28a: only the lines on programs by others, at the end of the third channel, are new.
