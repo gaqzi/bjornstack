@@ -22,8 +22,28 @@ func (r Report) Markdown() string {
 		fmt.Fprintf(&text, "- %s: %d\n", model.Name, model.Reviews)
 	}
 	text.WriteString("\nThese findings do not show what a smaller model would have missed.\n")
+	r.spend(&text)
 
 	return text.String()
+}
+
+// spend writes what was spent.
+func (r Report) spend(text *strings.Builder) {
+	s := r.Spend
+	fmt.Fprintf(text, "\n## Spend, at list prices and not what the plan bills\n\nPrices of %s.\n\n"+
+		"- total: $%.2f\n- main sessions: $%.2f\n- subagents: $%.2f\n- bjornstack:scout: %d runs, $%.2f\n\nBy model:\n\n",
+		s.PricesDate, s.USD, s.Main, s.Subagents, s.ScoutRuns, s.ScoutUSD)
+	for _, model := range s.Models {
+		if model.Unpriced {
+			fmt.Fprintf(text, "- %s: unpriced, %d tokens\n", oneLine(model.Name), model.Tokens)
+			continue
+		}
+		fmt.Fprintf(text, "- %s: $%.2f\n", oneLine(model.Name), model.USD)
+	}
+	text.WriteString("\nBy agent type:\n\n")
+	for _, agent := range s.Agents {
+		fmt.Fprintf(text, "- %s: $%.2f\n", oneLine(agent.Type), agent.USD)
+	}
 }
 
 // table writes the rows of the groups.

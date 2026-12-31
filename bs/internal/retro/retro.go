@@ -18,6 +18,7 @@ import (
 
 	"github.com/gaqzi/bjornstack/bs/internal/review"
 	"github.com/gaqzi/bjornstack/bs/internal/sorting"
+	"github.com/gaqzi/bjornstack/bs/internal/spend"
 	"github.com/gaqzi/bjornstack/bs/internal/transcript"
 )
 
@@ -28,7 +29,8 @@ const usage = `usage: bs-review-retro [--version | --help]
 
 collect gathers what the reviewers reported in every session transcript
 under <dir>, ~/.claude/projects when not given, with the notes their sessions
-wrote on the beads they reviewed. It writes the runs to
+wrote on the beads they reviewed, and sums what the sessions of the projects
+with a run used, at list prices. It writes these and the runs to
 tmp/review-retro/reviews.json in the project it is run in, the batches to
 sort to batch-<nnn>.json beside it, and prints what it read. That project
 and each folder given to --name are named there; any other is called
@@ -59,16 +61,22 @@ type Clock interface {
 // Command is bs-review-retro.
 type Command struct {
 	version, projects string
+	prices            []byte
 	clock             Clock
 	zone              *time.Location
 	stdout, stderr    io.Writer
 }
 
 // New returns bs-review-retro as built from version, reading the transcripts
-// under projects unless told otherwise, taking the time from clock, giving
-// dates as they are in zone and printing to stdout and stderr.
-func New(version, projects string, clock Clock, zone *time.Location, stdout, stderr io.Writer) *Command {
-	return &Command{version: version, projects: projects, clock: clock, zone: zone, stdout: stdout, stderr: stderr}
+// under projects unless told otherwise, pricing what they used by the table in
+// prices, taking the time from clock, giving dates as they are in zone and
+// printing to stdout and stderr.
+func New(
+	version, projects string, prices []byte, clock Clock, zone *time.Location, stdout, stderr io.Writer,
+) *Command {
+	return &Command{
+		version: version, projects: projects, prices: prices, clock: clock, zone: zone, stdout: stdout, stderr: stderr,
+	}
 }
 
 // Run runs bs-review-retro with args in the folder dir, which is absolute. It
@@ -145,11 +153,30 @@ func (c *Command) collect(dir string, args []string) error {
 	if len(got.Runs) == 0 {
 		return fmt.Errorf("no review report can be read (%d tried)", len(got.Unreadable)+got.StillRunning)
 	}
-	if err := write(folderOf(root), got); err != nil {
+	spent, err := c.spent(projects, got.Projects)
+	if err != nil {
+		return err
+	}
+	if err := write(folderOf(root), got, spent); err != nil {
 		return err
 	}
 
 	return printTo(c.stdout, counts(got))
+}
+
+// spent is what the sessions under projects used in the folders in counted,
+// priced.
+func (c *Command) spent(projects string, counted []string) (spend.Summary, error) {
+	prices, err := spend.ReadPrices(c.prices)
+	if err != nil {
+		return spend.Summary{}, fmt.Errorf("price the spend: %w", err)
+	}
+	files, err := transcript.Files(projects)
+	if err != nil {
+		return spend.Summary{}, fmt.Errorf("read what was used: %w", err)
+	}
+
+	return spend.Summarize(files, counted, prices), nil
 }
 
 // from is path as read from the folder dir.
@@ -169,20 +196,21 @@ func folderOf(root string) string {
 // collected is what reviews.json holds.
 type collected struct {
 	Counts review.Counts `json:"counts"`
+	Spend  spend.Summary `json:"spend"`
 	Runs   []review.Run  `json:"runs"`
 }
 
 // write writes what was got to reviews.json in folder, and the batches to
 // sort beside it. It tells git to leave folder alone first: the files hold
 // other projects' text.
-func write(folder string, got review.Collection) error {
+func write(folder string, got review.Collection, spent spend.Summary) error {
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return fmt.Errorf("make the folder of the runs: %w", err)
 	}
 	if err := writeFile(filepath.Join(folder, ".gitignore"), []byte("*\n")); err != nil {
 		return err
 	}
-	if err := writeJSON(filepath.Join(folder, "reviews.json"), collected{got.Counts(), got.Runs}); err != nil {
+	if err := writeJSON(filepath.Join(folder, "reviews.json"), collected{got.Counts(), spent, got.Runs}); err != nil {
 		return err
 	}
 

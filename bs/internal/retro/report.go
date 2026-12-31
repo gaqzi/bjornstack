@@ -141,7 +141,7 @@ func (c *Command) report(ctx context.Context, root string) error {
 		return fmt.Errorf("make the place of the report: %w", err)
 	}
 	made := findings.Build(got.Runs, all.answers, c.zone)
-	made.Name, made.Counts = place.Name, got.Counts
+	made.Name, made.Counts, made.Spend = place.Name, got.Counts, got.Spend
 	if err := writeReport(filepath.Join(place.Worktree, reportbranch.Folder), made); err != nil {
 		return err
 	}

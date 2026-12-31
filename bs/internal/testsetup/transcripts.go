@@ -122,6 +122,9 @@ type Line struct {
 	Model string
 	// Content is a string, or a list of blocks.
 	Content any
+	// ID and Usage are the id of an assistant message and what it used.
+	ID    string
+	Usage map[string]any
 }
 
 // JSON is the line as the transcript holds it.
@@ -130,6 +133,9 @@ func (l Line) JSON(t *testing.T) string {
 	message := map[string]any{"role": l.Type, "content": l.Content}
 	if l.Model != "" {
 		message["model"] = l.Model
+	}
+	if l.Usage != nil {
+		message["id"], message["usage"] = l.ID, l.Usage
 	}
 
 	return marshal(t, map[string]any{

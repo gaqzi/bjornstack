@@ -92,6 +92,61 @@ func TestSubagents_fails_for_a_session_transcript_it_cannot_read(t *testing.T) {
 	require.Empty(t, got, "expected no subagent")
 }
 
+// used is a line of an assistant message of a session in /work/shop, with what
+// it used.
+func used(t *testing.T, id string, usage map[string]any) string {
+	t.Helper()
+
+	return testsetup.Line{
+		Type: "assistant", Timestamp: "2026-03-01T10:00:00Z", Cwd: "/work/shop", Entrypoint: "cli",
+		ID: id, Model: "claude-opus-5-5", Content: "Done.", Usage: usage,
+	}.JSON(t)
+}
+
+func TestFiles_reads_what_each_message_of_every_transcript_used(t *testing.T) {
+	projects := testsetup.NewProjects(t)
+	agent := testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a1"}
+	projects.Session(agent,
+		testsetup.Line{Type: "user", Cwd: "/work/shop", Entrypoint: "cli", Content: `Say "usage".`}.JSON(t),
+		used(t, "m1", map[string]any{
+			"input_tokens": 1, "output_tokens": 2, "cache_read_input_tokens": 3,
+			"cache_creation_input_tokens": 9, "cache_creation": map[string]any{"ephemeral_1h_input_tokens": 4},
+		}),
+		`{"type":"assistant","message":{"usage":{"input_to`,
+	)
+	projects.Meta(agent, "helper", "Look at it")
+	projects.Transcript(agent, used(t, "m2", map[string]any{"input_tokens": 7}))
+	unsaid := testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a2"}
+	projects.Transcript(unsaid, used(t, "m3", map[string]any{"output_tokens": 8}))
+
+	got, err := transcript.Files(projects.Dir())
+
+	require.NoError(t, err)
+	message := func(id string, usage transcript.Usage) []transcript.Message {
+		return []transcript.Message{
+			{ID: id, Model: "claude-opus-5-5", Cwd: "/work/shop", Entrypoint: "cli", Usage: usage},
+		}
+	}
+	require.Equal(t, []transcript.File{
+		{Session: "s1", Messages: message("m1", transcript.Usage{
+			Input: 1, Output: 2, CacheRead: 3, CacheWrite5m: 5, CacheWrite1h: 4,
+		})},
+		{Session: "s1", Subagent: true, Type: "helper", Messages: message("m2", transcript.Usage{Input: 7})},
+		{Session: "s1", Subagent: true, Messages: message("m3", transcript.Usage{Output: 8})},
+	}, got, "expected the sessions first, then their subagents")
+}
+
+func TestFiles_fails_for_a_transcript_it_cannot_read(t *testing.T) {
+	projects := testsetup.NewProjects(t)
+	agent := testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a1"}
+	projects.UnreadableSession(agent)
+
+	got, err := transcript.Files(projects.Dir())
+
+	require.ErrorContains(t, err, "s1.jsonl", "expected the transcript to be named")
+	require.Empty(t, got, "expected none")
+}
+
 func TestSubagents_leaves_out_what_is_not_wanted_or_cannot_be_told_apart(t *testing.T) {
 	projects := testsetup.NewProjects(t)
 	projects.Meta(testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a1"}, "builder", "Build it")

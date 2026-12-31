@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,11 @@ import (
 // version is written by the flake's build; a build without it, such as go
 // build or go test, has this value.
 var version = "unknown"
+
+// prices are the list prices of the models, with the date they held.
+//
+//go:embed prices.json
+var prices []byte
 
 func main() {
 	code, says := retro.Exit(run(context.Background()))
@@ -34,7 +40,7 @@ func run(ctx context.Context) error {
 	projects := filepath.Join(home, ".claude", "projects")
 
 	// The dates of a report are those where it is made.
-	command := retro.New(version, projects, clock.Clock{}, time.Local, os.Stdout, os.Stderr)
+	command := retro.New(version, projects, prices, clock.Clock{}, time.Local, os.Stdout, os.Stderr)
 
 	return command.Run(ctx, dir, os.Args[1:])
 }

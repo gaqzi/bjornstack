@@ -13,6 +13,7 @@ import (
 
 	"github.com/gaqzi/bjornstack/bs/internal/review"
 	"github.com/gaqzi/bjornstack/bs/internal/sorting"
+	"github.com/gaqzi/bjornstack/bs/internal/spend"
 )
 
 // Row is what the reviews found of one group. All but FixRoundFindings is of
@@ -56,6 +57,7 @@ type Report struct {
 	StoryFindings         int           `json:"story_findings"`
 	FixRoundStoryFindings int           `json:"fix_round_story_findings"`
 	Models                []Model       `json:"reviews_by_model"`
+	Spend                 spend.Summary `json:"spend"`
 }
 
 // group is a row while it is counted.

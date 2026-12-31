@@ -51,7 +51,7 @@ func TestCollect_reads_a_run_with_a_report_as_a_review(t *testing.T) {
 				Time: at(10, 5), Text: "a.go:3: the story says 4, the code says 5. Severity `must`.", Kind: review.First,
 			}},
 		}},
-		Reviews: 1,
+		Reviews: 1, Projects: []string{"/work/shop"},
 	}, got, "expected the run's entry")
 }
 
@@ -279,18 +279,18 @@ func TestCollect_counts_the_runs_it_has_no_entry_for(t *testing.T) {
 		{
 			name:  "calls a run with no report unreadable when its last line is an hour old",
 			agent: silent(at(11, 0)),
-			want:  review.Collection{Unreadable: []string{"/p/agent-a1.jsonl"}},
+			want:  review.Collection{Unreadable: []string{"/p/agent-a1.jsonl"}, Projects: []string{"/work/shop"}},
 		},
 		{
 			name:  "calls it still running when its last line is younger",
 			agent: silent(at(11, 1)),
-			want:  review.Collection{StillRunning: 1},
+			want:  review.Collection{StillRunning: 1, Projects: []string{"/work/shop"}},
 		},
 		{
 			name: "takes the last line that has a time and an entrypoint as it finds them",
 			agent: run("a1", "spec", told(at(9, 0), brief), said(at(11, 1), "Reading."),
 				transcript.Line{Type: "summary"}),
-			want: review.Collection{StillRunning: 1},
+			want: review.Collection{StillRunning: 1, Projects: []string{"/work/shop"}},
 		},
 	}
 	for _, c := range cases {

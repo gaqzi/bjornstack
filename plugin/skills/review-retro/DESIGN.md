@@ -41,6 +41,11 @@ and again, also with nobody there.
   once and a run names its own by number: on this machine's transcripts
   notes were several times the report text, and more than half repeated.
 
+- **`collect` sums the spend** (bs-u68q.2.4), as it is the command that
+  reads the transcripts; `report` only copies it. The list prices are in
+  `bs/cmd/bs-review-retro/prices.json`, with their date, and built into
+  the command. A headless session is left out with all its subagents.
+
 ## Evals
 
 `evals/evals.json` holds the headless run, the story's black-box test.

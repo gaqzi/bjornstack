@@ -40,8 +40,11 @@ func ran(t *testing.T, projects *testsetup.Projects, agent testsetup.Subagent, c
 func command(projects string) (cmd *retro.Command, stdout, stderr *strings.Builder) {
 	stdout, stderr = &strings.Builder{}, &strings.Builder{}
 
-	return retro.New("abc123", projects, noon{}, time.UTC, stdout, stderr), stdout, stderr
+	return retro.New("abc123", projects, []byte(prices), noon{}, time.UTC, stdout, stderr), stdout, stderr
 }
+
+// prices is a table with no price a test counts on but that of sonnet.
+const prices = `{"date": "2026-03-01", "usd_per_million": {"claude-sonnet-5-6": {"input": 2, "output": 10}}}`
 
 // written is what collect wrote under root, in the file name.
 func written(t *testing.T, root, name string) string {
@@ -82,13 +85,50 @@ func TestCommand_Run_writes_each_run_with_its_reports(t *testing.T) {
 
 	require.NoError(t, err)
 	require.JSONEq(t, `{"counts": {"reviews": 1, "fix_rounds": 0, "headless": 0, "no_transcript": 0,
-		"unreadable": 0, "still_running": 0}, "runs": [{
+		"unreadable": 0, "still_running": 0},
+		"spend": {"prices_date": "2026-03-01", "usd": 0, "main_usd": 0, "subagent_usd": 0, "by_model": [],
+			"by_agent_type": [], "scout_runs": 0, "scout_usd": 0},
+		"runs": [{
 		"id": "a2", "reviewer": "spec", "project": "another project", "named": false,
 		"project_key": "2d1f1fca6f4b", "session": "s2", "description": "Spec review dk-1",
 		"model": "claude-opus-5-5",
 		"reports": [{"time": "2026-03-01T09:05:00Z", "text": "NO_FINDINGS", "kind": "review"}],
 		"coordinator_messages": [], "notes": []
 	}]}`, written(t, root, "reviews.json"), "expected the run's entry")
+}
+
+func TestCommand_Run_prices_what_the_projects_with_a_run_used(t *testing.T) {
+	projects, root := testsetup.NewProjects(t), t.TempDir()
+	// A run with no report yet makes its project one with a run, too.
+	ran(t, projects, shopRun, root, "NO_FINDINGS")
+	ran(t, projects, secretRun, "/work/secret", "Reading.")
+	used := func(cwd, id string) string {
+		return testsetup.Line{
+			Type: "assistant", Timestamp: "2026-03-01T09:10:00Z", Cwd: cwd, Entrypoint: "cli",
+			ID: id, Model: "claude-sonnet-5-6", Content: "Done.",
+			Usage: map[string]any{"input_tokens": 1_000_000, "output_tokens": 100_000},
+		}.JSON(t)
+	}
+	projects.Session(shopRun, used(root, "m1"))
+	projects.Session(secretRun, used("/work/secret", "m2"))
+	projects.Session(testsetup.Subagent{Folder: "-work-none", Session: "s9"}, used("/work/none", "m3"))
+	cmd, _, _ := command(projects.Dir())
+
+	err := cmd.Run(t.Context(), root, []string{"collect"})
+
+	require.NoError(t, err)
+	require.Contains(t, written(t, root, "reviews.json"), `"usd": 6,`, "expected the spend of both")
+}
+
+func TestCommand_Run_fails_when_its_prices_cannot_be_read(t *testing.T) {
+	projects, root := testsetup.NewProjects(t), t.TempDir()
+	ran(t, projects, shopRun, root, "NO_FINDINGS")
+	cmd := retro.New("abc123", projects.Dir(), []byte("{"), noon{}, time.UTC, &strings.Builder{}, &strings.Builder{})
+
+	err := cmd.Run(t.Context(), root, []string{"collect"})
+
+	require.ErrorContains(t, err, "read the prices", "expected to be told")
+	require.NoDirExists(t, filepath.Join(root, "tmp"), "expected nothing written")
 }
 
 func TestCommand_Run_hands_the_sorter_the_notes_of_the_session(t *testing.T) {

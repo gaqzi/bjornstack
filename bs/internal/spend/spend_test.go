@@ -1,0 +1,198 @@
+package spend_test
+
+import (
+	"os"
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/gaqzi/bjornstack/bs/internal/spend"
+	"github.com/gaqzi/bjornstack/bs/internal/transcript"
+)
+
+// prices are those bs-review-retro is built with.
+func prices(t *testing.T) spend.Prices {
+	t.Helper()
+	data, err := os.ReadFile("../../cmd/bs-review-retro/prices.json")
+	require.NoError(t, err)
+	got, err := spend.ReadPrices(data)
+	require.NoError(t, err)
+
+	return got
+}
+
+// message is one of a session in /work/shop.
+func message(id, model string, usage transcript.Usage) transcript.Message {
+	return transcript.Message{ID: id, Model: model, Cwd: "/work/shop", Entrypoint: "cli", Usage: usage}
+}
+
+// sonnet is a message that costs $3.00.
+func sonnet(id string) transcript.Message {
+	return message(id, "claude-sonnet-5-6", transcript.Usage{Input: 1_000_000, Output: 100_000})
+}
+
+// own is the transcript of a session itself.
+func own(session string, messages ...transcript.Message) transcript.File {
+	return transcript.File{Session: session, Messages: messages}
+}
+
+// sub is the transcript of a subagent of a session.
+func sub(session, agentType string, messages ...transcript.Message) transcript.File {
+	return transcript.File{Session: session, Subagent: true, Type: agentType, Messages: messages}
+}
+
+// total is what the files of the shop's sessions cost.
+func total(t *testing.T, files ...transcript.File) float64 {
+	t.Helper()
+
+	return spend.Summarize(files, []string{"/work/shop"}, prices(t)).USD
+}
+
+func TestSummarize_prices_each_models_tokens(t *testing.T) {
+	cases := []struct {
+		model string
+		want  float64
+	}{
+		{model: "claude-fable-5-2", want: 74.20},
+		{model: "claude-opus-5-6", want: 37.20},
+		{model: "claude-opus-5-5", want: 37.20},
+		{model: "claude-opus-4-8", want: 46.75},
+		{model: "claude-sonnet-5-6", want: 18.60},
+		{model: "claude-sonnet-5-5", want: 18.60},
+		{model: "claude-haiku-5-5", want: 4.675},
+	}
+	for _, c := range cases {
+		t.Run(c.model, func(t *testing.T) {
+			million := transcript.Usage{
+				Input: 1_000_000, Output: 1_000_000, CacheRead: 1_000_000,
+				CacheWrite5m: 1_000_000, CacheWrite1h: 1_000_000,
+			}
+
+			got := total(t, own("s1", message("m1", c.model, million)))
+
+			require.InDelta(t, c.want, got, 1e-9, "expected the sum of its row")
+		})
+	}
+}
+
+func TestSummarize_costs_five_times_for_a_long_prompt_of_haiku(t *testing.T) {
+	cases := []struct {
+		name  string
+		usage transcript.Usage
+		want  float64
+	}{
+		{name: "costs the price under the limit", usage: transcript.Usage{Input: 10_000}, want: 0.001},
+		{name: "costs the price at 100000 tokens", usage: transcript.Usage{Input: 100_000}, want: 0.01},
+		{name: "costs five times at 100001", usage: transcript.Usage{Input: 100_001}, want: 0.0500005},
+		{
+			name:  "counts cache writes and reads as the prompt",
+			usage: transcript.Usage{CacheRead: 1, CacheWrite5m: 1, CacheWrite1h: 100_000},
+			want:  0.100000675,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := total(t, own("s1", message("m1", "claude-haiku-5-5", c.usage)))
+
+			require.InDelta(t, c.want, got, 1e-12, "expected the price of its length")
+		})
+	}
+}
+
+func TestSummarize_counts_each_message_once(t *testing.T) {
+	most := sonnet("m1")
+	part := sonnet("m1")
+	part.Usage.Output = 1
+	synthetic := sonnet("m9")
+	synthetic.Model = "<synthetic>"
+	cases := []struct {
+		name  string
+		files []transcript.File
+		want  float64
+	}{
+		{name: "does for an id in two files", files: []transcript.File{own("s1", most), own("s2", most)}, want: 3},
+		{name: "takes the line with most output", files: []transcript.File{own("s1", part, most, part)}, want: 3},
+		{name: "counts messages with no id each", files: []transcript.File{own("s1", sonnet(""), sonnet(""))}, want: 6},
+		{name: "skips a synthetic message", files: []transcript.File{own("s1", most, synthetic)}, want: 3},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := total(t, c.files...)
+
+			require.InDelta(t, c.want, got, 1e-9, "expected it counted once")
+		})
+	}
+}
+
+func TestSummarize_counts_only_sessions_with_someone_there_in_projects_with_a_run(t *testing.T) {
+	headless := sonnet("m2")
+	headless.Entrypoint = "sdk-cli"
+	elsewhere := sonnet("m3")
+	elsewhere.Cwd = "/work/other"
+	worktree := sonnet("m4")
+	worktree.Cwd = "/work/shop/.claude/worktrees/w1"
+	unnamed, api := sonnet("m5"), sonnet("m6")
+	unnamed.Entrypoint, api.Entrypoint = "", "api"
+	cases := []struct {
+		name  string
+		files []transcript.File
+		want  float64
+	}{
+		{name: "adds nothing for a headless session", files: []transcript.File{own("s1", headless)}},
+		{
+			name:  "adds nothing for a subagent of one",
+			files: []transcript.File{own("s1", headless), sub("s1", "helper", sonnet("m1"))},
+		},
+		{name: "adds nothing for a project with no run", files: []transcript.File{own("s1", elsewhere)}},
+		{name: "counts a worktree as its project", files: []transcript.File{own("s1", worktree)}, want: 3},
+		{
+			name:  "goes on past the transcripts that do not count, one of them with nothing used",
+			files: []transcript.File{own("s0"), own("s2", elsewhere), own("s1", sonnet("m1"))}, want: 3,
+		},
+		{name: "counts a message that names no entrypoint", files: []transcript.File{own("s1", unnamed)}, want: 3},
+		{name: "adds nothing for an entrypoint sorting before cli", files: []transcript.File{own("s1", api)}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := total(t, c.files...)
+
+			require.InDelta(t, c.want, got, 1e-9, "expected what counts")
+		})
+	}
+}
+
+func TestSummarize_splits_the_spend_and_lists_what_has_no_price(t *testing.T) {
+	unpriced := message("m4", "claude-x", transcript.Usage{Input: 1, Output: 2, CacheRead: 3, CacheWrite5m: 4, CacheWrite1h: 5})
+	dollar := message("m5", "claude-sonnet-5-6", transcript.Usage{Input: 500_000})
+	synthetic := message("m8", "<synthetic>", transcript.Usage{Input: 1})
+	unpricedSub := message("m9", "claude-x", transcript.Usage{})
+	files := []transcript.File{
+		own("s1", sonnet("m1"), synthetic, unpriced, sonnet("m7")),
+		own("s2", sonnet("m1")),
+		sub("s1", "idle", unpricedSub),
+		sub("s1", "bjornstack:scout", dollar),
+		sub("s1", "bjornstack:scout", sonnet("m1")),
+		sub("s2", "bjornstack:scout", sonnet("m1")),
+		sub("s1", "helper", sonnet("m2"), sonnet("m3")),
+		sub("s1", "", sonnet("m6")),
+	}
+
+	got := spend.Summarize(files, []string{"/work/shop"}, prices(t))
+
+	require.Equal(t, spend.Summary{
+		PricesDate: "2026-12-31", USD: 16, Main: 6, Subagents: 10,
+		Models: []spend.Model{
+			{Name: "claude-sonnet-5-6", USD: 16, Tokens: 6_000_000},
+			{Name: "claude-x", Tokens: 15, Unpriced: true},
+		},
+		Agents:    []spend.Agent{{Type: "bjornstack:scout", USD: 1}, {Type: "helper", USD: 6}, {Type: "unknown", USD: 3}},
+		ScoutRuns: 3, ScoutUSD: 1,
+	}, got, "expected the spend of "+strconv.Itoa(len(files))+" transcripts")
+}
+
+func TestReadPrices_fails_for_what_is_not_a_table(t *testing.T) {
+	_, err := spend.ReadPrices([]byte("{"))
+
+	require.ErrorContains(t, err, "read the prices", "expected to be told")
+}

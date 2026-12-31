@@ -60,6 +60,9 @@ type Collection struct {
 	Headless, NoTranscript, StillRunning int
 	// Unreadable are the transcripts of the runs with no report.
 	Unreadable []string
+	// Projects are the folders of the projects with a run that is not left
+	// out, one for each such run.
+	Projects []string
 }
 
 // Counts are how many of each thing a collection holds.
@@ -116,6 +119,7 @@ func Collect(agents []transcript.Agent, named []string, now time.Time) Collectio
 			got.Headless++
 			continue
 		}
+		got.Projects = append(got.Projects, projectOf(agent))
 		run := describe(agent, named)
 		again := [2]string{agent.Session, agent.Type}
 		run.read(agent.Lines, ran[again] && onFix(agent))
@@ -269,12 +273,19 @@ func (r *Report) add(line transcript.Line) {
 	}
 }
 
+// projectOf returns the folder of the project of agent, that of its first
+// line that says where it is.
+func projectOf(agent transcript.Agent) string {
+	if i := slices.IndexFunc(agent.Lines, func(line transcript.Line) bool { return line.Cwd != "" }); i >= 0 {
+		return ProjectOf(agent.Lines[i].Cwd)
+	}
+
+	return ""
+}
+
 // describe returns what the run of agent is, without its reports.
 func describe(agent transcript.Agent, named []string) Run {
-	var project string
-	if i := slices.IndexFunc(agent.Lines, func(line transcript.Line) bool { return line.Cwd != "" }); i >= 0 {
-		project = ProjectOf(agent.Lines[i].Cwd)
-	}
+	project := projectOf(agent)
 	key := sha256.Sum256([]byte(project))
 	run := Run{
 		ID:          agent.ID,

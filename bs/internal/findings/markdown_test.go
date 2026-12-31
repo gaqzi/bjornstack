@@ -7,6 +7,7 @@ import (
 
 	"github.com/gaqzi/bjornstack/bs/internal/findings"
 	"github.com/gaqzi/bjornstack/bs/internal/review"
+	"github.com/gaqzi/bjornstack/bs/internal/spend"
 )
 
 func TestReport_Markdown_shows_the_counts_and_a_row_per_group(t *testing.T) {
@@ -25,6 +26,15 @@ func TestReport_Markdown_shows_the_counts_and_a_row_per_group(t *testing.T) {
 		},
 		StoryFindings: 7, FixRoundStoryFindings: 8,
 		Models: []findings.Model{{Name: "claude-opus-5-5", Reviews: 4}},
+		Spend: spend.Summary{
+			PricesDate: "2026-02-01", USD: 1234.5, Main: 1000, Subagents: 234.5,
+			Models: []spend.Model{
+				{Name: "claude-opus-5-5", USD: 1234.5, Tokens: 9},
+				{Name: "claude-x", Tokens: 15, Unpriced: true},
+			},
+			Agents:    []spend.Agent{{Type: "helper", USD: 234.456}, {Type: "a|b", USD: 0.044}},
+			ScoutRuns: 3, ScoutUSD: 0.005001,
+		},
 	}
 
 	got := given.Markdown()
@@ -56,6 +66,25 @@ story findings: 7, not grouped; from fix rounds: 8
 - claude-opus-5-5: 4
 
 These findings do not show what a smaller model would have missed.
+
+## Spend, at list prices and not what the plan bills
+
+Prices of 2026-02-01.
+
+- total: $1234.50
+- main sessions: $1000.00
+- subagents: $234.50
+- bjornstack:scout: 3 runs, $0.01
+
+By model:
+
+- claude-opus-5-5: $1234.50
+- claude-x: unpriced, 15 tokens
+
+By agent type:
+
+- helper: $234.46
+- a|b: $0.04
 `, got, "expected the report")
 }
 
