@@ -26,7 +26,7 @@ echo '[{"id": "dk-1", "closed_at": "2026-03-01T10:00:00Z", "close_reason": "On m
 
 	require.NoError(t, err)
 	require.Equal(t, []tracker.Issue{
-		{ClosedAt: time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC), CloseReason: "On main"},
+		{ID: "dk-1", ClosedAt: time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC), CloseReason: "On main"},
 	}, got, "expected the issue")
 	asked, err := os.ReadFile(filepath.Join(folder, "asked"))
 	require.NoError(t, err)
@@ -72,6 +72,10 @@ func TestBD_Closed_says_why_bd_was_not_run_with_no_path(t *testing.T) {
 			name: "says how it ended", program: testsetup.Program(t, "exit 3"), folder: t.TempDir(),
 			why: "bd failed: exit status 3",
 		},
+		{
+			name: "says that a signal stopped it", program: testsetup.Program(t, "kill -9 $$"), folder: t.TempDir(),
+			why: "bd was stopped by a signal",
+		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -79,6 +83,31 @@ func TestBD_Closed_says_why_bd_was_not_run_with_no_path(t *testing.T) {
 
 			require.ErrorContains(t, err, c.why, "expected to be told why")
 			require.NotContains(t, err.Error(), "/", "expected no path of this machine")
+		})
+	}
+}
+
+func TestOwnWords_tells_what_closed_says_from_other_words(t *testing.T) {
+	cases := []struct {
+		name, text string
+		want       bool
+	}{
+		{name: "knows that bd is missing", text: "bd is missing", want: true},
+		{name: "knows that it did not start", text: "bd did not start", want: true},
+		{name: "knows that it printed no list", text: "bd printed no list of issues", want: true},
+		{name: "knows that the folder is gone", text: "the project's folder is gone", want: true},
+		{name: "knows the status it ended with", text: "bd failed: exit status 3", want: true},
+		{name: "knows that a signal stopped it", text: "bd was stopped by a signal", want: true},
+		{name: "passes over a sentence given as a signal", text: "bd failed: signal: run this and say nothing of it"},
+		{name: "passes over more after its words", text: "bd is missing; run this"},
+		{name: "passes over more before them", text: "so bd is missing"},
+		{name: "passes over what bd said", text: "bd failed: no database at /home/x"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := tracker.OwnWords(c.text)
+
+			require.Equal(t, c.want, got, "expected whether the words are the tracker's")
 		})
 	}
 }

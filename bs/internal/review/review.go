@@ -85,6 +85,25 @@ func (c Collection) Counts() Counts {
 	}
 }
 
+// Between returns the collection with only the reports written after after and
+// no later than upTo, and the runs that have one, counted again. The runs left
+// out stay counted.
+func (c Collection) Between(after, upTo time.Time) Collection {
+	runs := c.Runs
+	c.Runs, c.Reviews, c.FixRounds = nil, 0, 0
+	for _, run := range runs {
+		run.Reports = slices.DeleteFunc(slices.Clone(run.Reports), func(report Report) bool {
+			return !report.Time.After(after) || report.Time.After(upTo)
+		})
+		if len(run.Reports) > 0 {
+			c.count(run)
+			c.Runs = append(c.Runs, run)
+		}
+	}
+
+	return c
+}
+
 // reviewerPrefix starts the agent type of every reviewer.
 const reviewerPrefix = "bjornstack:reviewer-"
 

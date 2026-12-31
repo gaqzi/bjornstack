@@ -46,6 +46,10 @@ type Batch struct {
 	// Notes are those of its runs, each once, as many runs share them.
 	Notes []Note `json:"notes,omitempty"`
 	Runs  []Run  `json:"runs"`
+	// Unnamed are the names its answer may not hold, and Committed what may
+	// hold them all the same. The sorter is given neither.
+	Unnamed   Names     `json:"-"`
+	Committed Committed `json:"-"`
 }
 
 // number gives the batch the notes of its runs.

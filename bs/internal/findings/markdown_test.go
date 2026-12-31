@@ -118,8 +118,8 @@ After, from 2026-02-20:
 
 func TestReport_Markdown_says_what_is_not_known_of_the_scout(t *testing.T) {
 	given := findings.Report{Spend: spend.Summary{
-		NotKnown: "bd is missing in shop",
-		Before:   spend.Span{USD: 2, Sessions: 1},
+		Before: spend.Span{USD: 2, Sessions: 1, NotKnown: "bd is missing", NotKnownIn: "shop"},
+		After:  spend.Span{Since: time.Date(2026, 2, 20, 9, 0, 0, 0, time.UTC), USD: 7, Landed: 1},
 	}}
 
 	got := given.Markdown()
@@ -133,10 +133,11 @@ Before:
 - cost per landed story: $2.00, not known: bd is missing in shop
 - carried lookups, estimate: $0.00 over 1 main sessions, $0.00 each
 
-After:
+After, from 2026-02-20:
 
-nothing yet
-`, "expected it said")
+- cost per landed story: $7.00 over 1 landed stories, $7.00 each
+- carried lookups, estimate: $0.00 over 0 main sessions
+`, "expected it said of before alone")
 }
 
 func TestReport_Markdown_says_that_there_are_no_findings(t *testing.T) {

@@ -7,12 +7,16 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/gaqzi/bjornstack/bs/internal/findings"
 	"github.com/gaqzi/bjornstack/bs/internal/reportbranch"
 	"github.com/gaqzi/bjornstack/bs/internal/sorting"
+	"github.com/gaqzi/bjornstack/bs/internal/tracker"
 )
 
 const (
@@ -26,26 +30,124 @@ const (
 // second of its day.
 var reportName = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?$`)
 
-// lastGroups returns the groups of the last report of the project at root,
-// none when there is no report.
-func lastGroups(ctx context.Context, root string) ([]sorting.Group, error) {
+// lastReport returns the last report of the project at root, the zero Report
+// when there is none. It is committed, so what it holds is not checked for the
+// names of projects.
+func lastReport(ctx context.Context, root string) (findings.Report, error) {
+	var last findings.Report
 	file, data, err := reportbranch.Last(ctx, root)
 	if err != nil {
-		return nil, fmt.Errorf("find the last report: %w", err)
+		return last, fmt.Errorf("find the last report: %w", err)
 	}
 	if file == "" {
-		return nil, nil
+		return last, nil
 	}
-	var last findings.Report
 	if err := json.Unmarshal(data, &last); err != nil {
-		return nil, fmt.Errorf("read the last report, %s: %w", file, err)
+		return last, fmt.Errorf("read the last report, %s: %w", file, err)
 	}
-	groups := make([]sorting.Group, 0, len(last.Groups))
-	for _, row := range last.Groups {
+	if err := errors.Join(checkName(last.Name, file), check(last)); err != nil {
+		return last, fmt.Errorf("read the last report, %s: %w", file, err)
+	}
+
+	return last, nil
+}
+
+// checkName says that name, of the report in file, is not the one the file is
+// called by, or is nil when it is: it is printed, and reports are told apart by
+// it.
+func checkName(name, file string) error {
+	if name != strings.TrimSuffix(path.Base(file), ".json") {
+		return fmt.Errorf("its name is not its file's: %s", sorting.Quoted(name))
+	}
+
+	return nil
+}
+
+// check says all that the report holds that a sorter's answer may not: its
+// words go on to a sorter and to whoever files the guards.
+func check(report findings.Report) error {
+	var faults []error
+	for _, group := range held(report) {
+		faults = append(faults, group.Check(nil, nil)...)
+	}
+	for _, row := range report.Groups {
+		faults = append(faults, sorting.CheckReviewerOf(row.ID, row.Reviewer))
+	}
+	for _, row := range report.Rubric {
+		faults = append(faults, sorting.CheckLabel(row.Touches, nil), sorting.CheckReviewer(row.Reviewer))
+		for _, group := range row.Groups {
+			faults = append(faults, sorting.CheckReviewerOf(group.ID, row.Reviewer))
+		}
+		for _, id := range slices.Concat(row.IDs, row.FixRoundOpus) {
+			faults = append(faults, sorting.CheckFindingID(id))
+		}
+	}
+	for _, why := range []string{report.Spend.Before.NotKnown, report.Spend.After.NotKnown} {
+		if why != "" && !tracker.OwnWords(why) {
+			faults = append(faults, fmt.Errorf("why the landed are not known is not the tracker's: %s", sorting.Quoted(why)))
+		}
+	}
+
+	return errors.Join(faults...)
+}
+
+// held returns every group the report speaks of.
+func held(report findings.Report) []sorting.Group {
+	groups := groupsOf(report)
+	for _, guard := range report.Guards {
+		groups = append(groups, sorting.Group{ID: guard.Group, Title: guard.Title, Sort: sorting.Tool})
+	}
+	for _, row := range report.Rubric {
+		for _, group := range row.Groups {
+			groups = append(groups, sorting.Group{ID: group.ID, Title: group.Title, Sort: sorting.Tool})
+		}
+	}
+
+	return groups
+}
+
+// committedIn returns the ids, titles and labels the report holds.
+func committedIn(report findings.Report) sorting.Committed {
+	words := sorting.Committed{}
+	for _, group := range held(report) {
+		words[group.ID], words[group.Title] = true, true
+	}
+	for _, row := range report.Rubric {
+		words[row.Touches] = true
+	}
+
+	return words
+}
+
+// groupsOf returns the groups of the report.
+func groupsOf(report findings.Report) []sorting.Group {
+	groups := make([]sorting.Group, 0, len(report.Groups))
+	for _, row := range report.Groups {
 		groups = append(groups, sorting.Group{ID: row.ID, Title: row.Title, Sort: row.Sort})
 	}
 
-	return groups, nil
+	return groups
+}
+
+// built marks in made the guards of last whose issue the project at root
+// closed up to until. A tracker that does not answer leaves that not known.
+func (c *Command) built(ctx context.Context, root string, made *findings.Report, last findings.Report) {
+	if !slices.ContainsFunc(last.Guards, func(guard findings.Guard) bool { return guard.Issue != "" }) {
+		return
+	}
+	issues, err := c.tracker.Closed(ctx, root, last.Until, made.Until)
+	if err != nil {
+		made.BuiltNotKnown = err.Error()
+
+		return
+	}
+	closed := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		if issue.Landed() {
+			closed = append(closed, issue.ID)
+		}
+	}
+	made.Built(last, closed)
 }
 
 // toFile is a guard to be filed.
@@ -85,7 +187,7 @@ func (c *Command) reportOrFinish(ctx context.Context, root string, args []string
 	case len(args) == 0:
 		return c.report(ctx, root)
 	case len(args) == 2 && args[0] == "--finish" && reportName.MatchString(args[1]):
-		return c.finish(root, args[1])
+		return c.finish(ctx, root, args[1])
 	}
 
 	return c.refuse()
@@ -93,7 +195,14 @@ func (c *Command) reportOrFinish(ctx context.Context, root string, args []string
 
 // finish adds what came of the proposed guards to the report called name of
 // the project at root, and writes its two files again.
-func (c *Command) finish(root, name string) error {
+func (c *Command) finish(ctx context.Context, root, name string) error {
+	committed, err := reportbranch.Committed(ctx, root, name)
+	if err != nil {
+		return fmt.Errorf("see whether the report is committed: %w", err)
+	}
+	if committed {
+		return fmt.Errorf("the report %s is committed, and a committed report is not edited", name)
+	}
 	place := reportbranch.At(root, name)
 	folder := filepath.Join(place.Worktree, reportbranch.Folder)
 	var made findings.Report

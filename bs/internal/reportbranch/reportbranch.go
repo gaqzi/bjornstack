@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -101,6 +102,19 @@ func Last(ctx context.Context, root string) (file string, data []byte, err error
 	}
 
 	return file, []byte(held), nil
+}
+
+// Committed says whether the report called name is committed on main or on a
+// report's branch in the project at root.
+func Committed(ctx context.Context, root, name string) (bool, error) {
+	branches, err := committed(ctx, root)
+	if err != nil {
+		return false, err
+	}
+
+	return slices.ContainsFunc(branches, func(b branch) bool {
+		return slices.Contains(b.files, Folder+"/"+name+".json")
+	}), nil
 }
 
 // branch is a branch that reports are committed on, with the files of its

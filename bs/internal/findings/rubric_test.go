@@ -117,6 +117,52 @@ func TestBuild_leaves_the_findings_of_fix_rounds_out_of_the_rubric(t *testing.T)
 	require.Empty(t, got.Rubric, "expected no row")
 }
 
+func TestBuild_makes_a_row_need_Opus_for_an_opus_finding_of_a_fix_round_alone(t *testing.T) {
+	runs := four()
+	runs[0].Reports = append(runs[0].Reports, review.Report{Text: "Another must.", Kind: review.FixRound})
+	later := touching("a1", "deep", "skill text")
+	later.Report = 2
+
+	got := findings.Build(runs, answered([]sorting.Group{opusGroup()}, later), time.UTC)
+
+	require.Equal(t, []findings.RubricRow{{
+		Reviewer: "quality", Touches: "skill text", Verdict: "Opus", FixRoundOpus: []string{"a1#1"},
+	}}, got.Rubric, "expected a row that counts nothing")
+}
+
+func TestReport_Compare_adds_the_rubric_of_the_last_report_to_this_one(t *testing.T) {
+	last := before()
+	last.Rubric = []findings.RubricRow{
+		{
+			Reviewer: "quality", Touches: "outside input", Sonnet: 1, Verdict: "too few to say",
+			Groups: []findings.GroupCount{{ID: "quality/gone", Title: "Title of gone", Findings: 1}},
+			IDs:    []string{"z1#1"},
+		},
+		{
+			Reviewer: "quality", Touches: "skill text", Sonnet: 4, Verdict: "too few to say",
+			Groups: []findings.GroupCount{{ID: "quality/names", Title: "Title of names", Findings: 4}},
+			IDs:    []string{"z2#1", "z2#2", "z2#3", "z2#4"},
+		},
+		{Reviewer: "spec", Touches: "skill text", Verdict: "Opus", FixRoundOpus: []string{"z3#1"}},
+	}
+	sonnet := group("names")
+	sonnet.Sort = "sonnet"
+	runs, answers := four(), answered([]sorting.Group{sonnet}, touching("a1", "names", "skill text"))
+	got := findings.Build(runs, answers, time.UTC)
+
+	got.Compare(last, nil, runs, answers)
+
+	require.Equal(t, []findings.RubricRow{
+		last.Rubric[0],
+		{
+			Reviewer: "quality", Touches: "skill text", Sonnet: 5, Verdict: "Sonnet",
+			Groups: []findings.GroupCount{{ID: "quality/names", Title: "Title of names", Findings: 5}},
+			IDs:    []string{"z2#1", "z2#2", "z2#3", "z2#4", "a1#1"},
+		},
+		last.Rubric[2],
+	}, got.Rubric, "expected the rows of both")
+}
+
 func TestReport_Markdown_shows_the_draft_rubric(t *testing.T) {
 	given := findings.Report{Rubric: []findings.RubricRow{{
 		Reviewer: "quality", Touches: "a | b", Tool: 1, Sonnet: 2, Opus: 3, Verdict: "Opus",

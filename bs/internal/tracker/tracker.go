@@ -9,12 +9,14 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 )
 
 // Issue is a closed issue.
 type Issue struct {
+	ID          string    `json:"id"`
 	ClosedAt    time.Time `json:"closed_at"`
 	CloseReason string    `json:"close_reason"`
 }
@@ -36,6 +38,16 @@ func New(program string) BD {
 	return BD{program: program}
 }
 
+// ownWords matches what the errors of Closed say, and nothing else.
+var ownWords = regexp.MustCompile(`^(the project's folder is gone|bd is missing|bd did not start|` +
+	`bd printed no list of issues|bd failed: exit status [0-9]+|bd was stopped by a signal)$`)
+
+// OwnWords says whether text is what an error of Closed says, so that text read
+// back from a file can be shown as that error was.
+func OwnWords(text string) bool {
+	return ownWords.MatchString(text)
+}
+
 // Closed returns the issues closed from from to to in the tracker of the
 // project in folder, epics and decisions left out. Its errors hold nothing bd
 // said, so that they can be shown to all.
@@ -51,6 +63,10 @@ func (b BD) Closed(ctx context.Context, folder string, from, to time.Time) ([]Is
 	out, err := cmd.Output()
 	exit, ended := errors.AsType[*exec.ExitError](err)
 	switch {
+	case ended && !exit.Exited():
+		// Not the system's name for the signal: OwnWords could not tell one
+		// from any other words.
+		return nil, errors.New("bd was stopped by a signal")
 	case ended:
 		return nil, fmt.Errorf("bd failed: %w", exit)
 	case errors.Is(err, exec.ErrNotFound), errors.Is(err, fs.ErrNotExist):

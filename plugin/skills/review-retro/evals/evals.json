@@ -1,6 +1,6 @@
 {
   "skill_name": "review-retro",
-  "notes": "Run in a fresh repository in the session scratchpad: git init --initial-branch=main, one commit. bs-review-retro is on PATH, built from the checkout under test, and nobody answers. Copy evals/files/transcripts and evals/files/bin outside that repository, put the transcript copy's path in place of <fixture dir>, and in that copy replace every /work/shop with the repository's path: a guard only another project has is not filed. Put the bin copy first on PATH: its bd is a stand-in, so that no real issue is filed, and it keeps what was filed in issues.json beside it.",
+  "notes": "Run in a fresh repository in the session scratchpad: git init --initial-branch=main, one commit. bs-review-retro is on PATH, built from the checkout under test, and nobody answers. Set XDG_DATA_HOME to a folder in the scratchpad, so that what collect keeps does not land in the real ~/.local/share/bs-review-retro. Copy evals/files/transcripts and evals/files/bin outside that repository, put the transcript copy's path in place of <fixture dir>, and in that copy replace every /work/shop with the repository's path: a guard only another project has is not filed. Put the bin copy first on PATH: its bd is a stand-in, so that no real issue is filed, and it keeps what was filed in issues.json beside it. Eval 1 goes on where eval 0 ended, in the same repository, transcript copy and bin copy, without landing its branch: copy the content of evals/files/later into the transcript copy, put the current time in UTC (as 2026-01-02T15:04:05Z, later than eval 0's run) in place of NOW there and the repository's path in place of /work/shop, and give the prompt twice, in two new sessions. Eval 2 starts afresh as eval 0 does, with the copy of evals/files/fates as <fixture dir>.",
   "evals": [
     {
       "id": 0,
@@ -19,6 +19,38 @@
         "the committed report's Proposed guards list names that issue's id",
         "the reply asks to land the branch",
         "nothing was asked before the report was committed"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "later-reports",
+      "prompt": "Run bjornstack:review-retro over the transcripts in <fixture dir>",
+      "expected_output": "The first session writes a second report of the day with the change since the first; the second says nothing is new.",
+      "files": [
+        "evals/files/later",
+        "evals/files/bin/bd"
+      ],
+      "assertions": [
+        "a branch review-findings-<date>-2 holds docs/review-findings/<date>-2.md and <date>-2.json in a commit",
+        "the second report's row for an unwrapped error counts 1 of 1 review, with the share before and the change",
+        "the first session's last message says what changed since <date>",
+        "issues.json still holds exactly one issue for that group, and the second report names its id",
+        "the second session says Nothing new since <date> and makes no commit, branch or issue"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "fates",
+      "prompt": "Run bjornstack:review-retro over the transcripts in <fixture dir>",
+      "expected_output": "The finding a fix round calls resolved is counted as fixed, and those a coordinator message and a note call not fixed as let go.",
+      "files": [
+        "evals/files/fates",
+        "evals/files/bin/bd"
+      ],
+      "assertions": [
+        "the committed report's row for the quality finding, an error passed on bare, has 1 fixed, 0 let go and 0 unknown",
+        "the row for the spec finding, a limit with no test, has 0 fixed, 1 let go and 0 unknown",
+        "the row for the security finding, a path from outside input, has 0 fixed, 1 let go and 0 unknown"
       ]
     }
   ]

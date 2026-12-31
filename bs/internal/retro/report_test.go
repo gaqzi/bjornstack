@@ -254,6 +254,18 @@ func TestCommand_Run_says_on_one_line_all_that_is_wrong_with_an_answer(t *testin
 		"expected both")
 }
 
+func TestCommand_Run_refuses_an_answer_that_names_a_project_that_is_not_named(t *testing.T) {
+	step := collected(t, project(t).Path("."), 0)
+	printed, err := step("next")
+	require.NoError(t, err, "setup: ask for the next batch")
+	answer(t, said(t, printed, "answer"), "a1", "The secret is logged")
+
+	again, err := step("next")
+
+	require.NoError(t, err)
+	require.Contains(t, said(t, again, "not taken"), `holds "secret"`, "expected why")
+}
+
 func TestCommand_Run_says_on_one_line_why_a_batch_was_not_sorted(t *testing.T) {
 	step := collected(t, project(t).Path("."), 0)
 	printed, err := step("next")

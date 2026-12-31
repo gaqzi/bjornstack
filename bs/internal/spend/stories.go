@@ -22,6 +22,20 @@ type Span struct {
 	// projects, spent carrying lookups.
 	CarriedUSD float64 `json:"carried_usd"`
 	Sessions   int     `json:"sessions"`
+	// NotKnown says why the landed issues are not counted, and is empty when
+	// they are. NotKnownIn names the project they are not counted in.
+	NotKnown   string `json:"landed_not_known,omitempty"`
+	NotKnownIn string `json:"landed_not_known_in,omitempty"`
+}
+
+// Uncounted says that the landed issues of the spans that hold a time are not
+// counted, why, and in which project.
+func (s *Summary) Uncounted(why, project string) {
+	for _, span := range []*Span{&s.Before, &s.After} {
+		if !span.Since.IsZero() {
+			span.NotKnown, span.NotKnownIn = why, project
+		}
+	}
 }
 
 // span is the span that when is in.

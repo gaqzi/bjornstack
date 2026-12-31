@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -75,11 +76,11 @@ func (b Batch) Read(data []byte) (Answer, error) {
 	}
 	var faults []error
 	for _, group := range answer.Groups {
-		faults = append(faults, group.check()...)
+		faults = append(faults, group.Check(b.Unnamed, b.Committed)...)
 	}
 	for i, finding := range answer.Findings {
 		for _, fault := range b.check(finding, answer.Groups) {
-			faults = append(faults, fmt.Errorf("finding %d, of run %q: %w", i+1, finding.Run, fault))
+			faults = append(faults, fmt.Errorf("finding %d, of run %s: %w", i+1, Quoted(finding.Run), fault))
 		}
 	}
 	for _, run := range b.Runs {
@@ -94,22 +95,71 @@ func (b Batch) Read(data []byte) (Answer, error) {
 	return answer, nil
 }
 
-// check says all that is wrong with the group.
-func (g Group) check() (faults []error) {
+// CheckLabel says what is wrong with a label of what a finding touches, or is
+// nil when nothing is. The label is committed with the report, as a title is.
+func CheckLabel(label string, unnamed Names) error {
+	switch {
+	case label == "":
+		return errors.New("a label is empty")
+	case strings.ContainsAny(label, "`/"):
+		return fmt.Errorf("the label %s holds a backtick or a /", Quoted(label))
+	}
+
+	return unnamed.check("the label", label)
+}
+
+// CheckReviewer says that a row of the rubric of a committed report is of no
+// reviewer there is, or is nil when it is of one.
+func CheckReviewer(reviewer string) error {
+	if reviewer != "spec" && reviewer != "quality" && reviewer != "security" {
+		return fmt.Errorf("a row of the rubric is of no reviewer there is: %s", Quoted(reviewer))
+	}
+
+	return nil
+}
+
+// CheckReviewerOf says that the reviewer a committed report gives the group id
+// is not the one the id starts with, or is nil when it is.
+func CheckReviewerOf(id, reviewer string) error {
+	if !strings.HasPrefix(id, reviewer+"/") {
+		return fmt.Errorf("the reviewer of group %s is not the one its id starts with: %s", Quoted(id), Quoted(reviewer))
+	}
+
+	return nil
+}
+
+var findingID = regexp.MustCompile(`^[A-Za-z0-9_-]+#[0-9]+$`)
+
+// CheckFindingID says that id, of a finding in a committed report, is not the
+// run's id, # and a number, or is nil when it is.
+func CheckFindingID(id string) error {
+	if !findingID.MatchString(id) {
+		return fmt.Errorf("a finding id is not <run>#<number>: %s", Quoted(id))
+	}
+
+	return nil
+}
+
+// Check says all that is wrong with the group, and nothing when it holds up.
+func (g Group) Check(unnamed Names, committed Committed) (faults []error) {
+	// An id starts with the reviewer's name, which a folder may have too.
+	_, words, _ := strings.Cut(g.ID, "/")
+	faults = append(faults, committed.refused(g.ID, unnamed).checkPart("group id", g.ID, words),
+		committed.refused(g.Title, unnamed).check("the title of group "+Quoted(g.ID)+",", g.Title))
 	if !groupID.MatchString(g.ID) {
-		faults = append(faults, fmt.Errorf("group id %q is not <reviewer>/<words-with-dashes>", g.ID))
+		faults = append(faults, fmt.Errorf("group id %s is not <reviewer>/<words-with-dashes>", Quoted(g.ID)))
 	}
 	switch {
 	case g.Title == "":
-		faults = append(faults, fmt.Errorf("group %q has no title", g.ID))
+		faults = append(faults, fmt.Errorf("group %s has no title", Quoted(g.ID)))
 	case strings.ContainsAny(g.Title, "`/"):
-		faults = append(faults, fmt.Errorf("the title of group %q holds a backtick or a /: %q", g.ID, g.Title))
+		faults = append(faults, fmt.Errorf("the title of group %s holds a backtick or a /: %s", Quoted(g.ID), Quoted(g.Title)))
 	}
 	if g.Sort != Tool && g.Sort != Sonnet && g.Sort != Opus {
-		faults = append(faults, fmt.Errorf("the sort of group %q is not tool, sonnet or opus: %q", g.ID, g.Sort))
+		faults = append(faults, fmt.Errorf("the sort of group %s is not tool, sonnet or opus: %s", Quoted(g.ID), Quoted(g.Sort)))
 	}
 
-	return faults
+	return slices.DeleteFunc(faults, func(fault error) bool { return fault == nil })
 }
 
 // check says all that is wrong with a finding of an answer that lists groups.
@@ -123,26 +173,22 @@ func (b Batch) check(finding Finding, groups []Group) (faults []error) {
 		faults = append(faults, fmt.Errorf("the run has no report %d", finding.Report))
 	}
 	if finding.Severity != "must" && finding.Severity != "should" {
-		faults = append(faults, fmt.Errorf("the severity is not must or should: %q", finding.Severity))
+		faults = append(faults, fmt.Errorf("the severity is not must or should: %s", Quoted(finding.Severity)))
 	}
 	if finding.Fate != Fixed && finding.Fate != LetGo && finding.Fate != Unknown {
-		faults = append(faults, fmt.Errorf("the fate is not fixed, let go or unknown: %q", finding.Fate))
+		faults = append(faults, fmt.Errorf("the fate is not fixed, let go or unknown: %s", Quoted(string(finding.Fate))))
 	}
 	if finding.Story {
 		return faults
 	}
 	switch {
 	case !slices.ContainsFunc(groups, func(group Group) bool { return group.ID == finding.Group }):
-		faults = append(faults, fmt.Errorf("it names a group the answer does not list: %q", finding.Group))
+		faults = append(faults, fmt.Errorf("it names a group the answer does not list: %s", Quoted(finding.Group)))
 	case !strings.HasPrefix(finding.Group, run.Reviewer+"/"):
-		faults = append(faults, fmt.Errorf("it is in a group of another reviewer: %q", finding.Group))
+		faults = append(faults, fmt.Errorf("it is in a group of another reviewer: %s", Quoted(finding.Group)))
 	}
-	switch {
-	case finding.Touches == "":
-		faults = append(faults, errors.New("it says nothing it touches"))
-	// The label is committed with the report, as a title is.
-	case strings.ContainsAny(finding.Touches, "`/"):
-		faults = append(faults, fmt.Errorf("what it touches holds a backtick or a /: %q", finding.Touches))
+	if err := CheckLabel(finding.Touches, b.Committed.refused(finding.Touches, b.Unnamed)); err != nil {
+		faults = append(faults, fmt.Errorf("what it touches: %w", err))
 	}
 
 	return faults
@@ -152,4 +198,17 @@ func (b Batch) check(finding Finding, groups []Group) (faults []error) {
 func (a Answer) sorts(run string) bool {
 	return slices.Contains(a.NoFindings, run) ||
 		slices.ContainsFunc(a.Findings, func(finding Finding) bool { return finding.Run == run })
+}
+
+// quotedLength is how many characters of a value an error quotes.
+const quotedLength = 60
+
+// Quoted is the value in quotes, only its start when it is long: the error goes
+// on to a session, and the value is a sorter's words over reports.
+func Quoted(value string) string {
+	if runes := []rune(value); len(runes) > quotedLength {
+		value = string(runes[:quotedLength]) + "…"
+	}
+
+	return strconv.Quote(value)
 }

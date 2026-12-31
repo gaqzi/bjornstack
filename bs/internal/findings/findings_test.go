@@ -152,6 +152,33 @@ func TestBuild_takes_a_file_type_only_from_what_looks_like_an_extension(t *testi
 	}
 }
 
+func TestBuild_shows_an_example_of_the_security_reviewer_only_when_it_is_fixed(t *testing.T) {
+	cases := []struct {
+		name string
+		fate sorting.Fate
+		want string
+	}{
+		{name: "shows one that is fixed", fate: sorting.Fixed, want: "wrap it."},
+		{name: "shows none that was let go", fate: sorting.LetGo},
+		{name: "shows none of an unknown fate", fate: sorting.Unknown},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			given := run("a1", "wrap it.")
+			given.Reviewer = "security"
+			leak := sorting.Group{ID: "security/leak", Title: "Title of leak", Sort: "tool"}
+			finding := sorting.Finding{
+				Run: "a1", Report: 1, Group: leak.ID, Severity: "must", Fate: c.fate, Text: "wrap it.",
+			}
+
+			got := findings.Build([]review.Run{given}, answered([]sorting.Group{leak}, finding), time.UTC)
+
+			require.Len(t, got.Groups, 1, "expected the row")
+			require.Equal(t, c.want, got.Groups[0].Example, "expected the example")
+		})
+	}
+}
+
 // titles are the titles of the rows of got.
 func titles(got findings.Report) []string {
 	var all []string

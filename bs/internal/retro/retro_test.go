@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gaqzi/bjornstack/bs/internal/retro"
+	"github.com/gaqzi/bjornstack/bs/internal/review"
 	"github.com/gaqzi/bjornstack/bs/internal/testsetup"
 	"github.com/gaqzi/bjornstack/bs/internal/tracker"
 )
@@ -21,6 +22,17 @@ type noon struct{}
 
 func (noon) Now() time.Time {
 	return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+}
+
+// ticking is a clock that says noon when first asked and a minute more each
+// time after.
+type ticking struct{ asked int }
+
+func (c *ticking) Now() time.Time {
+	now := noon{}.Now().Add(time.Duration(c.asked) * time.Minute)
+	c.asked++
+
+	return now
 }
 
 // ran is a run of a reviewer that said says in the folder cwd.
@@ -43,7 +55,7 @@ func ran(t *testing.T, projects *testsetup.Projects, agent testsetup.Subagent, c
 func command(projects string) (cmd *retro.Command, stdout, stderr *strings.Builder) {
 	stdout, stderr = &strings.Builder{}, &strings.Builder{}
 
-	return retro.New("abc123", projects, []byte(prices), closed{}, noon{}, time.UTC, stdout, stderr), stdout, stderr
+	return retro.New("abc123", projects, archiveOf(projects), []byte(prices), closed{}, noon{}, time.UTC, stdout, stderr), stdout, stderr
 }
 
 // closed is a tracker that answers with issues or err, and checks what it is
@@ -85,7 +97,7 @@ var (
 )
 
 func TestCommand_Run_collects_the_reviews_into_the_projects_tmp_folder(t *testing.T) {
-	projects, root := testsetup.NewProjects(t), t.TempDir()
+	projects, root := testsetup.NewProjects(t), project(t).Path(".")
 	ran(t, projects, shopRun, root, "NO_FINDINGS")
 	ran(t, projects, secretRun, "/work/secret", "I'll read the file first.")
 	cmd, stdout, _ := command(projects.Dir())
@@ -101,14 +113,14 @@ func TestCommand_Run_collects_the_reviews_into_the_projects_tmp_folder(t *testin
 }
 
 func TestCommand_Run_writes_each_run_with_its_reports(t *testing.T) {
-	projects, root := testsetup.NewProjects(t), t.TempDir()
+	projects, root := testsetup.NewProjects(t), project(t).Path(".")
 	ran(t, projects, secretRun, "/work/secret", "NO_FINDINGS")
 	cmd, _, _ := command(projects.Dir())
 
 	err := cmd.Run(t.Context(), root, []string{"collect"})
 
 	require.NoError(t, err)
-	require.JSONEq(t, `{"counts": {"reviews": 1, "fix_rounds": 0, "headless": 0, "no_transcript": 0,
+	require.JSONEq(t, `{"until": "2026-03-01T12:00:00Z", "named_project_keys": ["`+review.KeyOf(root)+`"], "unnamed_project_names": ["secret"], "counts": {"reviews": 1, "fix_rounds": 0, "headless": 0, "no_transcript": 0,
 		"unreadable": 0, "still_running": 0},
 		"spend": {"prices_date": "2026-03-01", "usd": 0, "main_usd": 0, "subagent_usd": 0, "by_model": [],
 			"by_agent_type": [], "scout_runs": 0, "scout_usd": 0,
@@ -124,7 +136,7 @@ func TestCommand_Run_writes_each_run_with_its_reports(t *testing.T) {
 }
 
 func TestCommand_Run_prices_what_the_projects_with_a_run_used(t *testing.T) {
-	projects, root := testsetup.NewProjects(t), t.TempDir()
+	projects, root := testsetup.NewProjects(t), project(t).Path(".")
 	// A run with no report yet makes its project one with a run, too.
 	ran(t, projects, shopRun, root, "NO_FINDINGS")
 	ran(t, projects, secretRun, "/work/secret", "Reading.")
@@ -147,10 +159,10 @@ func TestCommand_Run_prices_what_the_projects_with_a_run_used(t *testing.T) {
 }
 
 func TestCommand_Run_fails_when_its_prices_cannot_be_read(t *testing.T) {
-	projects, root := testsetup.NewProjects(t), t.TempDir()
+	projects, root := testsetup.NewProjects(t), project(t).Path(".")
 	ran(t, projects, shopRun, root, "NO_FINDINGS")
 	cmd := retro.New(
-		"abc123", projects.Dir(), []byte("{"), closed{}, noon{}, time.UTC, &strings.Builder{}, &strings.Builder{},
+		"abc123", projects.Dir(), archiveOf(projects.Dir()), []byte("{"), closed{}, noon{}, time.UTC, &strings.Builder{}, &strings.Builder{},
 	)
 
 	err := cmd.Run(t.Context(), root, []string{"collect"})
@@ -169,20 +181,26 @@ func TestCommand_Run_counts_what_the_named_projects_landed(t *testing.T) {
 		{name: "counts them", bd: closed{issues: landed}, holds: []string{`"landed": 1,`}},
 		{
 			name: "says why they are not known", bd: closed{err: errors.New("bd is missing")},
-			holds: []string{`"landed_not_known": "bd is missing in `, `"runs": [`},
+			holds: []string{`"landed_not_known": "bd is missing",`, `"landed_not_known_in": "`, `"runs": [`, `"after_scout": {
+      "named_usd": 0,
+      "landed": 0,
+      "carried_usd": 0,
+      "sessions": 0
+    }`},
 		},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			projects, root := testsetup.NewProjects(t), t.TempDir()
+			projects, root := testsetup.NewProjects(t), project(t).Path(".")
 			ran(t, projects, shopRun, root, "NO_FINDINGS")
 			projects.Session(shopRun, testsetup.Line{
 				Type: "assistant", Timestamp: "2026-03-01T09:10:00Z", Cwd: root, Entrypoint: "cli",
 				ID: "m1", Model: "claude-sonnet-5-6", Content: "Done.", Usage: map[string]any{},
 			}.JSON(t))
 			c.bd.t, c.bd.folder = t, root
+			// bd is asked up to when collect began, however long it then took.
 			cmd := retro.New(
-				"abc123", projects.Dir(), []byte(prices), c.bd, noon{}, time.UTC, &strings.Builder{}, &strings.Builder{},
+				"abc123", projects.Dir(), archiveOf(projects.Dir()), []byte(prices), c.bd, &ticking{}, time.UTC, &strings.Builder{}, &strings.Builder{},
 			)
 
 			err := cmd.Run(t.Context(), root, []string{"collect"})
@@ -193,8 +211,33 @@ func TestCommand_Run_counts_what_the_named_projects_landed(t *testing.T) {
 	}
 }
 
+func TestCommand_Run_leaves_what_was_written_after_it_began_for_the_next_collect(t *testing.T) {
+	projects, root := testsetup.NewProjects(t), project(t).Path(".")
+	ran(t, projects, shopRun, root, "NO_FINDINGS")
+	later := testsetup.Subagent{Folder: "-work-shop", Session: "s3", ID: "a3"}
+	projects.Meta(later, "bjornstack:reviewer-spec", "Spec review dk-1")
+	projects.Transcript(later, testsetup.Line{
+		Type: "assistant", Timestamp: "2026-03-01T12:00:01Z", Cwd: root, Entrypoint: "cli",
+		Content: testsetup.TextBlocks("NO_FINDINGS"),
+	}.JSON(t))
+	spent := func(at, id string) string {
+		return testsetup.Line{
+			Type: "assistant", Timestamp: at, Cwd: root, Entrypoint: "cli", ID: id, Model: "claude-sonnet-5-6",
+			Content: "Done.", Usage: map[string]any{"input_tokens": 1_000_000},
+		}.JSON(t)
+	}
+	projects.Session(shopRun, spent("2026-03-01T12:00:00Z", "m1"), spent("2026-03-01T12:00:01Z", "m2"))
+	cmd, stdout, _ := command(projects.Dir())
+
+	err := cmd.Run(t.Context(), root, []string{"collect"})
+
+	require.NoError(t, err)
+	require.Contains(t, stdout.String(), "reviews: 1\n", "expected the later report left out")
+	require.Contains(t, written(t, root, "reviews.json"), `"usd": 2,`, "expected the later spend left out")
+}
+
 func TestCommand_Run_hands_the_sorter_the_notes_of_the_session(t *testing.T) {
-	projects, root := testsetup.NewProjects(t), t.TempDir()
+	projects, root := testsetup.NewProjects(t), project(t).Path(".")
 	ran(t, projects, shopRun, root, "One must.")
 	projects.Session(shopRun, testsetup.Line{
 		Type: "assistant", Timestamp: "2026-03-01T09:10:00Z", Cwd: root, Entrypoint: "cli",
@@ -230,7 +273,9 @@ func TestCommand_Run_names_the_project_it_is_run_in_and_those_it_is_given(t *tes
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			projects, work := testsetup.NewProjects(t), t.TempDir()
+			projects, work := testsetup.NewProjects(t), project(t).Path(".")
+			testsetup.WriteFile(t, filepath.Join(work, c.in, "keep"), "")
+			testsetup.WriteFile(t, filepath.Join(work, "secret", "keep"), "")
 			ran(t, projects, shopRun, filepath.Join(work, "shop"), "NO_FINDINGS")
 			ran(t, projects, secretRun, filepath.Join(work, "secret"), "NO_FINDINGS")
 			cmd, _, _ := command(projects.Dir())
@@ -243,21 +288,51 @@ func TestCommand_Run_names_the_project_it_is_run_in_and_those_it_is_given(t *tes
 	}
 }
 
+func TestCommand_Run_refuses_to_name_a_folder_that_does_not_exist(t *testing.T) {
+	cases := []struct {
+		name, folder string
+	}{
+		{name: "refuses one that is not there", folder: "nosuch"},
+		{name: "refuses a file", folder: "README"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			projects, root := testsetup.NewProjects(t), project(t).Path(".")
+			ran(t, projects, shopRun, root, "NO_FINDINGS")
+			cmd, _, _ := command(projects.Dir())
+
+			err := cmd.Run(t.Context(), root, []string{"collect", "--name", c.folder})
+
+			require.ErrorContains(t, err, "no folder to name at "+filepath.Join(root, c.folder), "expected to be told")
+			require.NoDirExists(t, filepath.Join(root, "tmp"), "expected nothing written")
+		})
+	}
+}
+
 func TestCommand_Run_reads_the_folder_given_to_projects(t *testing.T) {
-	projects, root := testsetup.NewProjects(t), t.TempDir()
+	projects, root := testsetup.NewProjects(t), project(t).Path(".")
 	ran(t, projects, shopRun, root, "NO_FINDINGS")
 	cmd, stdout, _ := command(t.TempDir())
 
-	err := cmd.Run(t.Context(), filepath.Dir(projects.Dir()), []string{"collect", "--projects", filepath.Base(projects.Dir())})
+	err := cmd.Run(t.Context(), root, []string{"collect", "--projects", from(t, root, projects.Dir())})
 
 	require.NoError(t, err)
 	require.Contains(t, stdout.String(), "reviews: 1\n", "expected the run of that folder, read from where it is started")
 }
 
+// from is the path of dir as read from root.
+func from(t *testing.T, root, dir string) string {
+	t.Helper()
+	path, err := filepath.Rel(root, dir)
+	require.NoError(t, err, "setup: the path from root")
+
+	return path
+}
+
 func TestCommand_Run_fails_when_it_cannot_write_the_reviews(t *testing.T) {
-	projects, root := testsetup.NewProjects(t), t.TempDir()
+	projects, root := testsetup.NewProjects(t), project(t).Path(".")
 	ran(t, projects, shopRun, root, "NO_FINDINGS")
-	require.NoError(t, os.WriteFile(filepath.Join(root, "tmp"), nil, 0o600))
+	testsetup.WriteFile(t, filepath.Join(root, "tmp"), "")
 	cmd, stdout, _ := command(projects.Dir())
 
 	err := cmd.Run(t.Context(), root, []string{"collect"})
@@ -275,7 +350,7 @@ func TestCommand_Run_writes_nothing_when_there_is_no_report_to_read(t *testing.T
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			projects, root := testsetup.NewProjects(t), t.TempDir()
+			projects, root := testsetup.NewProjects(t), project(t).Path(".")
 			ranIf(t, projects, c.says)
 			cmd, stdout, _ := command(projects.Dir())
 

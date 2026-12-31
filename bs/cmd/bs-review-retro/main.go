@@ -39,9 +39,11 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("find the home folder: %w", err)
 	}
 	projects := filepath.Join(home, ".claude", "projects")
+	archive := retro.Archive(os.Getenv("XDG_DATA_HOME"), home)
 
 	// The dates of a report are those where it is made.
-	command := retro.New(version, projects, prices, tracker.New("bd"), clock.Clock{}, time.Local, os.Stdout, os.Stderr)
+	command := retro.New(version, projects, archive, prices, tracker.New("bd"), clock.Clock{}, time.Local,
+		os.Stdout, os.Stderr)
 
 	return command.Run(ctx, dir, os.Args[1:])
 }

@@ -99,9 +99,6 @@ type Summary struct {
 	ScoutLanded time.Time `json:"scout_landed,omitzero"`
 	Before      Span      `json:"before_scout"`
 	After       Span      `json:"after_scout"`
-	// NotKnown says why the landed issues are not counted, and is empty when
-	// they are.
-	NotKnown string `json:"landed_not_known,omitempty"`
 	// NamedProjects are the folders of the named projects that are counted.
 	NamedProjects []string `json:"-"`
 	// Runs is what each subagent used, by its id.
@@ -114,20 +111,60 @@ const (
 	synthetic = "<synthetic>"
 )
 
+// Option sets what Summarize is to take from the last report.
+type Option interface {
+	apply(*options)
+}
+
+type options struct {
+	since, until, scoutLanded time.Time
+}
+
+// counts says whether what was written at when counts: only what is after
+// since and no later than until does, either of which may be zero for no limit.
+func (o options) counts(when time.Time) bool {
+	return (o.since.IsZero() || when.After(o.since)) && (o.until.IsZero() || !when.After(o.until))
+}
+
+type optionFunc func(*options)
+
+func (f optionFunc) apply(o *options) { f(o) }
+
+// Since counts only what was used after when, and landed issues from then on.
+func Since(when time.Time) Option {
+	return optionFunc(func(o *options) { o.since = when })
+}
+
+// Until counts only what was used up to when.
+func Until(when time.Time) Option {
+	return optionFunc(func(o *options) { o.until = when })
+}
+
+// ScoutLandedAt is when the scout landed, as the last report has it. With the
+// zero time it is when the first scout run among the files started.
+func ScoutLandedAt(when time.Time) Option {
+	return optionFunc(func(o *options) { o.scoutLanded = when })
+}
+
 // Summarize returns what was spent in files at prices: in those of a project
 // in projects, which holds project folders, and of no headless session. Those
 // of them in named are the named projects. A message that several lines or
 // files hold counts once, for the first of files that holds it. The landed
 // issues are left for Count.
-func Summarize(files []transcript.File, projects, named []string, prices Prices) Summary {
-	got := Summary{PricesDate: prices.Date, Runs: map[string]float64{}}
+func Summarize(files []transcript.File, projects, named []string, prices Prices, opts ...Option) Summary {
+	var given options
+	for _, opt := range opts {
+		opt.apply(&given)
+	}
+	got := Summary{PricesDate: prices.Date, Runs: map[string]float64{}, ScoutLanded: given.scoutLanded}
 	models := map[string]*Model{}
 	agents := map[string]float64{}
-	counted := got.counted(files, projects)
-	var oldest time.Time
+	counted := got.counted(files, projects, given)
+	oldest := given.since
 	for _, file := range counted {
 		for _, m := range file.Messages {
-			if file.Type == scout && (got.ScoutLanded.IsZero() || m.Time.Before(got.ScoutLanded)) {
+			if given.scoutLanded.IsZero() && file.Type == scout && (given.until.IsZero() || !m.Time.After(given.until)) &&
+				(got.ScoutLanded.IsZero() || m.Time.Before(got.ScoutLanded)) {
 				got.ScoutLanded = m.Time
 			}
 		}
@@ -139,14 +176,18 @@ func Summarize(files []transcript.File, projects, named []string, prices Prices)
 			got.NamedProjects = append(got.NamedProjects, project)
 		}
 		for _, m := range file.Messages {
-			if oldest.IsZero() || m.Time.Before(oldest) {
+			if given.counts(m.Time) && (oldest.IsZero() || m.Time.Before(oldest)) {
 				oldest = m.Time
 			}
 		}
 	}
 	got.spans(oldest)
-	got.carried(counted, prices)
+	got.carried(counted, prices, given)
+	agentName := agentNames(counted, named)
 	for _, message := range messages(counted) {
+		if !given.counts(message.Time) {
+			continue
+		}
 		model, ok := models[message.Model]
 		if !ok {
 			model = &Model{Name: message.Model}
@@ -171,7 +212,7 @@ func Summarize(files []transcript.File, projects, named []string, prices Prices)
 		}
 		got.Subagents += usd
 		got.Runs[message.file.ID] += usd
-		agents[cmp.Or(message.file.Type, "unknown")] += usd
+		agents[agentName(message.file.Type)] += usd
 	}
 	for _, name := range slices.Sorted(maps.Keys(models)) {
 		got.Models = append(got.Models, *models[name])
@@ -184,8 +225,24 @@ func Summarize(files []transcript.File, projects, named []string, prices Prices)
 	return got
 }
 
-// counted returns the files that count and counts the scout runs among them.
-func (s *Summary) counted(files []transcript.File, projects []string) []transcript.File {
+// CarryBefore adds to the figures from before the scout landed those of the
+// last report, whose transcripts may be gone. What it did not know of before
+// stays not known, without the project's name, which may not be named now.
+func (s *Summary) CarryBefore(last Summary) {
+	before := &s.Before
+	if !last.Before.Since.IsZero() {
+		before.Since = last.Before.Since
+	}
+	before.USD += last.Before.USD
+	before.Landed += last.Before.Landed
+	before.CarriedUSD += last.Before.CarriedUSD
+	before.Sessions += last.Before.Sessions
+	before.NotKnown = cmp.Or(before.NotKnown, last.Before.NotKnown)
+}
+
+// counted returns the files that count and counts the scout runs among them
+// that used something that counts.
+func (s *Summary) counted(files []transcript.File, projects []string, given options) []transcript.File {
 	headless := map[string]bool{}
 	for _, file := range files {
 		for _, message := range file.Messages {
@@ -199,7 +256,8 @@ func (s *Summary) counted(files []transcript.File, projects []string) []transcri
 		if len(file.Messages) == 0 || headless[file.Session] || !slices.Contains(projects, projectOf(file)) {
 			continue
 		}
-		if file.Type == scout {
+		fresh := slices.ContainsFunc(file.Messages, func(m transcript.Message) bool { return given.counts(m.Time) })
+		if file.Type == scout && fresh {
 			s.ScoutRuns++
 		}
 		counted = append(counted, file)

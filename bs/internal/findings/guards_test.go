@@ -46,7 +46,8 @@ func of(runs []review.Run, keys []string) []review.Run {
 // proposed is what the report of runs and answers proposes.
 func proposed(runs []review.Run, answers []sorting.Answer) []findings.Guard {
 	report := findings.Build(runs, answers, time.UTC)
-	report.Propose(runs, answers, here)
+	report.Compare(findings.Report{}, nil, runs, answers)
+	report.Propose(here)
 
 	return report.Guards
 }

@@ -106,6 +106,31 @@ func TestSummarize_costs_five_times_for_a_long_prompt_of_haiku(t *testing.T) {
 	}
 }
 
+func TestSummarize_sums_the_agent_types_of_unnamed_projects_alone_as_other(t *testing.T) {
+	away := func(agentType, id string) transcript.File {
+		m := sonnet(id)
+		m.Cwd = "/work/secret"
+
+		return sub("s2", agentType, m)
+	}
+	files := []transcript.File{
+		sub("s1", "ours-and-theirs", sonnet("m1")), away("ours-and-theirs", "m2"),
+		away("acme-deployer", "m3"), away("acme:planner", "m4"), away("", "m5"),
+		away("bjornstack:builder", "m6"), away("general-purpose", "m7"), away("Explore", "m8"),
+		away("Plan", "m9"), away("claude", "m10"), away("claude-code-guide", "m11"),
+		away("statusline-setup", "m12"), away("web-fetch", "m13"), away("fork", "m14"),
+	}
+
+	got := spend.Summarize(files, []string{"/work/shop", "/work/secret"}, []string{"/work/shop"}, prices(t))
+
+	require.Equal(t, []spend.Agent{
+		{Type: "Explore", USD: 3}, {Type: "Plan", USD: 3}, {Type: "bjornstack:builder", USD: 3},
+		{Type: "claude", USD: 3}, {Type: "claude-code-guide", USD: 3}, {Type: "fork", USD: 3},
+		{Type: "general-purpose", USD: 3}, {Type: "other", USD: 6}, {Type: "ours-and-theirs", USD: 6},
+		{Type: "statusline-setup", USD: 3}, {Type: "unknown", USD: 3}, {Type: "web-fetch", USD: 3},
+	}, got.Agents, "expected only the names that may be shown")
+}
+
 func TestSummarize_counts_each_message_once(t *testing.T) {
 	most := sonnet("m1")
 	part := sonnet("m1")
@@ -192,7 +217,7 @@ func TestSummarize_splits_the_spend_and_lists_what_has_no_price(t *testing.T) {
 			{Name: "claude-sonnet-5-6", USD: 16, Tokens: 6_000_000},
 			{Name: "claude-x", Tokens: 15, Unpriced: true},
 		},
-		Agents:    []spend.Agent{{Type: "bjornstack:scout", USD: 1}, {Type: "helper", USD: 6}, {Type: "unknown", USD: 3}},
+		Agents:    []spend.Agent{{Type: "bjornstack:scout", USD: 1}, {Type: "other", USD: 6}, {Type: "unknown", USD: 3}},
 		ScoutRuns: 3, ScoutUSD: 1,
 		ScoutLanded: at(10), After: spend.Span{Sessions: 1},
 		Runs: map[string]float64{"": 10},

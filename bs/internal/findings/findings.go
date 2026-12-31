@@ -37,9 +37,33 @@ type Row struct {
 	FileTypes []string `json:"file_types"`
 	// Example is from a named project, or empty when none has one.
 	Example string `json:"example"`
+	// ExampleProject is the key of the project the example is from.
+	ExampleProject string `json:"example_project,omitempty"`
+	// ExampleFixed says that the finding the example is of was fixed.
+	ExampleFixed bool `json:"example_fixed,omitempty"`
 	// ProjectKeys are the keys of the projects whose reviews have a finding in
 	// the group, each once.
 	ProjectKeys []string `json:"project_keys"`
+	// ReviewsSoFar and FindingsSoFar are Reviews and Findings, EstimateUSD
+	// what a guard would save, and ProjectKeys, over all reports once Compare
+	// has added those before.
+	ReviewsSoFar  int     `json:"reviews_so_far"`
+	FindingsSoFar int     `json:"findings_so_far"`
+	EstimateUSD   float64 `json:"estimate_usd"`
+	// Before and Change are the share of the last report and the points it
+	// changed by, New says that the last did not have the group, and
+	// NoReviews that there was none now, so that Percent is the last share.
+	Before    int  `json:"before_percent,omitzero"`
+	Change    int  `json:"change,omitzero"`
+	New       bool `json:"new,omitzero"`
+	NoReviews bool `json:"no_reviews,omitzero"`
+	// NoShare says that Percent is no share: the reviewer has made no review
+	// since the group was first listed. The first report where it has one says
+	// that the group is new.
+	NoShare bool `json:"no_share,omitzero"`
+	// Built says that the group's guard was closed as landed since the last
+	// report.
+	Built bool `json:"guard_built,omitzero"`
 }
 
 // Model is how many reviews a model made.
@@ -52,6 +76,17 @@ type Model struct {
 // named.
 type Report struct {
 	Name string `json:"name"`
+	// Until is when what the report holds was collected: the next one counts
+	// what is written after it.
+	Until time.Time `json:"until,omitzero"`
+	// Previous is the name of the report this one is set against, empty with
+	// none.
+	Previous string `json:"previous,omitempty"`
+	// ReviewsSoFar are the reviews of each reviewer in all reports.
+	ReviewsSoFar map[string]int `json:"reviews_so_far"`
+	// BuiltNotKnown says why the built guards are not marked, and is empty
+	// when they are.
+	BuiltNotKnown string `json:"built_not_known,omitempty"`
 	// Oldest and Newest are the dates of the reports read.
 	Oldest                string        `json:"oldest"`
 	Newest                string        `json:"newest"`
@@ -78,7 +113,7 @@ type group struct {
 func Build(runs []review.Run, answers []sorting.Answer, zone *time.Location) Report {
 	var got Report
 	runsByID := map[string]review.Run{}
-	of := map[string]int{}
+	of := reviewsOf(runs)
 	models := map[string]int{}
 	var times []time.Time
 	for _, run := range runs {
@@ -86,7 +121,6 @@ func Build(runs []review.Run, answers []sorting.Answer, zone *time.Location) Rep
 		for _, report := range run.Reports {
 			times = append(times, report.Time)
 			if report.Kind == review.First {
-				of[run.Reviewer]++
 				models[run.Model]++
 			}
 		}
@@ -108,6 +142,20 @@ func Build(runs []review.Run, answers []sorting.Answer, zone *time.Location) Rep
 	return got
 }
 
+// reviewsOf is how many reviews each reviewer made in runs.
+func reviewsOf(runs []review.Run) map[string]int {
+	of := map[string]int{}
+	for _, run := range runs {
+		for _, report := range run.Reports {
+			if report.Kind == review.First {
+				of[run.Reviewer]++
+			}
+		}
+	}
+
+	return of
+}
+
 // count counts the story findings into the report, drafts its rubric and
 // returns a row for each group with a finding.
 func (r *Report) count(runs map[string]review.Run, answers []sorting.Answer) []Row {
@@ -125,8 +173,13 @@ func (r *Report) count(runs map[string]review.Run, answers []sorting.Answer) []R
 			run := runs[finding.Run]
 			first := run.Reports[finding.Report-1].Kind == review.First
 			nth[run.ID]++
-			if first && !finding.Story {
-				draft.add(run.Reviewer, findingID(run.ID, nth[run.ID]), titles[finding.Group], finding)
+			switch id := findingID(run.ID, nth[run.ID]); {
+			case finding.Story:
+			case first:
+				draft.add(run.Reviewer, id, titles[finding.Group], finding)
+			case titles[finding.Group].Sort == sorting.Opus:
+				row := draft.row(run.Reviewer, finding.Touches)
+				row.FixRoundOpus = append(row.FixRoundOpus, id)
 			}
 			switch {
 			case finding.Story && first:
@@ -182,9 +235,18 @@ func add(groups map[string]*group, given sorting.Group, run review.Run, finding 
 		ext = shownType(ext)
 	}
 	g.fileTypes[ext] = true
-	if g.row.Example == "" {
-		g.row.Example = example(run, finding)
+	fixed := finding.Fate == sorting.Fixed
+	if g.row.Example == "" && mayShow(given.ID, fixed) {
+		if words := example(run, finding); words != "" {
+			g.row.Example, g.row.ExampleProject, g.row.ExampleFixed = words, run.ProjectKey, fixed
+		}
 	}
+}
+
+// mayShow says whether an example of the group may be shown, of a finding that
+// was fixed or not: a security finding that may still stand is not quoted.
+func mayShow(group string, fixed bool) bool {
+	return fixed || !strings.HasPrefix(group, "security/")
 }
 
 // lineNumber matches what follows a file's name to point into it.
@@ -237,6 +299,12 @@ func example(run review.Run, finding sorting.Finding) string {
 	if !run.Named || !strings.Contains(oneLine(run.Reports[finding.Report-1].Text), text) {
 		return ""
 	}
+
+	return cut(text)
+}
+
+// cut is text as far as the length of an example.
+func cut(text string) string {
 	if runes := []rune(text); len(runes) > exampleLength {
 		return string(runes[:exampleLength])
 	}

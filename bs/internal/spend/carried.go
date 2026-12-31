@@ -25,7 +25,7 @@ func lookup(tool transcript.ToolUse) bool {
 // carrying the results of lookups: each is written once to the 1h cache, at
 // the next call, and read from it by each later one until the context is
 // compacted. A call that several files hold is charged once.
-func (s *Summary) carried(files []transcript.File, prices Prices) {
+func (s *Summary) carried(files []transcript.File, prices Prices, given options) {
 	charged := map[string]bool{}
 	for _, file := range files {
 		if file.Subagent {
@@ -40,7 +40,8 @@ func (s *Summary) carried(files []transcript.File, prices Prices) {
 			same := message.ID != "" && message.ID == previous
 			if message.Model != synthetic && !same {
 				previous = message.ID
-				if message.ID == "" || !charged[message.ID] {
+				// An earlier call is in the context of later ones all the same.
+				if given.counts(message.Time) && (message.ID == "" || !charged[message.ID]) {
 					charged[message.ID] = true
 					span := s.span(message.Time)
 					span.CarriedUSD += c.cost(prices.Models[message.Model], message.Usage)

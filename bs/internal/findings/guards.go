@@ -108,19 +108,19 @@ func (g Guard) filed() string {
 // proposedAt is how many reviews make a group worth a guard.
 const proposedAt = 3
 
-// Propose gives the report its proposed guards, the one that saves most first.
-// runs and answers are those the report was built from, and here is the key of
-// the project it is made in.
-func (r *Report) Propose(runs []review.Run, answers []sorting.Answer, here string) {
-	saves := estimates(runs, answers)
+// Propose gives the report its proposed guards, the one that saves most first,
+// going by the counts over all reports that Compare has made. here is the key
+// of the project the report is made in.
+func (r *Report) Propose(here string) {
 	r.Guards = []Guard{}
 	for _, row := range r.Groups {
-		if row.Sort != sorting.Tool || row.Reviews < proposedAt {
+		if row.Sort != sorting.Tool || row.ReviewsSoFar < proposedAt {
 			continue
 		}
 		r.Guards = append(r.Guards, Guard{
-			Group: row.ID, Title: row.Title, Reviews: row.Reviews, Of: row.Of, Findings: row.Findings,
-			EstimateUSD: saves[row.ID], Example: row.Example,
+			Group: row.ID, Title: row.Title,
+			Reviews: row.ReviewsSoFar, Of: r.ReviewsSoFar[row.Reviewer], Findings: row.FindingsSoFar,
+			EstimateUSD: row.EstimateUSD, Example: row.Example,
 			OtherProject: len(row.ProjectKeys) == 1 && row.ProjectKeys[0] != here,
 		})
 	}

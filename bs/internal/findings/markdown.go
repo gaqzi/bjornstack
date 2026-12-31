@@ -43,13 +43,12 @@ func (r Report) scout(text *strings.Builder) {
 		landed = "The scout landed on " + s.ScoutLanded.Format(time.DateOnly) + "."
 	}
 	fmt.Fprintf(text, "\n## Before and after the scout\n\n%s\n", landed)
-	span(text, "Before", s.Before, s.NotKnown)
-	span(text, "After", s.After, s.NotKnown)
+	span(text, "Before", s.Before)
+	span(text, "After", s.After)
 }
 
-// span writes what was spent in the span got, the landed issues not being
-// known for notKnown when it says why.
-func span(text *strings.Builder, name string, got spend.Span, notKnown string) {
+// span writes what was spent in the span got.
+func span(text *strings.Builder, name string, got spend.Span) {
 	if !got.Since.IsZero() {
 		name += ", from " + got.Since.Format(time.DateOnly)
 	}
@@ -61,8 +60,12 @@ func span(text *strings.Builder, name string, got spend.Span, notKnown string) {
 	}
 	fmt.Fprintf(text, "- cost per landed story: $%.2f", got.USD)
 	switch {
-	case notKnown != "":
-		fmt.Fprintf(text, ", not known: %s\n", oneLine(notKnown))
+	case got.NotKnown != "":
+		why := got.NotKnown
+		if got.NotKnownIn != "" {
+			why += " in " + got.NotKnownIn
+		}
+		fmt.Fprintf(text, ", not known: %s\n", oneLine(why))
 	case got.Landed == 0:
 		text.WriteString(", no landed story\n")
 	default:
@@ -135,14 +138,29 @@ func (r Report) table(text *strings.Builder) {
 
 		return
 	}
-	text.WriteString("| Finding | Reviewer | Sort | Findings | Reviews | Fix-round findings " +
-		"| Fixed | Let go | Unknown | File types | Example |\n" +
-		"| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	compared, rule := "", ""
+	if r.Previous != "" {
+		compared, rule = " Share before | Change |", " --- | --- |"
+	}
+	fmt.Fprintf(text, "| Finding | Reviewer | Sort | Findings | Reviews |%s Fix-round findings "+
+		"| Fixed | Let go | Unknown | File types | Example |\n"+
+		"| --- | --- | --- | --- | --- |%s --- | --- | --- | --- | --- | --- |\n", compared, rule)
 	for _, row := range r.Groups {
-		fmt.Fprintf(text, "| %s | %s | %s | %d | %d of %d, %d%% | %d | %d | %d | %d | %s | %s |\n",
-			cell(row.Title), row.Reviewer, row.Sort, row.Findings, row.Reviews, row.Of, row.Percent,
+		reviews := fmt.Sprintf("%d of %d, %d%%", row.Reviews, row.Of, row.Percent)
+		if row.NoReviews {
+			reviews = "no reviews"
+		}
+		if r.Previous != "" {
+			before, change := row.since()
+			reviews += " | " + before + " | " + change
+		}
+		fmt.Fprintf(text, "| %s | %s | %s | %d | %s | %d | %d | %d | %d | %s | %s |\n",
+			cell(row.Title), row.Reviewer, row.Sort, row.Findings, reviews,
 			row.FixRoundFindings, row.Fixed, row.LetGo, row.Unknown, cell(strings.Join(row.FileTypes, ", ")),
 			cell(cmp.Or(row.Example, "none from a named project")))
+	}
+	if r.BuiltNotKnown != "" {
+		fmt.Fprintf(text, "\nGuards built: not known: %s\n", oneLine(r.BuiltNotKnown))
 	}
 }
 

@@ -13,9 +13,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/gaqzi/bjornstack/bs/internal/findings"
 	"github.com/gaqzi/bjornstack/bs/internal/review"
 	"github.com/gaqzi/bjornstack/bs/internal/sorting"
 	"github.com/gaqzi/bjornstack/bs/internal/spend"
@@ -36,7 +38,11 @@ It writes these and the runs to
 tmp/review-retro/reviews.json in the project it is run in, the batches to
 sort to batch-<nnn>.json beside it, and prints what it read. That project
 and each folder given to --name are named there; any other is called
-another project.
+another project. A copy of reviews.json is kept under
+~/.local/share/bs-review-retro/<date>/, for its owner alone; XDG_DATA_HOME
+stands for ~/.local/share when that is an absolute path. With a last report
+it counts only the reports and spend written after that one was collected,
+and says Nothing new since <date> when there is no report.
 
 next names the first batch that has no answer sorting it, the file the
 answer goes to and the groups made so far, those of the last report first.
@@ -70,27 +76,39 @@ type Tracker interface {
 	Closed(ctx context.Context, folder string, from, to time.Time) ([]tracker.Issue, error)
 }
 
+// Archive is the folder bs-review-retro keeps what it collected in, under
+// data, the user's XDG_DATA_HOME, when that is absolute, and else under
+// .local/share of home.
+func Archive(data, home string) string {
+	if !filepath.IsAbs(data) {
+		data = filepath.Join(home, ".local", "share")
+	}
+
+	return filepath.Join(data, "bs-review-retro")
+}
+
 // Command is bs-review-retro.
 type Command struct {
-	version, projects string
-	prices            []byte
-	tracker           Tracker
-	clock             Clock
-	zone              *time.Location
-	stdout, stderr    io.Writer
+	version, projects, archive string
+	prices                     []byte
+	tracker                    Tracker
+	clock                      Clock
+	zone                       *time.Location
+	stdout, stderr             io.Writer
 }
 
 // New returns bs-review-retro as built from version, reading the transcripts
-// under projects unless told otherwise, pricing what they used by the table in
-// prices, asking tracker what was landed, taking the time from clock, giving
-// dates as they are in zone and printing to stdout and stderr.
+// under projects unless told otherwise, keeping all it collects under archive,
+// pricing what was used by the table in prices, asking tracker what was landed,
+// taking the time from clock, giving dates as they are in zone and printing to
+// stdout and stderr.
 func New(
-	version, projects string, prices []byte, tracker Tracker, clock Clock, zone *time.Location,
+	version, projects, archive string, prices []byte, tracker Tracker, clock Clock, zone *time.Location,
 	stdout, stderr io.Writer,
 ) *Command {
 	return &Command{
-		version: version, projects: projects, prices: prices, tracker: tracker, clock: clock, zone: zone,
-		stdout: stdout, stderr: stderr,
+		version: version, projects: projects, archive: archive, prices: prices, tracker: tracker, clock: clock,
+		zone: zone, stdout: stdout, stderr: stderr,
 	}
 }
 
@@ -150,6 +168,9 @@ func (c *Command) collect(ctx context.Context, dir string, args []string) error 
 	}
 
 	projects = from(dir, projects)
+	// Taken before any transcript is read: what is written from here on is the
+	// next collect's.
+	began := c.clock.Now()
 	agents, err := transcript.Subagents(projects, review.IsReviewer)
 	if err != nil {
 		return fmt.Errorf("read the transcripts: %w", err)
@@ -160,30 +181,83 @@ func (c *Command) collect(ctx context.Context, dir string, args []string) error 
 	root := review.ProjectOf(dir)
 	named := []string{root}
 	for _, name := range names {
-		named = append(named, review.ProjectOf(from(dir, name)))
+		folder := from(dir, name)
+		if info, err := os.Stat(folder); err != nil || !info.IsDir() {
+			return fmt.Errorf("no folder to name at %s", folder)
+		}
+		named = append(named, review.ProjectOf(folder))
 	}
-	got := review.Collect(agents, named, c.clock.Now())
+	got := review.Collect(agents, named, began)
 	if len(got.Runs) == 0 {
 		return fmt.Errorf("no review report can be read (%d tried)", len(got.Unreadable)+got.StillRunning)
 	}
-	spent, err := c.spent(ctx, projects, got.Projects, named)
+	unnamed := unnamedNames(got.Projects, named)
+	last, err := lastReport(ctx, root)
+	if err != nil {
+		return err
+	}
+	if got = got.Between(last.Until, began); len(got.Runs) == 0 {
+		return c.nothingNew(folderOf(root), last.Until)
+	}
+	spent, err := c.spent(ctx, projects, got.Projects, named, last, began)
 	if err != nil {
 		return err
 	}
 	for i, run := range got.Runs {
 		got.Runs[i].USD = spent.Runs[run.ID]
 	}
-	if err := write(folderOf(root), got, spent); err != nil {
+	keys := make([]string, 0, len(named))
+	for _, project := range named {
+		keys = append(keys, review.KeyOf(project))
+	}
+	all := collected{began, keys, unnamed, got.Counts(), spent, got.Runs}
+	if err := c.keep(all); err != nil {
+		return fmt.Errorf("keep what was collected: %w", err)
+	}
+	if err := write(folderOf(root), all); err != nil {
 		return err
 	}
 
 	return printTo(c.stdout, counts(got))
 }
 
-// spent is what the sessions under projects used in the folders in counted,
-// priced, with what the projects in named among them landed. A tracker that
-// does not answer leaves that not known.
-func (c *Command) spent(ctx context.Context, projects string, counted, named []string) (spend.Summary, error) {
+// unnamedNames returns the folder names of the projects that are not among
+// named, each once. A name a named project has too may be written, as that
+// project's.
+func unnamedNames(projects, named []string) sorting.Names {
+	ours := map[string]bool{}
+	for _, project := range named {
+		ours[sorting.Spelled(filepath.Base(project))] = true
+	}
+	var names sorting.Names
+	for _, project := range projects {
+		// A run that does not say where it is has no name.
+		if name := filepath.Base(project); project != "" && !ours[sorting.Spelled(name)] {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+
+	return slices.Compact(names)
+}
+
+// nothingNew says that no report was written after until, and removes the runs
+// of before from folder, so that no report is made of them.
+func (c *Command) nothingNew(folder string, until time.Time) error {
+	if err := os.Remove(filepath.Join(folder, "reviews.json")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the runs of before: %w", err)
+	}
+
+	return printTo(c.stdout, "Nothing new since "+until.In(c.zone).Format(time.DateOnly)+"\n")
+}
+
+// spent is what the sessions under projects used in the folders in counted
+// since the last report and up to until, priced, with what the projects in
+// named among them landed, and with the last report's figures from before the
+// scout. A tracker that does not answer leaves what was landed not known.
+func (c *Command) spent(
+	ctx context.Context, projects string, counted, named []string, last findings.Report, until time.Time,
+) (spend.Summary, error) {
 	prices, err := spend.ReadPrices(c.prices)
 	if err != nil {
 		return spend.Summary{}, fmt.Errorf("price the spend: %w", err)
@@ -193,23 +267,25 @@ func (c *Command) spent(ctx context.Context, projects string, counted, named []s
 		return spend.Summary{}, fmt.Errorf("read what was used: %w", err)
 	}
 
-	spent := spend.Summarize(files, counted, named, prices)
-	c.landed(ctx, &spent)
+	spent := spend.Summarize(files, counted, named, prices,
+		spend.Since(last.Until), spend.Until(until), spend.ScoutLandedAt(last.Spend.ScoutLanded))
+	c.landed(ctx, &spent, until)
+	spent.CarryBefore(last.Spend)
 
 	return spent, nil
 }
 
-// landed counts into spent the issues the named projects landed.
-func (c *Command) landed(ctx context.Context, spent *spend.Summary) {
+// landed counts into spent the issues the named projects landed up to until.
+func (c *Command) landed(ctx context.Context, spent *spend.Summary, until time.Time) {
 	since := spent.Since()
 	if since.IsZero() {
 		return
 	}
 	for _, folder := range spent.NamedProjects {
-		issues, err := c.tracker.Closed(ctx, folder, since, c.clock.Now())
+		issues, err := c.tracker.Closed(ctx, folder, since, until)
 		if err != nil {
 			// The report is committed: it names the project by its name alone.
-			spent.NotKnown = fmt.Sprintf("%s in %s", err, filepath.Base(folder))
+			spent.Uncounted(err.Error(), filepath.Base(folder))
 
 			return
 		}
@@ -233,22 +309,55 @@ func folderOf(root string) string {
 
 // collected is what reviews.json holds.
 type collected struct {
-	Counts review.Counts `json:"counts"`
-	Spend  spend.Summary `json:"spend"`
-	Runs   []review.Run  `json:"runs"`
+	// Until is when collect began.
+	Until time.Time `json:"until"`
+	// Named are the keys of the named projects, those with no run included.
+	Named []string `json:"named_project_keys"`
+	// Unnamed are the folder names of the other projects with a run.
+	Unnamed sorting.Names `json:"unnamed_project_names"`
+	Counts  review.Counts `json:"counts"`
+	Spend   spend.Summary `json:"spend"`
+	Runs    []review.Run  `json:"runs"`
+}
+
+// keep writes what was got to reviews.json in a folder of its own under the
+// archive, for its owner alone. The folder is named by the day collect began,
+// with -2, -3 and on when that one is taken.
+func (c *Command) keep(got collected) error {
+	if err := os.MkdirAll(c.archive, 0o700); err != nil {
+		return fmt.Errorf("make the archive: %w", err)
+	}
+	// A home may be a repository, and these files hold other projects' text.
+	if err := writeFile(filepath.Join(c.archive, ".gitignore"), []byte("*\n")); err != nil {
+		return err
+	}
+	day := filepath.Join(c.archive, got.Until.In(c.zone).Format(time.DateOnly))
+	folder := day
+	for n := 2; ; n++ {
+		err := os.Mkdir(folder, 0o700)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("make a folder of the archive: %w", err)
+		}
+		folder = fmt.Sprintf("%s-%d", day, n)
+	}
+
+	return writeJSON(filepath.Join(folder, "reviews.json"), got)
 }
 
 // write writes what was got to reviews.json in folder, and the batches to
 // sort beside it. It tells git to leave folder alone first: the files hold
 // other projects' text.
-func write(folder string, got review.Collection, spent spend.Summary) error {
+func write(folder string, got collected) error {
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return fmt.Errorf("make the folder of the runs: %w", err)
 	}
 	if err := writeFile(filepath.Join(folder, ".gitignore"), []byte("*\n")); err != nil {
 		return err
 	}
-	if err := writeJSON(filepath.Join(folder, "reviews.json"), collected{got.Counts(), spent, got.Runs}); err != nil {
+	if err := writeJSON(filepath.Join(folder, "reviews.json"), got); err != nil {
 		return err
 	}
 

@@ -1,6 +1,8 @@
 package sorting_test
 
 import (
+	"cmp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -104,7 +106,7 @@ func TestBatch_Read_refuses_an_answer_that_does_not_sort_the_batch(t *testing.T)
 			findings: `{"run": "a1", "report": 1, "group": "quality/untested-limit", "severity": "must", "fate": "fixed"}`,
 		},
 		{
-			name: "a finding with no label of what it touches", groups: goodGroup, why: "says nothing it touches",
+			name: "a finding with no label of what it touches", groups: goodGroup, why: "what it touches: a label is empty",
 			findings: untouched + `}`,
 		},
 		{
@@ -160,9 +162,114 @@ group "spec/Bad" has no title
 finding 2, of run "a1": the severity is not must or should: "nit"
 finding 2, of run "a1": the fate is not fixed, let go or unknown: "gone"
 finding 2, of run "a1": it names a group the answer does not list: "spec/nosuch"
-finding 2, of run "a1": what it touches holds a backtick or a /: "a/b"
+finding 2, of run "a1": what it touches: the label "a/b" holds a backtick or a /
 finding 3, of run "a9": the run is not in the batch
 the answer leaves out run a2`, "expected every fault")
+}
+
+func TestBatch_Read_refuses_the_name_of_a_project_that_is_not_named(t *testing.T) {
+	labelled := func(label string) string { return untouched + `, "touches": "` + label + `"}` }
+	titled := func(title string) string {
+		return `{"id": "spec/untested-limit", "title": "` + title + `", "sort": "tool"}`
+	}
+	cases := []struct {
+		name, unnamed, groups, findings, why string
+	}{
+		{
+			name: "in a group id", groups: `{"id": "spec/acme-limit", "title": "A limit", "sort": "tool"}`,
+			why: `group id "spec/acme-limit" holds "Acme"`,
+		},
+		{name: "in a title, any case", groups: titled("An ACME limit"), why: `the title of group "spec/untested-limit", "An ACME limit" holds "Acme"`},
+		{name: "in a label", groups: goodGroup, findings: labelled("acme.config"), why: `the label "acme.config" holds "Acme"`},
+		{
+			name: "written with a dash for its underscore", unnamed: "my_app",
+			groups: `{"id": "spec/my-app-limit", "title": "A limit", "sort": "tool"}`, why: `holds "my_app"`,
+		},
+		{name: "written with a dot for its dash", unnamed: "my-app", groups: titled("A my.app limit"), why: `holds "my-app"`},
+		{
+			name: "written with an underscore for its dot", unnamed: "my.app", groups: goodGroup,
+			findings: labelled("my_app config"), why: `holds "my.app"`,
+		},
+		{name: "takes it written with a space", unnamed: "my_app", groups: titled("My app limit"), findings: labelled("x")},
+		{name: "takes the reviewer an id starts with", unnamed: "spec", groups: goodGroup, findings: labelled("x")},
+		{
+			name: "in the words of an id, when a reviewer's name too", unnamed: "spec", why: `holds "spec"`,
+			groups: `{"id": "spec/spec-limit", "title": "A limit", "sort": "tool"}`,
+		},
+		{name: "takes it as part of a word", groups: titled("A pacmen limit"), findings: labelled("acmeist")},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			given := batch()
+			given.Unnamed = sorting.Names{cmp.Or(c.unnamed, "Acme")}
+
+			_, err := given.Read([]byte(`{"groups": [` + c.groups + `], "findings": [` + c.findings +
+				`], "no_findings": ["a1", "a2"]}`))
+
+			requireFault(t, err, c.why)
+		})
+	}
+}
+
+func TestBatch_Read_takes_a_name_in_what_is_already_committed(t *testing.T) {
+	cases := []struct {
+		name, id, title, label, why string
+	}{
+		{name: "takes the id, title and label held", id: "spec/acme-limit", title: "An Acme limit", label: "acme config"},
+		{name: "refuses a new id", id: "spec/acme-size", title: "An Acme limit", label: "acme config", why: `group id "spec/acme-size"`},
+		{name: "refuses a new title", id: "spec/acme-limit", title: "An Acme size", label: "acme config", why: `"An Acme size" holds`},
+		{name: "refuses a new label", id: "spec/acme-limit", title: "An Acme limit", label: "acme sizes", why: `the label "acme sizes"`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			given := batch()
+			given.Unnamed = sorting.Names{"Acme"}
+			given.Committed = sorting.Committed{"spec/acme-limit": true, "An Acme limit": true, "acme config": true}
+
+			_, err := given.Read([]byte(`{"groups": [{"id": "` + c.id + `", "title": "` + c.title +
+				`", "sort": "tool"}], "findings": [` + untouched + `, "group": "` + c.id + `", "touches": "` + c.label +
+				`"}], "no_findings": ["a1", "a2"]}`))
+
+			requireFault(t, err, c.why)
+		})
+	}
+}
+
+// requireFault requires that err says why, or that there is none when why is
+// empty.
+func requireFault(t *testing.T, err error, why string) {
+	t.Helper()
+	if why == "" {
+		require.NoError(t, err, "expected the answer to be taken")
+
+		return
+	}
+	require.ErrorContains(t, err, why, "expected the answer to be refused")
+}
+
+func TestBatch_Read_quotes_only_the_start_of_a_long_value(t *testing.T) {
+	long := strings.Repeat("é", 500)
+	cases := []struct {
+		name, groups, findings string
+	}{
+		{name: "of a group id", groups: `{"id": "` + long + `", "title": "T", "sort": "tool"}`},
+		{name: "of a title", groups: `{"id": "spec/x", "title": "/` + long + `", "sort": "tool"}`},
+		{name: "of a sort", groups: `{"id": "spec/x", "title": "T", "sort": "` + long + `"}`},
+		{name: "of a run", findings: `{"run": "` + long + `"}`},
+		{name: "of a severity", findings: `{"run": "a1", "report": 1, "story": true, "severity": "` + long + `"}`},
+		{name: "of a fate", findings: `{"run": "a1", "report": 1, "story": true, "fate": "` + long + `"}`},
+		{name: "of a group named", findings: `{"run": "a1", "report": 1, "group": "` + long + `"}`},
+		{name: "of a label", findings: `{"run": "a1", "report": 1, "touches": "/` + long + `"}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := batch().Read(answer(c.groups, c.findings))
+
+			require.Error(t, err, "expected it refused")
+			require.NotContains(t, err.Error(), strings.Repeat("é", 61), "expected the value cut")
+			require.Contains(t, err.Error(), strings.Repeat("é", 59), "expected its start")
+		})
+	}
 }
 
 func TestBatch_Read_refuses_an_answer_that_was_cut_off(t *testing.T) {

@@ -43,27 +43,38 @@ type open struct {
 	why error
 }
 
-// load reads what collect wrote in folder, and the answers to its batches.
-func load(folder string) (collected, sorted, error) {
-	var got collected
+// load reads what collect wrote in the project at root, the last report there
+// is, and the answers to the batches.
+func load(ctx context.Context, root string) (collected, findings.Report, sorted, error) {
+	var (
+		got  collected
+		last findings.Report
+	)
+	folder := folderOf(root)
 	data, err := os.ReadFile(filepath.Join(folder, "reviews.json"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return got, sorted{}, errors.New("no runs to read: run bs-review-retro collect first")
+		return got, last, sorted{}, errors.New("no runs to read: run bs-review-retro collect first")
 	}
 	if err != nil {
-		return got, sorted{}, fmt.Errorf("read the runs: %w", err)
+		return got, last, sorted{}, fmt.Errorf("read the runs: %w", err)
 	}
 	if err := json.Unmarshal(data, &got); err != nil {
-		return got, sorted{}, fmt.Errorf("read the runs: %w", err)
+		return got, last, sorted{}, fmt.Errorf("read the runs: %w", err)
+	}
+	if last, err = lastReport(ctx, root); err != nil {
+		return got, last, sorted{}, err
 	}
 	all := sorted{batches: sorting.Batches(got.Runs)}
+	committed := committedIn(last)
 	for i, batch := range all.batches {
+		batch.Unnamed, batch.Committed = got.Unnamed, committed
+		all.batches[i] = batch
 		if err := all.answer(folder, batchName(i), batch); err != nil {
-			return got, sorted{}, err
+			return got, last, sorted{}, err
 		}
 	}
 
-	return got, all, nil
+	return got, last, all, nil
 }
 
 // answer reads the answer to the batch in the file name of folder.
@@ -99,11 +110,7 @@ func (s *sorted) answer(folder, name string, batch sorting.Batch) error {
 // next runs the next command in the project at root.
 func (c *Command) next(ctx context.Context, root string) error {
 	folder := folderOf(root)
-	_, all, err := load(folder)
-	if err != nil {
-		return err
-	}
-	last, err := lastGroups(ctx, root)
+	_, last, all, err := load(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -116,7 +123,12 @@ func (c *Command) next(ctx context.Context, root string) error {
 		// Touches are the labels given to what the findings are about.
 		Touches []string `json:"touches,omitempty"`
 	}{}
-	for _, answer := range slices.Concat([]sorting.Answer{{Groups: last}}, all.answers) {
+	for _, row := range last.Rubric {
+		if !slices.Contains(made.Touches, row.Touches) {
+			made.Touches = append(made.Touches, row.Touches)
+		}
+	}
+	for _, answer := range slices.Concat([]sorting.Answer{{Groups: groupsOf(last)}}, all.answers) {
 		for _, group := range answer.Groups {
 			if !slices.ContainsFunc(made.Groups, func(g sorting.Group) bool { return g.ID == group.ID }) {
 				made.Groups = append(made.Groups, group)
@@ -144,16 +156,12 @@ func (c *Command) next(ctx context.Context, root string) error {
 // report runs the report command in the project at root.
 func (c *Command) report(ctx context.Context, root string) error {
 	folder := folderOf(root)
-	got, all, err := load(folder)
+	got, last, all, err := load(ctx, root)
 	if err != nil {
 		return err
 	}
 	if len(all.open) > 0 {
 		return unsorted(all.open)
-	}
-	last, err := lastGroups(ctx, root)
-	if err != nil {
-		return err
 	}
 	place, err := reportbranch.Open(ctx, root, c.clock.Now().In(c.zone).Format(time.DateOnly))
 	if err != nil {
@@ -161,9 +169,12 @@ func (c *Command) report(ctx context.Context, root string) error {
 	}
 	// The groups of the last report come first: a group keeps what it was first
 	// given.
-	made := findings.Build(got.Runs, slices.Concat([]sorting.Answer{{Groups: last}}, all.answers), c.zone)
+	made := findings.Build(got.Runs, slices.Concat([]sorting.Answer{{Groups: groupsOf(last)}}, all.answers), c.zone)
 	made.Name, made.Counts, made.Spend = place.Name, got.Counts, inZone(got.Spend, c.zone)
-	made.Propose(got.Runs, all.answers, review.KeyOf(root))
+	made.Until = got.Until.In(c.zone)
+	made.Compare(last, got.Named, got.Runs, all.answers)
+	c.built(ctx, root, &made, last)
+	made.Propose(review.KeyOf(root))
 	if err := writeReport(filepath.Join(place.Worktree, reportbranch.Folder), made); err != nil {
 		return err
 	}
@@ -175,7 +186,7 @@ func (c *Command) report(ctx context.Context, root string) error {
 	return printTo(c.stdout, fmt.Sprintf(
 		"report: %s\nbranch: %s\nworktree: %s\nguards to file: %d\nto file: %s\noutcomes: %s\n",
 		place.Name, place.Branch, place.Worktree, toFile,
-		filepath.Join(folder, toFileName), filepath.Join(folder, outcomesName)))
+		filepath.Join(folder, toFileName), filepath.Join(folder, outcomesName))+made.Changes())
 }
 
 // inZone is spent with its times as they are in zone, so that the report gives

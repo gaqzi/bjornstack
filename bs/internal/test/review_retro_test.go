@@ -21,12 +21,14 @@ import (
 // reviewRetro is the built bs-review-retro.
 var reviewRetro string
 
-// collect runs collect over projects in the folder dir, and returns what it
-// printed and its exit code.
+// collect runs collect over projects in the folder dir, with a home of its own,
+// and returns what it printed and its exit code.
 func collect(t *testing.T, dir, projects string) (stdout, stderr string, code int) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), reviewRetro, "collect", "--projects", projects)
 	cmd.Dir = dir
+	// The real home's archive is never written to.
+	cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), "XDG_DATA_HOME=")
 	var out, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
