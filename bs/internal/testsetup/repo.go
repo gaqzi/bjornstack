@@ -28,6 +28,16 @@ func NewRepo(t *testing.T) *Repo {
 	return r
 }
 
+// Worktree adds a linked worktree of what is committed, in a temporary folder
+// of its own.
+func (r *Repo) Worktree() *Repo {
+	r.t.Helper()
+	root := filepath.Join(r.t.TempDir(), "linked")
+	r.Git("worktree", "add", "--quiet", root)
+
+	return &Repo{t: r.t, root: root}
+}
+
 // Path returns the absolute path of name, a slash-separated path from the
 // repository's root.
 func (r *Repo) Path(name string) string {
@@ -48,8 +58,8 @@ func (r *Repo) Commit() {
 	r.Git("commit", "--quiet", "--message", "setup")
 }
 
-// Git runs git in the repository's root.
-func (r *Repo) Git(args ...string) {
+// Git runs git in the repository's root and returns what it printed.
+func (r *Repo) Git(args ...string) string {
 	r.t.Helper()
 	args = append([]string{
 		"-c", "user.name=test", "-c", "user.email=test@localhost", "-c", "commit.gpgsign=false",
@@ -59,6 +69,8 @@ func (r *Repo) Git(args ...string) {
 	cmd.Env = Env(r.t)
 	out, err := cmd.CombinedOutput()
 	require.NoError(r.t, err, "setup: git %s: %s", strings.Join(args, " "), out)
+
+	return string(out)
 }
 
 // Env returns the test's environment without the variables that point git

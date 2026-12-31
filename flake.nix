@@ -92,7 +92,10 @@
             ldflags = [
               "-X main.version=${version}"
               "-X main.gomagiPath=${gomagi}/bin/gomagi"
-            ];
+            ]
+            # The tests of mutated code run inside it; a Mac has none.
+            ++ nixpkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux
+              "-X main.bwrapPath=${pkgs.bubblewrap}/bin/bwrap";
             # script/test bs runs the tests, which need git and gomagi.
             doCheck = false;
           };
@@ -134,7 +137,9 @@
               # The scripts use GNU flags (stat -c, date -d); macOS gets them here.
               pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.gnugrep pkgs.findutils
               pkgs.gnutar pkgs.diffutils pkgs.bash pkgs.util-linux pkgs.getconf
-            ];
+            ]
+            # go test of bs-mutate takes bwrap from PATH.
+            ++ nixpkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.bubblewrap ];
             # script/bootstrap re-runs itself through nix develop until it sees
             # this; without it, bootstrap never stops.
             FLAKE_DEV_SHELL = "bjornstack";

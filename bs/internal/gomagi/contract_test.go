@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/gaqzi/bjornstack/bs/internal/gomagi"
+	"github.com/gaqzi/bjornstack/bs/internal/sandbox"
 	"github.com/gaqzi/bjornstack/bs/internal/testsetup"
 )
 
@@ -31,7 +32,7 @@ func pinnedReport(t *testing.T) (sources map[string]string, mutants []seen) {
 	repo.Write("new.go", newSource)
 	repo.Write("new_test.go", newTest)
 
-	data, err := gomagi.Report(t.Context(), "gomagi", repo.Path("."))
+	data, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", repo.Path("."))
 	require.NoError(t, err, "setup: run gomagi")
 	var report struct {
 		Files map[string]struct {

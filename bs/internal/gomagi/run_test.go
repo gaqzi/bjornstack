@@ -1,55 +1,55 @@
 package gomagi_test
 
 import (
-	"os"
+	"context"
+	"errors"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/gaqzi/bjornstack/bs/internal/gomagi"
+	"github.com/gaqzi/bjornstack/bs/internal/sandbox"
 )
 
-// fakeGomagi is a script standing in for gomagi: it sets $out to what
-// --output names, and then does what body says.
-func fakeGomagi(t *testing.T, body string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "gomagi")
-	script := `#!/bin/sh
-prev=
-for a; do [ "$prev" = --output ] && out=$a; prev=$a; done
-` + body
-	require.NoError(t, os.WriteFile(path, []byte(script), 0o700), "setup: write the fake gomagi")
+func TestReport_has_gomagi_run_over_the_module_and_returns_its_report(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	buildCache := filepath.Join(cache, "bs-mutate", "go-build")
+	modules := t.TempDir()
+	t.Setenv("GOMODCACHE", modules)
+	module := t.TempDir()
+	var ran sandbox.Command
+	run := func(_ context.Context, cmd sandbox.Command) ([]byte, error) {
+		ran = cmd
 
-	return path
-}
+		return []byte("the report"), nil
+	}
 
-func TestReport_runs_gomagi_over_the_module_and_returns_its_report(t *testing.T) {
-	path := fakeGomagi(t, `pwd > "$out"; printf '%s\n' "$@" >> "$out"`)
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	require.NoError(t, err, "setup: resolve the module's folder")
-
-	report, err := gomagi.Report(t.Context(), path, dir)
+	report, err := gomagi.Report(t.Context(), run, "/pinned/gomagi", module)
 
 	require.NoError(t, err)
-	lines := strings.Split(string(report), "\n")
-	require.Len(t, lines, 12, "expected the folder and ten arguments")
-	output := lines[9]
+	require.Equal(t, "the report", string(report), "expected the report of the run")
 	require.Equal(t, []string{
-		dir, "run", "--diff", "HEAD", "--include-mutators", "all",
+		"/pinned/gomagi", "run", "--diff", "HEAD", "--include-mutators", "all",
 		"--exclude-mutators", "detach-contexts,nil-contexts,change-strings",
-		"--output", output, "./...", "",
-	}, lines, "expected gomagi to be run so")
-	require.Equal(t, ".json", filepath.Ext(output), "expected a JSON report")
-	require.NoDirExists(t, filepath.Dir(output), "expected the report's folder to be removed")
+		"--output", "/out/report.json", "./...",
+	}, ran.Args("/out/report.json"), "expected gomagi to be run so")
+	require.Equal(t, module, ran.Dir, "expected it to run in the module")
+	require.Equal(t, []string{modules}, ran.Read, "expected the module cache to be readable")
+	require.Equal(t, []string{buildCache}, ran.Keep, "expected the build cache to be kept")
+	require.Equal(t, []string{"GOFLAGS", "CGO_ENABLED", "GOEXPERIMENT"}, ran.Pass, "expected go's settings to be passed on")
+	require.Equal(t, []string{
+		"GOCACHE=" + buildCache, "GOMODCACHE=" + modules, "GOPROXY=off", "GOTOOLCHAIN=local",
+	}, ran.Env, "expected go to use the caches and to download nothing")
 }
 
-func TestReport_fails_when_gomagi_does_also_with_a_report_written(t *testing.T) {
-	path := fakeGomagi(t, `echo '{"files": {}}' > "$out"; exit 1`)
+func TestReport_fails_when_the_run_does(t *testing.T) {
+	errRun := errors.New("boom")
+	run := func(context.Context, sandbox.Command) ([]byte, error) { return nil, errRun }
 
-	report, err := gomagi.Report(t.Context(), path, t.TempDir())
+	report, err := gomagi.Report(t.Context(), run, "/pinned/gomagi", t.TempDir())
 
-	require.ErrorContains(t, err, "exit status 1")
+	require.ErrorIs(t, err, errRun)
 	require.Nil(t, report, "expected no report from a failed run")
 }

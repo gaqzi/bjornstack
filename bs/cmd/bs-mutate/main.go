@@ -4,13 +4,16 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
+	"os/signal"
+	"runtime"
+	"syscall"
 
 	"github.com/gaqzi/bjornstack/bs/internal/cli"
 	"github.com/gaqzi/bjornstack/bs/internal/gomagi"
 	"github.com/gaqzi/bjornstack/bs/internal/listing"
+	"github.com/gaqzi/bjornstack/bs/internal/sandbox"
 )
 
 // The flake's build writes these; a build without it, such as go build or
@@ -18,17 +21,28 @@ import (
 var (
 	version    = "unknown"
 	gomagiPath = "gomagi"
+	bwrapPath  = "bwrap"
 )
 
 func main() {
-	err := run(context.Background())
-	switch {
-	case errors.Is(err, cli.ErrUsage):
-		os.Exit(2)
-	case err != nil:
-		_, _ = fmt.Fprintf(os.Stderr, "bs-mutate: %s\n", err)
-		os.Exit(1)
+	// A signal ends the run, and not the process, so that what the run made
+	// is removed.
+	stops := []os.Signal{syscall.SIGINT, syscall.SIGTERM}
+	received := make(chan os.Signal, 1)
+	signal.Notify(received, stops...)
+	ctx, stop := signal.NotifyContext(context.Background(), stops...)
+	err := run(ctx)
+	stop()
+	select {
+	case got := <-received:
+		if number, ok := got.(syscall.Signal); ok {
+			os.Exit(128 + int(number))
+		}
+	default:
 	}
+	code, says := cli.Exit(err)
+	_, _ = fmt.Fprint(os.Stderr, says)
+	os.Exit(code)
 }
 
 func run(ctx context.Context) error {
@@ -37,12 +51,12 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("find the current folder: %w", err)
 	}
 
-	return cli.New(mutate, version, os.Stdout, os.Stderr).Run(ctx, dir, os.Args[1:])
+	return cli.New(mutate, version, runtime.GOOS, os.Stdout, os.Stderr).Run(ctx, dir, os.Args[1:])
 }
 
 // mutate runs gomagi over the module in root and reads its report.
 func mutate(ctx context.Context, root string) ([]listing.Mutant, error) {
-	report, err := gomagi.Report(ctx, gomagiPath, root)
+	report, err := gomagi.Report(ctx, sandbox.New(bwrapPath).Run, gomagiPath, root)
 	if err != nil {
 		return nil, fmt.Errorf("mutate %s: %w", root, err)
 	}

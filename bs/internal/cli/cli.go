@@ -11,6 +11,7 @@ import (
 
 	"github.com/gaqzi/bjornstack/bs/internal/gomagi"
 	"github.com/gaqzi/bjornstack/bs/internal/listing"
+	"github.com/gaqzi/bjornstack/bs/internal/sandbox"
 )
 
 const usage = `usage: bs-mutate [--version | --help]
@@ -38,22 +39,31 @@ var ErrUsage = errors.New("usage")
 // root.
 type Mutate func(ctx context.Context, root string) ([]listing.Mutant, error)
 
+// macError says that a Mac has no way to close off the tests. It ends with a
+// period, as what bs-mutate prints is two sentences.
+type macError struct{}
+
+func (macError) Error() string {
+	return "cannot run on a Mac yet: mutated code can only be closed off on Linux. Build bs-fsc8 first."
+}
+
 // Command is bs-mutate.
 type Command struct {
 	mutate         Mutate
-	version        string
+	version, goos  string
 	stdout, stderr io.Writer
 }
 
-// New returns bs-mutate as built from version, printing to stdout and
-// stderr.
-func New(mutate Mutate, version string, stdout, stderr io.Writer) *Command {
-	return &Command{mutate: mutate, version: version, stdout: stdout, stderr: stderr}
+// New returns bs-mutate as built from version for the system goos, as
+// runtime.GOOS names it, printing to stdout and stderr.
+func New(mutate Mutate, version, goos string, stdout, stderr io.Writer) *Command {
+	return &Command{mutate: mutate, version: version, goos: goos, stdout: stdout, stderr: stderr}
 }
 
 // Run runs bs-mutate with args in the folder dir, which is absolute. It
-// fails with ErrUsage for arguments it does not take, outside a module, and
-// when Mutate does, printing no list then.
+// fails with ErrUsage for arguments it does not take, on a Mac, outside a
+// module, and when Mutate does, printing no list then. When Mutate could not
+// close off the tests, the error is its *sandbox.SetupError alone.
 func (c *Command) Run(ctx context.Context, dir string, args []string) error {
 	flags := flag.NewFlagSet("bs-mutate", flag.ContinueOnError)
 	flags.SetOutput(c.stderr)
@@ -66,12 +76,19 @@ func (c *Command) Run(ctx context.Context, dir string, args []string) error {
 		return cmp.Or(printTo(c.stderr, usage), ErrUsage)
 	case *version:
 		return printTo(c.stdout, "bs-mutate "+c.version+"\n")
+	case c.goos == "darwin":
+		return macError{}
 	}
 	root, err := gomagi.ModuleRoot(dir)
 	if err != nil {
 		return fmt.Errorf("find the module of %s: %w", dir, err)
 	}
 	mutants, err := c.mutate(ctx, root)
+	// That the tests cannot be closed off is said by itself, without what
+	// was being done.
+	if setup, ok := errors.AsType[*sandbox.SetupError](err); ok {
+		return setup
+	}
 	if err != nil {
 		return err
 	}

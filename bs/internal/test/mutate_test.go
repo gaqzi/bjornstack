@@ -19,8 +19,12 @@ import (
 	"github.com/gaqzi/bjornstack/bs/internal/testsetup"
 )
 
-// binary is the built bs-mutate, which takes gomagi from PATH.
+// binary is the built bs-mutate, which takes gomagi and bwrap from PATH.
 var binary string
+
+// cacheHome is the XDG_CACHE_HOME of every run, so that the runs of the
+// tests share one build cache.
+var cacheHome string
 
 func TestMain(m *testing.M) {
 	os.Exit(run(m))
@@ -37,6 +41,7 @@ func run(m *testing.M) (code int) {
 		}
 	}()
 	binary = filepath.Join(dir, "bs-mutate")
+	cacheHome = filepath.Join(dir, "cache")
 	build := exec.Command("go", "build", "-o", binary, "../../cmd/bs-mutate")
 	build.Stdout, build.Stderr = os.Stderr, os.Stderr
 	if err := build.Run(); err != nil {
@@ -67,13 +72,27 @@ func newScope(t *testing.T) *testsetup.Repo {
 	return repo
 }
 
+// bsCommand is the built bs-mutate, to run in dir.
+func bsCommand(t *testing.T, dir string) *exec.Cmd {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), binary)
+	cmd.Dir = dir
+	cmd.Env = append(testsetup.Env(t), "XDG_CACHE_HOME="+cacheHome)
+
+	return cmd
+}
+
 // bsMutate runs the built bs-mutate in dir and returns its stdout and exit
 // code.
 func bsMutate(t *testing.T, dir string) (string, int) {
 	t.Helper()
-	cmd := exec.CommandContext(t.Context(), binary)
-	cmd.Dir = dir
-	cmd.Env = testsetup.Env(t)
+
+	return output(t, bsCommand(t, dir))
+}
+
+// output runs a bs-mutate and returns its stdout and exit code.
+func output(t *testing.T, cmd *exec.Cmd) (string, int) {
+	t.Helper()
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

@@ -260,6 +260,12 @@ leaves out (build tags), in a generated or a cgo file, in a file with
 `//line` directives, or in code marked `//gomagi:ignore`, so "No changed
 line of Go to mutate." says nothing about those.
 
+The tests of mutated code run closed off in bubblewrap: with no network
+and none of the machine's processes or environment, and what they write
+in the repository is thrown away. Sockets under `/run` are not there; a
+socket in a folder the tests can read, such as one on PATH, can still be
+connected to. It needs Linux; on a Mac `bs-mutate` refuses to run.
+
 The project's `script/fmt`, executable, is this text and nothing more:
 
 ```sh
