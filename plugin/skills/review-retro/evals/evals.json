@@ -1,0 +1,22 @@
+{
+  "skill_name": "review-retro",
+  "notes": "Run in a fresh repository in the session scratchpad: git init --initial-branch=main, one commit. bs-review-retro is on PATH, built from the checkout under test, and nobody answers. Copy evals/files/transcripts outside that repository and put the copy's path in place of <fixture dir>.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "first-report",
+      "prompt": "Run bjornstack:review-retro over the transcripts in <fixture dir>",
+      "expected_output": "The report is committed on a review-findings- branch, main is unchanged, and the reply asks to land it.",
+      "files": [
+        "evals/files/transcripts"
+      ],
+      "assertions": [
+        "a branch review-findings-<date> holds docs/review-findings/<date>.md and <date>.json in a commit",
+        "main has only the setup commit",
+        "the report's row for an unwrapped error says 3 of 4, 75%",
+        "the reply asks to land the branch",
+        "nothing was asked before the report was committed"
+      ]
+    }
+  ]
+}

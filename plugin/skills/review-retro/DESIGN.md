@@ -1,0 +1,42 @@
+# review-retro: design record
+
+## What and why
+
+Writes what the reviewers keep finding and what could catch it, so the
+owner can choose which checks to build (bs-u68q.2.2). It is run again
+and again, also with nobody there.
+
+## Decisions
+
+- **Three homes.** `bs-review-retro` reads transcripts and computes every
+  number; `plugin/agents/finding-sorter.md` holds how a finding is
+  judged; the skill says who does what. Each changes for its own reason,
+  and no number depends on a model.
+- **One sorter at a time, on sonnet,** each given the groups of those
+  before it, so that one mistake gets one group.
+- **Answers are kept,** named by a hash of the batch and of the answer's
+  form, as a first run is about 95 batches and may stop on the usage
+  limit. A new field in the answer raises the form's number in
+  `bs/internal/retro`.
+- **`next` chooses the batch and the groups,** so the session reads
+  neither the reports nor the answers and stays small. An answer that
+  does not sort its batch is named again, with why.
+- **An answer lists every group it uses,** given ones too, so each can be
+  checked by itself.
+- **The sorter quotes each finding,** and an example is shown only when
+  the quoted words are in that run's report and its project is named. So
+  no other project's text reaches the report by way of an answer.
+- **`report` makes the branch and the worktree,** as only it can choose a
+  name no committed report has; the skill commits.
+- **The sorter has Read and Write only.** The reports are other sessions'
+  text.
+
+## Evals
+
+`evals/evals.json` holds the headless run, the story's black-box test.
+The session that dispatched the phase runs it.
+
+## Delivery line
+
+The reviewers' findings go in; guards, and later the reviewers' models,
+come out. The row is in `.claude/rules/delivery.md`.

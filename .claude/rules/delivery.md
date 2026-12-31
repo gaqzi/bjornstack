@@ -7,6 +7,7 @@ paths:
   - "plugin/skills/go-red/**"
   - "plugin/skills/go-green/**"
   - "plugin/skills/quality-review/**"
+  - "plugin/skills/review-retro/**"
   - "plugin/agents/**"
 ---
 
@@ -46,6 +47,7 @@ When a step changes what it hands on, change its row here too.
 | Scheduler | Dispatch | One run is one epic, or one story with no parent. Its prompt names dispatch and gives the owner's yes to land and push. A bead is never started twice | What a run is decides what is built and reviewed together; a failed run is the owner's to pick up |
 | Dispatch | Builder and reviewers | How many stories one builder and one review take | Each hand-over costs reading in again, so smaller stories make this matter more |
 | Builder | Reviewers | The diff with its tests, and what the builder hands back: what it built, its calls and questions, the checks it ran, what it did not check, and new data and reach | The more the builder proves, the less a review repeats |
+| Reviewers | Guards, and later the reviewers' models, by way of bjornstack:review-retro | Their findings, read from their transcripts: text that says `must`, `should` or `NO_FINDINGS` | A report worded otherwise is not read, and the findings behind the guards and models chosen are fewer |
 
 What the scheduler starts is decided in docket's repo, in
 `internal/backlog/scheduler`. Read it there before relying on its rows.

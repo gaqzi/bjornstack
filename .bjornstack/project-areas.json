@@ -131,7 +131,10 @@
         "plugin/agents/reviewer-spec.md",
         "plugin/agents/reviewer-quality.md",
         "plugin/agents/reviewer-security.md",
-        "plugin/skills/quality-review/"
+        "plugin/skills/quality-review/",
+        "plugin/skills/review-retro/",
+        "plugin/agents/finding-sorter.md",
+        "bs/cmd/bs-review-retro/"
       ]
     },
     "test-design": {
