@@ -30,12 +30,27 @@ func (e *RunError) Error() string {
 // they are, a colon and why.
 const leftOut = "the survivors did not run with the tests of "
 
-// Report has run run the gomagi at path over the module in dir, on the
+// Target says which packages to check.
+type Target struct {
+	// Root is the folder of the module, and Dir the folder in it that
+	// Packages are read from.
+	Root, Dir string
+	// Packages are package patterns as go test takes them; with none, it is
+	// the whole module.
+	Packages []string
+}
+
+// Report has run run the gomagi at path over the packages of target, on the
 // lines that differ from HEAD, and returns its report, and the names, sorted,
 // of those whose tests gomagi says it did not run: packages, or "other
 // packages". What gomagi prints is not shown. It fails when gomagi does, also
 // when a report was written, and then with a RunError.
-func Report(ctx context.Context, run Run, path, dir string) (report []byte, notRun []string, err error) {
+func Report(ctx context.Context, run Run, path string, target Target) (report []byte, notRun []string, err error) {
+	dir := target.Root
+	packages, err := fromRoot(target)
+	if err != nil {
+		return nil, nil, err
+	}
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return nil, nil, fmt.Errorf("find the cache folder: %w", err)
@@ -51,8 +66,8 @@ func Report(ctx context.Context, run Run, path, dir string) (report []byte, notR
 		Dir:    dir,
 		Stderr: &stderr,
 		Args: func(report string) []string {
-			return []string{path, "run", "--diff", "HEAD", "--include-mutators", "all",
-				"--exclude-mutators", "detach-contexts,nil-contexts,change-strings", "--output", report, "./..."}
+			return append([]string{path, "run", "--diff", "HEAD", "--include-mutators", "all",
+				"--exclude-mutators", "detach-contexts,nil-contexts,change-strings", "--output", report}, packages...)
 		},
 		Read: []string{modules},
 		Keep: []string{buildCache},
@@ -68,6 +83,44 @@ func Report(ctx context.Context, run Run, path, dir string) (report []byte, notR
 	}
 
 	return report, namesLeftOut(stderr.String()), nil
+}
+
+// fromRoot returns the patterns that name at the module's root the packages
+// that those of target name in its folder.
+func fromRoot(target Target) ([]string, error) {
+	if len(target.Packages) == 0 {
+		return []string{"./..."}, nil
+	}
+	// The root has no symbolic links, so the folder is to have none either.
+	dir, err := filepath.EvalSymlinks(target.Dir)
+	if err != nil {
+		return nil, fmt.Errorf("find the folder: %w", err)
+	}
+	patterns := make([]string, 0, len(target.Packages))
+	for _, pattern := range target.Packages {
+		// Any other pattern, such as an import path, is the same from every
+		// folder of the module.
+		if first, _, _ := strings.Cut(pattern, "/"); first == "." || first == ".." {
+			below, err := filepath.Rel(target.Root, filepath.Join(dir, pattern))
+			if err != nil {
+				return nil, fmt.Errorf("read the pattern %s: %w", pattern, err)
+			}
+			pattern = relative(filepath.ToSlash(below))
+		}
+		patterns = append(patterns, pattern)
+	}
+
+	return patterns, nil
+}
+
+// relative returns the clean path below as go reads a path and not an import
+// path.
+func relative(below string) string {
+	if first, _, _ := strings.Cut(below, "/"); first == "." || first == ".." {
+		return below
+	}
+
+	return "./" + below
 }
 
 // namesLeftOut returns whose tests gomagi says in output it did not run, each

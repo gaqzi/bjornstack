@@ -4,11 +4,13 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/gaqzi/bjornstack/bs/internal/gomagi"
+	"github.com/gaqzi/bjornstack/bs/internal/listing"
 	"github.com/gaqzi/bjornstack/bs/internal/sandbox"
 	"github.com/gaqzi/bjornstack/bs/internal/testsetup"
 )
@@ -32,7 +34,7 @@ func pinnedReport(t *testing.T) (sources map[string]string, mutants []seen) {
 	repo.Write("new.go", newSource)
 	repo.Write("new_test.go", newTest)
 
-	data, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", repo.Path("."))
+	data, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", wholeOf(repo.Path(".")))
 	require.NoError(t, err, "setup: run gomagi")
 	var report struct {
 		Files map[string]struct {
@@ -149,10 +151,13 @@ func TestReport_names_the_packages_whose_tests_the_pinned_gomagi_left_out(t *tes
 		t.Run(c.name, func(t *testing.T) {
 			repo := untestedChange(t, c.otherTest)
 
-			report, notRun, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", repo.Path("."))
+			report, notRun, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", wholeOf(repo.Path(".")))
 
 			require.NoError(t, err)
-			require.Contains(t, string(report), "calc/calc.go", "expected calc's mutants to be reported still")
+			mutants, err := gomagi.Read(report)
+			require.NoError(t, err)
+			require.Equal(t, []string{"calc/calc.go:3   (no test of its package runs this line)"},
+				entries(listing.Text(mutants)), "expected calc's line to be listed still")
 			require.Equal(t, []string{"example.com/m/other"}, notRun, "expected other's package to be named once")
 		})
 	}
@@ -162,11 +167,89 @@ func TestReport_of_the_pinned_gomagi_names_an_embedded_file_that_is_not_built(t 
 	repo := untestedChange(t, "package other\n")
 	repo.Write("calc/embed.go", "package calc\n\nimport _ \"embed\"\n\n//go:embed app.js\nvar app string\n")
 
-	_, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", repo.Path("."))
+	_, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", wholeOf(repo.Path(".")))
 
 	var failed *gomagi.RunError
 	require.ErrorAs(t, err, &failed)
 	require.Contains(t, failed.Error(), "app.js", "expected the missing file to be named")
+}
+
+// threePackages is a repository with a module of the packages calc, other,
+// which imports calc, and third. calc and other have new code: calc's a line
+// that only other's test would notice a fault in, and other's one that no
+// test runs.
+func threePackages(t *testing.T) *testsetup.Repo {
+	t.Helper()
+	repo := testsetup.NewRepo(t)
+	repo.Write("go.mod", "module example.com/m\n\ngo 1.27\n")
+	repo.Write("calc/calc.go", "package calc\n")
+	repo.Write("other/other.go", "package other\n")
+	repo.Write("third/third.go", "package third\n")
+	repo.Commit()
+	repo.Write("calc/calc.go", "package calc\n\nfunc Big(n int) bool { return n > 100 }\n")
+	repo.Write("calc/calc_test.go", "package calc_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/calc\"\n)\n\n"+
+		"func "+"TestBig(t *testing.T) {\n\tif !calc.Big(200) || calc.Big(0) {\n\t\tt.Fail()\n\t}\n}\n")
+	repo.Write("other/other.go", "package other\n\nimport \"example.com/m/calc\"\n\n"+
+		"func Both(n int) bool { return calc.Big(n) }\n\nfunc Small(n int) bool { return n < 1 }\n")
+	repo.Write("other/other_test.go", "package other_test\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/other\"\n)\n\n"+
+		"func "+"TestBoth(t *testing.T) {\n\tif other.Both(100) || !other.Both(101) {\n\t\tt.Fail()\n\t}\n}\n")
+
+	return repo
+}
+
+// entries returns the first line of each entry of what bs-mutate prints, or
+// its one line.
+func entries(text string) []string {
+	var first []string
+	for line := range strings.Lines(text) {
+		if !strings.HasPrefix(line, " ") {
+			first = append(first, strings.TrimSuffix(line, "\n"))
+		}
+	}
+
+	return first
+}
+
+func TestReport_of_the_pinned_gomagi_checks_the_named_packages_with_their_tests_alone(t *testing.T) {
+	const unrun = "   (no test of its package runs this line)"
+	repo := threePackages(t)
+	cases := []struct {
+		name, folder string
+		packages     []string
+		want         []string
+	}{
+		{name: "lists what only another package's test catches", folder: ".", packages: []string{"./calc"},
+			want: []string{"calc/calc.go:3"}},
+		{name: "reads the pattern from the folder", folder: "calc", packages: []string{"."},
+			want: []string{"calc/calc.go:3"}},
+		{name: "runs every package's tests with no pattern", folder: "calc", packages: nil,
+			want: []string{"other/other.go:7" + unrun}},
+		{name: "finds nothing in an unchanged package", folder: ".", packages: []string{"./third"},
+			want: []string{"No changed line of Go to mutate."}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			target := gomagi.Target{Root: repo.Path("."), Dir: repo.Path(c.folder), Packages: c.packages}
+
+			data, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", target)
+
+			require.NoError(t, err)
+			mutants, err := gomagi.Read(data)
+			require.NoError(t, err)
+			require.Equal(t, c.want, entries(listing.Text(mutants)), "expected these entries")
+		})
+	}
+}
+
+func TestReport_of_the_pinned_gomagi_fails_for_a_package_it_cannot_load(t *testing.T) {
+	repo := threePackages(t)
+	target := gomagi.Target{Root: repo.Path("."), Dir: repo.Path("."), Packages: []string{"./nosuch"}}
+
+	_, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", target)
+
+	var failed *gomagi.RunError
+	require.ErrorAs(t, err, &failed)
+	require.Contains(t, failed.Error(), "nosuch", "expected the package to be named")
 }
 
 func TestReport_of_the_pinned_gomagi_holds_what_bs_mutate_reads(t *testing.T) {

@@ -54,16 +54,7 @@ func run(ctx context.Context) error {
 	return cli.New(mutate, version, runtime.GOOS, os.Stdout, os.Stderr).Run(ctx, dir, os.Args[1:])
 }
 
-// mutate runs gomagi over the module in root and reads its report.
-func mutate(ctx context.Context, root string) ([]listing.Mutant, []string, error) {
-	report, notRun, err := gomagi.Report(ctx, sandbox.New(bwrapPath).Run, gomagiPath, root)
-	if err != nil {
-		return nil, nil, fmt.Errorf("mutate %s: %w", root, err)
-	}
-	mutants, err := gomagi.Read(report)
-	if err != nil {
-		return nil, nil, fmt.Errorf("mutate %s: %w", root, err)
-	}
-
-	return mutants, notRun, nil
+// mutate runs gomagi over the packages of target, closed off.
+func mutate(ctx context.Context, target gomagi.Target) ([]listing.Mutant, []string, error) {
+	return gomagi.Mutate(ctx, sandbox.New(bwrapPath).Run, gomagiPath, target)
 }

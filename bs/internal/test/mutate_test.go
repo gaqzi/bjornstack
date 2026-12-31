@@ -126,6 +126,21 @@ func Grade(score int) string {
 	require.Zero(t, code, "expected bs-mutate to exit 0 when it lists a line")
 }
 
+func TestMutate_checks_the_one_package_it_is_given(t *testing.T) {
+	t.Parallel()
+	repo := newScope(t)
+	repo.Write("svc/calc/limit.go", "package calc\n\nfunc Over(score int) bool { return score > 100 }\n")
+	repo.Write("svc/other/other.go", "package other\n\nfunc Under(score int) bool { return score < 0 }\n")
+	cmd := bsCommand(t, repo.Path("svc"))
+	cmd.Args = append(cmd.Args, "./calc")
+
+	out, code := output(t, cmd)
+
+	require.Contains(t, out, "calc/limit.go:3", "expected the package's line to be listed")
+	require.NotContains(t, out, "other/", "expected no line of another package")
+	require.Zero(t, code, "expected bs-mutate to exit 0")
+}
+
 func TestMutate_says_when_a_change_holds_nothing_to_mutate(t *testing.T) {
 	t.Parallel()
 	repo := newScope(t)

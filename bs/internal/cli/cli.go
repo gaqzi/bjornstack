@@ -16,7 +16,7 @@ import (
 	"github.com/gaqzi/bjornstack/bs/internal/sandbox"
 )
 
-const usage = `usage: bs-mutate [--version | --help]
+const usage = `usage: bs-mutate [--version | --help] [<package>...]
 
 Lists the changed lines of Go where no test would notice a fault. Run it
 inside a Go module: it makes mutants of the lines that differ from HEAD,
@@ -24,6 +24,13 @@ new files included, and lists each line with one that no test caught. A
 mutant is one small change to a line of code, made to see whether a test
 notices. It is caught when a test fails because of it or the tests do not
 end in time. The kind of a mutant is what was done to the line.
+
+With no package it checks the whole module. A package is a pattern as go
+test takes it, read from the current folder: ., ./internal/notification or
+./internal/.... Then only the changed lines of those packages are mutated,
+and only their tests are run. That is quicker, and may list lines that
+tests of other packages would catch: the run with no package is the one
+that counts.
 
 No line is mutated in a file the build leaves out (build tags), in a
 generated or a cgo file, in a file with //line directives, or in code
@@ -37,9 +44,9 @@ marked //gomagi:ignore.
 // then already printed how to run it.
 var ErrUsage = errors.New("usage")
 
-// Mutate makes and runs the mutants of the changed lines of the module in
-// root. It also returns the names of those whose tests did not run.
-type Mutate func(ctx context.Context, root string) (mutants []listing.Mutant, notRun []string, err error)
+// Mutate makes and runs the mutants of the changed lines of target. It also
+// returns the names of those whose tests did not run.
+type Mutate func(ctx context.Context, target gomagi.Target) (mutants []listing.Mutant, notRun []string, err error)
 
 // macError says that a Mac has no way to close off the tests. It ends with a
 // period, as what bs-mutate prints is two sentences.
@@ -67,16 +74,13 @@ func New(mutate Mutate, version, goos string, stdout, stderr io.Writer) *Command
 // module, and when Mutate does, printing no list then. When Mutate could not
 // close off the tests, the error is its *sandbox.SetupError alone.
 func (c *Command) Run(ctx context.Context, dir string, args []string) error {
-	flags := flag.NewFlagSet("bs-mutate", flag.ContinueOnError)
-	flags.SetOutput(c.stderr)
-	flags.Usage = func() {}
-	version := flags.Bool("version", false, "")
-	switch err := flags.Parse(args); {
-	case errors.Is(err, flag.ErrHelp):
+	given, err := read(args, c.stderr)
+	switch {
+	case err != nil:
+		return cmp.Or(printTo(c.stderr, usage), err)
+	case given.help:
 		return printTo(c.stdout, usage)
-	case err != nil || flags.NArg() > 0:
-		return cmp.Or(printTo(c.stderr, usage), ErrUsage)
-	case *version:
+	case given.version:
 		return printTo(c.stdout, "bs-mutate "+c.version+"\n")
 	case c.goos == "darwin":
 		return macError{}
@@ -86,7 +90,7 @@ func (c *Command) Run(ctx context.Context, dir string, args []string) error {
 	if err != nil {
 		return err
 	}
-	mutants, notRun, err := c.mutate(ctx, root)
+	mutants, notRun, err := c.mutate(ctx, gomagi.Target{Root: root, Dir: dir, Packages: given.packages})
 	// Why nothing was checked is said by itself, without what was being
 	// done.
 	if setup, ok := errors.AsType[*sandbox.SetupError](err); ok {
@@ -109,6 +113,39 @@ func (c *Command) Run(ctx context.Context, dir string, args []string) error {
 	}
 
 	return printTo(c.stderr, warnings.String())
+}
+
+// arguments is what bs-mutate was given.
+type arguments struct {
+	help, version bool
+	packages      []string
+}
+
+// read reads args, with flags before, between or after the packages, saying
+// on stderr which flag it does not know. It fails with ErrUsage.
+func read(args []string, stderr io.Writer) (arguments, error) {
+	var given arguments
+	flags := flag.NewFlagSet("bs-mutate", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() {}
+	// Defined, so that reading goes on past them to one that is not known.
+	flags.BoolVar(&given.help, "help", false, "")
+	flags.BoolVar(&given.help, "h", false, "")
+	flags.BoolVar(&given.version, "version", false, "")
+	for {
+		if err := flags.Parse(args); err != nil {
+			return given, ErrUsage
+		}
+		if flags.NArg() == 0 {
+			return given, nil
+		}
+		// Parse stops at a lone dash, and reads nothing after --.
+		if strings.HasPrefix(flags.Arg(0), "-") {
+			return given, ErrUsage
+		}
+		given.packages = append(given.packages, flags.Arg(0))
+		args = flags.Args()[1:]
+	}
 }
 
 func printTo(w io.Writer, text string) error {

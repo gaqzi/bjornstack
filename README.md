@@ -245,11 +245,19 @@ nix flake update bjornstack
 
 The package also holds `bs-mutate`, which lists the changed lines of Go
 where no test would notice a fault, and `gomagi`, which it runs. Run it
-with no argument inside a Go module, with `go` on PATH:
+inside a Go module, with `go` on PATH, over the whole module or over
+packages, as patterns that `go test` takes, read from the current
+folder:
 
 ```sh
 bs-mutate
+bs-mutate ./internal/notification
 ```
+
+With packages, only their changed lines are mutated and only their tests
+are run. That is quicker, and may list lines that tests of other packages
+would catch: the run with no package is the one that counts. Paths are
+listed from the module's root either way.
 
 It makes mutants of the lines that differ from HEAD, new files included,
 and lists each line with a mutant that no test caught, with the mutants
