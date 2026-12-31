@@ -95,6 +95,7 @@
           default = pkgs.mkShell {
             packages = [
               python go pkgs.uv pkgs.jq golangci-lint (mdformatFor pkgs)
+              pkgs.gopls
               # This flake's own bs-fmt and bs-test, so that the script/test
               # of a change to them runs the changed ones.
               self.packages.${system}.default
