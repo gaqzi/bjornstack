@@ -77,7 +77,7 @@ func answer(t *testing.T, path, run, title string) {
 	testsetup.WriteFile(t, path, `{
 		"groups": [{"id": "spec/unwrapped", "title": "`+title+`", "sort": "tool"}],
 		"findings": [{"run": "`+run+`", "report": 1, "group": "spec/unwrapped", "file": "a.go", "severity": "must",
-			"text": "One must:"}],
+			"fate": "fixed", "text": "One must:"}],
 		"no_findings": []
 	}`)
 }
@@ -92,7 +92,7 @@ func TestCommand_Run_writes_the_batches_and_clears_those_of_before(t *testing.T)
 	_, err := step("collect", "--projects", projects.Dir())
 
 	require.NoError(t, err)
-	require.JSONEq(t, `{"runs": [{"id": "a1", "reviewer": "spec",
+	require.JSONEq(t, `{"runs": [{"id": "a1", "reviewer": "spec", "session": "s1",
 		"reports": [{"number": 1, "kind": "review", "text": "NO_FINDINGS"}]}]}`,
 		written(t, root, "batch-001.json"), "expected the batch of the new runs")
 	require.NoFileExists(t, filepath.Join(root, "tmp", "review-retro", "batch-002.json"), "expected the old one gone")
@@ -235,7 +235,7 @@ func TestCommand_Run_commits_nothing_but_writes_the_report_in_a_worktree(t *test
 	markdown := read(t, filepath.Join(worktree, "docs", "review-findings", "2026-03-01.md"))
 	assertHolds(t, markdown, []string{
 		"# Review findings 2026-03-01", "- reviews: 2",
-		"| An error is not wrapped | spec | tool | 2 | 2 of 2, 100% | 0 | .go | One must: |",
+		"| An error is not wrapped | spec | tool | 2 | 2 of 2, 100% | 0 | 2 | 0 | 0 | .go | One must: |",
 	})
 	data := read(t, filepath.Join(worktree, "docs", "review-findings", "2026-03-01.json"))
 	assertHolds(t, data, []string{`"name": "2026-03-01"`, `"percent": 100`})

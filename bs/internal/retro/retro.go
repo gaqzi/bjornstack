@@ -27,7 +27,8 @@ const usage = `usage: bs-review-retro [--version | --help]
        bs-review-retro report
 
 collect gathers what the reviewers reported in every session transcript
-under <dir>, ~/.claude/projects when not given. It writes the runs to
+under <dir>, ~/.claude/projects when not given, with the notes their sessions
+wrote on the beads they reviewed. It writes the runs to
 tmp/review-retro/reviews.json in the project it is run in, the batches to
 sort to batch-<nnn>.json beside it, and prints what it read. That project
 and each folder given to --name are named there; any other is called

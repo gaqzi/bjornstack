@@ -18,7 +18,8 @@ func TestReport_Markdown_shows_the_counts_and_a_row_per_group(t *testing.T) {
 		Groups: []findings.Row{
 			{
 				Title: "A | in it", Reviewer: "quality", Sort: "tool", Findings: 3, Reviews: 2, Of: 4, Percent: 50,
-				FixRoundFindings: 1, FileTypes: []string{".go", "none"}, Example: "wrap | it",
+				FixRoundFindings: 1, Fixed: 9, LetGo: 10, Unknown: 11,
+				FileTypes: []string{".go", "none"}, Example: "wrap | it",
 			},
 			{Title: "Names", Reviewer: "spec", Sort: "opus", Of: 1, FixRoundFindings: 1},
 		},
@@ -41,10 +42,12 @@ Reports read from 2026-03-01 to 2026-03-02.
 
 ## Findings
 
-| Finding | Reviewer | Sort | Findings | Reviews | Fix-round findings | File types | Example |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| A \| in it | quality | tool | 3 | 2 of 4, 50% | 1 | .go, none | wrap \| it |
-| Names | spec | opus | 0 | 0 of 1, 0% | 1 |  | none from a named project |
+| Finding | Reviewer | Sort | Findings | Reviews | Fix-round findings | Fixed | Let go | Unknown | File types | Example |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A \| in it | quality | tool | 3 | 2 of 4, 50% | 1 | 9 | 10 | 11 | .go, none | wrap \| it |
+| Names | spec | opus | 0 | 0 of 1, 0% | 1 | 0 | 0 | 0 |  | none from a named project |
+
+A large unknown is expected: not all of what was let go is written down where this reads.
 
 story findings: 7, not grouped; from fix rounds: 8
 

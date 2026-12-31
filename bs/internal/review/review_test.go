@@ -133,6 +133,44 @@ func TestCollect_cuts_a_run_into_turns_at_the_coordinators_messages(t *testing.T
 	}
 }
 
+func TestCollect_hands_a_run_the_notes_on_a_bead_its_description_names(t *testing.T) {
+	cases := []struct {
+		name, description, command string
+		want                       []string
+	}{
+		{
+			name: "takes a comment", description: "Spec review dk-1", command: `bd comments add dk-1 "not fixed"`,
+			want: []string{`bd comments add dk-1 "not fixed"`},
+		},
+		{
+			name: "takes a note", description: "Spec review bs-a1b.2", command: "cd x && bd note bs-a1b.2 'deferred'",
+			want: []string{"cd x && bd note bs-a1b.2 'deferred'"},
+		},
+		{
+			name: "takes an appended note", description: "Spec review dk-1, round 2",
+			command: `bd update dk-1 --append-notes="see dk-1."`, want: []string{`bd update dk-1 --append-notes="see dk-1."`},
+		},
+		{name: "leaves a command that writes none", description: "Spec review dk-1", command: "bd show dk-1"},
+		{name: "leaves a note on another bead", description: "Spec review dk-1", command: "bd note dk-2 x"},
+		{name: "leaves a note on a bead under it", description: "Spec review dk-1", command: "bd note dk-1.2 x"},
+		{
+			name: "takes no word starting re- for a bead", description: "Spec re-review dk-1",
+			command: "bd note dk-2 'the re-review found it'",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			agent := reviewed("a1", "spec", 10, brief)
+			agent.Description, agent.SessionCommands = c.description, []string{c.command}
+
+			got := review.Collect([]transcript.Agent{agent}, nil, at(12, 0))
+
+			require.Len(t, got.Runs, 1, "expected the run")
+			require.Equal(t, c.want, got.Runs[0].Notes, "expected the notes")
+		})
+	}
+}
+
 // reviewed is a run that was told brief at hour and then reported.
 func reviewed(id, reviewer string, hour int, brief string) transcript.Agent {
 	return run(id, reviewer, told(at(hour, 0), brief), said(at(hour, 5), "NO_FINDINGS"))

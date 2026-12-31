@@ -52,6 +52,46 @@ func TestSubagents_reads_each_subagent_with_the_lines_of_its_transcript(t *testi
 	}}, got, "expected the subagent, with the cut-off line skipped")
 }
 
+func TestSubagents_reads_the_commands_of_the_session_that_started_each(t *testing.T) {
+	projects := testsetup.NewProjects(t)
+	first := testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a1"}
+	second := testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a2"}
+	projects.Meta(first, "helper", "Look at it")
+	projects.Meta(second, "helper", "Look again")
+	line := func(kind string, content any) string {
+		return testsetup.Line{Type: kind, Timestamp: "2026-03-01T10:00:00Z", Content: content}.JSON(t)
+	}
+	projects.Session(first,
+		line("user", "Run `bd note dk-1 by hand`."),
+		line("assistant", testsetup.BashCalls("bd note dk-1 first", "go test ./...")),
+		`{"type":"assistant","message":{"content":[{"ty`,
+		line("assistant", []map[string]any{
+			{"type": "tool_use", "name": "Read", "input": map[string]any{"command": "not a shell"}},
+			{"type": "tool_use", "name": "Bash", "input": map[string]any{"command": "bd note dk-1 second"}},
+		}),
+	)
+
+	got, err := transcript.Subagents(projects.Dir(), all)
+
+	require.NoError(t, err)
+	want := []string{"bd note dk-1 first", "go test ./...", "bd note dk-1 second"}
+	require.Len(t, got, 2, "expected both")
+	require.Equal(t, want, got[0].SessionCommands, "expected the commands of the session")
+	require.Equal(t, want, got[1].SessionCommands, "expected them for each of its subagents")
+}
+
+func TestSubagents_fails_for_a_session_transcript_it_cannot_read(t *testing.T) {
+	projects := testsetup.NewProjects(t)
+	agent := testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a1"}
+	projects.Meta(agent, "helper", "Look at it")
+	projects.UnreadableSession(agent)
+
+	got, err := transcript.Subagents(projects.Dir(), all)
+
+	require.ErrorContains(t, err, "s1.jsonl", "expected the transcript to be named")
+	require.Empty(t, got, "expected no subagent")
+}
+
 func TestSubagents_leaves_out_what_is_not_wanted_or_cannot_be_told_apart(t *testing.T) {
 	projects := testsetup.NewProjects(t)
 	projects.Meta(testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a1"}, "builder", "Build it")

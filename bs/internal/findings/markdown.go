@@ -15,6 +15,7 @@ func (r Report) Markdown() string {
 		"- unreadable: %d\n- still running: %d\n\n## Findings\n\n",
 		c.Reviews, c.FixRounds, c.Headless, c.NoTranscript, c.Unreadable, c.StillRunning)
 	r.table(&text)
+	text.WriteString("\nA large unknown is expected: not all of what was let go is written down where this reads.\n")
 	fmt.Fprintf(&text, "\nstory findings: %d, not grouped; from fix rounds: %d\n\n## Reviews by model\n\n",
 		r.StoryFindings, r.FixRoundStoryFindings)
 	for _, model := range r.Models {
@@ -32,12 +33,13 @@ func (r Report) table(text *strings.Builder) {
 
 		return
 	}
-	text.WriteString("| Finding | Reviewer | Sort | Findings | Reviews | Fix-round findings | File types | Example |\n" +
-		"| --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	text.WriteString("| Finding | Reviewer | Sort | Findings | Reviews | Fix-round findings " +
+		"| Fixed | Let go | Unknown | File types | Example |\n" +
+		"| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
 	for _, row := range r.Groups {
-		fmt.Fprintf(text, "| %s | %s | %s | %d | %d of %d, %d%% | %d | %s | %s |\n",
+		fmt.Fprintf(text, "| %s | %s | %s | %d | %d of %d, %d%% | %d | %d | %d | %d | %s | %s |\n",
 			cell(row.Title), row.Reviewer, row.Sort, row.Findings, row.Reviews, row.Of, row.Percent,
-			row.FixRoundFindings, cell(strings.Join(row.FileTypes, ", ")),
+			row.FixRoundFindings, row.Fixed, row.LetGo, row.Unknown, cell(strings.Join(row.FileTypes, ", ")),
 			cell(cmp.Or(row.Example, "none from a named project")))
 	}
 }

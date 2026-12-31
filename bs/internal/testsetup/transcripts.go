@@ -37,6 +37,30 @@ func (p *Projects) Path(agent Subagent) string {
 	return filepath.Join(p.dir, agent.Folder, agent.Session, "subagents", "agent-"+agent.ID+".jsonl")
 }
 
+// SessionPath is the transcript of the session that started the subagent.
+func (p *Projects) SessionPath(agent Subagent) string {
+	return filepath.Join(p.dir, agent.Folder, agent.Session+".jsonl")
+}
+
+// Session writes the lines of the transcript of the session that started the
+// subagent.
+func (p *Projects) Session(agent Subagent, lines ...string) {
+	p.t.Helper()
+	p.write(p.SessionPath(agent), strings.Join(lines, "\n")+"\n")
+}
+
+// BashCalls is a list of calls of the Bash tool, as the content of a line.
+func BashCalls(commands ...string) []map[string]any {
+	blocks := make([]map[string]any, 0, len(commands))
+	for _, command := range commands {
+		blocks = append(blocks, map[string]any{
+			"type": "tool_use", "name": "Bash", "input": map[string]any{"command": command},
+		})
+	}
+
+	return blocks
+}
+
 // Meta writes the file that says what the subagent is.
 func (p *Projects) Meta(agent Subagent, agentType, description string) {
 	p.t.Helper()
@@ -56,6 +80,15 @@ func (p *Projects) Unreadable(agent Subagent) {
 	p.t.Helper()
 	if err := os.MkdirAll(p.Path(agent), 0o700); err != nil {
 		p.t.Fatalf("make the folder %s: %s", p.Path(agent), err)
+	}
+}
+
+// UnreadableSession puts a folder where the transcript of the subagent's
+// session is to be.
+func (p *Projects) UnreadableSession(agent Subagent) {
+	p.t.Helper()
+	if err := os.MkdirAll(p.SessionPath(agent), 0o700); err != nil {
+		p.t.Fatalf("make the folder %s: %s", p.SessionPath(agent), err)
 	}
 }
 

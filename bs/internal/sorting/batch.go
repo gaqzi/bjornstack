@@ -22,14 +22,46 @@ type Report struct {
 
 // Run is one run, as a sorter reads it.
 type Run struct {
-	ID       string   `json:"id"`
-	Reviewer string   `json:"reviewer"`
-	Reports  []Report `json:"reports"`
+	ID       string `json:"id"`
+	Reviewer string `json:"reviewer"`
+	// Session tells which runs were made in one session.
+	Session string   `json:"session"`
+	Reports []Report `json:"reports"`
+	// CoordinatorMessages and Notes say what became of findings.
+	CoordinatorMessages []string `json:"coordinator_messages,omitempty"`
+	// Notes are the numbers of the batch's notes that are the run's.
+	Notes []int `json:"notes,omitempty"`
+	// written are the texts of those notes.
+	written []string
+}
+
+// Note is a command that wrote a note.
+type Note struct {
+	Number int    `json:"number"`
+	Text   string `json:"text"`
 }
 
 // Batch is what one sorter is given.
 type Batch struct {
-	Runs []Run `json:"runs"`
+	// Notes are those of its runs, each once, as many runs share them.
+	Notes []Note `json:"notes,omitempty"`
+	Runs  []Run  `json:"runs"`
+}
+
+// number gives the batch the notes of its runs.
+func (b *Batch) number() {
+	numbers := map[string]int{}
+	for i, run := range b.Runs {
+		for _, text := range run.written {
+			number, ok := numbers[text]
+			if !ok {
+				number = len(b.Notes) + 1
+				numbers[text], b.Notes = number, append(b.Notes, Note{Number: number, Text: text})
+			}
+			b.Runs[i].Notes = append(b.Runs[i].Notes, number)
+		}
+		b.Runs[i].written = nil
+	}
 }
 
 // limit is how many characters of report text a batch holds.
@@ -58,6 +90,9 @@ func Batches(runs []review.Run) []Batch {
 		last.Runs = append(last.Runs, unit.runs...)
 		length += unit.length
 	}
+	for i := range batches {
+		batches[i].number()
+	}
 
 	return batches
 }
@@ -83,7 +118,10 @@ func units(runs []review.Run) []*together {
 }
 
 func (t *together) add(run review.Run) {
-	given := Run{ID: run.ID, Reviewer: run.Reviewer}
+	given := Run{
+		ID: run.ID, Reviewer: run.Reviewer, Session: run.Session,
+		CoordinatorMessages: run.CoordinatorMessages, written: run.Notes,
+	}
 	for i, report := range run.Reports {
 		given.Reports = append(given.Reports, Report{Number: i + 1, Kind: report.Kind, Text: report.Text})
 		t.length += utf8.RuneCountInString(report.Text)

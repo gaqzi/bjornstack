@@ -39,15 +39,43 @@ func TestBatches_holds_each_reports_number_kind_and_text(t *testing.T) {
 	given := run("a1", "s1", "spec", 10, 1)
 	given.Reports = append(given.Reports, review.Report{Text: "Fixed.", Kind: review.FixRound})
 
+	given.CoordinatorMessages, given.Notes = []string{"Not fixing 1."}, []string{"bd note dk-1 deferred"}
+
 	got := sorting.Batches([]review.Run{given})
 
-	require.Equal(t, []sorting.Batch{{Runs: []sorting.Run{{
-		ID: "a1", Reviewer: "spec",
-		Reports: []sorting.Report{
-			{Number: 1, Kind: review.First, Text: "é"},
-			{Number: 2, Kind: review.FixRound, Text: "Fixed."},
-		},
-	}}}}, got, "expected what a sorter needs of the run")
+	require.Equal(t, []sorting.Batch{{
+		Notes: []sorting.Note{{Number: 1, Text: "bd note dk-1 deferred"}},
+		Runs: []sorting.Run{{
+			ID: "a1", Reviewer: "spec", Session: "s1",
+			Reports: []sorting.Report{
+				{Number: 1, Kind: review.First, Text: "é"},
+				{Number: 2, Kind: review.FixRound, Text: "Fixed."},
+			},
+			CoordinatorMessages: []string{"Not fixing 1."}, Notes: []int{1},
+		}},
+	}}, got, "expected what a sorter needs of the run")
+}
+
+func TestBatches_gives_a_note_of_several_runs_once_in_each_batch(t *testing.T) {
+	with := func(r review.Run, notes ...string) review.Run {
+		r.Notes = notes
+
+		return r
+	}
+
+	got := sorting.Batches([]review.Run{
+		with(run("a1", "s1", "spec", 10, 1), "one", "two"),
+		with(run("a2", "s1", "quality", 11, 1), "two", "three"),
+		with(run("a3", "s2", "spec", 12, 60_000), "two"),
+	})
+
+	require.Len(t, got, 2, "expected two batches")
+	require.Equal(t,
+		[]sorting.Note{{Number: 1, Text: "one"}, {Number: 2, Text: "two"}, {Number: 3, Text: "three"}},
+		got[0].Notes, "expected each once")
+	require.Equal(t, [][]int{{1, 2}, {2, 3}}, [][]int{got[0].Runs[0].Notes, got[0].Runs[1].Notes},
+		"expected each run to name its own")
+	require.Equal(t, []sorting.Note{{Number: 1, Text: "two"}}, got[1].Notes, "expected a batch to hold its own")
 }
 
 func TestBatches_keeps_a_sessions_reviewer_together_within_60000_characters(t *testing.T) {

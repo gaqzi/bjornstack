@@ -17,6 +17,18 @@ type Group struct {
 	Sort  string `json:"sort"`
 }
 
+// Fate is what became of a finding.
+type Fate string
+
+const (
+	// Fixed is a finding a later report says is resolved.
+	Fixed Fate = "fixed"
+	// LetGo is one that is said not to be fixed, or to be deferred.
+	LetGo Fate = "let go"
+	// Unknown is one nothing says either of.
+	Unknown Fate = "unknown"
+)
+
 // Finding is one finding of a report.
 type Finding struct {
 	Run      string `json:"run"`
@@ -26,6 +38,7 @@ type Finding struct {
 	Severity string `json:"severity"`
 	Rule     string `json:"rule"`
 	Story    bool   `json:"story"`
+	Fate     Fate   `json:"fate"`
 	// Text is the finding as the report words it.
 	Text string `json:"text"`
 }
@@ -95,6 +108,8 @@ func (b Batch) check(finding Finding, groups []Group) error {
 		return fmt.Errorf("run %s has no report %d", run.ID, finding.Report)
 	case finding.Severity != "must" && finding.Severity != "should":
 		return fmt.Errorf("a finding of run %s is not must or should", run.ID)
+	case finding.Fate != Fixed && finding.Fate != LetGo && finding.Fate != Unknown:
+		return fmt.Errorf("a finding of run %s is not fixed, let go or unknown", run.ID)
 	case finding.Story:
 		return nil
 	case !slices.ContainsFunc(groups, func(group Group) bool { return group.ID == finding.Group }):

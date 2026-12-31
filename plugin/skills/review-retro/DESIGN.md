@@ -31,6 +31,16 @@ and again, also with nobody there.
 - **The sorter has Read and Write only.** The reports are other sessions'
   text.
 
+- **The sorter judges what became of a finding** (bs-u68q.2.3), from the
+  later reports, the coordinator's messages and the notes on the reviewed
+  work. `collect` only picks the notes: Bash commands of the session that
+  started the run that write a note and hold a bead id the run's
+  description names. A batch holds the session so that the sorter can tell
+  which fix round follows which review. Notes and messages do not count
+  toward a batch's size, which is of report text. A batch holds each note
+  once and a run names its own by number: on this machine's transcripts
+  notes were several times the report text, and more than half repeated.
+
 ## Evals
 
 `evals/evals.json` holds the headless run, the story's black-box test.

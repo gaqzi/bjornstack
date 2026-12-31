@@ -21,7 +21,7 @@ import (
 
 // answerForm is the form of a sorter's answer. Raise it when the answer gets
 // a field, so that the batches answered before are sorted again.
-const answerForm = 1
+const answerForm = 2
 
 // sorted is the batches of a project and what their answers say.
 type sorted struct {

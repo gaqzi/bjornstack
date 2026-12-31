@@ -46,6 +46,9 @@ type Run struct {
 	Reports     []Report `json:"reports"`
 	// CoordinatorMessages are what the coordinator said after the brief.
 	CoordinatorMessages []string `json:"coordinator_messages"`
+	// Notes are the commands of its session that wrote a note on a bead its
+	// description names.
+	Notes []string `json:"notes"`
 }
 
 // Collection is the runs with a report and the counts of what they hold.
@@ -281,6 +284,7 @@ func describe(agent transcript.Agent, named []string) Run {
 		ProjectKey:  hex.EncodeToString(key[:])[:12],
 		Session:     agent.Session,
 		Description: agent.Description,
+		Notes:       notes(agent.SessionCommands, agent.Description),
 	}
 	if run.Named {
 		run.Project = filepath.Base(project)

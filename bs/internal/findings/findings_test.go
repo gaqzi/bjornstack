@@ -70,6 +70,29 @@ func TestBuild_counts_the_findings_of_fix_rounds_apart(t *testing.T) {
 	}}, got.Groups, "expected it in no other column")
 }
 
+func TestBuild_counts_what_became_of_the_findings_of_reviews_and_fix_rounds(t *testing.T) {
+	runs := four()
+	runs[0].Reports = append(runs[0].Reports, review.Report{Text: "Another must.", Kind: review.FixRound})
+	fated := func(report int, fate sorting.Fate) sorting.Finding {
+		finding := found("a1", "names")
+		finding.Report, finding.Fate = report, fate
+
+		return finding
+	}
+	answers := answered([]sorting.Group{group("names")},
+		fated(1, sorting.Fixed), fated(2, sorting.Fixed), fated(1, sorting.LetGo),
+		fated(1, sorting.Unknown), fated(1, sorting.Unknown), fated(2, sorting.Unknown),
+	)
+
+	got := findings.Build(runs, answers, time.UTC)
+
+	require.Equal(t, []findings.Row{{
+		ID: "quality/names", Reviewer: "quality", Title: "Title of names", Sort: "tool",
+		Findings: 4, Reviews: 1, Of: 4, Percent: 25, FixRoundFindings: 2, FileTypes: []string{"none"},
+		Fixed: 2, LetGo: 1, Unknown: 3,
+	}}, got.Groups, "expected each in the column of its fate")
+}
+
 func TestBuild_takes_the_example_from_the_words_of_a_named_projects_report(t *testing.T) {
 	long := strings.Repeat("é", 201)
 	cases := []struct {

@@ -87,8 +87,26 @@ func TestCommand_Run_writes_each_run_with_its_reports(t *testing.T) {
 		"project_key": "2d1f1fca6f4b", "session": "s2", "description": "Spec review dk-1",
 		"model": "claude-opus-5-5",
 		"reports": [{"time": "2026-03-01T09:05:00Z", "text": "NO_FINDINGS", "kind": "review"}],
-		"coordinator_messages": []
+		"coordinator_messages": [], "notes": []
 	}]}`, written(t, root, "reviews.json"), "expected the run's entry")
+}
+
+func TestCommand_Run_hands_the_sorter_the_notes_of_the_session(t *testing.T) {
+	projects, root := testsetup.NewProjects(t), t.TempDir()
+	ran(t, projects, shopRun, root, "One must.")
+	projects.Session(shopRun, testsetup.Line{
+		Type: "assistant", Timestamp: "2026-03-01T09:10:00Z", Cwd: root, Entrypoint: "cli",
+		Content: testsetup.BashCalls(`bd comments add dk-1 "not fixed"`, "bd note dk-9 elsewhere"),
+	}.JSON(t))
+	cmd, _, _ := command(projects.Dir())
+
+	err := cmd.Run(t.Context(), root, []string{"collect"})
+
+	require.NoError(t, err)
+	require.JSONEq(t, `{"notes": [{"number": 1, "text": "bd comments add dk-1 \"not fixed\""}],
+		"runs": [{"id": "a1", "reviewer": "spec", "session": "s1",
+		"reports": [{"number": 1, "kind": "review", "text": "One must."}], "notes": [1]}]}`,
+		written(t, root, "batch-001.json"), "expected the note on the run's bead")
 }
 
 func TestCommand_Run_names_the_project_it_is_run_in_and_those_it_is_given(t *testing.T) {

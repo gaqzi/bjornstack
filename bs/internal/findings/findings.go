@@ -24,11 +24,16 @@ type Row struct {
 	Sort     string `json:"sort"`
 	Findings int    `json:"findings"`
 	// Reviews of the reviewer's Of have a finding in the group.
-	Reviews          int      `json:"reviews"`
-	Of               int      `json:"of"`
-	Percent          int      `json:"percent"`
-	FixRoundFindings int      `json:"fix_round_findings"`
-	FileTypes        []string `json:"file_types"`
+	Reviews          int `json:"reviews"`
+	Of               int `json:"of"`
+	Percent          int `json:"percent"`
+	FixRoundFindings int `json:"fix_round_findings"`
+	// Fixed, LetGo and Unknown are what became of all its findings, those of
+	// fix rounds included.
+	Fixed     int      `json:"fixed"`
+	LetGo     int      `json:"let_go"`
+	Unknown   int      `json:"unknown"`
+	FileTypes []string `json:"file_types"`
 	// Example is from a named project, or empty when none has one.
 	Example string `json:"example"`
 }
@@ -139,6 +144,14 @@ func add(groups map[string]*group, given sorting.Group, run review.Run, finding 
 			runs: map[string]bool{}, fileTypes: map[string]bool{},
 		}
 		groups[given.ID] = g
+	}
+	switch finding.Fate {
+	case sorting.Fixed:
+		g.row.Fixed++
+	case sorting.LetGo:
+		g.row.LetGo++
+	case sorting.Unknown:
+		g.row.Unknown++
 	}
 	if !first {
 		g.row.FixRoundFindings++
