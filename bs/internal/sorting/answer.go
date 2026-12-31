@@ -10,6 +10,9 @@ import (
 	"strings"
 )
 
+// Tool is the sort of a group that a program could catch.
+const Tool = "tool"
+
 // Group is a kind of mistake that one reviewer finds.
 type Group struct {
 	ID    string `json:"id"`
@@ -89,7 +92,7 @@ func (g Group) check() error {
 		return fmt.Errorf("group %s has no title", g.ID)
 	case strings.ContainsAny(g.Title, "`/"):
 		return fmt.Errorf("the title of group %s holds a backtick or a /", g.ID)
-	case g.Sort != "tool" && g.Sort != "sonnet" && g.Sort != "opus":
+	case g.Sort != Tool && g.Sort != "sonnet" && g.Sort != "opus":
 		return fmt.Errorf("the sort of group %s is not tool, sonnet or opus", g.ID)
 	}
 

@@ -16,13 +16,14 @@ import (
 
 	"github.com/gaqzi/bjornstack/bs/internal/findings"
 	"github.com/gaqzi/bjornstack/bs/internal/reportbranch"
+	"github.com/gaqzi/bjornstack/bs/internal/review"
 	"github.com/gaqzi/bjornstack/bs/internal/sorting"
 	"github.com/gaqzi/bjornstack/bs/internal/spend"
 )
 
 // answerForm is the form of a sorter's answer. Raise it when the answer gets
 // a field, so that the batches answered before are sorted again.
-const answerForm = 2
+const answerForm = 3
 
 // sorted is the batches of a project and what their answers say.
 type sorted struct {
@@ -95,9 +96,13 @@ func (s *sorted) answer(folder, name string, batch sorting.Batch) error {
 }
 
 // next runs the next command in the project at root.
-func (c *Command) next(root string) error {
+func (c *Command) next(ctx context.Context, root string) error {
 	folder := folderOf(root)
 	_, all, err := load(folder)
+	if err != nil {
+		return err
+	}
+	last, err := lastGroups(ctx, root)
 	if err != nil {
 		return err
 	}
@@ -108,7 +113,7 @@ func (c *Command) next(root string) error {
 	made := struct {
 		Groups []sorting.Group `json:"groups"`
 	}{}
-	for _, answer := range all.answers {
+	for _, answer := range slices.Concat([]sorting.Answer{{Groups: last}}, all.answers) {
 		for _, group := range answer.Groups {
 			if !slices.ContainsFunc(made.Groups, func(g sorting.Group) bool { return g.ID == group.ID }) {
 				made.Groups = append(made.Groups, group)
@@ -130,25 +135,39 @@ func (c *Command) next(root string) error {
 
 // report runs the report command in the project at root.
 func (c *Command) report(ctx context.Context, root string) error {
-	got, all, err := load(folderOf(root))
+	folder := folderOf(root)
+	got, all, err := load(folder)
 	if err != nil {
 		return err
 	}
 	if len(all.open) > 0 {
 		return unsorted(all.open)
 	}
+	last, err := lastGroups(ctx, root)
+	if err != nil {
+		return err
+	}
 	place, err := reportbranch.Open(ctx, root, c.clock.Now().In(c.zone).Format(time.DateOnly))
 	if err != nil {
 		return fmt.Errorf("make the place of the report: %w", err)
 	}
-	made := findings.Build(got.Runs, all.answers, c.zone)
+	// The groups of the last report come first: a group keeps what it was first
+	// given.
+	made := findings.Build(got.Runs, slices.Concat([]sorting.Answer{{Groups: last}}, all.answers), c.zone)
 	made.Name, made.Counts, made.Spend = place.Name, got.Counts, inZone(got.Spend, c.zone)
+	made.Propose(got.Runs, all.answers, review.KeyOf(root))
 	if err := writeReport(filepath.Join(place.Worktree, reportbranch.Folder), made); err != nil {
 		return err
 	}
+	toFile, err := writeToFile(folder, made.Guards)
+	if err != nil {
+		return err
+	}
 
-	return printTo(c.stdout,
-		fmt.Sprintf("report: %s\nbranch: %s\nworktree: %s\n", place.Name, place.Branch, place.Worktree))
+	return printTo(c.stdout, fmt.Sprintf(
+		"report: %s\nbranch: %s\nworktree: %s\nguards to file: %d\nto file: %s\noutcomes: %s\n",
+		place.Name, place.Branch, place.Worktree, toFile,
+		filepath.Join(folder, toFileName), filepath.Join(folder, outcomesName)))
 }
 
 // inZone is spent with its times as they are in zone, so that the report gives

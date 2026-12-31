@@ -19,8 +19,10 @@ func (r Report) Markdown() string {
 		c.Reviews, c.FixRounds, c.Headless, c.NoTranscript, c.Unreadable, c.StillRunning)
 	r.table(&text)
 	text.WriteString("\nA large unknown is expected: not all of what was let go is written down where this reads.\n")
-	fmt.Fprintf(&text, "\nstory findings: %d, not grouped; from fix rounds: %d\n\n## Reviews by model\n\n",
+	fmt.Fprintf(&text, "\nstory findings: %d, not grouped; from fix rounds: %d\n\n## Proposed guards\n\n",
 		r.StoryFindings, r.FixRoundStoryFindings)
+	r.guards(&text)
+	text.WriteString("\n## Reviews by model\n\n")
 	for _, model := range r.Models {
 		fmt.Fprintf(&text, "- %s: %d\n", model.Name, model.Reviews)
 	}
@@ -87,6 +89,20 @@ func (r Report) spend(text *strings.Builder) {
 	text.WriteString("\nBy agent type:\n\n")
 	for _, agent := range s.Agents {
 		fmt.Fprintf(text, "- %s: $%.2f\n", oneLine(agent.Type), agent.USD)
+	}
+}
+
+// guards writes the proposed guards.
+func (r Report) guards(text *strings.Builder) {
+	if len(r.Guards) == 0 {
+		text.WriteString("None\n")
+
+		return
+	}
+	text.WriteString("| Guard for | Reviews | Saves, estimate | Filed |\n| --- | --- | --- | --- |\n")
+	for _, guard := range r.Guards {
+		fmt.Fprintf(text, "| %s | %d of %d | $%.2f | %s |\n",
+			cell(guard.Title), guard.Reviews, guard.Of, guard.EstimateUSD, cell(guard.filed()))
 	}
 }
 

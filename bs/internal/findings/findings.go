@@ -37,6 +37,9 @@ type Row struct {
 	FileTypes []string `json:"file_types"`
 	// Example is from a named project, or empty when none has one.
 	Example string `json:"example"`
+	// ProjectKeys are the keys of the projects whose reviews have a finding in
+	// the group, each once.
+	ProjectKeys []string `json:"project_keys"`
 }
 
 // Model is how many reviews a model made.
@@ -58,12 +61,14 @@ type Report struct {
 	FixRoundStoryFindings int           `json:"fix_round_story_findings"`
 	Models                []Model       `json:"reviews_by_model"`
 	Spend                 spend.Summary `json:"spend"`
+	Guards                []Guard       `json:"proposed_guards"`
 }
 
 // group is a row while it is counted.
 type group struct {
 	row       Row
 	runs      map[string]bool
+	projects  map[string]bool
 	fileTypes map[string]bool
 }
 
@@ -130,6 +135,7 @@ func (r *Report) count(runs map[string]review.Run, answers []sorting.Answer) []R
 	for _, g := range groups {
 		g.row.Reviews = len(g.runs)
 		g.row.FileTypes = slices.Sorted(maps.Keys(g.fileTypes))
+		g.row.ProjectKeys = slices.Sorted(maps.Keys(g.projects))
 		rows = append(rows, g.row)
 	}
 
@@ -143,7 +149,7 @@ func add(groups map[string]*group, given sorting.Group, run review.Run, finding 
 		reviewer, _, _ := strings.Cut(given.ID, "/")
 		g = &group{
 			row:  Row{ID: given.ID, Reviewer: reviewer, Title: given.Title, Sort: given.Sort},
-			runs: map[string]bool{}, fileTypes: map[string]bool{},
+			runs: map[string]bool{}, projects: map[string]bool{}, fileTypes: map[string]bool{},
 		}
 		groups[given.ID] = g
 	}
@@ -162,7 +168,12 @@ func add(groups map[string]*group, given sorting.Group, run review.Run, finding 
 	}
 	g.row.Findings++
 	g.runs[run.ID] = true
-	g.fileTypes[fileType(finding.File)] = true
+	g.projects[run.ProjectKey] = true
+	ext := fileType(finding.File)
+	if !run.Named {
+		ext = shownType(ext)
+	}
+	g.fileTypes[ext] = true
 	if g.row.Example == "" {
 		g.row.Example = example(run, finding)
 	}
@@ -184,6 +195,28 @@ func fileType(file string) string {
 	}
 
 	return "none"
+}
+
+// known are the extensions the report shows of a project that is not named:
+// any other says something of that project.
+var known = []string{
+	".bash", ".c", ".cfg", ".clj", ".conf", ".cpp", ".cs", ".css", ".dart", ".env", ".ex", ".exs", ".fish", ".go",
+	".h", ".hpp", ".hs", ".html", ".ini", ".java", ".js", ".json", ".jsx", ".kt", ".lock", ".lua", ".md", ".mod",
+	".nix", ".php", ".proto", ".py", ".rb", ".rs", ".scala", ".scss", ".sh", ".sql", ".sum", ".svelte", ".swift",
+	".tf", ".toml", ".ts", ".tsx", ".txt", ".vue", ".xml", ".yaml", ".yml", ".zig",
+}
+
+// shownType is the file type ext as the report shows that of a project that is
+// not named.
+func shownType(ext string) string {
+	switch lower := strings.ToLower(ext); {
+	case ext == "none":
+		return ext
+	case slices.Contains(known, lower):
+		return lower
+	}
+
+	return "other"
 }
 
 // exampleLength is how many characters of a finding an example holds.

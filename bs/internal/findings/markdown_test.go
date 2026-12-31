@@ -67,6 +67,10 @@ A large unknown is expected: not all of what was let go is written down where th
 
 story findings: 7, not grouped; from fix rounds: 8
 
+## Proposed guards
+
+None
+
 ## Reviews by model
 
 - claude-opus-5-5: 4

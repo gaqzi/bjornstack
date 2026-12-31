@@ -26,7 +26,7 @@ import (
 const usage = `usage: bs-review-retro [--version | --help]
        bs-review-retro collect [--projects <dir>] [--name <folder>]...
        bs-review-retro next
-       bs-review-retro report
+       bs-review-retro report [--finish <name>]
 
 collect gathers what the reviewers reported in every session transcript
 under <dir>, ~/.claude/projects when not given, with the notes their sessions
@@ -39,12 +39,17 @@ and each folder given to --name are named there; any other is called
 another project.
 
 next names the first batch that has no answer sorting it, the file the
-answer goes to and the groups made so far.
+answer goes to and the groups made so far, those of the last report first.
+The last report is the newest committed on main or on a review-findings-*
+branch.
 
 report writes docs/review-findings/<date>.md and .json from the answers,
 in a worktree .claude/worktrees/review-findings-<date> on a branch of the
-same name, and commits nothing.
+same name, and commits nothing. It writes the proposed guards to file to
+tmp/review-retro/to-file.json. With --finish it adds what came of each, read
+from tmp/review-retro/guards.json, to the report of that name.
 
+  --finish <name>   the report to add the outcomes to
   --projects <dir>  where the transcripts are
   --name <folder>   a project to name besides this one
   --version         print the commit bs-review-retro was built from
@@ -105,16 +110,14 @@ func (c *Command) Run(ctx context.Context, dir string, args []string) error {
 		return printTo(c.stdout, "bs-review-retro "+c.version+"\n")
 	case "collect":
 		return c.collect(ctx, dir, args)
-	case "next", "report":
+	case "next":
 		if len(args) > 0 {
 			return c.refuse()
 		}
-		root := review.ProjectOf(dir)
-		if command == "next" {
-			return c.next(root)
-		}
 
-		return c.report(ctx, root)
+		return c.next(ctx, review.ProjectOf(dir))
+	case "report":
+		return c.reportOrFinish(ctx, review.ProjectOf(dir), args)
 	}
 
 	return c.refuse()
@@ -166,6 +169,9 @@ func (c *Command) collect(ctx context.Context, dir string, args []string) error 
 	spent, err := c.spent(ctx, projects, got.Projects, named)
 	if err != nil {
 		return err
+	}
+	for i, run := range got.Runs {
+		got.Runs[i].USD = spent.Runs[run.ID]
 	}
 	if err := write(folderOf(root), got, spent); err != nil {
 		return err

@@ -229,8 +229,10 @@ func TestCommand_Run_commits_nothing_but_writes_the_report_in_a_worktree(t *test
 
 	require.NoError(t, err)
 	worktree := filepath.Join(root, ".claude", "worktrees", "review-findings-2026-03-01")
+	folder := filepath.Join(root, "tmp", "review-retro")
 	require.Equal(t,
-		"report: 2026-03-01\nbranch: review-findings-2026-03-01\nworktree: "+worktree+"\n",
+		"report: 2026-03-01\nbranch: review-findings-2026-03-01\nworktree: "+worktree+"\nguards to file: 0\n"+
+			"to file: "+filepath.Join(folder, "to-file.json")+"\noutcomes: "+filepath.Join(folder, "guards.json")+"\n",
 		printed, "expected where it went")
 	markdown := read(t, filepath.Join(worktree, "docs", "review-findings", "2026-03-01.md"))
 	assertHolds(t, markdown, []string{
@@ -241,6 +243,28 @@ func TestCommand_Run_commits_nothing_but_writes_the_report_in_a_worktree(t *test
 	assertHolds(t, data, []string{`"name": "2026-03-01"`, `"percent": 100`})
 	require.NotContains(t, markdown+data, "SECRET", "expected no text of another project")
 	require.NotContains(t, markdown+data, "secret", "expected no name of another project")
+}
+
+func TestCommand_Run_reports_what_the_runs_spent(t *testing.T) {
+	root := project(t).Path(".")
+	projects := testsetup.NewProjects(t)
+	projects.Meta(shopRun, "bjornstack:reviewer-spec", "Spec review dk-1")
+	projects.Transcript(shopRun, testsetup.Line{
+		Type: "assistant", Timestamp: "2026-03-01T09:05:00Z", Cwd: root, Entrypoint: "cli", Model: "claude-sonnet-5-6",
+		Content: testsetup.TextBlocks("NO_FINDINGS"), ID: "m1", Usage: map[string]any{"input_tokens": 1_000_000},
+	}.JSON(t))
+	step := stepper(t, root, projects.Dir())
+	_, err := step("collect")
+	require.NoError(t, err, "setup: collect")
+	next, err := step("next")
+	require.NoError(t, err, "setup: ask for the next batch")
+	testsetup.WriteFile(t, said(t, next, "answer"), `{"groups": [], "findings": [], "no_findings": ["a1"]}`)
+
+	printed, err := step("report")
+
+	require.NoError(t, err)
+	assertHolds(t, read(t, filepath.Join(said(t, printed, "worktree"), "docs", "review-findings", "2026-03-01.md")),
+		[]string{"- total: $2.00\n", "- subagents: $2.00\n", "- claude-sonnet-5-6: $2.00\n"})
 }
 
 func TestCommand_Run_gives_a_second_report_of_the_day_its_own_name(t *testing.T) {

@@ -53,6 +53,8 @@ type Result struct {
 type File struct {
 	Session  string
 	Subagent bool
+	// ID is a subagent's id, empty for a session.
+	ID string
 	// Type is a subagent's agent type, empty when no meta file says it.
 	Type     string
 	Messages []Message
@@ -90,6 +92,7 @@ func used(dir, name string) (File, error) {
 	file := File{Session: strings.TrimSuffix(path.Base(name), ".jsonl")}
 	if path.Base(path.Dir(name)) == "subagents" {
 		file.Session, file.Subagent = path.Base(path.Dir(path.Dir(name))), true
+		file.ID = strings.TrimPrefix(strings.TrimSuffix(path.Base(name), ".jsonl"), "agent-")
 		var err error
 		if file.Type, err = agentType(strings.TrimSuffix(full, ".jsonl") + ".meta.json"); err != nil {
 			return File{}, err

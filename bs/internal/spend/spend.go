@@ -104,6 +104,8 @@ type Summary struct {
 	NotKnown string `json:"landed_not_known,omitempty"`
 	// NamedProjects are the folders of the named projects that are counted.
 	NamedProjects []string `json:"-"`
+	// Runs is what each subagent used, by its id.
+	Runs map[string]float64 `json:"-"`
 }
 
 const (
@@ -118,7 +120,7 @@ const (
 // files hold counts once, for the first of files that holds it. The landed
 // issues are left for Count.
 func Summarize(files []transcript.File, projects, named []string, prices Prices) Summary {
-	got := Summary{PricesDate: prices.Date}
+	got := Summary{PricesDate: prices.Date, Runs: map[string]float64{}}
 	models := map[string]*Model{}
 	agents := map[string]float64{}
 	counted := got.counted(files, projects)
@@ -168,6 +170,7 @@ func Summarize(files []transcript.File, projects, named []string, prices Prices)
 			continue
 		}
 		got.Subagents += usd
+		got.Runs[message.file.ID] += usd
 		agents[cmp.Or(message.file.Type, "unknown")] += usd
 	}
 	for _, name := range slices.Sorted(maps.Keys(models)) {

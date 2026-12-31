@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""A stand-in for bd for the evals: it keeps what is created in issues.json
+beside it, lists it by what its description holds, and has nothing closed."""
+
+import json
+import pathlib
+import sys
+
+
+def flag(args, name, fallback=""):
+    """What follows name in args."""
+    return args[args.index(name) + 1] if name in args else fallback
+
+
+def main(args):
+    store = pathlib.Path(__file__).with_name("issues.json")
+    issues = json.loads(store.read_text()) if store.exists() else []
+    command = args[0] if args else ""
+    if command == "list":
+        wanted = flag(args, "--desc-contains")
+        print(json.dumps([i for i in issues if wanted and wanted.lower() in i["description"].lower()]))
+    elif command == "create":
+        body = flag(args, "--body-file")
+        issue = {
+            "id": f"fx-{len(issues) + 1}",
+            "title": flag(args, "--title"),
+            "labels": flag(args, "--labels").split(","),
+            "description": pathlib.Path(body).read_text() if body else flag(args, "--description"),
+        }
+        store.write_text(json.dumps(issues + [issue], indent=2) + "\n")
+        print(f"Created issue: {issue['id']}")
+    else:
+        sys.exit(f"bd stand-in: no command {command!r}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

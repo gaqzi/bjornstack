@@ -49,6 +49,8 @@ type Run struct {
 	// Notes are the commands of its session that wrote a note on a bead its
 	// description names.
 	Notes []string `json:"notes"`
+	// USD is what the whole run used, at list prices. It is left to the caller.
+	USD float64 `json:"usd,omitzero"`
 }
 
 // Collection is the runs with a report and the counts of what they hold.
@@ -153,6 +155,14 @@ func ProjectOf(cwd string) string {
 	}
 
 	return cwd
+}
+
+// KeyOf is all that a report says of a project that is not named: a key of its
+// folder.
+func KeyOf(project string) string {
+	key := sha256.Sum256([]byte(project))
+
+	return hex.EncodeToString(key[:])[:12]
 }
 
 // quiet is how long after its last line a run with no report is still taken
@@ -286,13 +296,12 @@ func projectOf(agent transcript.Agent) string {
 // describe returns what the run of agent is, without its reports.
 func describe(agent transcript.Agent, named []string) Run {
 	project := projectOf(agent)
-	key := sha256.Sum256([]byte(project))
 	run := Run{
 		ID:          agent.ID,
 		Reviewer:    strings.TrimPrefix(agent.Type, reviewerPrefix),
 		Project:     "another project",
 		Named:       slices.Contains(named, project),
-		ProjectKey:  hex.EncodeToString(key[:])[:12],
+		ProjectKey:  KeyOf(project),
 		Session:     agent.Session,
 		Description: agent.Description,
 		Notes:       notes(agent.SessionCommands, agent.Description),

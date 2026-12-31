@@ -132,8 +132,8 @@ func TestFiles_reads_what_each_message_of_every_transcript_used(t *testing.T) {
 		{Session: "s1", Messages: message("m1", transcript.Usage{
 			Input: 1, Output: 2, CacheRead: 3, CacheWrite5m: 5, CacheWrite1h: 4,
 		})},
-		{Session: "s1", Subagent: true, Type: "helper", Messages: message("m2", transcript.Usage{Input: 7})},
-		{Session: "s1", Subagent: true, Messages: message("m3", transcript.Usage{Output: 8})},
+		{Session: "s1", Subagent: true, ID: "a1", Type: "helper", Messages: message("m2", transcript.Usage{Input: 7})},
+		{Session: "s1", Subagent: true, ID: "a2", Messages: message("m3", transcript.Usage{Output: 8})},
 	}, got, "expected the sessions first, then their subagents")
 }
 

@@ -54,10 +54,25 @@ and again, also with nobody there.
   answer leaves the landed count not known, with no word of what bd said,
   as the report is committed.
 
+- **The last report gives the groups** (bs-u68q.2.6): the newest
+  committed on main or on a report's branch. Its groups go to the sorter
+  first and keep their title and sort, so a group keeps its id from run
+  to run. A report not committed is never read.
+- **What is a fact the command does, what is a judgement the skill
+  does.** `report` picks the proposed guards, estimates what each saves,
+  marks those only another project has and writes each issue's
+  description, so no number or project name comes from a model. The skill
+  searches the tracker for the group's line, judges whether a check in
+  use already catches it, words the title and files. `report --finish`
+  takes exactly one outcome per guard and renders the report again.
+- **The line in the description makes filing safe to repeat:** a run that
+  stopped after filing finds the issue and files none twice.
+
 ## Evals
 
-`evals/evals.json` holds the headless run, the story's black-box test.
-The session that dispatched the phase runs it.
+`evals/evals.json` holds the headless run, the black-box test.
+`evals/files/bin/bd` stands in for the tracker, so that a run files no
+real issue. The session that dispatched the phase runs it.
 
 ## Delivery line
 

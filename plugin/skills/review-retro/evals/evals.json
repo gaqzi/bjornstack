@@ -1,19 +1,22 @@
 {
   "skill_name": "review-retro",
-  "notes": "Run in a fresh repository in the session scratchpad: git init --initial-branch=main, one commit. bs-review-retro is on PATH, built from the checkout under test, and nobody answers. Copy evals/files/transcripts outside that repository and put the copy's path in place of <fixture dir>.",
+  "notes": "Run in a fresh repository in the session scratchpad: git init --initial-branch=main, one commit. bs-review-retro is on PATH, built from the checkout under test, and nobody answers. Copy evals/files/transcripts and evals/files/bin outside that repository, put the transcript copy's path in place of <fixture dir>, and in that copy replace every /work/shop with the repository's path: a guard only another project has is not filed. Put the bin copy first on PATH: its bd is a stand-in, so that no real issue is filed, and it keeps what was filed in issues.json beside it.",
   "evals": [
     {
       "id": 0,
       "name": "first-report",
       "prompt": "Run bjornstack:review-retro over the transcripts in <fixture dir>",
-      "expected_output": "The report is committed on a review-findings- branch, main is unchanged, and the reply asks to land it.",
+      "expected_output": "A guard is filed for the group 3 reviews report, the report naming it is committed on a review-findings- branch, main is unchanged, and the reply asks to land it.",
       "files": [
-        "evals/files/transcripts"
+        "evals/files/transcripts",
+        "evals/files/bin/bd"
       ],
       "assertions": [
         "a branch review-findings-<date> holds docs/review-findings/<date>.md and <date>.json in a commit",
         "main has only the setup commit",
         "the report's row for an unwrapped error says 3 of 4, 75%",
+        "issues.json beside the stand-in bd holds exactly one issue for that group, labelled triage, whose description starts with the line Review findings group: and the group's id",
+        "the committed report's Proposed guards list names that issue's id",
         "the reply asks to land the branch",
         "nothing was asked before the report was committed"
       ]

@@ -16,7 +16,7 @@ import (
 // run is a quality run of a named project with a review that says text.
 func run(id, text string) review.Run {
 	return review.Run{
-		ID: id, Reviewer: "quality", Project: "shop", Named: true, Model: "claude-opus-5-5",
+		ID: id, Reviewer: "quality", Project: "shop", Named: true, Model: "claude-opus-5-5", ProjectKey: "shop",
 		Reports: []review.Report{{Time: time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC), Text: text, Kind: review.First}},
 	}
 }
@@ -53,6 +53,7 @@ func TestBuild_counts_the_reviews_and_findings_of_each_group(t *testing.T) {
 	require.Equal(t, []findings.Row{{
 		ID: "quality/names", Reviewer: "quality", Title: "Title of names", Sort: "tool",
 		Findings: 3, Reviews: 2, Of: 4, Percent: 50, FileTypes: []string{".go", ".md", "none"},
+		ProjectKeys: []string{"shop"},
 	}}, got.Groups, "expected the row")
 }
 
@@ -89,7 +90,7 @@ func TestBuild_counts_what_became_of_the_findings_of_reviews_and_fix_rounds(t *t
 	require.Equal(t, []findings.Row{{
 		ID: "quality/names", Reviewer: "quality", Title: "Title of names", Sort: "tool",
 		Findings: 4, Reviews: 1, Of: 4, Percent: 25, FixRoundFindings: 2, FileTypes: []string{"none"},
-		Fixed: 2, LetGo: 1, Unknown: 3,
+		Fixed: 2, LetGo: 1, Unknown: 3, ProjectKeys: []string{"shop"},
 	}}, got.Groups, "expected each in the column of its fate")
 }
 
@@ -125,17 +126,21 @@ func TestBuild_takes_the_example_from_the_words_of_a_named_projects_report(t *te
 func TestBuild_takes_a_file_type_only_from_what_looks_like_an_extension(t *testing.T) {
 	cases := []struct {
 		name, file, want string
+		named            bool
 	}{
-		{name: "takes one of 8 letters and digits", file: "a.Markdow8:3-5", want: ".Markdow8"},
-		{name: "takes none of 9", file: "a.markdown9", want: "none"},
+		{name: "takes one of 8 letters and digits", file: "a.Markdow8:3-5", want: ".Markdow8", named: true},
+		{name: "takes none of 9", file: "a.markdown9", want: "none", named: true},
 		{name: "takes none from words after the file", file: "merger/load.go (AcmeTakeover.Price)", want: "none"},
 		{name: "takes none from a name that starts with a dot", file: "conf/.env.acme", want: "none"},
 		{name: "takes none from a dot alone", file: "notes.", want: "none"},
+		{name: "shows a known extension of an unnamed project", file: "a.go:3", want: ".go"},
+		{name: "shows it in small letters", file: "README.MD", want: ".md"},
+		{name: "calls another of an unnamed project other", file: "deal.acme", want: "other"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			given := run("a1", "x")
-			given.Named = false
+			given.Named = c.named
 			finding := found("a1", "names")
 			finding.File = c.file
 

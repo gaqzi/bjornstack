@@ -195,7 +195,37 @@ func TestSummarize_splits_the_spend_and_lists_what_has_no_price(t *testing.T) {
 		Agents:    []spend.Agent{{Type: "bjornstack:scout", USD: 1}, {Type: "helper", USD: 6}, {Type: "unknown", USD: 3}},
 		ScoutRuns: 3, ScoutUSD: 1,
 		ScoutLanded: at(10), After: spend.Span{Sessions: 1},
+		Runs: map[string]float64{"": 10},
 	}, got, "expected the spend of "+strconv.Itoa(len(files))+" transcripts")
+}
+
+func TestSummarize_lists_a_model_with_no_price_before_those_it_prices(t *testing.T) {
+	unpriced := message("m1", "claude-a", transcript.Usage{Input: 1})
+
+	got := spend.Summarize([]transcript.File{own("s1", unpriced, sonnet("m2"))}, []string{"/work/shop"}, nil, prices(t))
+
+	require.Equal(t, []spend.Model{
+		{Name: "claude-a", Tokens: 1, Unpriced: true},
+		{Name: "claude-sonnet-5-6", USD: 3, Tokens: 1_100_000},
+	}, got.Models, "expected both listed")
+}
+
+func TestSummarize_gives_what_each_subagent_used_by_its_id(t *testing.T) {
+	run := func(id string, messages ...transcript.Message) transcript.File {
+		file := sub("s1", "helper", messages...)
+		file.ID = id
+
+		return file
+	}
+	files := []transcript.File{
+		own("s1", sonnet("m1")),
+		run("a1", sonnet("m2"), sonnet("m3")),
+		run("a2", sonnet("m4"), message("m5", "claude-x", transcript.Usage{Input: 1})),
+	}
+
+	got := spend.Summarize(files, []string{"/work/shop"}, nil, prices(t))
+
+	require.Equal(t, map[string]float64{"a1": 6, "a2": 3}, got.Runs, "expected the priced spend of each")
 }
 
 func TestReadPrices_fails_for_what_is_not_a_table(t *testing.T) {

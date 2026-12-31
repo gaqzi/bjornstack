@@ -111,6 +111,62 @@ func TestOpen_uses_again_what_a_failed_run_left(t *testing.T) {
 	}
 }
 
+func TestLast_takes_the_latest_date_and_then_the_highest_suffix(t *testing.T) {
+	cases := []struct {
+		name, onMain, onBranch, want string
+	}{
+		{
+			name: "takes the later date on a branch not landed", onMain: "2026-03-01-3.json",
+			onBranch: "2026-03-02.json", want: "2026-03-02.json",
+		},
+		{
+			name: "takes the later date on main", onMain: "2026-03-02.json", onBranch: "2026-03-01.json",
+			want: "2026-03-02.json",
+		},
+		{
+			name: "counts the suffix as a number", onMain: "2026-03-02-10.json", onBranch: "2026-03-02-9.json",
+			want: "2026-03-02-10.json",
+		},
+		{
+			name: "takes a suffix over none", onMain: "2026-03-02.json", onBranch: "2026-03-02-2.json",
+			want: "2026-03-02-2.json",
+		},
+		{
+			name: "passes what is no report's data", onMain: "2026-03-01.json", onBranch: "2026-03-02.md",
+			want: "2026-03-01.json",
+		},
+		{
+			name: "passes a name that is no date", onMain: "2026-03-01.json", onBranch: "notes.json",
+			want: "2026-03-01.json",
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			repo := project(t)
+			repo.Write("docs/review-findings/"+c.onMain, c.onMain)
+			repo.Commit()
+			commitOn(repo, "review-findings-x", "docs/review-findings/"+c.onBranch)
+
+			file, data, err := reportbranch.Last(t.Context(), repo.Path("."))
+
+			require.NoError(t, err)
+			require.Equal(t, "docs/review-findings/"+c.want, file, "expected the last report")
+			require.NotEmpty(t, data, "expected what it holds")
+		})
+	}
+}
+
+func TestLast_finds_only_a_committed_report(t *testing.T) {
+	repo := project(t)
+	repo.Write("docs/review-findings/2026-03-02.json", "{}")
+
+	file, data, err := reportbranch.Last(t.Context(), repo.Path("."))
+
+	require.NoError(t, err)
+	require.Empty(t, file, "expected no report")
+	require.Empty(t, data, "expected nothing read")
+}
+
 // gitIf runs git with args, if any.
 func gitIf(repo *testsetup.Repo, args []string) {
 	if len(args) > 0 {
