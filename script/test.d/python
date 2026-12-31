@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# The tests not marked slow, then the slow ones with two workers.
+# The tests not marked slow, then the slow ones, both in parallel.
 reports=
 keep_going=
 for flag in "$@"; do
@@ -10,10 +10,10 @@ for flag in "$@"; do
 done
 
 failed=0
-uv run --frozen pytest -m "not slow" --junitxml="$reports/fast.xml" ||
+uv run --frozen pytest -m "not slow" -n auto --junitxml="$reports/fast.xml" ||
 	failed=1
 if [ "$failed" -ne 0 ] && [ -z "$keep_going" ]; then
 	exit 1
 fi
-uv run --frozen pytest -m slow -n 2 --junitxml="$reports/slow.xml" || failed=1
+uv run --frozen pytest -m slow -n auto --junitxml="$reports/slow.xml" || failed=1
 exit "$failed"
