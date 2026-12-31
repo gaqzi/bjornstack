@@ -1,3 +1,7 @@
+[bs]
+warn = 45
+fail = 60
+
 [go]
 warn = 10
 fail = 20

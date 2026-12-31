@@ -67,12 +67,42 @@
                 ${./checks/src} ${nixpkgs.lib.escapeShellArg version} "$@"
             '';
           };
+          buildGoModule = pkgs.buildGoModule.override { go = pkgs.go_1_27; };
+          # The tools by others, pinned in bs/gotools (bs-lblc).
+          gomagi = buildGoModule {
+            name = "gomagi";
+            src = ./bs/gotools;
+            vendorHash = "sha256-IFxIv8J9UxYMR0k3e2xbugwTFJ6edFF6fz8s3flawtQ=";
+            buildPhase = "go install github.com/nao1215/gomagi/cmd/gomagi";
+            installPhase = "install -D $GOPATH/bin/gomagi $out/bin/gomagi";
+            doCheck = false;
+          };
+          bs-mutate = buildGoModule {
+            name = "bs-mutate";
+            # bs/go.mod replaces the guards with the checkout's.
+            src = nixpkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = nixpkgs.lib.fileset.unions [ ./bs ./guards/go ];
+            };
+            modRoot = "bs";
+            subPackages = [ "cmd/bs-mutate" ];
+            # Keeps the hash when only the guards' source changes.
+            proxyVendor = true;
+            vendorHash = "sha256-A0C7wjRoY8z8ov96a0tmj+r9rm7VLtEfQld5riGvP/g=";
+            ldflags = [
+              "-X main.version=${version}"
+              "-X main.gomagiPath=${gomagi}/bin/gomagi"
+            ];
+            # script/test bs runs the tests, which need git and gomagi.
+            doCheck = false;
+          };
         in
         {
           default = pkgs.symlinkJoin {
             name = "bjornstack-checks";
-            # Each command is a Python package of its own, wrapped above.
-            paths = [ bs-fmt bs-test ];
+            # Each command is a package of its own, built above. gomagi is
+            # here for the tests of bs-mutate, which take it from PATH.
+            paths = [ bs-fmt bs-test bs-mutate gomagi ];
             # What `nix run` starts.
             meta.mainProgram = "bs-fmt";
           };

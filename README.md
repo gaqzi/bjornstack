@@ -220,8 +220,8 @@ The guards have their own semver version, from 0.1.0, which
 
 The shared checks, which any project can use whatever its languages,
 come as a package in this repo's Nix flake, holding the commands
-`bs-fmt` and `bs-test`. Add bjornstack as an input in the project's
-`flake.nix`:
+`bs-fmt`, `bs-test` and `bs-mutate`. Add bjornstack as an input in the
+project's `flake.nix`:
 
 ```nix
 inputs.bjornstack.url = "github:gaqzi/bjornstack";
@@ -242,6 +242,23 @@ it to the newest commit on main:
 ```bash
 nix flake update bjornstack
 ```
+
+The package also holds `bs-mutate`, which lists the changed lines of Go
+where no test would notice a fault, and `gomagi`, which it runs. Run it
+with no argument inside a Go module, with `go` on PATH:
+
+```sh
+bs-mutate
+```
+
+It makes mutants of the lines that differ from HEAD, new files included,
+and lists each line with a mutant that no test caught, with the mutants
+under it. A mutant is one small change to a line of code, made to see
+whether a test notices; it is caught when a test fails because of it or
+the tests do not end in time. No line is mutated in a file the build
+leaves out (build tags), in a generated or a cgo file, in a file with
+`//line` directives, or in code marked `//gomagi:ignore`, so "No changed
+line of Go to mutate." says nothing about those.
 
 The project's `script/fmt`, executable, is this text and nothing more:
 

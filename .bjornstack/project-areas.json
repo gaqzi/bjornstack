@@ -59,7 +59,8 @@
       "rules": [],
       "dirs": [
         "docs/",
-        "scripts/"
+        "scripts/",
+        "bs/"
       ]
     },
     "delivery": {
