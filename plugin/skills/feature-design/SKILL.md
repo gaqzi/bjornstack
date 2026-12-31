@@ -19,6 +19,8 @@ from its record: settle the next phase, with what the last one taught.
 
 ## Know the project first
 
+Send your lookups to the bjornstack:scout agent.
+
 Before the first question, find out what the project says it is for and
 what matters to it, in order; which of its parts the feature touches,
 and the words, tenets, rules and decisions of those parts; how those

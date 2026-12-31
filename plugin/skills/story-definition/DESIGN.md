@@ -142,6 +142,15 @@ trial was run (owner, docket c1893), so it is not known to be better.
   after the second: an asked pipe or chain that changes nothing is exempt
   and runs as written, as the question is what that command prints. No
   run has asked for one.
+- **The three design skills each say one sentence,** "Send your lookups
+  to the bjornstack:scout agent.", this one included. It was tried with
+  feature-design in 4 headless runs (bs-u68q.1.2). In each the scout was
+  started on Haiku and named the file asked about. In the first three the
+  session then searched by itself too, with grep in Bash. The scout's
+  description was then told not to repeat such a search (above), and in
+  the fourth run the session ran no grep or find, so it met the story's
+  scenario; it still read files with cat and head. That is one run, so
+  how often it holds is not known. More text in the skills was not tried.
 
 ## Left out on purpose
 

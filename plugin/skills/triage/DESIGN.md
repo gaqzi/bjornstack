@@ -23,6 +23,11 @@ cost of reading it, and what does not only waits for the others.
 - **It says what to reach, not the steps,** as feature-design does.
 - **It hands over with ready:define and never ready:dispatch,** so
   nothing is built before its stories are written and read afresh.
+- **Its lookups go to the scout,** recorded in
+  story-definition/DESIGN.md. The sentence was not tried here; with
+  feature-design, in 4 runs, the session started the scout in each, and
+  only in the fourth did it not then search by itself too
+  (bs-u68q.1.2).
 
 ## Left out on purpose
 

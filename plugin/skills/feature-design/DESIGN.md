@@ -75,6 +75,11 @@ a record that story-definition (bs-au40.2) starts from.
 - **It loads the decisions of the areas** with script/context, so that
   the design is made with them in mind.
 - **Starting a new project is a skill of its own** (bs-au40.3).
+- **Its lookups go to the scout,** recorded in
+  story-definition/DESIGN.md. The sentence was tried here in 4 headless
+  runs (bs-u68q.1.2): the scout was started in each. In the first three
+  the session then searched by itself too; in the fourth, after the
+  scout's description was reworked, it did not.
 
 ## Not to retry
 

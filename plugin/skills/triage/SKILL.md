@@ -25,6 +25,8 @@ taken away, and the open bugs alone do not show it.
 
 ## What to find out
 
+Send your lookups to the bjornstack:scout agent.
+
 - **Is it still there?** The code may have changed since it was written
   down. Say what fixed it, or what is left.
 - **Is it one bug?** Two that say the same are one. One that holds

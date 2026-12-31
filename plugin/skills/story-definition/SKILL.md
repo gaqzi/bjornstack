@@ -18,6 +18,8 @@ in it becomes a story of its own.
 
 ## Start from what is settled
 
+Send your lookups to the bjornstack:scout agent.
+
 Read the feature's record, and the tenets, strategies, rules, decisions
 and words of the parts it touches; where the project has
 `script/context`, `script/context --area <area>[,<area>...]` prints the
