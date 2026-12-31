@@ -90,15 +90,18 @@ The repo's areas live in `.bjornstack/project-areas.json`:
 {"areas": {"<name>": {"loads": [...], "rules": [...], "dirs": [...]}}}
 ```
 
-Keys match `[a-z0-9][a-z0-9_-]*`. Every area has all three fields; use
-`[]` for what the maintainer did not give.
+Keys match `[a-z0-9][a-z0-9_-]*`. Write all three fields for a new
+area; use `[]` for what the maintainer did not give. `loads`, `rules`
+and `dirs` are the fields project-setup and its scripts read. Any other
+field is the project's own: keep it as it is.
 
 - `loads`: names of other areas in this same file whose decisions and
   rules this one builds on. Leave `[]` unless the maintainer gives it.
 - `rules`: names of files in `.claude/rules/`, without the `.md` suffix.
   Leave `[]` unless the maintainer gives it, and take only names of
   files that exist there.
-- `dirs`: repo-relative directories, each with a trailing slash.
+- `dirs`: repo-relative directories; an entry may also be a single
+  file. A directory has a trailing slash; a single file has none.
 
 ## Where a set-up repo keeps its files
 

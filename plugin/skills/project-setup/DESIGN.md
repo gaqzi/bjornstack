@@ -151,6 +151,13 @@ Non-goals:
   A first install rewrites the file (jq reformats it), so the content is
   kept but the bytes are not (see Open questions); an update keeps the
   bytes.
+- Fields of the project's own. `loads`, `rules` and `dirs` are the
+  fields project-setup and its scripts read; any other field is the
+  project's own and is kept as it is, and a `dirs` entry may also be a
+  single file. An agent writing a new area still writes the three
+  fields. Why: areas files in use describe their areas further (`about`,
+  `owns`, `may_use`, `side`) and name single files, and an update must
+  not strip that or call it wrong.
 - An area's context. `script/context --area` and the bead path print the
   decisions of the named areas plus those of the areas in their own
   `loads`, one level only: a loaded area's loads are not followed.
@@ -537,6 +544,9 @@ sonnet-graded explanation and question PASS. Baseline, SKILL.md sha256
 - Untested: when a migration deletes `.beads/PRIME.md` or `CLAUDE.md` on
   an upgrade, the restore removes the newly written file instead of
   putting a backup back. No test covers this path.
+- Untested: what the skill text says about the project's own fields, a
+  single file in `dirs`, and moving an areas file at a first install is
+  checked by review only; no eval ran it.
 
 ## Open questions
 
