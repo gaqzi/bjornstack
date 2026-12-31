@@ -22,7 +22,8 @@ func batch() sorting.Batch {
 const (
 	goodGroup   = `{"id": "spec/untested-limit", "title": "A limit has no test", "sort": "sonnet"}`
 	goodFinding = `{"run": "a1", "report": 1, "group": "spec/untested-limit", "file": "a.go",
-		"severity": "must", "rule": "", "story": false, "fate": "let go", "text": "One must."}`
+		"severity": "must", "rule": "", "story": false, "fate": "let go", "touches": "outside input", "text": "One must."}`
+	untouched = `{"run": "a1", "report": 1, "group": "spec/untested-limit", "severity": "must", "fate": "fixed"`
 )
 
 // answer is a sorter's answer with these groups and findings, and no finding
@@ -39,7 +40,7 @@ func TestBatch_Read_takes_an_answer_that_sorts_every_run(t *testing.T) {
 		Groups: []sorting.Group{{ID: "spec/untested-limit", Title: "A limit has no test", Sort: "sonnet"}},
 		Findings: []sorting.Finding{{
 			Run: "a1", Report: 1, Group: "spec/untested-limit", File: "a.go", Severity: "must", Fate: sorting.LetGo,
-			Text: "One must.",
+			Touches: "outside input", Text: "One must.",
 		}},
 		NoFindings: []string{"a2"},
 	}, got, "expected the answer")
@@ -103,6 +104,18 @@ func TestBatch_Read_refuses_an_answer_that_does_not_sort_the_batch(t *testing.T)
 			findings: `{"run": "a1", "report": 1, "group": "quality/untested-limit", "severity": "must", "fate": "fixed"}`,
 		},
 		{
+			name: "a finding with no label of what it touches", groups: goodGroup, why: "says nothing it touches",
+			findings: untouched + `}`,
+		},
+		{
+			name: "a label with a slash", groups: goodGroup, why: "holds a backtick or a /",
+			findings: untouched + `, "touches": "work/shop"}`,
+		},
+		{
+			name: "a label with a backtick", groups: goodGroup, why: "holds a backtick or a /",
+			findings: untouched + ", \"touches\": \"`load`\"}",
+		},
+		{
 			name: "a severity there is not", groups: goodGroup, why: "must or should",
 			findings: `{"run": "a1", "report": 1, "group": "spec/untested-limit", "severity": "nit"}`,
 		},
@@ -130,6 +143,26 @@ func TestBatch_Read_refuses_an_answer_that_does_not_sort_the_batch(t *testing.T)
 			require.ErrorContains(t, err, c.why, "expected the answer to be refused")
 		})
 	}
+}
+
+func TestBatch_Read_names_every_fault_with_its_finding_and_the_bad_value(t *testing.T) {
+	groups := `{"id": "spec/untested-limit", "title": "A/limit", "sort": "haiku"}, {"id": "spec/Bad", "sort": "tool"}`
+	findings := goodFinding + `,
+		{"run": "a1", "report": 1, "group": "spec/nosuch", "severity": "nit", "fate": "gone", "touches": "a/b"},
+		{"run": "a9"}`
+
+	_, err := batch().Read([]byte(`{"groups": [` + groups + `], "findings": [` + findings + `]}`))
+
+	require.ErrorContains(t, err, `the title of group "spec/untested-limit" holds a backtick or a /: "A/limit"
+the sort of group "spec/untested-limit" is not tool, sonnet or opus: "haiku"
+group id "spec/Bad" is not <reviewer>/<words-with-dashes>
+group "spec/Bad" has no title
+finding 2, of run "a1": the severity is not must or should: "nit"
+finding 2, of run "a1": the fate is not fixed, let go or unknown: "gone"
+finding 2, of run "a1": it names a group the answer does not list: "spec/nosuch"
+finding 2, of run "a1": what it touches holds a backtick or a /: "a/b"
+finding 3, of run "a9": the run is not in the batch
+the answer leaves out run a2`, "expected every fault")
 }
 
 func TestBatch_Read_refuses_an_answer_that_was_cut_off(t *testing.T) {

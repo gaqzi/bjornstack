@@ -62,6 +62,7 @@ type Report struct {
 	Models                []Model       `json:"reviews_by_model"`
 	Spend                 spend.Summary `json:"spend"`
 	Guards                []Guard       `json:"proposed_guards"`
+	Rubric                []RubricRow   `json:"rubric"`
 }
 
 // group is a row while it is counted.
@@ -107,11 +108,13 @@ func Build(runs []review.Run, answers []sorting.Answer, zone *time.Location) Rep
 	return got
 }
 
-// count counts the story findings into the report and returns a row for each
-// group with a finding.
+// count counts the story findings into the report, drafts its rubric and
+// returns a row for each group with a finding.
 func (r *Report) count(runs map[string]review.Run, answers []sorting.Answer) []Row {
 	titles := map[string]sorting.Group{}
 	groups := map[string]*group{}
+	draft := rubric{}
+	nth := map[string]int{}
 	for _, answer := range answers {
 		for _, given := range answer.Groups {
 			if _, ok := titles[given.ID]; !ok {
@@ -121,6 +124,10 @@ func (r *Report) count(runs map[string]review.Run, answers []sorting.Answer) []R
 		for _, finding := range answer.Findings {
 			run := runs[finding.Run]
 			first := run.Reports[finding.Report-1].Kind == review.First
+			nth[run.ID]++
+			if first && !finding.Story {
+				draft.add(run.Reviewer, findingID(run.ID, nth[run.ID]), titles[finding.Group], finding)
+			}
 			switch {
 			case finding.Story && first:
 				r.StoryFindings++
@@ -138,6 +145,7 @@ func (r *Report) count(runs map[string]review.Run, answers []sorting.Answer) []R
 		g.row.ProjectKeys = slices.Sorted(maps.Keys(g.projects))
 		rows = append(rows, g.row)
 	}
+	r.Rubric = draft.rows()
 
 	return rows
 }

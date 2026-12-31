@@ -77,9 +77,30 @@ func answer(t *testing.T, path, run, title string) {
 	testsetup.WriteFile(t, path, `{
 		"groups": [{"id": "spec/unwrapped", "title": "`+title+`", "sort": "tool"}],
 		"findings": [{"run": "`+run+`", "report": 1, "group": "spec/unwrapped", "file": "a.go", "severity": "must",
-			"fate": "fixed", "text": "One must:"}],
+			"fate": "fixed", "touches": "outside input", "text": "One must:"}],
 		"no_findings": []
 	}`)
+}
+
+func TestCommand_Run_gives_the_sorter_each_label_made_so_far_once(t *testing.T) {
+	root := project(t).Path(".")
+	step := collected(t, root, 40_000)
+	printed, err := step("next")
+	require.NoError(t, err, "setup: ask for the next batch")
+	found := func(label string) string {
+		return `{"run": "a1", "report": 1, "group": "spec/unwrapped", "severity": "must", "fate": "fixed", ` +
+			`"touches": "` + label + `"}`
+	}
+	testsetup.WriteFile(t, said(t, printed, "answer"), `{
+		"groups": [{"id": "spec/unwrapped", "title": "An error", "sort": "tool"}],
+		"findings": [`+found("skill text")+`, `+found("outside input")+`, `+found("skill text")+`]
+	}`)
+
+	_, err = step("next")
+
+	require.NoError(t, err)
+	require.JSONEq(t, `{"groups": [{"id": "spec/unwrapped", "title": "An error", "sort": "tool"}],
+		"touches": ["skill text", "outside input"]}`, written(t, root, "groups.json"), "expected each label once")
 }
 
 func TestCommand_Run_writes_the_batches_and_clears_those_of_before(t *testing.T) {
@@ -111,7 +132,8 @@ func TestCommand_Run_names_next_only_a_batch_that_has_no_answer(t *testing.T) {
 	require.Contains(t, second, "batches to sort: 1 of 2\n", "expected one to be left")
 	require.Equal(t, filepath.Join(root, "tmp", "review-retro", "batch-002.json"), said(t, second, "batch"))
 	require.JSONEq(t,
-		`{"groups": [{"id": "spec/unwrapped", "title": "An error is not wrapped", "sort": "tool"}]}`,
+		`{"groups": [{"id": "spec/unwrapped", "title": "An error is not wrapped", "sort": "tool"}],
+			"touches": ["outside input"]}`,
 		written(t, root, "groups.json"), "expected the groups made so far")
 	answer(t, said(t, second, "answer"), "a2", "Another title")
 	last, err := step("next")
@@ -216,6 +238,32 @@ func TestCommand_Run_names_a_batch_again_whose_answer_does_not_sort_it(t *testin
 	require.NoError(t, err)
 	require.Equal(t, said(t, first, "batch"), said(t, again, "batch"), "expected the same batch")
 	require.Equal(t, "the answer leaves out run a2", said(t, again, "not taken"), "expected why")
+}
+
+func TestCommand_Run_says_on_one_line_all_that_is_wrong_with_an_answer(t *testing.T) {
+	root := project(t).Path(".")
+	step := collected(t, root, 0)
+	printed, err := step("next")
+	require.NoError(t, err, "setup: ask for the next batch")
+	testsetup.WriteFile(t, said(t, printed, "answer"), `{}`)
+
+	again, err := step("next")
+
+	require.NoError(t, err)
+	require.Equal(t, "the answer leaves out run a1; the answer leaves out run a2", said(t, again, "not taken"),
+		"expected both")
+}
+
+func TestCommand_Run_says_on_one_line_why_a_batch_was_not_sorted(t *testing.T) {
+	step := collected(t, project(t).Path("."), 0)
+	printed, err := step("next")
+	require.NoError(t, err, "setup: ask for the next batch")
+	testsetup.WriteFile(t, said(t, printed, "answer"), `{}`)
+
+	_, err = step("report")
+
+	require.ErrorContains(t, err, "batch-001.json: the answer leaves out run a1; the answer leaves out run a2",
+		"expected both on the batch's line")
 }
 
 func TestCommand_Run_commits_nothing_but_writes_the_report_in_a_worktree(t *testing.T) {

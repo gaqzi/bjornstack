@@ -64,18 +64,18 @@ func TestBatches_gives_a_note_of_several_runs_once_in_each_batch(t *testing.T) {
 	}
 
 	got := sorting.Batches([]review.Run{
-		with(run("a1", "s1", "spec", 10, 1), "one", "two"),
-		with(run("a2", "s1", "quality", 11, 1), "two", "three"),
-		with(run("a3", "s2", "spec", 12, 60_000), "two"),
+		with(run("a1", "s1", "spec", 10, 1), "must 1", "must 2"),
+		with(run("a2", "s1", "quality", 11, 1), "must 2", "must 3"),
+		with(run("a3", "s2", "spec", 12, 60_000), "must 2"),
 	})
 
 	require.Len(t, got, 2, "expected two batches")
 	require.Equal(t,
-		[]sorting.Note{{Number: 1, Text: "one"}, {Number: 2, Text: "two"}, {Number: 3, Text: "three"}},
+		[]sorting.Note{{Number: 1, Text: "must 1"}, {Number: 2, Text: "must 2"}, {Number: 3, Text: "must 3"}},
 		got[0].Notes, "expected each once")
 	require.Equal(t, [][]int{{1, 2}, {2, 3}}, [][]int{got[0].Runs[0].Notes, got[0].Runs[1].Notes},
 		"expected each run to name its own")
-	require.Equal(t, []sorting.Note{{Number: 1, Text: "two"}}, got[1].Notes, "expected a batch to hold its own")
+	require.Equal(t, []sorting.Note{{Number: 1, Text: "must 2"}}, got[1].Notes, "expected a batch to hold its own")
 }
 
 func TestBatches_keeps_a_sessions_reviewer_together_within_60000_characters(t *testing.T) {

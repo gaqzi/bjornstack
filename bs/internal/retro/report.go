@@ -22,8 +22,9 @@ import (
 )
 
 // answerForm is the form of a sorter's answer. Raise it when the answer gets
-// a field, so that the batches answered before are sorted again.
-const answerForm = 3
+// a field, or a batch holds other than before, so that the batches answered
+// before are sorted again.
+const answerForm = 5
 
 // sorted is the batches of a project and what their answers say.
 type sorted struct {
@@ -112,11 +113,18 @@ func (c *Command) next(ctx context.Context, root string) error {
 	groups := filepath.Join(folder, "groups.json")
 	made := struct {
 		Groups []sorting.Group `json:"groups"`
+		// Touches are the labels given to what the findings are about.
+		Touches []string `json:"touches,omitempty"`
 	}{}
 	for _, answer := range slices.Concat([]sorting.Answer{{Groups: last}}, all.answers) {
 		for _, group := range answer.Groups {
 			if !slices.ContainsFunc(made.Groups, func(g sorting.Group) bool { return g.ID == group.ID }) {
 				made.Groups = append(made.Groups, group)
+			}
+		}
+		for _, finding := range answer.Findings {
+			if finding.Touches != "" && !slices.Contains(made.Touches, finding.Touches) {
+				made.Touches = append(made.Touches, finding.Touches)
 			}
 		}
 	}
@@ -127,7 +135,7 @@ func (c *Command) next(ctx context.Context, root string) error {
 	said := fmt.Sprintf("batches to sort: %d of %d\nbatch: %s\nanswer: %s\ngroups: %s\n",
 		len(all.open), len(all.batches), filepath.Join(folder, first.name), first.answers, groups)
 	if first.why != nil {
-		said += fmt.Sprintf("not taken: %s\n", first.why)
+		said += fmt.Sprintf("not taken: %s\n", onOneLine(first.why))
 	}
 
 	return printTo(c.stdout, said)
@@ -190,12 +198,17 @@ func unsorted(left []open) error {
 		runs += len(batch.batch.Runs)
 		why := "has no answer"
 		if batch.why != nil {
-			why = batch.why.Error()
+			why = onOneLine(batch.why)
 		}
 		said = append(said, batch.name+": "+why)
 	}
 
 	return fmt.Errorf("%d runs were not sorted\n%s", runs, strings.Join(said, "\n"))
+}
+
+// onOneLine is what is wrong with an answer, every fault of it on the one line.
+func onOneLine(why error) string {
+	return strings.ReplaceAll(why.Error(), "\n", "; ")
 }
 
 // writeReport writes the two files of the report to folder, for all to read:

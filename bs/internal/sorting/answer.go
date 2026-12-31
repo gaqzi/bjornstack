@@ -10,8 +10,13 @@ import (
 	"strings"
 )
 
-// Tool is the sort of a group that a program could catch.
-const Tool = "tool"
+// The sorts of a group: a program could catch it, Sonnet could judge it, or it
+// needs Opus.
+const (
+	Tool   = "tool"
+	Sonnet = "sonnet"
+	Opus   = "opus"
+)
 
 // Group is a kind of mistake that one reviewer finds.
 type Group struct {
@@ -42,6 +47,8 @@ type Finding struct {
 	Rule     string `json:"rule"`
 	Story    bool   `json:"story"`
 	Fate     Fate   `json:"fate"`
+	// Touches says in a few words what kind of change the finding is about.
+	Touches string `json:"touches"`
 	// Text is the finding as the report words it.
 	Text string `json:"text"`
 }
@@ -59,69 +66,86 @@ var groupID = regexp.MustCompile(`^(spec|quality|security)/[a-z0-9]+(-[a-z0-9]+)
 
 // Read reads a sorter's answer to the batch. It fails when data is not an
 // answer, and when the answer does not sort the batch: a run it leaves out, a
-// finding or a group that does not hold up.
+// finding or a group that does not hold up. Its error then says every fault,
+// one a line.
 func (b Batch) Read(data []byte) (Answer, error) {
 	var answer Answer
 	if err := json.Unmarshal(data, &answer, jsontext.AllowDuplicateNames(true)); err != nil {
 		return Answer{}, fmt.Errorf("the file is not an answer: %w", err)
 	}
+	var faults []error
 	for _, group := range answer.Groups {
-		if err := group.check(); err != nil {
-			return Answer{}, err
-		}
+		faults = append(faults, group.check()...)
 	}
-	for _, finding := range answer.Findings {
-		if err := b.check(finding, answer.Groups); err != nil {
-			return Answer{}, err
+	for i, finding := range answer.Findings {
+		for _, fault := range b.check(finding, answer.Groups) {
+			faults = append(faults, fmt.Errorf("finding %d, of run %q: %w", i+1, finding.Run, fault))
 		}
 	}
 	for _, run := range b.Runs {
 		if !answer.sorts(run.ID) {
-			return Answer{}, fmt.Errorf("the answer leaves out run %s", run.ID)
+			faults = append(faults, fmt.Errorf("the answer leaves out run %s", run.ID))
 		}
+	}
+	if err := errors.Join(faults...); err != nil {
+		return Answer{}, err
 	}
 
 	return answer, nil
 }
 
-func (g Group) check() error {
+// check says all that is wrong with the group.
+func (g Group) check() (faults []error) {
+	if !groupID.MatchString(g.ID) {
+		faults = append(faults, fmt.Errorf("group id %q is not <reviewer>/<words-with-dashes>", g.ID))
+	}
 	switch {
-	case !groupID.MatchString(g.ID):
-		return fmt.Errorf("group id %q is not <reviewer>/<words-with-dashes>", g.ID)
 	case g.Title == "":
-		return fmt.Errorf("group %s has no title", g.ID)
+		faults = append(faults, fmt.Errorf("group %q has no title", g.ID))
 	case strings.ContainsAny(g.Title, "`/"):
-		return fmt.Errorf("the title of group %s holds a backtick or a /", g.ID)
-	case g.Sort != Tool && g.Sort != "sonnet" && g.Sort != "opus":
-		return fmt.Errorf("the sort of group %s is not tool, sonnet or opus", g.ID)
+		faults = append(faults, fmt.Errorf("the title of group %q holds a backtick or a /: %q", g.ID, g.Title))
+	}
+	if g.Sort != Tool && g.Sort != Sonnet && g.Sort != Opus {
+		faults = append(faults, fmt.Errorf("the sort of group %q is not tool, sonnet or opus: %q", g.ID, g.Sort))
 	}
 
-	return nil
+	return faults
 }
 
-// check says what is wrong with a finding of an answer that lists groups.
-func (b Batch) check(finding Finding, groups []Group) error {
+// check says all that is wrong with a finding of an answer that lists groups.
+func (b Batch) check(finding Finding, groups []Group) (faults []error) {
 	i := slices.IndexFunc(b.Runs, func(run Run) bool { return run.ID == finding.Run })
 	if i < 0 {
-		return fmt.Errorf("run %q is not in the batch", finding.Run)
+		return []error{errors.New("the run is not in the batch")}
 	}
 	run := b.Runs[i]
+	if finding.Report < 1 || finding.Report > len(run.Reports) {
+		faults = append(faults, fmt.Errorf("the run has no report %d", finding.Report))
+	}
+	if finding.Severity != "must" && finding.Severity != "should" {
+		faults = append(faults, fmt.Errorf("the severity is not must or should: %q", finding.Severity))
+	}
+	if finding.Fate != Fixed && finding.Fate != LetGo && finding.Fate != Unknown {
+		faults = append(faults, fmt.Errorf("the fate is not fixed, let go or unknown: %q", finding.Fate))
+	}
+	if finding.Story {
+		return faults
+	}
 	switch {
-	case finding.Report < 1 || finding.Report > len(run.Reports):
-		return fmt.Errorf("run %s has no report %d", run.ID, finding.Report)
-	case finding.Severity != "must" && finding.Severity != "should":
-		return fmt.Errorf("a finding of run %s is not must or should", run.ID)
-	case finding.Fate != Fixed && finding.Fate != LetGo && finding.Fate != Unknown:
-		return fmt.Errorf("a finding of run %s is not fixed, let go or unknown", run.ID)
-	case finding.Story:
-		return nil
 	case !slices.ContainsFunc(groups, func(group Group) bool { return group.ID == finding.Group }):
-		return errors.New("a finding of run " + run.ID + " names a group the answer does not list")
+		faults = append(faults, fmt.Errorf("it names a group the answer does not list: %q", finding.Group))
 	case !strings.HasPrefix(finding.Group, run.Reviewer+"/"):
-		return fmt.Errorf("a finding of run %s is in a group of another reviewer", run.ID)
+		faults = append(faults, fmt.Errorf("it is in a group of another reviewer: %q", finding.Group))
+	}
+	switch {
+	case finding.Touches == "":
+		faults = append(faults, errors.New("it says nothing it touches"))
+	// The label is committed with the report, as a title is.
+	case strings.ContainsAny(finding.Touches, "`/"):
+		faults = append(faults, fmt.Errorf("what it touches holds a backtick or a /: %q", finding.Touches))
 	}
 
-	return nil
+	return faults
 }
 
 // sorts says whether the answer says anything of the run.

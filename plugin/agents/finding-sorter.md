@@ -54,6 +54,14 @@ given, or one you made earlier in this batch, before you make a new one.
   2. `sonnet`: Sonnet could judge it
   3. `opus`: it needs Opus
 
+## What it touches
+
+Every finding gets one `touches` label: a few words for what kind of
+change it is about, such as `outside input` or `skill text`. Use a label
+from the groups file's `touches`, or one you made earlier in this batch,
+before you make a new one. A label names no file, identifier or project,
+and holds no backtick or `/`.
+
 ## The answer
 
 One JSON object, and nothing around it:
@@ -65,7 +73,8 @@ One JSON object, and nothing around it:
       "findings": [
         {"run": "a1f3", "report": 1, "group": "quality/error-not-wrapped",
          "file": "store/load.go:42", "severity": "should", "rule": "go.md err-wrap-where",
-         "story": false, "fate": "fixed", "text": "the error of Load is returned bare"}
+         "story": false, "fate": "fixed", "touches": "file reading",
+         "text": "the error of Load is returned bare"}
       ],
       "no_findings": ["b2c4"]
     }
@@ -80,6 +89,7 @@ One JSON object, and nothing around it:
 - `rule`: the rule id the report cites, or `""`.
 - `story`: `true` for a story finding, whose `group` is `""`.
 - `fate`: `fixed`, `let go` or `unknown`, on every finding.
+- `touches`: the finding's label, on every finding.
 - `text`: one unbroken stretch of the report that states the finding, at
   most 200 characters, copied exactly. Words that are not in the report
   are not shown.

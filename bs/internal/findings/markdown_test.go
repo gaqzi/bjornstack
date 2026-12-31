@@ -71,6 +71,10 @@ story findings: 7, not grouped; from fix rounds: 8
 
 None
 
+## Draft rubric (nothing uses it yet)
+
+No findings
+
 ## Reviews by model
 
 - claude-opus-5-5: 4

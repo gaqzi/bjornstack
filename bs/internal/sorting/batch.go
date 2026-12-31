@@ -120,7 +120,12 @@ func units(runs []review.Run) []*together {
 func (t *together) add(run review.Run) {
 	given := Run{
 		ID: run.ID, Reviewer: run.Reviewer, Session: run.Session,
-		CoordinatorMessages: run.CoordinatorMessages, written: run.Notes,
+		CoordinatorMessages: run.CoordinatorMessages,
+	}
+	for _, note := range run.Notes {
+		if about := cut(note); about != "" {
+			given.written = append(given.written, about)
+		}
 	}
 	for i, report := range run.Reports {
 		given.Reports = append(given.Reports, Report{Number: i + 1, Kind: report.Kind, Text: report.Text})

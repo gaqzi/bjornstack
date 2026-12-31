@@ -57,7 +57,7 @@ func threeReviews(t *testing.T, root string) (step func(args ...string) (string,
 // finding is a finding of the run in group, as a sorter answers it.
 func finding(run, group string) string {
 	return `{"run": "` + run + `", "report": 1, "group": "` + group + `", "file": "a.go", "severity": "must",
-		"fate": "unknown", "text": "One must:"}`
+		"fate": "unknown", "touches": "outside input", "text": "One must:"}`
 }
 
 // lastReport is a report's data that holds the group spec/unwrapped.
@@ -87,7 +87,8 @@ func TestCommand_Run_gives_the_sorter_the_groups_of_the_last_report_first(t *tes
 	require.NoError(t, err)
 	require.Contains(t, first, "batches to sort: 2 of 2\n", "setup: nothing sorted before")
 	require.JSONEq(t,
-		`{"groups": [{"id": "spec/unwrapped", "title": "The title of before.", "sort": "tool"}]}`,
+		`{"groups": [{"id": "spec/unwrapped", "title": "The title of before.", "sort": "tool"}],
+			"touches": ["outside input"]}`,
 		written(t, root, "groups.json"), "expected the group as the last report had it")
 }
 

@@ -249,7 +249,7 @@ func TestBuild_counts_what_no_row_holds(t *testing.T) {
 
 	require.Equal(t, findings.Report{
 		Oldest: "2026-02-28", Newest: "2026-03-04", StoryFindings: 1, FixRoundStoryFindings: 1,
-		Groups: []findings.Row{},
+		Groups: []findings.Row{}, Rubric: []findings.RubricRow{},
 		Models: []findings.Model{{Name: "claude-opus-5-5", Reviews: 3}, {Name: "claude-sonnet-5-6", Reviews: 1}},
 	}, got, "expected the dates, the story findings and the models")
 }

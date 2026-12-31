@@ -68,6 +68,12 @@ and again, also with nobody there.
 - **The line in the description makes filing safe to repeat:** a run that
   stopped after filing finds the issue and files none twice.
 
+- **The draft rubric** (bs-u68q.2.7): the sorter labels what each finding
+  is about, using the labels already made, and `report` computes each
+  row's verdict from the sorts, so no model says which model is needed.
+  Its rows count the findings of reviews, as the other counts do. Nothing
+  reads it.
+
 ## Evals
 
 `evals/evals.json` holds the headless run, the black-box test.

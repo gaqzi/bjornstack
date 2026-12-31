@@ -22,6 +22,8 @@ func (r Report) Markdown() string {
 	fmt.Fprintf(&text, "\nstory findings: %d, not grouped; from fix rounds: %d\n\n## Proposed guards\n\n",
 		r.StoryFindings, r.FixRoundStoryFindings)
 	r.guards(&text)
+	text.WriteString("\n## Draft rubric (nothing uses it yet)\n\n")
+	r.rubric(&text)
 	text.WriteString("\n## Reviews by model\n\n")
 	for _, model := range r.Models {
 		fmt.Fprintf(&text, "- %s: %d\n", model.Name, model.Reviews)
@@ -103,6 +105,26 @@ func (r Report) guards(text *strings.Builder) {
 	for _, guard := range r.Guards {
 		fmt.Fprintf(text, "| %s | %d of %d | $%.2f | %s |\n",
 			cell(guard.Title), guard.Reviews, guard.Of, guard.EstimateUSD, cell(guard.filed()))
+	}
+}
+
+// rubric writes the rows of the draft rubric.
+func (r Report) rubric(text *strings.Builder) {
+	if len(r.Rubric) == 0 {
+		text.WriteString("No findings\n")
+
+		return
+	}
+	text.WriteString("| Reviewer | Touches | Tool | Sonnet | Opus | Groups | Verdict |\n" +
+		"| --- | --- | --- | --- | --- | --- | --- |\n")
+	for _, row := range r.Rubric {
+		groups := make([]string, 0, len(row.Groups))
+		for _, group := range row.Groups {
+			groups = append(groups, fmt.Sprintf("%s (%d)", group.Title, group.Findings))
+		}
+		fmt.Fprintf(text, "| %s | %s | %d | %d | %d | %s | %s |\n",
+			row.Reviewer, cell(row.Touches), row.Tool, row.Sonnet, row.Opus,
+			cell(strings.Join(groups, "; ")), row.Verdict)
 	}
 }
 

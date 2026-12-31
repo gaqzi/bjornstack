@@ -257,7 +257,7 @@ func TestReport_Markdown_lists_the_proposed_guards(t *testing.T) {
 | D | 3 of 4 | $0.00 | not filed: no tracker |
 | E | 3 of 4 | $0.00 | not checked |
 
-## Reviews by model
+## Draft rubric (nothing uses it yet)
 `, "expected the list")
 }
 
