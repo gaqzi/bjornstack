@@ -11,6 +11,7 @@ import (
 
 	"github.com/gaqzi/bjornstack/bs/internal/clock"
 	"github.com/gaqzi/bjornstack/bs/internal/retro"
+	"github.com/gaqzi/bjornstack/bs/internal/tracker"
 )
 
 // version is written by the flake's build; a build without it, such as go
@@ -40,7 +41,7 @@ func run(ctx context.Context) error {
 	projects := filepath.Join(home, ".claude", "projects")
 
 	// The dates of a report are those where it is made.
-	command := retro.New(version, projects, prices, clock.Clock{}, time.Local, os.Stdout, os.Stderr)
+	command := retro.New(version, projects, prices, tracker.New("bd"), clock.Clock{}, time.Local, os.Stdout, os.Stderr)
 
 	return command.Run(ctx, dir, os.Args[1:])
 }

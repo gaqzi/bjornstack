@@ -1,6 +1,8 @@
 package retro_test
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/gaqzi/bjornstack/bs/internal/retro"
 	"github.com/gaqzi/bjornstack/bs/internal/testsetup"
+	"github.com/gaqzi/bjornstack/bs/internal/tracker"
 )
 
 // noon is the clock of the tests, stopped at when their command runs.
@@ -40,7 +43,28 @@ func ran(t *testing.T, projects *testsetup.Projects, agent testsetup.Subagent, c
 func command(projects string) (cmd *retro.Command, stdout, stderr *strings.Builder) {
 	stdout, stderr = &strings.Builder{}, &strings.Builder{}
 
-	return retro.New("abc123", projects, []byte(prices), noon{}, time.UTC, stdout, stderr), stdout, stderr
+	return retro.New("abc123", projects, []byte(prices), closed{}, noon{}, time.UTC, stdout, stderr), stdout, stderr
+}
+
+// closed is a tracker that answers with issues or err, and checks what it is
+// asked when it is given a folder.
+type closed struct {
+	t      *testing.T
+	folder string
+	issues []tracker.Issue
+	err    error
+}
+
+func (c closed) Closed(_ context.Context, folder string, from, to time.Time) ([]tracker.Issue, error) {
+	if c.t == nil {
+		return c.issues, c.err
+	}
+	since := time.Date(2026, 3, 1, 9, 10, 0, 0, time.UTC)
+	if folder != c.folder || !from.Equal(since) || !to.Equal((noon{}).Now()) {
+		c.t.Errorf("asked for %s from %s to %s", folder, from, to)
+	}
+
+	return c.issues, c.err
 }
 
 // prices is a table with no price a test counts on but that of sonnet.
@@ -87,7 +111,9 @@ func TestCommand_Run_writes_each_run_with_its_reports(t *testing.T) {
 	require.JSONEq(t, `{"counts": {"reviews": 1, "fix_rounds": 0, "headless": 0, "no_transcript": 0,
 		"unreadable": 0, "still_running": 0},
 		"spend": {"prices_date": "2026-03-01", "usd": 0, "main_usd": 0, "subagent_usd": 0, "by_model": [],
-			"by_agent_type": [], "scout_runs": 0, "scout_usd": 0},
+			"by_agent_type": [], "scout_runs": 0, "scout_usd": 0,
+			"before_scout": {"named_usd": 0, "landed": 0, "carried_usd": 0, "sessions": 0},
+			"after_scout": {"named_usd": 0, "landed": 0, "carried_usd": 0, "sessions": 0}},
 		"runs": [{
 		"id": "a2", "reviewer": "spec", "project": "another project", "named": false,
 		"project_key": "2d1f1fca6f4b", "session": "s2", "description": "Spec review dk-1",
@@ -123,12 +149,48 @@ func TestCommand_Run_prices_what_the_projects_with_a_run_used(t *testing.T) {
 func TestCommand_Run_fails_when_its_prices_cannot_be_read(t *testing.T) {
 	projects, root := testsetup.NewProjects(t), t.TempDir()
 	ran(t, projects, shopRun, root, "NO_FINDINGS")
-	cmd := retro.New("abc123", projects.Dir(), []byte("{"), noon{}, time.UTC, &strings.Builder{}, &strings.Builder{})
+	cmd := retro.New(
+		"abc123", projects.Dir(), []byte("{"), closed{}, noon{}, time.UTC, &strings.Builder{}, &strings.Builder{},
+	)
 
 	err := cmd.Run(t.Context(), root, []string{"collect"})
 
 	require.ErrorContains(t, err, "read the prices", "expected to be told")
 	require.NoDirExists(t, filepath.Join(root, "tmp"), "expected nothing written")
+}
+
+func TestCommand_Run_counts_what_the_named_projects_landed(t *testing.T) {
+	landed := []tracker.Issue{{ClosedAt: time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC), CloseReason: "On main"}}
+	cases := []struct {
+		name  string
+		bd    closed
+		holds []string
+	}{
+		{name: "counts them", bd: closed{issues: landed}, holds: []string{`"landed": 1,`}},
+		{
+			name: "says why they are not known", bd: closed{err: errors.New("bd is missing")},
+			holds: []string{`"landed_not_known": "bd is missing in `, `"runs": [`},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			projects, root := testsetup.NewProjects(t), t.TempDir()
+			ran(t, projects, shopRun, root, "NO_FINDINGS")
+			projects.Session(shopRun, testsetup.Line{
+				Type: "assistant", Timestamp: "2026-03-01T09:10:00Z", Cwd: root, Entrypoint: "cli",
+				ID: "m1", Model: "claude-sonnet-5-6", Content: "Done.", Usage: map[string]any{},
+			}.JSON(t))
+			c.bd.t, c.bd.folder = t, root
+			cmd := retro.New(
+				"abc123", projects.Dir(), []byte(prices), c.bd, noon{}, time.UTC, &strings.Builder{}, &strings.Builder{},
+			)
+
+			err := cmd.Run(t.Context(), root, []string{"collect"})
+
+			require.NoError(t, err)
+			assertHolds(t, written(t, root, "reviews.json"), c.holds)
+		})
+	}
 }
 
 func TestCommand_Run_hands_the_sorter_the_notes_of_the_session(t *testing.T) {

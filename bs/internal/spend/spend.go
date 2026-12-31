@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/gaqzi/bjornstack/bs/internal/review"
 	"github.com/gaqzi/bjornstack/bs/internal/transcript"
@@ -53,12 +54,18 @@ func (p price) of(used transcript.Usage) float64 {
 	sum := float64(used.Input)*p.Input + float64(used.CacheWrite5m)*p.Write5m +
 		float64(used.CacheWrite1h)*p.Write1h + float64(used.CacheRead)*p.CacheRead +
 		float64(used.Output)*p.Output
+
+	return sum * p.times(used) / 1_000_000
+}
+
+// times is how many times each price a message that used used costs.
+func (p price) times(used transcript.Usage) float64 {
 	prompt := used.Input + used.CacheWrite5m + used.CacheWrite1h + used.CacheRead
 	if p.LongPrompt != nil && prompt > p.LongPrompt.OverTokens {
-		sum *= p.LongPrompt.Times
+		return p.LongPrompt.Times
 	}
 
-	return sum / 1_000_000
+	return 1
 }
 
 // Model is what was spent on one model.
@@ -88,6 +95,15 @@ type Summary struct {
 	Agents    []Agent `json:"by_agent_type"`
 	ScoutRuns int     `json:"scout_runs"`
 	ScoutUSD  float64 `json:"scout_usd"`
+	// ScoutLanded is when the first scout run started, zero when none did.
+	ScoutLanded time.Time `json:"scout_landed,omitzero"`
+	Before      Span      `json:"before_scout"`
+	After       Span      `json:"after_scout"`
+	// NotKnown says why the landed issues are not counted, and is empty when
+	// they are.
+	NotKnown string `json:"landed_not_known,omitempty"`
+	// NamedProjects are the folders of the named projects that are counted.
+	NamedProjects []string `json:"-"`
 }
 
 const (
@@ -97,14 +113,38 @@ const (
 )
 
 // Summarize returns what was spent in files at prices: in those of a project
-// in projects, which holds project folders, and of no headless session. A
-// message that several lines or files hold counts once, for the first of files
-// that holds it.
-func Summarize(files []transcript.File, projects []string, prices Prices) Summary {
+// in projects, which holds project folders, and of no headless session. Those
+// of them in named are the named projects. A message that several lines or
+// files hold counts once, for the first of files that holds it. The landed
+// issues are left for Count.
+func Summarize(files []transcript.File, projects, named []string, prices Prices) Summary {
 	got := Summary{PricesDate: prices.Date}
 	models := map[string]*Model{}
 	agents := map[string]float64{}
-	for _, message := range messages(got.counted(files, projects)) {
+	counted := got.counted(files, projects)
+	var oldest time.Time
+	for _, file := range counted {
+		for _, m := range file.Messages {
+			if file.Type == scout && (got.ScoutLanded.IsZero() || m.Time.Before(got.ScoutLanded)) {
+				got.ScoutLanded = m.Time
+			}
+		}
+		project := projectOf(file)
+		if !slices.Contains(named, project) {
+			continue
+		}
+		if !slices.Contains(got.NamedProjects, project) {
+			got.NamedProjects = append(got.NamedProjects, project)
+		}
+		for _, m := range file.Messages {
+			if oldest.IsZero() || m.Time.Before(oldest) {
+				oldest = m.Time
+			}
+		}
+	}
+	got.spans(oldest)
+	got.carried(counted, prices)
+	for _, message := range messages(counted) {
 		model, ok := models[message.Model]
 		if !ok {
 			model = &Model{Name: message.Model}
@@ -120,6 +160,9 @@ func Summarize(files []transcript.File, projects []string, prices Prices) Summar
 		usd := price.of(used)
 		model.USD += usd
 		got.USD += usd
+		if slices.Contains(named, projectOf(message.file)) {
+			got.span(message.Time).USD += usd
+		}
 		if !message.file.Subagent {
 			got.Main += usd
 			continue
@@ -150,8 +193,7 @@ func (s *Summary) counted(files []transcript.File, projects []string) []transcri
 	}
 	var counted []transcript.File
 	for _, file := range files {
-		if len(file.Messages) == 0 || headless[file.Session] ||
-			!slices.Contains(projects, review.ProjectOf(file.Messages[0].Cwd)) {
+		if len(file.Messages) == 0 || headless[file.Session] || !slices.Contains(projects, projectOf(file)) {
 			continue
 		}
 		if file.Type == scout {
@@ -161,6 +203,11 @@ func (s *Summary) counted(files []transcript.File, projects []string) []transcri
 	}
 
 	return counted
+}
+
+// projectOf is the folder of the project of a file with a message.
+func projectOf(file transcript.File) string {
+	return review.ProjectOf(file.Messages[0].Cwd)
 }
 
 // message is one message and the file it counts for.

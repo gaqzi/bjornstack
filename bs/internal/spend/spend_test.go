@@ -4,6 +4,7 @@ import (
 	"os"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -22,9 +23,14 @@ func prices(t *testing.T) spend.Prices {
 	return got
 }
 
-// message is one of a session in /work/shop.
+// at is an hour of the day the tests' messages were written.
+func at(hour int) time.Time {
+	return time.Date(2026, 3, 1, hour, 0, 0, 0, time.UTC)
+}
+
+// message is one of a session in /work/shop, written at 10.
 func message(id, model string, usage transcript.Usage) transcript.Message {
-	return transcript.Message{ID: id, Model: model, Cwd: "/work/shop", Entrypoint: "cli", Usage: usage}
+	return transcript.Message{ID: id, Model: model, Cwd: "/work/shop", Entrypoint: "cli", Time: at(10), Usage: usage}
 }
 
 // sonnet is a message that costs $3.00.
@@ -46,7 +52,7 @@ func sub(session, agentType string, messages ...transcript.Message) transcript.F
 func total(t *testing.T, files ...transcript.File) float64 {
 	t.Helper()
 
-	return spend.Summarize(files, []string{"/work/shop"}, prices(t)).USD
+	return spend.Summarize(files, []string{"/work/shop"}, nil, prices(t)).USD
 }
 
 func TestSummarize_prices_each_models_tokens(t *testing.T) {
@@ -178,7 +184,7 @@ func TestSummarize_splits_the_spend_and_lists_what_has_no_price(t *testing.T) {
 		sub("s1", "", sonnet("m6")),
 	}
 
-	got := spend.Summarize(files, []string{"/work/shop"}, prices(t))
+	got := spend.Summarize(files, []string{"/work/shop"}, nil, prices(t))
 
 	require.Equal(t, spend.Summary{
 		PricesDate: "2026-12-31", USD: 16, Main: 6, Subagents: 10,
@@ -188,6 +194,7 @@ func TestSummarize_splits_the_spend_and_lists_what_has_no_price(t *testing.T) {
 		},
 		Agents:    []spend.Agent{{Type: "bjornstack:scout", USD: 1}, {Type: "helper", USD: 6}, {Type: "unknown", USD: 3}},
 		ScoutRuns: 3, ScoutUSD: 1,
+		ScoutLanded: at(10), After: spend.Span{Sessions: 1},
 	}, got, "expected the spend of "+strconv.Itoa(len(files))+" transcripts")
 }
 

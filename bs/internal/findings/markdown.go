@@ -4,6 +4,9 @@ import (
 	"cmp"
 	"fmt"
 	"strings"
+	"time"
+
+	"github.com/gaqzi/bjornstack/bs/internal/spend"
 )
 
 // Markdown is the report as a document for people.
@@ -23,8 +26,49 @@ func (r Report) Markdown() string {
 	}
 	text.WriteString("\nThese findings do not show what a smaller model would have missed.\n")
 	r.spend(&text)
+	r.scout(&text)
 
 	return text.String()
+}
+
+// scout writes what was spent before and after the scout landed.
+func (r Report) scout(text *strings.Builder) {
+	s := r.Spend
+	landed := "No scout run yet."
+	if !s.ScoutLanded.IsZero() {
+		landed = "The scout landed on " + s.ScoutLanded.Format(time.DateOnly) + "."
+	}
+	fmt.Fprintf(text, "\n## Before and after the scout\n\n%s\n", landed)
+	span(text, "Before", s.Before, s.NotKnown)
+	span(text, "After", s.After, s.NotKnown)
+}
+
+// span writes what was spent in the span got, the landed issues not being
+// known for notKnown when it says why.
+func span(text *strings.Builder, name string, got spend.Span, notKnown string) {
+	if !got.Since.IsZero() {
+		name += ", from " + got.Since.Format(time.DateOnly)
+	}
+	fmt.Fprintf(text, "\n%s:\n\n", name)
+	if got == (spend.Span{}) {
+		text.WriteString("nothing yet\n")
+
+		return
+	}
+	fmt.Fprintf(text, "- cost per landed story: $%.2f", got.USD)
+	switch {
+	case notKnown != "":
+		fmt.Fprintf(text, ", not known: %s\n", oneLine(notKnown))
+	case got.Landed == 0:
+		text.WriteString(", no landed story\n")
+	default:
+		fmt.Fprintf(text, " over %d landed stories, $%.2f each\n", got.Landed, got.USD/float64(got.Landed))
+	}
+	fmt.Fprintf(text, "- carried lookups, estimate: $%.2f over %d main sessions", got.CarriedUSD, got.Sessions)
+	if got.Sessions > 0 {
+		fmt.Fprintf(text, ", $%.2f each", got.CarriedUSD/float64(got.Sessions))
+	}
+	text.WriteString("\n")
 }
 
 // spend writes what was spent.

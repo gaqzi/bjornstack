@@ -46,6 +46,14 @@ and again, also with nobody there.
   `bs/cmd/bs-review-retro/prices.json`, with their date, and built into
   the command. A headless session is left out with all its subagents.
 
+- **Before and after the scout** (bs-u68q.2.5): `collect` splits what the
+  named projects spent at the first scout run, asks bd in each what was
+  landed, and estimates what carrying lookups cost. An agent run in the
+  background answers in a task notification, which counts as its result:
+  the call's own result only says that it started. A bd that does not
+  answer leaves the landed count not known, with no word of what bd said,
+  as the report is committed.
+
 ## Evals
 
 `evals/evals.json` holds the headless run, the story's black-box test.

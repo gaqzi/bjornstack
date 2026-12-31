@@ -123,9 +123,10 @@ func TestFiles_reads_what_each_message_of_every_transcript_used(t *testing.T) {
 
 	require.NoError(t, err)
 	message := func(id string, usage transcript.Usage) []transcript.Message {
-		return []transcript.Message{
-			{ID: id, Model: "claude-opus-5-5", Cwd: "/work/shop", Entrypoint: "cli", Usage: usage},
-		}
+		return []transcript.Message{{
+			ID: id, Model: "claude-opus-5-5", Cwd: "/work/shop", Entrypoint: "cli", Usage: usage,
+			Time: time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC),
+		}}
 	}
 	require.Equal(t, []transcript.File{
 		{Session: "s1", Messages: message("m1", transcript.Usage{
@@ -134,6 +135,46 @@ func TestFiles_reads_what_each_message_of_every_transcript_used(t *testing.T) {
 		{Session: "s1", Subagent: true, Type: "helper", Messages: message("m2", transcript.Usage{Input: 7})},
 		{Session: "s1", Subagent: true, Messages: message("m3", transcript.Usage{Output: 8})},
 	}, got, "expected the sessions first, then their subagents")
+}
+
+func TestFiles_reads_the_calls_of_tools_what_answered_them_and_where_it_was_compacted(t *testing.T) {
+	projects := testsetup.NewProjects(t)
+	agent := testsetup.Subagent{Folder: "-work-shop", Session: "s1"}
+	line := func(kind string, content any) string {
+		return testsetup.Line{Type: kind, Timestamp: "2026-03-01T10:00:00Z", Content: content}.JSON(t)
+	}
+	notification := "<task-notification>\n<tool-use-id>t2</tool-use-id>\n<result>é</result>"
+	projects.Session(agent,
+		testsetup.Line{Type: "assistant", Timestamp: "2026-03-01T10:00:00Z", ID: "m1", Usage: map[string]any{}, Content: []map[string]any{
+			{"type": "tool_use", "id": "t1", "name": "Read", "input": map[string]any{}},
+			{"type": "tool_use", "id": "t2", "name": "Agent", "input": map[string]any{"subagent_type": "Explore"}},
+		}}.JSON(t),
+		line("user", []map[string]any{{"type": "tool_result", "tool_use_id": "t1", "content": "héllo"}}),
+		line("user", []map[string]any{{
+			"type": "tool_result", "tool_use_id": "t2", "content": testsetup.TextBlocks("ab", "c"),
+		}}),
+		line("user", notification),
+		`{"type":"attachment","attachment":{"type":"queued_command","prompt":"<task-notification><tool-use-id>t3`+
+			`</tool-use-id>"}}`,
+		`{"type":"queue-operation","content":"<task-notification><tool-use-id>t4</tool-use-id>"}`,
+		`{"type":"user","isCompactSummary":true,"message":{"content":"All that."}}`,
+	)
+
+	got, err := transcript.Files(projects.Dir())
+
+	require.NoError(t, err)
+	require.Equal(t, []transcript.File{{
+		Session: "s1",
+		Messages: []transcript.Message{{
+			ID: "m1", Time: time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC),
+			Tools: []transcript.ToolUse{{ID: "t1", Name: "Read"}, {ID: "t2", Name: "Agent", AgentType: "Explore"}},
+		}},
+		Results: []transcript.Result{
+			{ToolUseID: "t1", Chars: 5, After: 1}, {ToolUseID: "t2", Chars: 3, After: 1},
+			{ToolUseID: "t2", Chars: 68, After: 1}, {ToolUseID: "t3", Chars: 48, After: 1},
+		},
+		Compactions: []int{1},
+	}}, got, "expected them, each with how many messages came before it")
 }
 
 func TestFiles_fails_for_a_transcript_it_cannot_read(t *testing.T) {

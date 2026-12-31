@@ -19,6 +19,7 @@ import (
 	"github.com/gaqzi/bjornstack/bs/internal/review"
 	"github.com/gaqzi/bjornstack/bs/internal/sorting"
 	"github.com/gaqzi/bjornstack/bs/internal/spend"
+	"github.com/gaqzi/bjornstack/bs/internal/tracker"
 	"github.com/gaqzi/bjornstack/bs/internal/transcript"
 )
 
@@ -30,7 +31,8 @@ const usage = `usage: bs-review-retro [--version | --help]
 collect gathers what the reviewers reported in every session transcript
 under <dir>, ~/.claude/projects when not given, with the notes their sessions
 wrote on the beads they reviewed, and sums what the sessions of the projects
-with a run used, at list prices. It writes these and the runs to
+with a run used, at list prices, and asks bd what the named projects landed.
+It writes these and the runs to
 tmp/review-retro/reviews.json in the project it is run in, the batches to
 sort to batch-<nnn>.json beside it, and prints what it read. That project
 and each folder given to --name are named there; any other is called
@@ -58,10 +60,16 @@ type Clock interface {
 	Now() time.Time
 }
 
+// Tracker tells the issues closed from from to to in the project in folder.
+type Tracker interface {
+	Closed(ctx context.Context, folder string, from, to time.Time) ([]tracker.Issue, error)
+}
+
 // Command is bs-review-retro.
 type Command struct {
 	version, projects string
 	prices            []byte
+	tracker           Tracker
 	clock             Clock
 	zone              *time.Location
 	stdout, stderr    io.Writer
@@ -69,13 +77,15 @@ type Command struct {
 
 // New returns bs-review-retro as built from version, reading the transcripts
 // under projects unless told otherwise, pricing what they used by the table in
-// prices, taking the time from clock, giving dates as they are in zone and
-// printing to stdout and stderr.
+// prices, asking tracker what was landed, taking the time from clock, giving
+// dates as they are in zone and printing to stdout and stderr.
 func New(
-	version, projects string, prices []byte, clock Clock, zone *time.Location, stdout, stderr io.Writer,
+	version, projects string, prices []byte, tracker Tracker, clock Clock, zone *time.Location,
+	stdout, stderr io.Writer,
 ) *Command {
 	return &Command{
-		version: version, projects: projects, prices: prices, clock: clock, zone: zone, stdout: stdout, stderr: stderr,
+		version: version, projects: projects, prices: prices, tracker: tracker, clock: clock, zone: zone,
+		stdout: stdout, stderr: stderr,
 	}
 }
 
@@ -94,7 +104,7 @@ func (c *Command) Run(ctx context.Context, dir string, args []string) error {
 	case "--version":
 		return printTo(c.stdout, "bs-review-retro "+c.version+"\n")
 	case "collect":
-		return c.collect(dir, args)
+		return c.collect(ctx, dir, args)
 	case "next", "report":
 		if len(args) > 0 {
 			return c.refuse()
@@ -116,7 +126,7 @@ func (c *Command) refuse() error {
 }
 
 // collect runs the collect command.
-func (c *Command) collect(dir string, args []string) error {
+func (c *Command) collect(ctx context.Context, dir string, args []string) error {
 	projects := c.projects
 	var names []string
 	flags := flag.NewFlagSet("collect", flag.ContinueOnError)
@@ -153,7 +163,7 @@ func (c *Command) collect(dir string, args []string) error {
 	if len(got.Runs) == 0 {
 		return fmt.Errorf("no review report can be read (%d tried)", len(got.Unreadable)+got.StillRunning)
 	}
-	spent, err := c.spent(projects, got.Projects)
+	spent, err := c.spent(ctx, projects, got.Projects, named)
 	if err != nil {
 		return err
 	}
@@ -165,8 +175,9 @@ func (c *Command) collect(dir string, args []string) error {
 }
 
 // spent is what the sessions under projects used in the folders in counted,
-// priced.
-func (c *Command) spent(projects string, counted []string) (spend.Summary, error) {
+// priced, with what the projects in named among them landed. A tracker that
+// does not answer leaves that not known.
+func (c *Command) spent(ctx context.Context, projects string, counted, named []string) (spend.Summary, error) {
 	prices, err := spend.ReadPrices(c.prices)
 	if err != nil {
 		return spend.Summary{}, fmt.Errorf("price the spend: %w", err)
@@ -176,7 +187,28 @@ func (c *Command) spent(projects string, counted []string) (spend.Summary, error
 		return spend.Summary{}, fmt.Errorf("read what was used: %w", err)
 	}
 
-	return spend.Summarize(files, counted, prices), nil
+	spent := spend.Summarize(files, counted, named, prices)
+	c.landed(ctx, &spent)
+
+	return spent, nil
+}
+
+// landed counts into spent the issues the named projects landed.
+func (c *Command) landed(ctx context.Context, spent *spend.Summary) {
+	since := spent.Since()
+	if since.IsZero() {
+		return
+	}
+	for _, folder := range spent.NamedProjects {
+		issues, err := c.tracker.Closed(ctx, folder, since, c.clock.Now())
+		if err != nil {
+			// The report is committed: it names the project by its name alone.
+			spent.NotKnown = fmt.Sprintf("%s in %s", err, filepath.Base(folder))
+
+			return
+		}
+		spent.Count(issues)
+	}
 }
 
 // from is path as read from the folder dir.

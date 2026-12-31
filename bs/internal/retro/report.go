@@ -17,6 +17,7 @@ import (
 	"github.com/gaqzi/bjornstack/bs/internal/findings"
 	"github.com/gaqzi/bjornstack/bs/internal/reportbranch"
 	"github.com/gaqzi/bjornstack/bs/internal/sorting"
+	"github.com/gaqzi/bjornstack/bs/internal/spend"
 )
 
 // answerForm is the form of a sorter's answer. Raise it when the answer gets
@@ -141,13 +142,25 @@ func (c *Command) report(ctx context.Context, root string) error {
 		return fmt.Errorf("make the place of the report: %w", err)
 	}
 	made := findings.Build(got.Runs, all.answers, c.zone)
-	made.Name, made.Counts, made.Spend = place.Name, got.Counts, got.Spend
+	made.Name, made.Counts, made.Spend = place.Name, got.Counts, inZone(got.Spend, c.zone)
 	if err := writeReport(filepath.Join(place.Worktree, reportbranch.Folder), made); err != nil {
 		return err
 	}
 
 	return printTo(c.stdout,
 		fmt.Sprintf("report: %s\nbranch: %s\nworktree: %s\n", place.Name, place.Branch, place.Worktree))
+}
+
+// inZone is spent with its times as they are in zone, so that the report gives
+// its dates there.
+func inZone(spent spend.Summary, zone *time.Location) spend.Summary {
+	for _, when := range []*time.Time{&spent.ScoutLanded, &spent.Before.Since, &spent.After.Since} {
+		if !when.IsZero() {
+			*when = when.In(zone)
+		}
+	}
+
+	return spent
 }
 
 // unsorted is the error for the batches left open.
