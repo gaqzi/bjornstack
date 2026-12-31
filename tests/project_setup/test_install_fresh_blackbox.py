@@ -139,11 +139,11 @@ def install_and_observe(root, start):
 
     ran = install_with_areas(root)
 
-    stamp = json.loads((root / ".beads" / "workflow-project-setup.json").read_text())
+    stamp = json.loads((root / ".bjornstack" / "project-setup.json").read_text())
     claude = text_of(root / "CLAUDE.md")
     prime_block = block_between_markers(text_of(root / ".beads" / "PRIME.md"))
     claude_block = block_between_markers(claude)
-    areas = json.loads((root / ".beads" / "workflow-project-areas.json").read_text())
+    areas = json.loads((root / ".bjornstack" / "project-areas.json").read_text())
     return Installed(
         beads_headings_before=lines_equal(
             beads_section(claude_before), "## Beads Issue Tracker"
@@ -250,8 +250,8 @@ def test_an_install_without_to_installs_into_the_working_directory_and_not_where
     launch = tmp_path / "launch"
     (launch / ".beads").mkdir(parents=True)
     monkeypatch.chdir(launch)
-    stamp = root / ".beads" / "workflow-project-setup.json"
-    launch_stamp = launch / ".beads" / "workflow-project-setup.json"
+    stamp = root / ".bjornstack" / "project-setup.json"
+    launch_stamp = launch / ".bjornstack" / "project-setup.json"
     repo_stamp_before = text_of(stamp)
     launch_stamp_before = text_of(launch_stamp)
 
@@ -262,7 +262,7 @@ def test_an_install_without_to_installs_into_the_working_directory_and_not_where
         exit_code=ran.exit_code,
         repo_stamp_release=json.loads(stamp.read_text())["release"],
         area_keys=tuple(
-            json.loads((root / ".beads" / "workflow-project-areas.json").read_text())[
+            json.loads((root / ".bjornstack" / "project-areas.json").read_text())[
                 "areas"
             ]
         ),

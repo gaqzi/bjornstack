@@ -32,8 +32,9 @@ def two_beads_in_a_repo(tmp_path, monkeypatch, fake_bin, areas_text=API_WEB_AREA
     repo = tmp_path / "repo"
     (repo / "script").mkdir(parents=True)
     (repo / ".beads").mkdir()
+    (repo / ".bjornstack").mkdir()
     if areas_text is not None:
-        (repo / ".beads" / "workflow-project-areas.json").write_text(areas_text)
+        (repo / ".bjornstack" / "project-areas.json").write_text(areas_text)
     records = tmp_path / "records.jsonl"
     records.write_text(a.jsonl(*(bead.build() for bead in TWO_BEADS)), encoding="utf-8")
     for name, value in env_with_first_on_path(

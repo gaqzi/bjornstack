@@ -25,8 +25,9 @@ def bead_in_a_repo_with_areas(
     repo = tmp_path / "repo"
     (repo / "script").mkdir(parents=True)
     (repo / ".beads").mkdir()
+    (repo / ".bjornstack").mkdir()
     if areas_text is not None:
-        (repo / ".beads" / "workflow-project-areas.json").write_text(areas_text)
+        (repo / ".bjornstack" / "project-areas.json").write_text(areas_text)
     records = tmp_path / "records.jsonl"
     records.write_text(a.jsonl(a.bead().with_labels(label).build()), encoding="utf-8")
     for name, value in env_with_first_on_path(
@@ -72,7 +73,7 @@ def test_an_unreadable_areas_file_warns_and_leaves_the_bead_printed_unchecked(
         "Export one order" in captured.out,
         status,
     ) == (
-        "script/context: cannot read .beads/workflow-project-areas.json; area labels not checked\n",
+        "script/context: cannot read .bjornstack/project-areas.json; area labels not checked\n",
         False,
         True,
         want_status,
@@ -216,7 +217,7 @@ def test_an_areas_file_that_is_not_json_refuses_an_area_call_with_nothing_printe
     captured = capsys.readouterr()
     assert (exited.value.code, captured.err, captured.out) == (
         2,
-        "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed\n",
+        "script/context: cannot read .bjornstack/project-areas.json; no decisions printed\n",
         "",
     )
 

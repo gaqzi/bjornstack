@@ -28,6 +28,8 @@ MANAGED_FILES = (
     "CLAUDE.md",
     ".beads/workflow-project-areas.json",
     ".beads/workflow-project-setup.json",
+    ".bjornstack/project-areas.json",
+    ".bjornstack/project-setup.json",
 )
 LONG_AGO = 1_000_000_000
 INSTALLED_AREAS = areas_file("api", "web")
@@ -275,11 +277,30 @@ class RepoBuilder:
         self._steps.append(install)
         return self
 
+    def with_release_set_up(self, name, areas_text):
+        """Installed by the installer at the shipped release name, with this areas document."""
+
+        def install(root):
+            # installer.py imports project_setup.a at load, so a top-level import here is circular
+            from project_setup.installer import run_install
+
+            installed = run_install(root, "--areas", areas_text, "--release", name)
+            if installed.exit_code != 0:
+                raise RuntimeError(
+                    f"install exited {installed.exit_code}: {installed.output}"
+                )
+
+        self._steps.append(install)
+        return self
+
     def with_stamped_release(self, name):
         """After the install, the stamp names another release."""
 
         def restamp(root):
-            path = root / ".beads" / "workflow-project-setup.json"
+            # readback.py imports project_setup.a at load, so a top-level import here is circular
+            from project_setup.readback import stamp_path
+
+            path = stamp_path(root)
             stamp = json.loads(path.read_text())
             stamp["release"] = name
             path.write_text(json.dumps(stamp, indent=2) + "\n")

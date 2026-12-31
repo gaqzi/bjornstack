@@ -51,16 +51,16 @@ SHARED_SERVER_TRUE = "dolt:\n    shared-server: true\n"
 AUTO_COMMIT_ON = '    auto-commit: "on"\n'
 EVERYTHING_WRITTEN = (
     ".beads/PRIME.md",
-    ".beads/workflow-project-areas.json",
-    ".beads/workflow-project-setup.json",
+    ".bjornstack/project-areas.json",
+    ".bjornstack/project-setup.json",
     "CLAUDE.md",
     "script/context",
 )
 INSTALL_WRITES = (
     "script/context",
     ".beads/PRIME.md",
-    ".beads/workflow-project-areas.json",
-    ".beads/workflow-project-setup.json",
+    ".bjornstack/project-areas.json",
+    ".bjornstack/project-setup.json",
 )
 
 

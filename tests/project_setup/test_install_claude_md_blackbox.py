@@ -19,7 +19,10 @@ import pytest
 
 from project_setup import a
 from project_setup.a.beads_init import BEADS_BEGIN, beads_section
-from project_setup.a.release_chain import CLOSE_MARKER, OPEN_MARKER
+from project_setup.a.release_chain import (
+    CURRENT_CLOSE_MARKER as CLOSE_MARKER,
+    CURRENT_OPEN_MARKER as OPEN_MARKER,
+)
 from project_setup.installer import install_with_areas
 from project_setup.readback import (
     block_between_markers,

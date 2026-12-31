@@ -41,7 +41,10 @@ SHIPPED_DECISIONS = (RELEASE / "files" / "script" / "decisions").read_text()
 HEADING = f"refusing: these already exist and differ from release {RELEASE.name[:12]}:"
 MINE = "echo mine"
 CONTEXT, DECISIONS = "script/context", "script/decisions"
-ALL_MANAGED = tuple(sorted(MANAGED_FILES))
+# the current release writes nothing where an older one kept its records
+ALL_MANAGED = tuple(
+    sorted(path for path in MANAGED_FILES if "workflow-project" not in path)
+)
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,7 @@ class Fresh:
     named: tuple
     output_echoes_the_scripts: bool
     must_be_writable_said: bool
+    must_be_regular_said: bool
     nothing_written_said: bool
     rewritten: tuple
     new_tmp_entries: tuple
@@ -71,6 +75,7 @@ def fresh(**overrides):
             named=(CONTEXT,),
             output_echoes_the_scripts=False,
             must_be_writable_said=False,
+            must_be_regular_said=False,
             nothing_written_said=False,
             rewritten=(),
             new_tmp_entries=(),
@@ -116,11 +121,13 @@ def observe(root):
         output_echoes_the_scripts=MINE in ran.output,
         must_be_writable_said="must be writable by this user; nothing was written"
         in ran.output,
+        must_be_regular_said="must be a regular file this user can read and write"
+        in ran.output,
         nothing_written_said="; nothing was written" in ran.output,
         rewritten=rewritten,
         new_tmp_entries=new_tmp_entries,
-        stamp_file=(root / ".beads" / "workflow-project-setup.json").exists(),
-        areas_file=(root / ".beads" / "workflow-project-areas.json").exists(),
+        stamp_file=(root / ".bjornstack" / "project-setup.json").exists(),
+        areas_file=(root / ".bjornstack" / "project-areas.json").exists(),
         prime_md=(root / ".beads" / "PRIME.md").exists(),
         claude_md_unchanged=text_of(root / "CLAUDE.md") == claude_before,
         script_context=text_of(root / "script" / "context"),
@@ -182,26 +189,39 @@ CASES = [
         id="script/context is a FIFO, which must not be read",
     ),
     pytest.param(
-        [holds_read_only(".beads/workflow-project-areas.json", "maintainer areas\n")],
+        [holds_read_only(".bjornstack/project-areas.json", "maintainer areas\n")],
         fresh(
             refusal_printed=False,
             named=(),
             areas_file=True,
+            must_be_regular_said=True,
             nothing_written_said=True,
             script_context=None,
         ),
         id="the areas file is read-only",
     ),
     pytest.param(
-        [is_a_directory(".beads/workflow-project-areas.json")],
+        [is_a_directory(".bjornstack/project-areas.json")],
         fresh(
             refusal_printed=False,
             named=(),
             areas_file=True,
+            must_be_regular_said=True,
             nothing_written_said=True,
             script_context=None,
         ),
         id="the areas file is a directory",
+    ),
+    pytest.param(
+        [is_a_directory(".beads/workflow-project-areas.json")],
+        fresh(
+            refusal_printed=False,
+            named=(),
+            must_be_regular_said=True,
+            nothing_written_said=True,
+            script_context=None,
+        ),
+        id="the areas file at the old path is a directory",
     ),
     pytest.param(
         [is_a_directory(".beads/PRIME.md")],
@@ -209,6 +229,7 @@ CASES = [
             refusal_printed=False,
             named=(),
             prime_md=True,
+            must_be_regular_said=True,
             nothing_written_said=True,
             script_context=None,
         ),
@@ -220,6 +241,7 @@ CASES = [
             refusal_printed=False,
             named=(),
             prime_md=True,
+            must_be_regular_said=True,
             nothing_written_said=True,
             script_context=None,
         ),
@@ -296,8 +318,8 @@ def test_an_install_whose_copy_of_a_script_fails_leaves_no_stamp_because_the_sta
 
     assert FailedCopy(
         ran.exit_code != 0,
-        (root / ".beads" / "workflow-project-setup.json").exists(),
-        (root / ".beads" / "workflow-project-areas.json").exists(),
+        (root / ".bjornstack" / "project-setup.json").exists(),
+        (root / ".bjornstack" / "project-areas.json").exists(),
     ) == FailedCopy(True, False, False)
 
 
@@ -326,5 +348,5 @@ def test_a_read_only_prime_md_on_a_fresh_repo_refuses_the_install_before_any_scr
         "must be writable by this user; nothing was written" in ran.output,
         text_of(root / "script" / "context"),
         text_of(root / "script" / "decisions"),
-        (root / ".beads" / "workflow-project-setup.json").exists(),
+        (root / ".bjornstack" / "project-setup.json").exists(),
     ) == ReadOnlyPrime(1, True, None, None, False)

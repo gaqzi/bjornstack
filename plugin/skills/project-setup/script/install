@@ -7,8 +7,24 @@
 #
 # Installs the current release, or the release <name> when --release is
 # given, into <repo> (default: the working directory) and stamps it. <json>
-# is the whole areas-file document. Three cases, by the repo's stamp
-# (.beads/workflow-project-setup.json):
+# is the whole areas-file document.
+#
+# Where the stamp and the areas file are kept, and what the block markers are
+# called, follows the release installed. A release whose release.json holds
+# "names": "bjornstack" keeps .bjornstack/project-setup.json and
+# .bjornstack/project-areas.json; one without keeps
+# .beads/workflow-project-setup.json and .beads/workflow-project-areas.json.
+# Installing the former moves those two files: an update renames the areas file
+# as it is and puts both back when it fails; a fresh install writes <json> at
+# the new path and removes an areas file at the old one.
+# A fresh install, of any release (--release too), is refused when an areas
+# file at either path differs from <json>. The exception is a file that is {},
+# or whose .areas is {} and whose other top-level fields are those of <json>.
+# Refused before anything is written: a stamp at both paths, a .bjornstack
+# that is a symlink or not a directory, and, when the release installed keeps
+# its files under .bjornstack/, an areas file at both paths.
+#
+# Three cases, by the repo's stamp:
 #   - Stamp absent: a fresh install. It first refuses, before writing
 #     anything, when script/context or script/decisions already exists and
 #     is not a regular file byte-identical to the release's, or when
@@ -108,8 +124,6 @@ done
 [ -n "$areas" ] || { echo "install: --areas is required" >&2; exit 2; }
 [ -d "$to" ] || { echo "install: repo $to is not a directory" >&2; exit 1; }
 
-stamp=$to/.beads/workflow-project-setup.json
-
 # A release name is one path segment of letters, digits, dot, underscore and
 # hyphen that starts with a letter or digit and holds no "..".
 valid_release_name() {
@@ -144,8 +158,8 @@ script_hash() {
 holds_one_block() {
   has_no_nul "$1" || return 1
   awk '
-    $0 == "<!-- workflow:project-setup -->" { opens++; if (closes) bad = 1 }
-    $0 == "<!-- /workflow:project-setup -->" { closes++; if (!opens) bad = 1 }
+    /^<!-- (workflow|bjornstack):project-setup -->$/ { opens++; if (closes) bad = 1 }
+    /^<!-- \/(workflow|bjornstack):project-setup -->$/ { closes++; if (!opens) bad = 1 }
     END { exit !(opens == 1 && closes == 1 && !bad) }
   ' "$1"
 }
@@ -156,9 +170,9 @@ block_hash() {
   [ -f "$1" ] && [ -r "$1" ] || return 0
   holds_one_block "$1" || return 0
   awk '
-    $0 == "<!-- /workflow:project-setup -->" { inside = 0 }
+    /^<!-- \/(workflow|bjornstack):project-setup -->$/ { inside = 0 }
     inside { print }
-    $0 == "<!-- workflow:project-setup -->" { inside = 1 }
+    /^<!-- (workflow|bjornstack):project-setup -->$/ { inside = 1 }
   ' "$1" | sha256_hex
 }
 
@@ -205,7 +219,7 @@ require_managed_files_writable() {
 # user cannot write is left to require_managed_files_writable, which names
 # it so, as it did before this check existed.
 require_fresh_files_regular() {
-  for key in .beads/workflow-project-areas.json .beads/PRIME.md; do
+  for key in "$old_areas" "$new_areas" .beads/PRIME.md; do
     if [ -e "$to/$key" ] && { [ ! -f "$to/$key" ] || { [ ! -r "$to/$key" ] && [ -w "$to/$key" ]; } || { [ ! -w "$to/$key" ] && [ "$key" != .beads/PRIME.md ]; }; }; then
       echo "install: $(printf '%s' "$to/$key" | tr -d '\n\r') must be a regular file this user can read and write; nothing was written" >&2
       exit 1
@@ -216,9 +230,9 @@ require_fresh_files_regular() {
 # Replaces the lines of file between the markers (inclusive) with block.
 replace_marked_block() {
   awk -v block="$2" '
-    $0 == "<!-- /workflow:project-setup -->" && skipping { skipping = 0; next }
+    /^<!-- \/(workflow|bjornstack):project-setup -->$/ && skipping { skipping = 0; next }
     skipping { next }
-    $0 == "<!-- workflow:project-setup -->" { while ((getline line < block) > 0) print line; close(block); skipping = 1; next }
+    /^<!-- (workflow|bjornstack):project-setup -->$/ { while ((getline line < block) > 0) print line; close(block); skipping = 1; next }
     { print }
   ' "$1"
 }
@@ -234,6 +248,25 @@ valid_release_name "$release" ||
 files=$releases/$release/files
 manifest=$releases/$release/release.json
 [ -f "$manifest" ] || { echo "install: release $release not found" >&2; exit 1; }
+
+old_areas=.beads/workflow-project-areas.json
+old_stamp=.beads/workflow-project-setup.json
+new_areas=.bjornstack/project-areas.json
+new_stamp=.bjornstack/project-setup.json
+if [ "$(jq -r '.names // empty' "$manifest" 2>/dev/null || true)" = bjornstack ]; then
+  records_dir=.bjornstack areas_rel=$new_areas stamp_rel=$new_stamp marker_owner=bjornstack
+else
+  records_dir=.beads areas_rel=$old_areas stamp_rel=$old_stamp marker_owner=workflow
+fi
+# The stamp the repo has, wherever it is; where there is none, where this
+# release will write it.
+stamp_found=$stamp_rel
+if [ -e "$to/$new_stamp" ]; then
+  stamp_found=$new_stamp
+elif [ -e "$to/$old_stamp" ]; then
+  stamp_found=$old_stamp
+fi
+stamp=$to/$stamp_found
 
 # A release that holds files/script/fmt ships the formatter too: script/fmt and
 # script/fmt.d/markdown. fmt_fresh is set when this run installs it (no stamp).
@@ -296,9 +329,22 @@ require_fmt_d_usable() {
   fi
 }
 
-for managed in script $(shipped_scripts) $(writes_fmt_d && echo script/fmt.d) .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml .claude .claude/settings.json; do
+for managed in script $(shipped_scripts) $(writes_fmt_d && echo script/fmt.d) .beads .bjornstack CLAUDE.md "$old_areas" "$old_stamp" "$new_areas" "$new_stamp" .beads/config.yaml .claude .claude/settings.json; do
   [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
 done
+
+if [ -e "$to/.bjornstack" ] && [ ! -d "$to/.bjornstack" ]; then
+  echo "install: $to/.bjornstack is not a directory; nothing was written" >&2
+  exit 1
+fi
+if [ -e "$to/$old_stamp" ] && [ -e "$to/$new_stamp" ]; then
+  echo "install: both $old_stamp and $new_stamp exist in $to; keep one of them; nothing was written" >&2
+  exit 1
+fi
+if [ "$areas_rel" = "$new_areas" ] && [ -e "$to/$old_areas" ] && [ -e "$to/$new_areas" ]; then
+  echo "install: both $old_areas and $new_areas exist in $to; keep one of them; nothing was written" >&2
+  exit 1
+fi
 
 claude=$to/CLAUDE.md
 if [ -e "$claude" ] && { [ ! -f "$claude" ] || [ ! -r "$claude" ] || [ ! -w "$claude" ]; }; then
@@ -334,6 +380,8 @@ if [ ! -w "$to" ]; then
   echo "install: repo root $(printf '%s' "$to" | tr -d '\n\r') is not writable, so CLAUDE.md cannot be replaced; nothing was written" >&2
   exit 1
 fi
+# After the root check, so an absent directory is not reported in its place.
+require_dirs_writable "$records_dir"
 
 if [ -e "$stamp" ] && { [ ! -f "$stamp" ] || [ ! -r "$stamp" ] || [ ! -w "$stamp" ]; }; then
   echo "install: $stamp must be a regular file this user can read and write; nothing was written" >&2
@@ -346,7 +394,7 @@ fi
 # the chain.
 stamped=$(jq -r '.release // empty' "$stamp" 2>/dev/null || true)
 if [ -e "$stamp" ] && [ -z "$stamped" ]; then
-  echo "refusing: .beads/workflow-project-setup.json holds no valid release; nothing was written" >&2
+  echo "refusing: $stamp_found holds no valid release; nothing was written" >&2
   exit 1
 fi
 stamped_label=$(short_name "$stamped")
@@ -356,7 +404,7 @@ if [ -n "$stamped" ] && ! valid_release_name "$stamped"; then
 fi
 migrated_type=$(jq -r 'if has("migrated") and (.migrated | type) != "string" then .migrated | type else empty end' "$stamp" 2>/dev/null || true)
 if [ -e "$stamp" ] && [ -n "$migrated_type" ]; then
-  echo "refusing: .beads/workflow-project-setup.json migrated has type $migrated_type, must be a string; nothing was written" >&2
+  echo "refusing: $stamp_found migrated has type $migrated_type, must be a string; nothing was written" >&2
   exit 1
 fi
 migrated=$(jq -r 'if (.migrated | type) == "string" then .migrated else empty end' "$stamp" 2>/dev/null || true)
@@ -390,10 +438,24 @@ else
     printf '%s\n' "$unlike" >&2
     exit 1
   fi
+  # An areas file the repo already has, at either path, is the maintainer's: a
+  # fresh install goes on only when <json> loses nothing of it, being the same
+  # JSON value, or the file being {} or having .areas of {} and otherwise the
+  # same top-level fields as <json>.
+  for found in "$old_areas" "$new_areas"; do
+    [ -e "$to/$found" ] || continue
+    if ! printf '%s\n' "$areas" |
+      jq -e --slurpfile old "$to/$found" \
+        '($old | length) == 1 and ($old[0] == . or $old[0] == {} or
+          ($old[0].areas == {} and ($old[0] | del(.areas)) == del(.areas)))' >/dev/null 2>&1; then
+      echo "install: $found differs from the areas given with --areas; nothing was written" >&2
+      exit 1
+    fi
+  done
   for marked_file in "$to/.beads/PRIME.md" "$claude"; do
     if [ -f "$marked_file" ] && ! holds_one_block "$marked_file" &&
-      { grep -qxF '<!-- workflow:project-setup -->' "$marked_file" || grep -qxF '<!-- /workflow:project-setup -->' "$marked_file" || ! has_no_nul "$marked_file"; }; then
-      echo "install: $marked_file holds a malformed or duplicated workflow:project-setup block, or a NUL byte; nothing was written" >&2
+      { grep -qxE '<!-- /?(workflow|bjornstack):project-setup -->' "$marked_file" || ! has_no_nul "$marked_file"; }; then
+      echo "install: $marked_file holds a malformed or duplicated project-setup block, or a NUL byte; nothing was written" >&2
       exit 1
     fi
   done
@@ -582,6 +644,7 @@ fi
 # for a missing right.
 prime_block= prime_merged= block= merged= stamp_next= context_staged= decisions_staged= context_backup= decisions_backup= fmt_backup= fmt_md_backup=
 prime_next= areas_next= stamp_final= prime_backup= claude_backup=
+areas_added= areas_moved= stamp_added=
 prime_existed= claude_existed= prime_written= claude_written=
 prime_kept= claude_kept=
 restore_on_exit=
@@ -590,6 +653,8 @@ restore_failed=
 # (relative to the repo) are the ones that could not be put back.
 restore_repo() {
   restore_failed=
+  [ -z "$stamp_added" ] || rm -f "$stamp_added" || restore_failed="$restore_failed $stamp_rel"
+  [ -z "$areas_moved" ] || mv "$to/$areas_rel" "$to/$old_areas" || restore_failed="$restore_failed $old_areas"
   cat "$context_backup" > "$to/script/context" || restore_failed="$restore_failed script/context"
   cat "$decisions_backup" > "$to/script/decisions" || restore_failed="$restore_failed script/decisions"
   [ -z "$fmt_backup" ] || cat "$fmt_backup" > "$to/script/fmt" || restore_failed="$restore_failed script/fmt"
@@ -612,7 +677,13 @@ report_restore_failed() {
       .beads/PRIME.md) kept=$prime_kept ;;
       CLAUDE.md) kept=$claude_kept ;;
     esac
-    if [ -n "$kept" ]; then
+    # The two records an update moves: the new stamp it added, and the areas
+    # file it renamed.
+    if [ "$name" = "$stamp_rel" ]; then
+      echo "install: could not remove $to/$name; delete it yourself" >&2
+    elif [ "$name" = "$old_areas" ]; then
+      echo "install: $to/$name is still at $to/$areas_rel; move it back yourself" >&2
+    elif [ -n "$kept" ]; then
       echo "install: could not restore $to/$name; the stamp no longer matches it; the pre-run copy is kept at $kept" >&2
     else
       echo "install: could not restore $to/$name; the stamp no longer matches it" >&2
@@ -629,17 +700,17 @@ cleanup() {
     fi
   fi
   rm -f "$prime_block" "$prime_merged" "$block" "$merged" "$stamp_next" "$context_staged" "$decisions_staged" "$context_backup" "$decisions_backup" "$fmt_backup" "$fmt_md_backup" \
-    "$prime_next" "$areas_next" "$stamp_final" "$prime_backup" "$claude_backup"
+    "$prime_next" "$areas_next" "$stamp_final" "$prime_backup" "$claude_backup" "$areas_added"
 }
 trap cleanup EXIT
-mkdir -p "$to/script" "$to/.beads"
+mkdir -p "$to/script" "$to/.beads" "$to/$records_dir"
 prime_block=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime.XXXXXX")
 prime_merged=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime-merged.XXXXXX")
 block=$(mktemp "${TMPDIR:-/tmp}/project-setup-block.XXXXXX")
 merged=$(mktemp "$to/.CLAUDE.md.XXXXXX")
 prime_next=$(mktemp "$to/.beads/.PRIME.md.XXXXXX")
-[ -n "$stamped" ] || areas_next=$(mktemp "$to/.beads/.workflow-project-areas.json.XXXXXX")
-stamp_final=$(mktemp "$to/.beads/.workflow-project-setup.json.XXXXXX")
+[ -n "$stamped" ] || areas_next=$(mktemp "$to/$records_dir/.${areas_rel##*/}.XXXXXX")
+stamp_final=$(mktemp "$to/$records_dir/.${stamp_rel##*/}.XXXXXX")
 context_staged=$(mktemp "${TMPDIR:-/tmp}/project-setup-context.XXXXXX")
 decisions_staged=$(mktemp "${TMPDIR:-/tmp}/project-setup-decisions.XXXXXX")
 context_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-context.XXXXXX")
@@ -713,7 +784,7 @@ if [ -n "$stamped" ]; then
     # Only "migrated" moves: the repo's files are still the stamped
     # release's, so the stamp keeps its release and hashes for the next run
     # to check.
-    stamp_next=$(mktemp "$to/.beads/.workflow-project-setup.json.XXXXXX")
+    stamp_next=$(mktemp "${stamp%/*}/.${stamp##*/}.XXXXXX")
     cp -p "$stamp" "$stamp_next"
     jq --arg m "$name" '. + {migrated: $m}' "$stamp" > "$stamp_next"
     mv "$stamp_next" "$stamp"
@@ -772,15 +843,15 @@ chmod +x "$to/script/context" "$to/script/decisions"
 [ -z "$fmt_fresh" ] || chmod +x "$to/script/fmt" "$to/script/fmt.d/markdown"
 
 {
-  echo '<!-- workflow:project-setup -->'
+  echo "<!-- $marker_owner:project-setup -->"
   cat "$files/PRIME.md.block"
-  echo '<!-- /workflow:project-setup -->'
+  echo "<!-- /$marker_owner:project-setup -->"
 } > "$prime_block"
 # The hash check above guarantees one marked block in PRIME.md, but a
 # migration may have removed or rewritten the file since, so test for it
 # again. PRIME.md and CLAUDE.md are replaced by a rename, so the original's
 # mode is copied to the temp file; a new file gets 644 (mktemp makes 600).
-if [ -f "$prime" ] && grep -qxF '<!-- workflow:project-setup -->' "$prime"; then
+if [ -f "$prime" ] && grep -qxE '<!-- (workflow|bjornstack):project-setup -->' "$prime"; then
   replace_marked_block "$prime" "$prime_block" > "$prime_merged"
 else
   { [ ! -f "$prime" ] || cat "$prime"; cat "$prime_block"; } > "$prime_merged"
@@ -790,9 +861,9 @@ cat "$prime_merged" > "$prime_next"
 mv "$prime_next" "$prime"
 prime_written=1
 {
-  echo '<!-- workflow:project-setup -->'
+  echo "<!-- $marker_owner:project-setup -->"
   cat "$files/CLAUDE.md.block"
-  echo '<!-- /workflow:project-setup -->'
+  echo "<!-- /$marker_owner:project-setup -->"
 } > "$block"
 # Keep the original's mode; a new file gets 644 (mktemp makes 600).
 if [ -e "$claude" ]; then
@@ -807,7 +878,7 @@ fi
 # still there. Otherwise replace the BEADS WITH DECISIONS section, which ends
 # at the next # or ## heading outside a code fence or at an HTML comment line
 # (bd init's BEGIN marker); else append the block after a blank line.
-if [ -e "$claude" ] && grep -qxF '<!-- workflow:project-setup -->' "$claude"; then
+if [ -e "$claude" ] && grep -qxE '<!-- (workflow|bjornstack):project-setup -->' "$claude"; then
   replace_marked_block "$claude" "$block" > "$merged"
 else
 awk -v block="$block" '
@@ -824,9 +895,19 @@ mv "$merged" "$claude"
 claude_written=1
 
 if [ -z "$stamped" ]; then
-  if [ -e "$to/.beads/workflow-project-areas.json" ]; then cp -p "$to/.beads/workflow-project-areas.json" "$areas_next"; else chmod 644 "$areas_next"; fi
+  # The mode of the areas file the repo has, at whichever path.
+  areas_found=$to/$areas_rel
+  [ -e "$areas_found" ] || areas_found=$to/$old_areas
+  if [ -e "$areas_found" ]; then cp -p "$areas_found" "$areas_next"; else chmod 644 "$areas_next"; fi
   printf '%s\n' "$areas" | jq . > "$areas_next"
-  mv "$areas_next" "$to/.beads/workflow-project-areas.json"
+  mv "$areas_next" "$to/$areas_rel"
+  # Until the old file is removed, a failure takes this one away again, so
+  # that the next run does not find two.
+  [ "$areas_rel" = "$old_areas" ] || [ ! -e "$to/$old_areas" ] || areas_added=$to/$areas_rel
+elif [ "$areas_rel" != "$old_areas" ] && [ -e "$to/$old_areas" ]; then
+  # The maintainer's file: renamed, not rewritten.
+  mv "$to/$old_areas" "$to/$areas_rel"
+  areas_moved=1
 fi
 
 if [ -e "$stamp" ]; then cp -p "$stamp" "$stamp_final"; else chmod 644 "$stamp_final"; fi
@@ -842,8 +923,16 @@ if [ -n "$stamped" ]; then
 else
   jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$stamp_final"
 fi
-mv "$stamp_final" "$stamp"
+mv "$stamp_final" "$to/$stamp_rel"
+if [ "$stamp_found" != "$stamp_rel" ]; then
+  stamp_added=$to/$stamp_rel
+  rm -f "$stamp"
+fi
 restore_on_exit=
+if [ -n "$areas_added" ]; then
+  areas_added=
+  rm -f "$to/$old_areas"
+fi
 
 if [ -n "$stamped" ]; then
   echo "updated from $stamped_label to $(short_name "$release")"

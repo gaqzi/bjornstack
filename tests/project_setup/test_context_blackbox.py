@@ -224,7 +224,7 @@ def test_a_bead_id_with_claim_claims_the_bead_before_printing_it_in_progress(
 def test_an_area_prints_the_decisions_of_the_areas_it_loads_and_its_rules_files_without_frontmatter(
     repo, fake_bin, tmp_path
 ):
-    (repo / ".beads" / "workflow-project-areas.json").write_text(
+    (repo / ".bjornstack" / "project-areas.json").write_text(
         a.areas().layered().text()
     )
     (repo / ".claude" / "rules").mkdir(parents=True)
@@ -283,7 +283,7 @@ def test_an_area_prints_the_decisions_of_the_areas_it_loads_and_its_rules_files_
 def test_a_rules_file_hard_linked_to_a_file_outside_the_repo_is_refused_and_nothing_is_printed(
     repo, fake_bin, tmp_path
 ):
-    (repo / ".beads" / "workflow-project-areas.json").write_text(
+    (repo / ".bjornstack" / "project-areas.json").write_text(
         a.areas().with_area("api", rules=["r"]).text()
     )
     (tmp_path / "elsewhere").mkdir()
@@ -303,7 +303,7 @@ def test_a_rules_file_hard_linked_to_a_file_outside_the_repo_is_refused_and_noth
 def test_a_claimed_bead_whose_area_has_a_hard_linked_rules_file_is_refused_before_it_is_claimed(
     repo, fake_bin, tmp_path
 ):
-    (repo / ".beads" / "workflow-project-areas.json").write_text(
+    (repo / ".bjornstack" / "project-areas.json").write_text(
         a.areas().with_area("api", rules=["r"]).text()
     )
     (tmp_path / "elsewhere").mkdir()

@@ -140,13 +140,13 @@ files. The semver levels above apply; whoever lands such a change names
 its guards level, or no tag, in their report. A guards change alone
 needs no plugin bump.
 
-<!-- workflow:project-setup -->
+<!-- bjornstack:project-setup -->
 ## BEADS WITH DECISIONS
 
 Start a bead with `script/context <id> --claim`; read an area's decisions before a bead exists with `script/context --area <area>`.
-Areas and their directories are in `.beads/workflow-project-areas.json`; every bead and decision carries at least one `area:<area>` label.
+Areas and their directories are in `.bjornstack/project-areas.json`; every bead and decision carries at least one `area:<area>` label.
 After creating or changing a decision, run `script/decisions` and include `docs/decisions.md` in that change.
-<!-- /workflow:project-setup -->
+<!-- /bjornstack:project-setup -->
 
 ## TAKING CALLS
 

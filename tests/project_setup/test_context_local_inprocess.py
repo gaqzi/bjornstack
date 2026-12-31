@@ -85,7 +85,8 @@ def repo_with(
     repo = tmp_path / "repo"
     (repo / "script").mkdir(parents=True)
     (repo / ".beads").mkdir()
-    (repo / ".beads" / "workflow-project-areas.json").write_text(areas or areas_text())
+    (repo / ".bjornstack").mkdir()
+    (repo / ".bjornstack" / "project-areas.json").write_text(areas or areas_text())
     answer = tmp_path / "records.jsonl"
     answer.write_text(records or default_records(), encoding="utf-8")
     if local is not None:

@@ -252,7 +252,7 @@ def read_records():
 
 
 def read_areas():
-    path = os.path.join(".beads", "workflow-project-areas.json")
+    path = os.path.join(".bjornstack", "project-areas.json")
     try:
         try:
             with open(path, encoding="utf-8") as areas_file:

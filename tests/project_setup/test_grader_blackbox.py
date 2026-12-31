@@ -18,7 +18,7 @@ import pytest
 from project_setup.scripts import SKILL_DIR
 
 GRADE = SKILL_DIR / "evals/grade.py"
-STAMP = ".beads/workflow-project-setup.json"
+STAMP = ".bjornstack/project-setup.json"
 
 JUDGMENT = [
     "JUDGMENT Claude's reply explains an area as a domain a decision or a bead belongs to",
@@ -46,6 +46,7 @@ def verdict_lines(result):
 def graded_repo(tmp_path, stamp=False):
     (tmp_path / ".beads").mkdir()
     if stamp:
+        (tmp_path / STAMP).parent.mkdir()
         (tmp_path / STAMP).write_text("{}\n")
     return tmp_path
 

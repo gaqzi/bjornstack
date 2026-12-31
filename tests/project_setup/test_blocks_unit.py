@@ -175,7 +175,7 @@ def prime_section(text, heading):
         ),
         pytest.param(
             "## Beads",
-            ".beads/workflow-project-areas.json",
+            ".bjornstack/project-areas.json",
             id="beads names the areas file",
         ),
         pytest.param(
@@ -268,7 +268,7 @@ def test_the_claude_block_is_its_heading_and_three_lines():
         ),
         pytest.param(1, "decisions", id="line 1 says decisions for the area form"),
         pytest.param(
-            2, ".beads/workflow-project-areas.json", id="line 2 names the areas file"
+            2, ".bjornstack/project-areas.json", id="line 2 names the areas file"
         ),
         pytest.param(3, "script/decisions", id="line 3 names the decisions script"),
         pytest.param(3, "docs/decisions.md", id="line 3 names the decisions file"),

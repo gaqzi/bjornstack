@@ -17,7 +17,7 @@ from project_setup.shims import fake_bd_env, shared_home
 
 pytestmark = pytest.mark.slow
 
-RELEASE = "590baeff753acc1fa286f4fcdc03ca58c99f70b369092d404979174546e0f1e1"
+RELEASE = "19dbddb55a34fac82dc72db01f08bb177867e87f5ba47d9d6cf9802c691e0128"
 
 
 @dataclass(frozen=True)

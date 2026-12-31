@@ -34,7 +34,8 @@ def test_a_claim_naming_a_prefix_of_a_real_bead_id_is_refused_and_the_bead_stays
     (real_bd_dir / "script").mkdir()
     shutil.copy(script_path("context"), real_bd_dir / "script" / "context")
     (real_bd_dir / "script" / "context").chmod(0o755)
-    (real_bd_dir / ".beads" / "workflow-project-areas.json").write_text(
+    (real_bd_dir / ".bjornstack").mkdir()
+    (real_bd_dir / ".bjornstack" / "project-areas.json").write_text(
         a.areas_file("api")
     )
 

@@ -24,7 +24,11 @@ from dataclasses import dataclass, replace
 import pytest
 
 from project_setup import a
-from project_setup.a.release_chain import CLOSE_MARKER, OPEN_MARKER, marked
+from project_setup.a.release_chain import (
+    CURRENT_CLOSE_MARKER as CLOSE_MARKER,
+    CURRENT_OPEN_MARKER as OPEN_MARKER,
+    marked_as_current as marked,
+)
 from project_setup.installer import install_with_areas
 from project_setup.readback import block_between_markers, lines_equal, text_of
 from project_setup.scripts import release_dir
@@ -119,8 +123,8 @@ def observe(root, key):
         below_kept=BELOW in after,
         file_unchanged=after == before,
         script_context=(root / "script" / "context").exists(),
-        areas_file=(root / ".beads" / "workflow-project-areas.json").exists(),
-        stamp_file=(root / ".beads" / "workflow-project-setup.json").exists(),
+        areas_file=(root / ".bjornstack" / "project-areas.json").exists(),
+        stamp_file=(root / ".bjornstack" / "project-setup.json").exists(),
     )
 
 

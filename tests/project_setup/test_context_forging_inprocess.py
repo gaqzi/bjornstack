@@ -79,8 +79,9 @@ def printed(tmp_path, monkeypatch, capsys, fake_bin, records, args, rules_text=N
     repo = tmp_path / "repo"
     (repo / "script").mkdir(parents=True)
     (repo / ".beads").mkdir()
+    (repo / ".bjornstack").mkdir()
     areas = a.areas().with_area("api", rules=["testing"]).with_area("web")
-    (repo / ".beads" / "workflow-project-areas.json").write_text(areas.text())
+    (repo / ".bjornstack" / "project-areas.json").write_text(areas.text())
     if rules_text is not None:
         (repo / ".claude" / "rules").mkdir(parents=True)
         (repo / ".claude" / "rules" / "testing.md").write_bytes(

@@ -21,7 +21,7 @@ pytestmark = pytest.mark.slow
 def test_the_entry_point_runs_the_local_hook_last_and_exits_with_what_it_returned(
     repo, fake_bin, tmp_path
 ):
-    (repo / ".beads" / "workflow-project-areas.json").write_text(
+    (repo / ".bjornstack" / "project-areas.json").write_text(
         a.areas()
         .with_area("api", loads=["core"])
         .with_area("core")

@@ -17,11 +17,20 @@ PARENTS = {"R1": None, "R2": "R1", "R3": "R2"}
 CURRENT = "R3"
 OPEN_MARKER = "<!-- workflow:project-setup -->"
 CLOSE_MARKER = "<!-- /workflow:project-setup -->"
+# The chain's releases and the shipped releases up to 590baeff write the two
+# above; the current release writes these.
+CURRENT_OPEN_MARKER = "<!-- bjornstack:project-setup -->"
+CURRENT_CLOSE_MARKER = "<!-- /bjornstack:project-setup -->"
 
 
 def marked(body):
-    """body between the install's marker lines; body ends in a newline."""
+    """body between the marker lines of the chain's releases; body ends in a newline."""
     return f"{OPEN_MARKER}\n{body}{CLOSE_MARKER}\n"
+
+
+def marked_as_current(body):
+    """body between the current release's marker lines."""
+    return f"{CURRENT_OPEN_MARKER}\n{body}{CURRENT_CLOSE_MARKER}\n"
 
 
 def context_of(name):

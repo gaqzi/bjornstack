@@ -1,4 +1,4 @@
-<!-- workflow:project-setup -->
+<!-- bjornstack:project-setup -->
 ## Starting work
 
 ```bash
@@ -40,7 +40,7 @@ bd comments add <id> "what happened, as it happens"
 ```
 An area label names what the work changes or builds on, not every file it reads.
 Before creating any bead, check each `area:` label against
-`.beads/workflow-project-areas.json`; with no file, no check. For an unknown
+`.bjornstack/project-areas.json`; with no file, no check. For an unknown
 area, show the human a proposed entry (key, loads, rules, dirs). After a yes, add
 it to the file, then file the bead; on a no, ask which existing area fits.
 
@@ -78,4 +78,4 @@ landing") is the go-ahead each time it applies: do not confirm it again.
 
 File beads for what is left, close finished ones, update those in progress.
 Hand off changes, validation, bead status, what is not landed or pushed, next goal.
-<!-- /workflow:project-setup -->
+<!-- /bjornstack:project-setup -->

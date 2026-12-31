@@ -63,7 +63,7 @@ import types
 from typing import NamedTuple
 
 EXCERPT_LIMIT = 200
-AREAS_PATH = os.path.join(".beads", "workflow-project-areas.json")
+AREAS_PATH = os.path.join(".bjornstack", "project-areas.json")
 AREAS_UNREADABLE = f"script/context: cannot read {AREAS_PATH}; no decisions printed"
 AREAS_UNCHECKED = f"script/context: cannot read {AREAS_PATH}; area labels not checked"
 ONE_LINE_CONTROLS = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")

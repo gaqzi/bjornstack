@@ -41,7 +41,8 @@ def repo(tmp_path):
     root = tmp_path / "repo"
     (root / "script").mkdir(parents=True)
     (root / ".beads").mkdir()
-    (root / ".beads" / "workflow-project-areas.json").write_text(
+    (root / ".bjornstack").mkdir()
+    (root / ".bjornstack" / "project-areas.json").write_text(
         a.areas_file("api", "web")
     )
     return root

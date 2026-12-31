@@ -29,12 +29,16 @@ from project_setup.readback import (
     nothing_written,
     temp_files,
     text_of,
+    tree_drift,
+    tree_snapshot,
     written_state,
 )
 from project_setup.scripts import release_dir
 
 CURRENT_RELEASE = release_dir().name
-STAMP_PATH = ".beads/workflow-project-setup.json"
+# the last release that keeps its stamp and areas file under .beads/
+OLD_NAMES_RELEASE = "590baeff753acc1fa286f4fcdc03ca58c99f70b369092d404979174546e0f1e1"
+STAMP_PATH = ".bjornstack/project-setup.json"
 STAMP = tuple(STAMP_PATH.split("/"))
 
 
@@ -96,6 +100,11 @@ REFUSED_ARGUMENTS = [
         ("--areas", '{"areas":{"":{},"\\n":{}}}'),
         '""',
         id="with an empty key and a newline key",
+    ),
+    pytest.param(
+        ("--areas", '{"areas":{"Billing":{"loads":[],"rules":[],"dirs":[]}}}'),
+        "Billing",
+        id="with an area key that starts with a capital",
     ),
     pytest.param((), "--areas", id="without --areas, with only --to"),
     pytest.param(
@@ -218,14 +227,14 @@ FILE_LINKS = [
     pytest.param("script/decisions", file_link(), id="script/decisions"),
     pytest.param(".beads/PRIME.md", file_link(), id=".beads/PRIME.md"),
     pytest.param(
-        ".beads/workflow-project-areas.json",
+        ".bjornstack/project-areas.json",
         file_link(),
-        id=".beads/workflow-project-areas.json",
+        id=".bjornstack/project-areas.json",
     ),
     pytest.param(
-        ".beads/workflow-project-setup.json",
+        ".bjornstack/project-setup.json",
         file_link(),
-        id=".beads/workflow-project-setup.json",
+        id=".bjornstack/project-setup.json",
     ),
     pytest.param(".beads/config.yaml", file_link(), id=".beads/config.yaml"),
     pytest.param(".claude/settings.json", file_link(), id=".claude/settings.json"),
@@ -261,6 +270,32 @@ def test_an_install_refuses_when_a_managed_directory_is_a_symlink_to_a_directory
     got = install_through_dir_link(tmp_path, relative)
 
     assert got == want
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [".beads/workflow-project-areas.json", ".beads/workflow-project-setup.json"],
+)
+def test_an_update_refuses_when_an_old_record_is_a_symlink_to_a_file_outside_the_repo(
+    tmp_path, relative
+):
+    areas = a.areas_file("api", "web")
+    root = a.repo().with_release_set_up(OLD_NAMES_RELEASE, areas).build(
+        tmp_path / "repo"
+    )
+    # moved, so that an update reading through the link would go ahead
+    outside = tmp_path / "outside"
+    (root / relative).rename(outside)
+    (root / relative).symlink_to(outside)
+    before = tree_snapshot(root)
+
+    ran = run_install(root, "--areas", areas)
+
+    assert (
+        ran.exit_code,
+        f"{root}/{relative} is a symlink" in ran.output,
+        tree_drift(before, tree_snapshot(root)),
+    ) == (1, True, ())
 
 
 @dataclass(frozen=True)
@@ -390,7 +425,7 @@ def stamp_refusal(**overrides):
     )
 
 
-NO_VALID_RELEASE = "refusing: .beads/workflow-project-setup.json holds no valid release; nothing was written"
+NO_VALID_RELEASE = "refusing: .bjornstack/project-setup.json holds no valid release; nothing was written"
 
 
 def no_valid_release(**overrides):

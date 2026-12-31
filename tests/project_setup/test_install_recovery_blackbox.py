@@ -119,7 +119,8 @@ def test_a_refused_fresh_install_that_is_retried_is_upgraded_when_a_later_releas
     chain = a.release_chain().with_current("R2").build(tmp_path / "releases")
     root = (
         a.repo()
-        .with_read_only_file(AREAS_PATH, "maintainer areas\n")
+        # the areas the install is given, so that only the mode refuses it
+        .with_read_only_file(AREAS_PATH, API_AND_WEB_AREAS)
         .build(tmp_path / "repo")
     )
     refused = run_install_on_chain(root, chain, "--areas", API_AND_WEB_AREAS)

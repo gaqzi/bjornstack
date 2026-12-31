@@ -187,7 +187,10 @@ plugins installed there is one, bjornstack's.
 
 `/bjornstack:project-setup install` gives a repo the convention for
 tracking its work and decisions, and `/bjornstack:project-setup update`
-brings a set-up repo to the current one. Only you can start it.
+brings a set-up repo to the current one. Only you can start it. It keeps
+two of the [project records](docs/WORKFLOW.md#project-records) in the
+repo: `.bjornstack/project-areas.json`, the areas the work is about, and
+`.bjornstack/project-setup.json`, the release the repo is on.
 
 bjornstack reaches a project through three channels: the plugin, the
 Go module and the flake; see [bs-op4r](docs/decisions.md) for the

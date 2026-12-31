@@ -251,9 +251,17 @@ Filenames use kebab-case: `no-conditional-test-logic.md`,
 
 A project that uses the method keeps the method's records about it in
 one `.bjornstack/` directory at the project root, so it is clear they
-belong to this way of working. It holds four files, each created when
-its first entry is needed:
+belong to this way of working. It holds six files. Two are written by
+`/bjornstack:project-setup`, and the other four are each created when
+their first entry is needed:
 
+- `.bjornstack/project-areas.json`: the areas the project's work is
+  about, for each the other areas it loads, its rules files and its
+  directories. Every bead and decision carries an `area:<name>` label,
+  and `script/context` and `script/decisions` read the file.
+- `.bjornstack/project-setup.json`: which release of the project-setup
+  convention the project is on, and a hash of each thing that release
+  shipped. Only its installer writes it.
 - `.bjornstack/conventions.md`: the project's standing choices where
   it departs from the method or fills in what the method leaves open,
   such as a package kept on an old library version, the contract and

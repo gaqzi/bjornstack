@@ -86,7 +86,7 @@ def test_the_evals_hold_one_eval_named_no_areas_with_its_one_script_graded_asser
     assert got == [
         {
             "name": "no-areas",
-            "script_graded": [".beads/workflow-project-setup.json does not exist"],
+            "script_graded": [".bjornstack/project-setup.json does not exist"],
         }
     ]
 

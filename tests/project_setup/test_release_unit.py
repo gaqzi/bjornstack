@@ -37,7 +37,7 @@ HANDOVER_NOTE = (
 )
 FLAKE_RELEASE = "3f2465c0caab064918e0e857318f3d9be888896109e973bdecd94bcb46eaf1fb"
 HANDOVER_RELEASE = "f7f790f8334dab8506c471969632b4339f379008ec17e3e030188658543dd98b"
-PREVIOUS_RELEASE = "cc90fe3abfe352445e5ff8d6f0a34b1cefcb241e8b0a208ce666b59f59309792"
+PREVIOUS_RELEASE = "590baeff753acc1fa286f4fcdc03ca58c99f70b369092d404979174546e0f1e1"
 KEYS = [
     "script/context",
     "script/decisions",
@@ -223,7 +223,7 @@ def test_this_repos_stamp_names_the_current_release():
     current = (SKILL_DIR / "releases" / "current").read_text().strip()
 
     got = json.loads(
-        (REPO_ROOT / ".beads" / "workflow-project-setup.json").read_text()
+        (REPO_ROOT / ".bjornstack" / "project-setup.json").read_text()
     )["release"]
 
     assert got == current

@@ -23,7 +23,7 @@ import sys
 
 USAGE = "\n".join(__doc__.strip().split("\n")[2:4])
 EVALS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evals.json")
-STAMP = ".beads/workflow-project-setup.json"
+STAMP = ".bjornstack/project-setup.json"
 
 
 def stamp_absent(repo):
@@ -33,7 +33,7 @@ def stamp_absent(repo):
     return True, f"{path} is absent"
 
 
-CHECKS = {".beads/workflow-project-setup.json does not exist": stamp_absent}
+CHECKS = {".bjornstack/project-setup.json does not exist": stamp_absent}
 
 
 def main(argv):

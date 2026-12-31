@@ -154,7 +154,7 @@ def test_a_missing_stamp_installs_the_current_release_and_writes_the_stamp(tmp_p
     root = (
         a.repo()
         .with_committed_install()
-        .without_file(".beads/workflow-project-setup.json")
+        .without_file(".bjornstack/project-setup.json")
         .build(tmp_path / "repo")
     )
 

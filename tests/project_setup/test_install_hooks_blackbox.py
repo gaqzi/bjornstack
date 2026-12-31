@@ -256,7 +256,7 @@ def hooks_install_of(
         own_pre_commit=own_pre_commit_of(root),
         settings=settings_state(root),
         beads_markers_in_claude_md=beads_markers_in(root),
-        stamp_written=(root / ".beads" / "workflow-project-setup.json").exists(),
+        stamp_written=(root / ".bjornstack" / "project-setup.json").exists(),
         beads_dir_exists=(root / ".beads").exists(),
         says_nothing_was_written="nothing was written" in ran.output,
         names_failed_step='install: step "bd hooks install" failed' in ran.output,

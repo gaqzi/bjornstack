@@ -80,7 +80,7 @@ def run_script(
     shutil.copy(script_path("decisions"), repo / "script" / "decisions")
     (repo / "script" / "decisions").chmod(0o755)
     if not areas_file_present:
-        (repo / ".beads" / "workflow-project-areas.json").unlink()
+        (repo / ".bjornstack" / "project-areas.json").unlink()
     if stale is not None:
         (repo / "docs").mkdir()
         (repo / "docs" / "decisions.md").write_text(stale)
@@ -323,7 +323,7 @@ def test_an_absent_areas_file_leaves_the_index_as_it_was_and_says_so(
 
     assert replace(got, stderr=None) == index_left_as_it_was()
     assert (
-        "script/decisions: cannot read the areas from .beads/workflow-project-areas.json"
+        "script/decisions: cannot read the areas from .bjornstack/project-areas.json"
         in got.stderr.splitlines()
     )
     assert any("No such file" in line for line in got.stderr.splitlines()[1:])

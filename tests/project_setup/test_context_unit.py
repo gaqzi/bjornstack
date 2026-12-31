@@ -254,11 +254,11 @@ def test_listed_areas_refuses_text_that_is_not_an_areas_file(areas_text):
 
 def test_a_missing_areas_file_is_refused_as_not_an_areas_file(tmp_path):
     with pytest.raises(context.NotAreasFile):
-        context.read_areas_text(tmp_path / "workflow-project-areas.json")
+        context.read_areas_text(tmp_path / "project-areas.json")
 
 
 def test_an_areas_file_that_exists_is_read_as_its_text(tmp_path):
-    path = tmp_path / "workflow-project-areas.json"
+    path = tmp_path / "project-areas.json"
     path.write_text('{"areas": {}}\n')
 
     assert context.read_areas_text(path) == '{"areas": {}}\n'
@@ -320,7 +320,7 @@ def test_an_unreadable_areas_file_exits_2_naming_the_file_and_printing_no_decisi
     assert (exited.value.code, captured.out, captured.err) == (
         2,
         "",
-        "script/context: cannot read .beads/workflow-project-areas.json; no decisions printed\n",
+        "script/context: cannot read .bjornstack/project-areas.json; no decisions printed\n",
     )
 
 
@@ -331,7 +331,8 @@ def test_main_reads_the_areas_file_of_the_repo_the_script_lives_in_when_run_from
     (repo / "script").mkdir(parents=True)
     (repo / "sub").mkdir()
     (repo / ".beads").mkdir()
-    (repo / ".beads" / "workflow-project-areas.json").write_text(
+    (repo / ".bjornstack").mkdir()
+    (repo / ".bjornstack" / "project-areas.json").write_text(
         a.areas_file("api", "web")
     )
     monkeypatch.setattr(context, "__file__", str(repo / "script" / "context.py"))

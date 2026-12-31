@@ -1,0 +1,11 @@
+{
+  "from": "590baeff753acc1fa286f4fcdc03ca58c99f70b369092d404979174546e0f1e1",
+  "names": "bjornstack",
+  "files": {
+    "script/context": "bc584089dc20ada4b7f60395971e7bf12498f1055b1d8fffb765cf1ebf0146f0",
+    "script/decisions": "8e633ca8da443a95c76a1ac72c846900d6a0fafb1c0ab74b54f545530c078179",
+    ".beads/PRIME.md#block": "c0bf29293eb8e378cb5009a85adaf978dc9d8cfd951b56c07bb589038770c7dc",
+    "CLAUDE.md#block": "81de6a05e8e2e37a1d867a463cef30ffa8589e1bd29d53572c4af68dfccba5f0"
+  },
+  "note": "Breaking release: the areas file is now .bjornstack/project-areas.json (was .beads/workflow-project-areas.json) and the stamp .bjornstack/project-setup.json (was .beads/workflow-project-setup.json); the update moves both. The block markers are now bjornstack:project-setup. Anything else in the project that reads an old path, such as a lint rule, a script/local hook or a test, has to be changed by hand."
+}

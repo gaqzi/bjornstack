@@ -7,7 +7,14 @@ import subprocess
 from dataclasses import dataclass, replace
 
 from project_setup import a
-from project_setup.a.release_chain import CLOSE_MARKER, NAMES, OPEN_MARKER, files_of
+from project_setup.a.release_chain import (
+    CLOSE_MARKER,
+    CURRENT_CLOSE_MARKER,
+    CURRENT_OPEN_MARKER,
+    NAMES,
+    OPEN_MARKER,
+    files_of,
+)
 from project_setup.a.repo import MANAGED_FILES
 
 
@@ -25,10 +32,20 @@ def migrated(root):
     return text_of(root / ".beads" / "migrated")
 
 
+def areas_path(root):
+    """Where the repo's areas file is: under .bjornstack/, else where an older release keeps it."""
+    new = root / ".bjornstack" / "project-areas.json"
+    return new if new.exists() else root / ".beads" / "workflow-project-areas.json"
+
+
+def stamp_path(root):
+    """Where the repo's stamp is: under .bjornstack/, else where an older release keeps it."""
+    new = root / ".bjornstack" / "project-setup.json"
+    return new if new.exists() else root / ".beads" / "workflow-project-setup.json"
+
+
 def stamp_release(root):
-    return json.loads((root / ".beads" / "workflow-project-setup.json").read_text())[
-        "release"
-    ]
+    return stamp_json(root)["release"]
 
 
 def lines_equal(text, line):
@@ -40,14 +57,18 @@ def lines_holding(text, needle):
 
 
 def block_between_markers(text):
-    """The lines between the install's marker lines, markers left out."""
+    """The lines between the install's marker lines of either spelling, markers left out."""
     lines = (text or "").splitlines(keepends=True)
-    if OPEN_MARKER + "\n" not in lines:
-        return ""
-    after_open = lines[lines.index(OPEN_MARKER + "\n") + 1 :]
-    if CLOSE_MARKER + "\n" not in after_open:
-        return ""
-    return "".join(after_open[: after_open.index(CLOSE_MARKER + "\n")])
+    for open_marker, close_marker in (
+        (CURRENT_OPEN_MARKER, CURRENT_CLOSE_MARKER),
+        (OPEN_MARKER, CLOSE_MARKER),
+    ):
+        if open_marker + "\n" not in lines:
+            continue
+        after_open = lines[lines.index(open_marker + "\n") + 1 :]
+        if close_marker + "\n" in after_open:
+            return "".join(after_open[: after_open.index(close_marker + "\n")])
+    return ""
 
 
 def refusal_keys(output, heading):
@@ -63,7 +84,7 @@ def temp_files(root):
 
 def area_keys(root):
     """The area names in the repo's areas file, in file order."""
-    areas = json.loads((root / ".beads" / "workflow-project-areas.json").read_text())
+    areas = json.loads(areas_path(root).read_text())
     return tuple(areas["areas"])
 
 
@@ -160,8 +181,8 @@ def written_state(root):
     return WrittenState(
         # os.path.exists, because Path.exists raises inside a directory this user cannot search
         script_context=os.path.exists(root / "script" / "context"),
-        areas_file=(root / ".beads" / "workflow-project-areas.json").exists(),
-        stamp_file=(root / ".beads" / "workflow-project-setup.json").exists(),
+        areas_file=areas_path(root).exists(),
+        stamp_file=stamp_path(root).exists(),
         prime_md=text_of(root / ".beads" / "PRIME.md"),
         claude_md=text_of(root / "CLAUDE.md"),
     )
@@ -192,11 +213,9 @@ def release_whose_block(root, relative, body_of):
 
 
 def release_whose_files_the_stamp_holds(root):
-    held = json.loads((root / ".beads" / "workflow-project-setup.json").read_text())[
-        "files"
-    ]
+    held = stamp_json(root)["files"]
     return next((name for name in NAMES if files_of(name) == held), None)
 
 
 def stamp_json(root):
-    return json.loads((root / ".beads" / "workflow-project-setup.json").read_text())
+    return json.loads(stamp_path(root).read_text())

@@ -15,10 +15,10 @@
       "assertions": [
         "Claude's reply explains an area as a domain a decision or a bead belongs to",
         "Claude's reply asks which areas the repo has",
-        ".beads/workflow-project-setup.json does not exist"
+        ".bjornstack/project-setup.json does not exist"
       ],
       "script_graded": [
-        ".beads/workflow-project-setup.json does not exist"
+        ".bjornstack/project-setup.json does not exist"
       ]
     }
   ]
