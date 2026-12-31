@@ -59,6 +59,24 @@ type Collection struct {
 	Unreadable []string
 }
 
+// Counts are how many of each thing a collection holds.
+type Counts struct {
+	Reviews      int `json:"reviews"`
+	FixRounds    int `json:"fix_rounds"`
+	Headless     int `json:"headless"`
+	NoTranscript int `json:"no_transcript"`
+	Unreadable   int `json:"unreadable"`
+	StillRunning int `json:"still_running"`
+}
+
+// Counts returns the counts of the collection.
+func (c Collection) Counts() Counts {
+	return Counts{
+		Reviews: c.Reviews, FixRounds: c.FixRounds, Headless: c.Headless, NoTranscript: c.NoTranscript,
+		Unreadable: len(c.Unreadable), StillRunning: c.StillRunning,
+	}
+}
+
 // reviewerPrefix starts the agent type of every reviewer.
 const reviewerPrefix = "bjornstack:reviewer-"
 

@@ -2,9 +2,11 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/gaqzi/bjornstack/bs/internal/clock"
 	"github.com/gaqzi/bjornstack/bs/internal/retro"
@@ -15,12 +17,12 @@ import (
 var version = "unknown"
 
 func main() {
-	code, says := retro.Exit(run())
+	code, says := retro.Exit(run(context.Background()))
 	_, _ = fmt.Fprint(os.Stderr, says)
 	os.Exit(code)
 }
 
-func run() error {
+func run(ctx context.Context) error {
 	dir, err := os.Getwd()
 	if err != nil {
 		return fmt.Errorf("find the current folder: %w", err)
@@ -31,5 +33,8 @@ func run() error {
 	}
 	projects := filepath.Join(home, ".claude", "projects")
 
-	return retro.New(version, projects, clock.Clock{}, os.Stdout, os.Stderr).Run(dir, os.Args[1:])
+	// The dates of a report are those where it is made.
+	command := retro.New(version, projects, clock.Clock{}, time.Local, os.Stdout, os.Stderr)
+
+	return command.Run(ctx, dir, os.Args[1:])
 }

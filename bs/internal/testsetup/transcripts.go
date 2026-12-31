@@ -67,11 +67,18 @@ func (p *Projects) Transcript(agent Subagent, lines ...string) {
 
 func (p *Projects) write(path, text string) {
 	p.t.Helper()
+	WriteFile(p.t, path, text)
+}
+
+// WriteFile puts text in the file at path, which the test got from the code
+// under test or from a folder of its own, making its folders.
+func WriteFile(t *testing.T, path, text string) {
+	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		p.t.Fatalf("make the folder of %s: %s", path, err)
+		t.Fatalf("make the folder of %s: %s", path, err)
 	}
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-		p.t.Fatalf("write %s: %s", path, err)
+		t.Fatalf("write %s: %s", path, err)
 	}
 }
 

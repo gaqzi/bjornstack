@@ -3,29 +3,42 @@ package retro
 
 import (
 	"cmp"
+	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/gaqzi/bjornstack/bs/internal/review"
+	"github.com/gaqzi/bjornstack/bs/internal/sorting"
 	"github.com/gaqzi/bjornstack/bs/internal/transcript"
 )
 
 const usage = `usage: bs-review-retro [--version | --help]
        bs-review-retro collect [--projects <dir>] [--name <folder>]...
+       bs-review-retro next
+       bs-review-retro report
 
 collect gathers what the reviewers reported in every session transcript
 under <dir>, ~/.claude/projects when not given. It writes the runs to
-tmp/review-retro/reviews.json in the project it is run in, and prints what
-it read. That project and each folder given to --name are named there; any
-other is called another project.
+tmp/review-retro/reviews.json in the project it is run in, the batches to
+sort to batch-<nnn>.json beside it, and prints what it read. That project
+and each folder given to --name are named there; any other is called
+another project.
+
+next names the first batch that has no answer sorting it, the file the
+answer goes to and the groups made so far.
+
+report writes docs/review-findings/<date>.md and .json from the answers,
+in a worktree .claude/worktrees/review-findings-<date> on a branch of the
+same name, and commits nothing.
 
   --projects <dir>  where the transcripts are
   --name <folder>   a project to name besides this one
@@ -46,20 +59,22 @@ type Clock interface {
 type Command struct {
 	version, projects string
 	clock             Clock
+	zone              *time.Location
 	stdout, stderr    io.Writer
 }
 
 // New returns bs-review-retro as built from version, reading the transcripts
-// under projects unless told otherwise, taking the time from clock and
-// printing to stdout and stderr.
-func New(version, projects string, clock Clock, stdout, stderr io.Writer) *Command {
-	return &Command{version: version, projects: projects, clock: clock, stdout: stdout, stderr: stderr}
+// under projects unless told otherwise, taking the time from clock, giving
+// dates as they are in zone and printing to stdout and stderr.
+func New(version, projects string, clock Clock, zone *time.Location, stdout, stderr io.Writer) *Command {
+	return &Command{version: version, projects: projects, clock: clock, zone: zone, stdout: stdout, stderr: stderr}
 }
 
 // Run runs bs-review-retro with args in the folder dir, which is absolute. It
-// fails with ErrUsage for arguments it does not take, and writes nothing when
-// it finds no review transcript or can read no report.
-func (c *Command) Run(dir string, args []string) error {
+// fails with ErrUsage for arguments it does not take. collect writes nothing
+// when it finds no review transcript or can read no report, and report nothing
+// while a run is not sorted.
+func (c *Command) Run(ctx context.Context, dir string, args []string) error {
 	var command string
 	if len(args) > 0 {
 		command, args = args[0], args[1:]
@@ -71,6 +86,16 @@ func (c *Command) Run(dir string, args []string) error {
 		return printTo(c.stdout, "bs-review-retro "+c.version+"\n")
 	case "collect":
 		return c.collect(dir, args)
+	case "next", "report":
+		if len(args) > 0 {
+			return c.refuse()
+		}
+		root := review.ProjectOf(dir)
+		if command == "next" {
+			return c.next(root)
+		}
+
+		return c.report(ctx, root)
 	}
 
 	return c.refuse()
@@ -119,7 +144,7 @@ func (c *Command) collect(dir string, args []string) error {
 	if len(got.Runs) == 0 {
 		return fmt.Errorf("no review report can be read (%d tried)", len(got.Unreadable)+got.StillRunning)
 	}
-	if err := write(filepath.Join(root, "tmp", "review-retro"), got.Runs); err != nil {
+	if err := write(folderOf(root), got); err != nil {
 		return err
 	}
 
@@ -135,23 +160,83 @@ func from(dir, path string) string {
 	return filepath.Join(dir, path)
 }
 
-// write writes runs to reviews.json in folder, which it tells git to leave
-// alone first: the file holds other projects' text.
-func write(folder string, runs []review.Run) error {
-	data, err := json.Marshal(struct {
-		Runs []review.Run `json:"runs"`
-	}{runs}, jsontext.WithIndent("  "))
-	if err != nil {
-		return fmt.Errorf("encode the runs: %w", err)
-	}
+// folderOf is where the command keeps its files of the project at root.
+func folderOf(root string) string {
+	return filepath.Join(root, "tmp", "review-retro")
+}
+
+// collected is what reviews.json holds.
+type collected struct {
+	Counts review.Counts `json:"counts"`
+	Runs   []review.Run  `json:"runs"`
+}
+
+// write writes what was got to reviews.json in folder, and the batches to
+// sort beside it. It tells git to leave folder alone first: the files hold
+// other projects' text.
+func write(folder string, got review.Collection) error {
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return fmt.Errorf("make the folder of the runs: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(folder, ".gitignore"), []byte("*\n"), 0o600); err != nil {
-		return fmt.Errorf("tell git to leave the runs alone: %w", err)
+	if err := writeFile(filepath.Join(folder, ".gitignore"), []byte("*\n")); err != nil {
+		return err
 	}
-	if err := os.WriteFile(filepath.Join(folder, "reviews.json"), append(data, '\n'), 0o600); err != nil {
-		return fmt.Errorf("write the runs: %w", err)
+	if err := writeJSON(filepath.Join(folder, "reviews.json"), collected{got.Counts(), got.Runs}); err != nil {
+		return err
+	}
+
+	return writeBatches(folder, sorting.Batches(got.Runs))
+}
+
+// writeBatches writes batches to folder, in place of those there.
+func writeBatches(folder string, batches []sorting.Batch) error {
+	old, err := fs.Glob(os.DirFS(folder), "batch-*.json")
+	if err != nil {
+		return fmt.Errorf("list the batches of before: %w", err)
+	}
+	for _, name := range old {
+		if err := os.Remove(filepath.Join(folder, name)); err != nil {
+			return fmt.Errorf("remove a batch of before: %w", err)
+		}
+	}
+	for i, batch := range batches {
+		if err := writeJSON(filepath.Join(folder, batchName(i)), batch); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// batchName is the name of the file of the batch at index i.
+func batchName(i int) string {
+	return fmt.Sprintf("batch-%03d.json", i+1)
+}
+
+// encode is v as the files hold it, the same each time.
+func encode(v any) ([]byte, error) {
+	data, err := json.Marshal(v, jsontext.WithIndent("  "), json.Deterministic(true))
+	if err != nil {
+		return nil, fmt.Errorf("encode as JSON: %w", err)
+	}
+
+	return append(data, '\n'), nil
+}
+
+// writeJSON writes v as JSON to the file at name, for its owner alone.
+func writeJSON(name string, v any) error {
+	data, err := encode(v)
+	if err != nil {
+		return err
+	}
+
+	return writeFile(name, data)
+}
+
+// writeFile writes data to the file at name, for its owner alone.
+func writeFile(name string, data []byte) error {
+	if err := os.WriteFile(name, data, 0o600); err != nil {
+		return fmt.Errorf("write a file: %w", err)
 	}
 
 	return nil

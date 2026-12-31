@@ -40,7 +40,7 @@ func ran(t *testing.T, projects *testsetup.Projects, agent testsetup.Subagent, c
 func command(projects string) (cmd *retro.Command, stdout, stderr *strings.Builder) {
 	stdout, stderr = &strings.Builder{}, &strings.Builder{}
 
-	return retro.New("abc123", projects, noon{}, stdout, stderr), stdout, stderr
+	return retro.New("abc123", projects, noon{}, time.UTC, stdout, stderr), stdout, stderr
 }
 
 // written is what collect wrote under root, in the file name.
@@ -63,7 +63,7 @@ func TestCommand_Run_collects_the_reviews_into_the_projects_tmp_folder(t *testin
 	ran(t, projects, secretRun, "/work/secret", "I'll read the file first.")
 	cmd, stdout, _ := command(projects.Dir())
 
-	err := cmd.Run(root, []string{"collect"})
+	err := cmd.Run(t.Context(), root, []string{"collect"})
 
 	require.NoError(t, err)
 	require.Equal(t,
@@ -78,10 +78,11 @@ func TestCommand_Run_writes_each_run_with_its_reports(t *testing.T) {
 	ran(t, projects, secretRun, "/work/secret", "NO_FINDINGS")
 	cmd, _, _ := command(projects.Dir())
 
-	err := cmd.Run(root, []string{"collect"})
+	err := cmd.Run(t.Context(), root, []string{"collect"})
 
 	require.NoError(t, err)
-	require.JSONEq(t, `{"runs": [{
+	require.JSONEq(t, `{"counts": {"reviews": 1, "fix_rounds": 0, "headless": 0, "no_transcript": 0,
+		"unreadable": 0, "still_running": 0}, "runs": [{
 		"id": "a2", "reviewer": "spec", "project": "another project", "named": false,
 		"project_key": "2d1f1fca6f4b", "session": "s2", "description": "Spec review dk-1",
 		"model": "claude-opus-5-5",
@@ -114,7 +115,7 @@ func TestCommand_Run_names_the_project_it_is_run_in_and_those_it_is_given(t *tes
 			ran(t, projects, secretRun, filepath.Join(work, "secret"), "NO_FINDINGS")
 			cmd, _, _ := command(projects.Dir())
 
-			err := cmd.Run(filepath.Join(work, c.in), c.args)
+			err := cmd.Run(t.Context(), filepath.Join(work, c.in), c.args)
 
 			require.NoError(t, err)
 			assertHolds(t, written(t, filepath.Join(work, "shop"), "reviews.json"), c.want)
@@ -127,7 +128,7 @@ func TestCommand_Run_reads_the_folder_given_to_projects(t *testing.T) {
 	ran(t, projects, shopRun, root, "NO_FINDINGS")
 	cmd, stdout, _ := command(t.TempDir())
 
-	err := cmd.Run(filepath.Dir(projects.Dir()), []string{"collect", "--projects", filepath.Base(projects.Dir())})
+	err := cmd.Run(t.Context(), filepath.Dir(projects.Dir()), []string{"collect", "--projects", filepath.Base(projects.Dir())})
 
 	require.NoError(t, err)
 	require.Contains(t, stdout.String(), "reviews: 1\n", "expected the run of that folder, read from where it is started")
@@ -139,7 +140,7 @@ func TestCommand_Run_fails_when_it_cannot_write_the_reviews(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "tmp"), nil, 0o600))
 	cmd, stdout, _ := command(projects.Dir())
 
-	err := cmd.Run(root, []string{"collect"})
+	err := cmd.Run(t.Context(), root, []string{"collect"})
 
 	require.ErrorContains(t, err, "make the folder of the runs", "expected to be told what failed")
 	require.Empty(t, stdout.String(), "expected no counts")
@@ -158,7 +159,7 @@ func TestCommand_Run_writes_nothing_when_there_is_no_report_to_read(t *testing.T
 			ranIf(t, projects, c.says)
 			cmd, stdout, _ := command(projects.Dir())
 
-			err := cmd.Run(root, []string{"collect"})
+			err := cmd.Run(t.Context(), root, []string{"collect"})
 
 			require.ErrorContains(t, err, strings.Replace(c.fault, "%s", projects.Dir(), 1), "expected the fault")
 			require.Empty(t, stdout.String(), "expected no counts")
@@ -188,7 +189,7 @@ func TestCommand_Run_answers_about_itself(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			cmd, stdout, _ := command(t.TempDir())
 
-			err := cmd.Run(t.TempDir(), c.args)
+			err := cmd.Run(t.Context(), t.TempDir(), c.args)
 
 			require.NoError(t, err)
 			require.Contains(t, stdout.String(), c.prints, "expected it to be printed")
@@ -210,7 +211,7 @@ func TestCommand_Run_refuses_what_it_does_not_take_with_its_usage(t *testing.T) 
 		t.Run(c.name, func(t *testing.T) {
 			cmd, stdout, stderr := command(t.TempDir())
 
-			err := cmd.Run(t.TempDir(), c.args)
+			err := cmd.Run(t.Context(), t.TempDir(), c.args)
 
 			require.ErrorIs(t, err, retro.ErrUsage)
 			require.Empty(t, stdout.String(), "expected nothing on stdout")

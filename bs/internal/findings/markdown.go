@@ -1,0 +1,48 @@
+package findings
+
+import (
+	"cmp"
+	"fmt"
+	"strings"
+)
+
+// Markdown is the report as a document for people.
+func (r Report) Markdown() string {
+	var text strings.Builder
+	fmt.Fprintf(&text, "# Review findings %s\n\nReports read from %s to %s.\n\n", r.Name, r.Oldest, r.Newest)
+	c := r.Counts
+	fmt.Fprintf(&text, "- reviews: %d\n- fix rounds: %d\n- left out, headless: %d\n- left out, no transcript: %d\n"+
+		"- unreadable: %d\n- still running: %d\n\n## Findings\n\n",
+		c.Reviews, c.FixRounds, c.Headless, c.NoTranscript, c.Unreadable, c.StillRunning)
+	r.table(&text)
+	fmt.Fprintf(&text, "\nstory findings: %d, not grouped; from fix rounds: %d\n\n## Reviews by model\n\n",
+		r.StoryFindings, r.FixRoundStoryFindings)
+	for _, model := range r.Models {
+		fmt.Fprintf(&text, "- %s: %d\n", model.Name, model.Reviews)
+	}
+	text.WriteString("\nThese findings do not show what a smaller model would have missed.\n")
+
+	return text.String()
+}
+
+// table writes the rows of the groups.
+func (r Report) table(text *strings.Builder) {
+	if len(r.Groups) == 0 {
+		text.WriteString("No findings\n")
+
+		return
+	}
+	text.WriteString("| Finding | Reviewer | Sort | Findings | Reviews | Fix-round findings | File types | Example |\n" +
+		"| --- | --- | --- | --- | --- | --- | --- | --- |\n")
+	for _, row := range r.Groups {
+		fmt.Fprintf(text, "| %s | %s | %s | %d | %d of %d, %d%% | %d | %s | %s |\n",
+			cell(row.Title), row.Reviewer, row.Sort, row.Findings, row.Reviews, row.Of, row.Percent,
+			row.FixRoundFindings, cell(strings.Join(row.FileTypes, ", ")),
+			cell(cmp.Or(row.Example, "none from a named project")))
+	}
+}
+
+// cell is text as one cell of a table holds it.
+func cell(text string) string {
+	return strings.ReplaceAll(oneLine(text), "|", `\|`)
+}
