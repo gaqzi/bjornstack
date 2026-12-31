@@ -45,7 +45,9 @@ def failure_output(pytester):
     """The failure output of each failed test of CASES, by test id."""
     pytester.makeconftest(INNER_CONFTEST)
     pytester.makepyfile(CASES)
-    text = pytester.runpytest_inprocess("--tb=short").stdout.str()
+    # -rN: with CI set, the short summary repeats a failure's whole message,
+    # note included, inside what is read here as the last case's output.
+    text = pytester.runpytest_inprocess("--tb=short", "-rN").stdout.str()
     parts = re.split(r"^_+ (\S+) _+$", text, flags=re.MULTILINE)
     return dict(zip(parts[1::2], parts[2::2]))
 
