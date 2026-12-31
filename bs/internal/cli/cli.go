@@ -8,9 +8,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/gaqzi/bjornstack/bs/internal/gomagi"
 	"github.com/gaqzi/bjornstack/bs/internal/listing"
+	"github.com/gaqzi/bjornstack/bs/internal/module"
 	"github.com/gaqzi/bjornstack/bs/internal/sandbox"
 )
 
@@ -36,8 +38,8 @@ marked //gomagi:ignore.
 var ErrUsage = errors.New("usage")
 
 // Mutate makes and runs the mutants of the changed lines of the module in
-// root.
-type Mutate func(ctx context.Context, root string) ([]listing.Mutant, error)
+// root. It also returns the names of those whose tests did not run.
+type Mutate func(ctx context.Context, root string) (mutants []listing.Mutant, notRun []string, err error)
 
 // macError says that a Mac has no way to close off the tests. It ends with a
 // period, as what bs-mutate prints is two sentences.
@@ -79,21 +81,34 @@ func (c *Command) Run(ctx context.Context, dir string, args []string) error {
 	case c.goos == "darwin":
 		return macError{}
 	}
-	root, err := gomagi.ModuleRoot(dir)
+	// Its errors are the words for what is missing.
+	root, err := module.Find(ctx, dir)
 	if err != nil {
-		return fmt.Errorf("find the module of %s: %w", dir, err)
+		return err
 	}
-	mutants, err := c.mutate(ctx, root)
-	// That the tests cannot be closed off is said by itself, without what
-	// was being done.
+	mutants, notRun, err := c.mutate(ctx, root)
+	// Why nothing was checked is said by itself, without what was being
+	// done.
 	if setup, ok := errors.AsType[*sandbox.SetupError](err); ok {
 		return setup
+	}
+	if failed, ok := errors.AsType[*gomagi.RunError](err); ok {
+		return failed
 	}
 	if err != nil {
 		return err
 	}
 
-	return printTo(c.stdout, listing.Text(mutants))
+	if err := printTo(c.stdout, listing.Text(mutants)); err != nil {
+		return err
+	}
+	var warnings strings.Builder
+	for _, name := range notRun {
+		fmt.Fprintf(&warnings,
+			"bs-mutate: the tests of %s did not run, so a listed line may be one they would catch.\n", name)
+	}
+
+	return printTo(c.stderr, warnings.String())
 }
 
 func printTo(w io.Writer, text string) error {

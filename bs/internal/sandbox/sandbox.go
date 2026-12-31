@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,6 +35,23 @@ type Command struct {
 	Pass []string
 	// Env are variables to set, each NAME=value.
 	Env []string
+	// Stderr gets what the command writes on stderr, when set, and what
+	// bubblewrap does.
+	Stderr io.Writer
+}
+
+// CommandError says that a command was run closed off and failed.
+type CommandError struct {
+	Err error
+}
+
+func (e *CommandError) Error() string {
+	return "run closed off: " + e.Err.Error()
+}
+
+// Unwrap returns how the command ended.
+func (e *CommandError) Unwrap() error {
+	return e.Err
 }
 
 // SetupError says that a command could not be closed off, so that it was not
@@ -134,7 +152,7 @@ func (s *Sandbox) Run(ctx context.Context, cmd Command) (report []byte, err erro
 	}
 	env := environment(cmd.Pass, append([]string{"PATH=" + strings.Join(path, string(os.PathListSeparator))}, cmd.Env...))
 	args = append(append(args, env...), "--chdir", dir, "--")
-	if err := s.start(ctx, run, append(args, cmd.Args(output)...), files); err != nil {
+	if err := s.start(ctx, run, append(args, cmd.Args(output)...), files, cmd.Stderr); err != nil {
 		return nil, err
 	}
 	report, err = os.ReadFile(output)
@@ -145,10 +163,13 @@ func (s *Sandbox) Run(ctx context.Context, cmd Command) (report []byte, err erro
 	return report, nil
 }
 
-// start runs bwrap with args, which end in the command, and files as its
-// ExtraFiles. It keeps what bwrap says about the command in dir. It fails with
-// a SetupError when the command was not run.
-func (s *Sandbox) start(ctx context.Context, dir string, args []string, files []*os.File) error {
+// start runs bwrap with args, which end in the command, files as its
+// ExtraFiles and its stderr also written to out, when set. It keeps what bwrap
+// says about the command in dir. It fails with a SetupError when the command
+// was not run, and with a CommandError when it was and failed.
+func (s *Sandbox) start(
+	ctx context.Context, dir string, args []string, files []*os.File, out io.Writer,
+) error {
 	status := filepath.Join(dir, "status")
 	statusFile, err := os.Create(status)
 	if err != nil {
@@ -166,7 +187,7 @@ func (s *Sandbox) start(ctx context.Context, dir string, args []string, files []
 	bwrap.Env = []string{}
 	bwrap.ExtraFiles = append(slices.Clone(files), statusFile)
 	var stderr strings.Builder
-	bwrap.Stderr = &stderr
+	bwrap.Stderr = io.MultiWriter(&stderr, cmp.Or(out, io.Discard))
 	runErr := bwrap.Run()
 	if err := statusFile.Close(); err != nil {
 		return fmt.Errorf("close bubblewrap's status file: %w", errors.Join(err, runErr))
@@ -183,7 +204,7 @@ func (s *Sandbox) start(ctx context.Context, dir string, args []string, files []
 		return &SetupError{Message: cmp.Or(strings.TrimSpace(stderr.String()), runErr.Error())}
 	}
 
-	return fmt.Errorf("run closed off: %w", runErr)
+	return &CommandError{Err: runErr}
 }
 
 // homeFolder returns the home folder of the user, without symbolic links when

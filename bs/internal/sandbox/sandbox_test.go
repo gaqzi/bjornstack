@@ -306,6 +306,19 @@ func TestSandbox_Run_fails_when_the_command_does_also_with_a_report_written(t *t
 	require.Nil(t, report, "expected no report from a failed run")
 }
 
+func TestSandbox_Run_passes_on_what_the_command_writes_on_stderr_when_it_fails(t *testing.T) {
+	repo := testsetup.NewRepo(t)
+	var stderr strings.Builder
+	cmd := shell(repo.Path("."), `echo broken >&2; exit 1`)
+	cmd.Stderr = &stderr
+
+	_, err := sandbox.New("bwrap").Run(t.Context(), cmd)
+
+	var failed *sandbox.CommandError
+	require.ErrorAs(t, err, &failed, "expected the failure to be the command's")
+	require.Equal(t, "broken\n", stderr.String(), "expected the command's stderr")
+}
+
 func TestSandbox_Run_says_what_stopped_it_closing_off_the_command(t *testing.T) {
 	cases := []struct {
 		name, bwrap, program, says string

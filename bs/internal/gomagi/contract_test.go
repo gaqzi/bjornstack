@@ -32,7 +32,7 @@ func pinnedReport(t *testing.T) (sources map[string]string, mutants []seen) {
 	repo.Write("new.go", newSource)
 	repo.Write("new_test.go", newTest)
 
-	data, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", repo.Path("."))
+	data, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", repo.Path("."))
 	require.NoError(t, err, "setup: run gomagi")
 	var report struct {
 		Files map[string]struct {
@@ -118,6 +118,55 @@ func statusesOf(mutants []seen) []string {
 	}
 
 	return slices.Sorted(maps.Keys(statuses))
+}
+
+// untestedChange is a repository with a module whose package calc, which
+// package other imports, has a new function that no test of calc runs.
+func untestedChange(t *testing.T, otherTest string) *testsetup.Repo {
+	t.Helper()
+	repo := testsetup.NewRepo(t)
+	repo.Write("go.mod", "module example.com/m\n\ngo 1.27\n")
+	repo.Write("calc/calc.go", "package calc\n")
+	repo.Write("other/other.go", "package other\n\nimport _ \"example.com/m/calc\"\n")
+	repo.Write("other/other_test.go", otherTest)
+	repo.Commit()
+	repo.Write("calc/calc.go", "package calc\n\nfunc Big(n int) bool { return n > 100 }\n")
+
+	return repo
+}
+
+func TestReport_names_the_packages_whose_tests_the_pinned_gomagi_left_out(t *testing.T) {
+	cases := []struct {
+		name, otherTest string
+	}{
+		{
+			name:      "when they fail",
+			otherTest: "package other\n\nimport \"testing\"\n\nfunc " + "TestOther(t *testing.T) { t.Fail() }\n",
+		},
+		{name: "when they do not compile", otherTest: "package other\n\nvar broken int = \"\"\n"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			repo := untestedChange(t, c.otherTest)
+
+			report, notRun, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", repo.Path("."))
+
+			require.NoError(t, err)
+			require.Contains(t, string(report), "calc/calc.go", "expected calc's mutants to be reported still")
+			require.Equal(t, []string{"example.com/m/other"}, notRun, "expected other's package to be named once")
+		})
+	}
+}
+
+func TestReport_of_the_pinned_gomagi_names_an_embedded_file_that_is_not_built(t *testing.T) {
+	repo := untestedChange(t, "package other\n")
+	repo.Write("calc/embed.go", "package calc\n\nimport _ \"embed\"\n\n//go:embed app.js\nvar app string\n")
+
+	_, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", repo.Path("."))
+
+	var failed *gomagi.RunError
+	require.ErrorAs(t, err, &failed)
+	require.Contains(t, failed.Error(), "app.js", "expected the missing file to be named")
 }
 
 func TestReport_of_the_pinned_gomagi_holds_what_bs_mutate_reads(t *testing.T) {
