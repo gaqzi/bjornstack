@@ -186,7 +186,7 @@ plugins installed there is one, bjornstack's.
 `reviewer-security`. The agents are in `plugin/agents/`.
 
 bjornstack reaches a project through three channels: the plugin, the
-Go module and the flake; see [bs-l28a](docs/decisions.md) for the
+Go module and the flake; see [bs-op4r](docs/decisions.md) for the
 decision.
 
 The agent-facing rules (skills, agents, tenets, strategies,
