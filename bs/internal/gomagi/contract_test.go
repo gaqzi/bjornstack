@@ -229,7 +229,7 @@ func TestReport_of_the_pinned_gomagi_checks_the_named_packages_with_their_tests_
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			target := gomagi.Target{Root: repo.Path("."), Dir: repo.Path(c.folder), Packages: c.packages}
+			target := gomagi.Target{Root: repo.Path("."), Dir: repo.Path(c.folder), Since: "HEAD", Packages: c.packages}
 
 			data, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", target)
 
@@ -243,7 +243,7 @@ func TestReport_of_the_pinned_gomagi_checks_the_named_packages_with_their_tests_
 
 func TestReport_of_the_pinned_gomagi_fails_for_a_package_it_cannot_load(t *testing.T) {
 	repo := threePackages(t)
-	target := gomagi.Target{Root: repo.Path("."), Dir: repo.Path("."), Packages: []string{"./nosuch"}}
+	target := gomagi.Target{Root: repo.Path("."), Dir: repo.Path("."), Since: "HEAD", Packages: []string{"./nosuch"}}
 
 	_, _, err := gomagi.Report(t.Context(), sandbox.New("bwrap").Run, "gomagi", target)
 

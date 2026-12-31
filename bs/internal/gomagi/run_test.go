@@ -29,13 +29,14 @@ func TestReport_has_gomagi_run_over_the_module_and_returns_its_report(t *testing
 		return []byte("the report"), nil
 	}
 
-	report, notRun, err := gomagi.Report(t.Context(), run, "/pinned/gomagi", wholeOf(module))
+	report, notRun, err := gomagi.Report(t.Context(), run, "/pinned/gomagi",
+		gomagi.Target{Root: module, Dir: module, Since: "0123abc"})
 
 	require.NoError(t, err)
 	require.Empty(t, notRun, "expected no tests to have been left out")
 	require.Equal(t, "the report", string(report), "expected the report of the run")
 	require.Equal(t, []string{
-		"/pinned/gomagi", "run", "--diff", "HEAD", "--include-mutators", "all",
+		"/pinned/gomagi", "run", "--diff", "0123abc", "--include-mutators", "all",
 		"--exclude-mutators", "detach-contexts,nil-contexts,change-strings",
 		"--output", "/out/report.json", "./...",
 	}, ran.Args("/out/report.json"), "expected gomagi to be run so")
@@ -121,7 +122,7 @@ func TestReport_fails_when_the_run_does(t *testing.T) {
 
 // wholeOf is the whole of the module in root, checked from there.
 func wholeOf(root string) gomagi.Target {
-	return gomagi.Target{Root: root, Dir: root}
+	return gomagi.Target{Root: root, Dir: root, Since: "HEAD"}
 }
 
 // linkedModule makes a module with a folder calc/sum, and returns its root and

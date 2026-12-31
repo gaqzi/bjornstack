@@ -44,6 +44,17 @@ func TestCannotCheck_a_folder_in_no_module_names_the_modules_below(t *testing.T)
 		"expected to be told where the modules are")
 }
 
+func TestCannotCheck_a_ref_that_is_not_there_is_named(t *testing.T) {
+	t.Parallel()
+	repo := newScope(t)
+	cmd := bsCommand(t, repo.Path("svc"))
+	cmd.Args = append(cmd.Args, "--since", "nosuchref")
+
+	said := failing(t, cmd)
+
+	require.Equal(t, "bs-mutate: no commit named nosuchref\n", said, "expected to be told of the ref")
+}
+
 func TestCannotCheck_a_test_that_fails_before_any_mutant_is_named(t *testing.T) {
 	t.Parallel()
 	repo := newScope(t)

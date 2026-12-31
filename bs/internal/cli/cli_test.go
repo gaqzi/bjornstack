@@ -31,18 +31,64 @@ func unused(t *testing.T) cli.Mutate {
 // module makes a committed module with a folder pkg, and returns both.
 func module(t *testing.T) (root, pkg string) {
 	t.Helper()
+	repo := moduleRepo(t)
+
+	return repo.Path("."), repo.Path("pkg")
+}
+
+// moduleRepo is the repository of such a module.
+func moduleRepo(t *testing.T) *testsetup.Repo {
+	t.Helper()
 	repo := testsetup.NewRepo(t)
 	repo.Write("go.mod", "")
 	repo.Write("pkg/file", "")
 	repo.Commit()
 
-	return repo.Path("."), repo.Path("pkg")
+	return repo
+}
+
+// headOf returns the hash of HEAD.
+func headOf(repo *testsetup.Repo) string {
+	return strings.TrimSpace(repo.Git("rev-parse", "HEAD"))
+}
+
+func TestCommand_Run_compares_with_the_commit_given_to_since(t *testing.T) {
+	repo := moduleRepo(t)
+	first := headOf(repo)
+	repo.Git("commit", "--quiet", "--allow-empty", "--message", "again")
+	root, pkg := repo.Path("."), repo.Path("pkg")
+	mutate := func(_ context.Context, target gomagi.Target) ([]listing.Mutant, []string, error) {
+		want := gomagi.Target{Root: root, Dir: pkg, Since: first, Packages: []string{"."}}
+		if !reflect.DeepEqual(want, target) {
+			t.Errorf("mutate %+v, want %+v", target, want)
+		}
+
+		return nil, nil, nil
+	}
+	var out, errOut strings.Builder
+
+	err := cli.New(mutate, "abc123", "linux", &out, &errOut).
+		Run(t.Context(), pkg, []string{"--since", "HEAD~1", "."})
+
+	require.NoError(t, err)
+}
+
+func TestCommand_Run_fails_for_a_ref_that_is_not_there(t *testing.T) {
+	_, pkg := module(t)
+	var out, errOut strings.Builder
+
+	err := cli.New(unused(t), "abc123", "linux", &out, &errOut).
+		Run(t.Context(), pkg, []string{"--since=nosuchref"})
+
+	require.ErrorContains(t, err, "no commit named nosuchref", "expected to be told of the ref")
+	require.Empty(t, out.String(), "expected nothing on stdout")
 }
 
 func TestCommand_Run_lists_the_mutants_of_the_module_that_holds_the_folder(t *testing.T) {
-	root, pkg := module(t)
+	repo := moduleRepo(t)
+	root, pkg, head := repo.Path("."), repo.Path("pkg"), headOf(repo)
 	mutate := func(_ context.Context, target gomagi.Target) ([]listing.Mutant, []string, error) {
-		if want := (gomagi.Target{Root: root, Dir: pkg}); !reflect.DeepEqual(want, target) {
+		if want := (gomagi.Target{Root: root, Dir: pkg, Since: head}); !reflect.DeepEqual(want, target) {
 			t.Errorf("mutate %+v, want %+v", target, want)
 		}
 
@@ -57,9 +103,10 @@ func TestCommand_Run_lists_the_mutants_of_the_module_that_holds_the_folder(t *te
 }
 
 func TestCommand_Run_checks_the_packages_it_is_given(t *testing.T) {
-	root, pkg := module(t)
+	repo := moduleRepo(t)
+	root, pkg, head := repo.Path("."), repo.Path("pkg"), headOf(repo)
 	mutate := func(_ context.Context, target gomagi.Target) ([]listing.Mutant, []string, error) {
-		want := gomagi.Target{Root: root, Dir: pkg, Packages: []string{".", "../other/..."}}
+		want := gomagi.Target{Root: root, Dir: pkg, Since: head, Packages: []string{".", "../other/..."}}
 		if !reflect.DeepEqual(want, target) {
 			t.Errorf("mutate %+v, want %+v", target, want)
 		}
@@ -133,6 +180,7 @@ func TestCommand_Run_answers_about_itself_without_running_anything(t *testing.T)
 			args: []string{"--help"},
 			prints: []string{
 				"[<package>...]", "test takes it", "only their tests", "tests of other packages", "with no package",
+				"[--since <ref>]", "committed or not",
 			},
 		},
 	}
@@ -159,6 +207,9 @@ func TestCommand_Run_refuses_what_it_does_not_take_with_its_usage(t *testing.T) 
 		{name: "refuses one after --help", args: []string{"--help", "--nosuch"}},
 		{name: "refuses one after --", args: []string{"--", "--nosuch"}},
 		{name: "refuses a lone dash", args: []string{"./calc", "-"}},
+		{name: "refuses --since with no ref", args: []string{"--since"}},
+		{name: "refuses an empty ref", args: []string{"--since="}},
+		{name: "refuses a flag where the ref is to be", args: []string{"--since", "--version"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

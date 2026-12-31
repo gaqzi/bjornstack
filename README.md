@@ -252,7 +252,12 @@ folder:
 ```sh
 bs-mutate
 bs-mutate ./internal/notification
+bs-mutate --since main
 ```
+
+With `--since <ref>` the lines are those that differ from `<ref>`,
+anything git reads as a commit, committed or not, new untracked files
+included; without it `<ref>` is HEAD. It goes with packages too.
 
 With packages, only their changed lines are mutated and only their tests
 are run. That is quicker, and may list lines that tests of other packages

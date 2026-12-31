@@ -17,27 +17,61 @@ import (
 
 // Find returns the folder of the Go module that holds dir, which is absolute:
 // the nearest one with a go.mod, at or above dir in its git repository,
-// without symbolic links. It fails when there is none to check, saying what
-// is missing: a repository, a commit, a module or go, in that order. When git
-// refuses a repository that is there, its error is what git said.
-func Find(ctx context.Context, dir string) (string, error) {
-	dir, err := filepath.EvalSymlinks(dir)
+// without symbolic links. It also returns the hash of the commit git reads ref
+// as. It fails when there is nothing to check, saying what is missing: a
+// repository, the commit, a module or go, in that order. When git refuses a
+// repository that is there, its error is what git said.
+func Find(ctx context.Context, dir, ref string) (root, commit string, err error) {
+	dir, err = filepath.EvalSymlinks(dir)
 	if err != nil {
-		return "", fmt.Errorf("find the folder: %w", err)
+		return "", "", fmt.Errorf("find the folder: %w", err)
 	}
 	top, err := git(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return "", noWorkFolder(err)
+		return "", "", noWorkFolder(err)
 	}
-	if _, err := git(ctx, dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}"); err != nil {
-		return "", refused(err, "no commit named HEAD")
+	commit, err = commitOf(ctx, dir, ref)
+	if err != nil {
+		return "", "", refused(err, "no commit named "+ref)
 	}
-	top = strings.TrimSuffix(top, "\n")
+	// git reads ^<commit> as leaving out what it holds, and prints the hash
+	// after the ^.
+	if strings.HasPrefix(commit, "^") {
+		return "", "", errors.New("no commit named " + ref)
+	}
+	root, err = holding(ctx, dir, strings.TrimSuffix(top, "\n"))
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := exec.LookPath("go"); err != nil {
+		return "", "", errors.New("no go on PATH; run it in the project's dev shell")
+	}
+
+	return root, commit, nil
+}
+
+// commitOf returns the hash of the commit git reads ref as.
+func commitOf(ctx context.Context, dir, ref string) (string, error) {
+	// ^{commit} after a search such as :/fix would be part of what is searched
+	// for, so the object is found first.
+	object, err := git(ctx, dir, "rev-parse", "--verify", "--quiet", "--end-of-options", ref)
+	if err != nil {
+		return "", err
+	}
+	commit, err := git(ctx, dir, "rev-parse", "--verify", "--quiet", strings.TrimSuffix(object, "\n")+"^{commit}")
+
+	return strings.TrimSuffix(commit, "\n"), err
+}
+
+// holding returns the nearest folder with a go.mod, at or above dir up to top.
+func holding(ctx context.Context, dir, top string) (string, error) {
 	for folder := dir; ; folder = filepath.Dir(folder) {
 		if exists(filepath.Join(folder, "go.mod")) {
-			return withGo(folder)
+			return folder, nil
 		}
-		if folder == top {
+		// git can be pointed, as by GIT_WORK_TREE, at a top that does not
+		// hold dir, and then the search ends at the root.
+		if folder == top || folder == filepath.Dir(folder) {
 			break
 		}
 	}
@@ -47,15 +81,6 @@ func Find(ctx context.Context, dir string) (string, error) {
 	}
 
 	return "", &noModuleError{below: below}
-}
-
-// withGo returns module when there is a go on PATH to check it with.
-func withGo(module string) (string, error) {
-	if _, err := exec.LookPath("go"); err != nil {
-		return "", errors.New("no go on PATH; run it in the project's dev shell")
-	}
-
-	return module, nil
 }
 
 // noModuleError says that no module holds the folder. What bs-mutate prints

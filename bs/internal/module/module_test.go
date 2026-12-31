@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,7 +14,7 @@ import (
 )
 
 func TestFind_fails_outside_a_git_repository(t *testing.T) {
-	dir, err := module.Find(t.Context(), t.TempDir())
+	dir, _, err := module.Find(t.Context(), t.TempDir(), "HEAD")
 
 	require.ErrorContains(t, err, "not in a git repository", "expected to be told what is missing")
 	require.Empty(t, dir, "expected no module")
@@ -33,7 +34,7 @@ func TestFind_passes_on_why_git_refuses_a_repository_that_is_there(t *testing.T)
 			// git's own switch for its tests of the ownership check.
 			t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", c.assumeOtherOwner)
 
-			_, err := module.Find(t.Context(), repo.Path("."))
+			_, _, err := module.Find(t.Context(), repo.Path("."), "HEAD")
 
 			require.ErrorContains(t, err, c.says, "expected git's message")
 			require.Regexp(t, "^fatal: ", err.Error(), "expected no words before git's")
@@ -61,7 +62,7 @@ exit 128
 `)
 	t.Setenv("LC_ALL", "sv_SE.UTF-8")
 
-	_, err := module.Find(t.Context(), t.TempDir())
+	_, _, err := module.Find(t.Context(), t.TempDir(), "HEAD")
 
 	require.ErrorContains(t, err, "not in a git repository", "expected to be told what is missing")
 }
@@ -69,7 +70,7 @@ exit 128
 func TestFind_says_how_git_ended_when_it_refuses_without_a_word(t *testing.T) {
 	fakeGit(t, "exit 3\n")
 
-	_, err := module.Find(t.Context(), t.TempDir())
+	_, _, err := module.Find(t.Context(), t.TempDir(), "HEAD")
 
 	require.ErrorContains(t, err, "exit status 3")
 }
@@ -77,7 +78,7 @@ func TestFind_says_how_git_ended_when_it_refuses_without_a_word(t *testing.T) {
 func TestFind_fails_in_a_repository_with_no_commit(t *testing.T) {
 	repo := testsetup.NewRepo(t)
 
-	_, err := module.Find(t.Context(), repo.Path("."))
+	_, _, err := module.Find(t.Context(), repo.Path("."), "HEAD")
 
 	require.ErrorContains(t, err, "no commit named HEAD", "expected to be told what is missing")
 }
@@ -95,6 +96,50 @@ func committed(t *testing.T, files ...string) *testsetup.Repo {
 	return repo
 }
 
+func TestFind_returns_the_commit_git_reads_the_ref_as(t *testing.T) {
+	repo := committed(t, "go.mod")
+	first := strings.TrimSpace(repo.Git("rev-parse", "HEAD"))
+	repo.Git("tag", "--annotate", "--message", "a tag of its own", "start")
+	repo.Git("commit", "--quiet", "--allow-empty", "--message", "second")
+	second := strings.TrimSpace(repo.Git("rev-parse", "HEAD"))
+	cases := []struct {
+		name, ref, want string
+	}{
+		{name: "for HEAD", ref: "HEAD", want: second},
+		{name: "for a commit before it", ref: "HEAD~1", want: first},
+		{name: "for a short hash", ref: first[:12], want: first},
+		{name: "for an annotated tag", ref: "start", want: first},
+		{name: "for a search of the messages", ref: ":/setup", want: first},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, commit, err := module.Find(t.Context(), repo.Path("."), c.ref)
+
+			require.NoError(t, err)
+			require.Equal(t, c.want, commit, "expected the commit %s names", c.ref)
+		})
+	}
+}
+
+func TestFind_fails_for_a_ref_that_names_no_commit(t *testing.T) {
+	repo := committed(t, "go.mod")
+	cases := []struct {
+		name, ref string
+	}{
+		{name: "when git does not know it", ref: "nosuchref"},
+		{name: "when it names a file", ref: "HEAD:go.mod"},
+		{name: "when git has an option of that name", ref: "--all"},
+		{name: "when it leaves out what a commit holds", ref: "^HEAD"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, _, err := module.Find(t.Context(), repo.Path("."), c.ref)
+
+			require.ErrorContains(t, err, "no commit named "+c.ref, "expected to be told of the ref")
+		})
+	}
+}
+
 func TestFind_returns_the_nearest_folder_with_a_go_mod(t *testing.T) {
 	repo := committed(t, "svc/go.mod", "svc/calc/deep/file")
 	cases := []struct {
@@ -105,7 +150,7 @@ func TestFind_returns_the_nearest_folder_with_a_go_mod(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			dir, err := module.Find(t.Context(), repo.Path(c.from))
+			dir, _, err := module.Find(t.Context(), repo.Path(c.from), "HEAD")
 
 			require.NoError(t, err)
 			require.Equal(t, repo.Path(c.want), dir, "expected the module's root from %s", c.from)
@@ -135,7 +180,7 @@ func TestFind_names_the_modules_below_a_folder_in_none(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := module.Find(t.Context(), repo.Path(c.from))
+			_, _, err := module.Find(t.Context(), repo.Path(c.from), "HEAD")
 
 			require.ErrorContains(t, err, c.says, "expected to be told where the modules are")
 		})
@@ -146,9 +191,20 @@ func TestFind_does_not_look_above_the_repository(t *testing.T) {
 	repo := committed(t)
 	repo.Write("../go.mod", "")
 
-	_, err := module.Find(t.Context(), repo.Path("."))
+	_, _, err := module.Find(t.Context(), repo.Path("."), "HEAD")
 
 	require.ErrorContains(t, err, "no Go module holds this folder.", "expected the go.mod above not to count")
+}
+
+func TestFind_ends_when_git_is_pointed_at_another_repository(t *testing.T) {
+	other := committed(t)
+	repo := committed(t)
+	t.Setenv("GIT_DIR", other.Path(".git"))
+	t.Setenv("GIT_WORK_TREE", other.Path("."))
+
+	_, _, err := module.Find(t.Context(), repo.Path("."), "HEAD")
+
+	require.ErrorContains(t, err, "no Go module holds this folder.", "expected the search to end at the root")
 }
 
 func TestFind_stops_at_the_repository_reached_through_a_link(t *testing.T) {
@@ -156,7 +212,7 @@ func TestFind_stops_at_the_repository_reached_through_a_link(t *testing.T) {
 	link := filepath.Join(t.TempDir(), "link")
 	require.NoError(t, os.Symlink(repo.Path("svc"), link), "setup: link to the module")
 
-	dir, err := module.Find(t.Context(), link)
+	dir, _, err := module.Find(t.Context(), link, "HEAD")
 
 	require.NoError(t, err)
 	require.Equal(t, repo.Path("svc"), dir, "expected the module behind the link")
@@ -184,7 +240,7 @@ func TestFind_asks_for_go_on_PATH_once_it_has_a_module(t *testing.T) {
 			repo := committed(t, c.file)
 			onlyGit(t)
 
-			_, err := module.Find(t.Context(), repo.Path("."))
+			_, _, err := module.Find(t.Context(), repo.Path("."), "HEAD")
 
 			require.ErrorContains(t, err, c.says, "expected to be told what is missing first")
 		})
@@ -195,7 +251,7 @@ func TestFind_says_so_when_there_is_no_git(t *testing.T) {
 	repo := testsetup.NewRepo(t)
 	t.Setenv("PATH", t.TempDir())
 
-	_, err := module.Find(t.Context(), repo.Path("."))
+	_, _, err := module.Find(t.Context(), repo.Path("."), "HEAD")
 
 	require.ErrorIs(t, err, exec.ErrNotFound)
 }

@@ -35,13 +35,16 @@ type Target struct {
 	// Root is the folder of the module, and Dir the folder in it that
 	// Packages are read from.
 	Root, Dir string
+	// Since is the hash of the commit whose lines the work folder is compared
+	// with.
+	Since string
 	// Packages are package patterns as go test takes them; with none, it is
 	// the whole module.
 	Packages []string
 }
 
 // Report has run run the gomagi at path over the packages of target, on the
-// lines that differ from HEAD, and returns its report, and the names, sorted,
+// lines that differ from its commit, and returns its report, and the names, sorted,
 // of those whose tests gomagi says it did not run: packages, or "other
 // packages". What gomagi prints is not shown. It fails when gomagi does, also
 // when a report was written, and then with a RunError.
@@ -66,7 +69,7 @@ func Report(ctx context.Context, run Run, path string, target Target) (report []
 		Dir:    dir,
 		Stderr: &stderr,
 		Args: func(report string) []string {
-			return append([]string{path, "run", "--diff", "HEAD", "--include-mutators", "all",
+			return append([]string{path, "run", "--diff", target.Since, "--include-mutators", "all",
 				"--exclude-mutators", "detach-contexts,nil-contexts,change-strings", "--output", report}, packages...)
 		},
 		Read: []string{modules},

@@ -141,6 +141,26 @@ func TestMutate_checks_the_one_package_it_is_given(t *testing.T) {
 	require.Zero(t, code, "expected bs-mutate to exit 0")
 }
 
+func TestMutate_lists_all_that_changed_since_a_commit(t *testing.T) {
+	t.Parallel()
+	repo := newScope(t)
+	repo.Git("tag", "start")
+	repo.Write("svc/calc/limit.go", "package calc\n\nfunc Over(score int) bool { return score > 100 }\n")
+	repo.Commit()
+	repo.Write("svc/calc/floor.go", "package calc\n\nfunc Under(score int) bool { return score < 0 }\n")
+	since := bsCommand(t, repo.Path("svc"))
+	since.Args = append(since.Args, "--since", "start")
+
+	out, code := output(t, since)
+	withoutIt, _ := bsMutate(t, repo.Path("svc"))
+
+	require.Contains(t, out, "calc/limit.go:3", "expected the committed change since start to be listed")
+	require.Contains(t, out, "calc/floor.go:3", "expected the change not committed to be listed")
+	require.Zero(t, code, "expected bs-mutate to exit 0")
+	require.NotContains(t, withoutIt, "calc/limit.go", "expected no committed line without --since")
+	require.Contains(t, withoutIt, "calc/floor.go:3", "expected the change not committed without --since")
+}
+
 func TestMutate_says_when_a_change_holds_nothing_to_mutate(t *testing.T) {
 	t.Parallel()
 	repo := newScope(t)
