@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -16,6 +17,13 @@ import (
 type Issue struct {
 	ClosedAt    time.Time `json:"closed_at"`
 	CloseReason string    `json:"close_reason"`
+}
+
+// Landed says whether the issue was closed as landed.
+func (i Issue) Landed() bool {
+	reason := strings.ToLower(i.CloseReason)
+
+	return strings.HasPrefix(reason, "landed on main") || strings.HasPrefix(reason, "on main")
 }
 
 // BD runs bd.

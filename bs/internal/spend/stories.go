@@ -1,7 +1,6 @@
 package spend
 
 import (
-	"strings"
 	"time"
 
 	"github.com/gaqzi/bjornstack/bs/internal/tracker"
@@ -60,8 +59,7 @@ func (s Summary) Since() time.Time {
 // Count counts those of issues that landed into the span they were closed in.
 func (s *Summary) Count(issues []Issue) {
 	for _, issue := range issues {
-		reason := strings.ToLower(issue.CloseReason)
-		if !strings.HasPrefix(reason, "landed on main") && !strings.HasPrefix(reason, "on main") {
+		if !issue.Landed() {
 			continue
 		}
 		span := s.span(issue.ClosedAt)
