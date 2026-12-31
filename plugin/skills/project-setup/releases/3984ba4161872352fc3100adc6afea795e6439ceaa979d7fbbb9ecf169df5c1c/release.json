@@ -1,0 +1,10 @@
+{
+  "from": "1df1125ce48b07a4d4ac8d6bcd036b66c1e6157fbb92156385aa10d8f52aeeca",
+  "files": {
+    "script/context": "e1d28880498a2bc97b29160d3db51e3219e1e37ce2f817279782d41bde2b250c",
+    "script/decisions": "53b7aae53d711d96c751a9bd98304e5dd32a1732339854e872e230bea68f21a5",
+    ".beads/PRIME.md#block": "c36c3e5cf14c05259b00164fdb4e37252c7ddab019cecf2985d05342e50744fa",
+    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784"
+  },
+  "note": "Wording, no action: the PRIME block's Recording work section says a bead filed as an idea to explore later, with no settled acceptance, gets the label triage, and that `bd list --label triage` lists them."
+}

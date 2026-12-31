@@ -1,0 +1,10 @@
+{
+  "from": "862eb657a051aca6caa061b802db3e5d895a8d900993257585539f4a86b37172",
+  "files": {
+    "script/context": "c7de0296957f12c09dc5703b3e885abc648feac5fa83728456ad0662d67c63e3",
+    "script/decisions": "cc1385617c1313161ee6b4b9359268e4a783338cad99a6e5671580171fe81e7d",
+    ".beads/PRIME.md#block": "40c63ad97070ad674d704993e30a47f380e85d8af6bca252a4878e6c07da96c8",
+    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784"
+  },
+  "note": "Wording, no action: script/context refuses a rules file that has a second hard link, naming it and exiting 2, and reads a rules file through one handle checked and read as one."
+}

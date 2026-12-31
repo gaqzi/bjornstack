@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Plan the beads setup of one repo without changing anything.
+
+usage: beads-plan --repo DIR [--prefix PREFIX] [--dolt-dir DIR]
+
+Prints one JSON document on stdout: the repo name, the candidate issue
+prefixes, whether `bd init` is needed, an error (or null), and for each of
+the three config keys the value wanted, the value now, and add, keep or
+differs. Nothing is written. A plan that cannot proceed says why in "error"
+and the exit status is still 0. Bad arguments exit 2; a config.yaml that is
+not UTF-8 exits 1, and so does a metadata.json that cannot be read.
+A repo bd has initialised names its database in .beads/metadata.json; that
+database is its prefix when config.yaml holds none, so a plan made again after
+`bd init` reads the prefix from there and does not check it against the
+shared server. Without --dolt-dir the server's directory is under $HOME; an
+unset HOME exits 1.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+PREFIX_PATTERN = re.compile(r"[a-z][a-z0-9-]+")
+EXISTING_PREFIX_PATTERN = re.compile(r"[a-z][a-z0-9-]*")
+SERVER_DATABASES = {"bd_3d", "beads_global"}
+WANTED_KEYS = [
+    ("issue-prefix", None),
+    ("dolt.shared-server", "true"),
+    ("dolt.auto-commit", "on"),
+]
+
+
+def candidates(name, taken, limit=5):
+    words = re.findall(r"[a-z]+", name.lower())
+    letters = "".join(words)
+    initials = [
+        "".join(word[0] for word in words[:count])
+        for count in range(min(len(words), 3), 1, -1)
+    ]
+    first_with_each_later = (
+        [letters[0] + letter for letter in letters[1:]] if letters else []
+    )
+    found = []
+    for candidate in initials + first_with_each_later:
+        if candidate not in taken and candidate not in found:
+            found.append(candidate)
+    return found[:limit]
+
+
+def taken_prefixes(entries):
+    return {
+        entry
+        for entry in entries
+        if not entry.startswith(".") and entry not in SERVER_DATABASES
+    }
+
+
+def config_entries(text):
+    """Each (full key, value) line of the config; a block header has value ''."""
+    block = None
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, _, value = line.strip().partition(":")
+        value = value.strip().strip("\"'")
+        if not line[0].isspace():
+            block = key if not value else None
+            yield key, value
+        elif block:
+            yield f"{block}.{key}", value
+
+
+def config_values(text):
+    wanted = dict(WANTED_KEYS)
+    return {
+        key: value for key, value in config_entries(text) if key in wanted and value
+    }
+
+
+def unreadable_keys(text):
+    """The wanted keys (or the block holding them) the reader cannot trust."""
+    wanted = dict(WANTED_KEYS)
+    blocks = {key.split(".")[0] for key in wanted if "." in key}
+    seen = set()
+    found = []
+    for key, value in config_entries(text):
+        if key not in wanted and key not in blocks:
+            continue
+        flow = value.startswith(("[", "{"))
+        twice = key in wanted and value and key in seen
+        if (flow or twice) and key not in found:
+            found.append(key)
+        seen.add(key)
+    return found
+
+
+def check_prefix(prefix, taken):
+    if not PREFIX_PATTERN.fullmatch(prefix):
+        return (
+            f'"{prefix}" is not a valid prefix: use lower-case letters, digits and '
+            "hyphens, starting with a letter, at least two characters"
+        )
+    if prefix in taken:
+        return f'"{prefix}" is already used on the shared dolt server'
+    return None
+
+
+def database_of(metadata_text):
+    """The dolt database named in .beads/metadata.json text; None when no file."""
+    if metadata_text is None:
+        return None
+    try:
+        database = json.loads(metadata_text)["dolt_database"]
+    except (ValueError, KeyError, TypeError) as err:
+        raise ValueError(f"cannot read .beads/metadata.json: {err!r}") from err
+    if not isinstance(database, str) or not EXISTING_PREFIX_PATTERN.fullmatch(database):
+        raise ValueError(
+            f"cannot read .beads/metadata.json: dolt_database {database!r} "
+            "is not a valid prefix"
+        )
+    return database
+
+
+def choose_prefix(prefix, config_prefix, taken, database=None):
+    """The prefix to use and the error, if any."""
+    if config_prefix:
+        if prefix and prefix != config_prefix:
+            return None, (
+                f'config already has issue-prefix "{config_prefix}", not "{prefix}"'
+            )
+        return config_prefix, None
+    if database:
+        if prefix and prefix != database:
+            return None, f'already initialised with prefix "{database}", not "{prefix}"'
+        return database, None
+    if not prefix:
+        return None, "a prefix is needed: pass --prefix with one of the candidates"
+    return prefix, check_prefix(prefix, taken)
+
+
+def write_entry(key, wanted, current):
+    if current is None:
+        status = "add"
+    elif current == wanted:
+        status = "keep"
+    else:
+        status = "differs"
+    return {"key": key, "wanted": wanted, "current": current, "status": status}
+
+
+def plan(name, config_text, prefix, taken, database=None):
+    unreadable = unreadable_keys(config_text or "")
+    if unreadable:
+        return {
+            "name": name,
+            "candidates": [],
+            "init": False,
+            "error": f"cannot read .beads/config.yaml: {', '.join(unreadable)}",
+            "writes": [],
+        }
+    values = config_values(config_text or "")
+    config_prefix = values.get("issue-prefix")
+    chosen, error = choose_prefix(prefix, config_prefix, taken, database)
+    result = {
+        "name": name,
+        "candidates": [] if config_prefix or database else candidates(name, taken),
+        "init": False,
+        "error": error,
+        "writes": [],
+    }
+    if error:
+        return result
+    wanted_values = dict(WANTED_KEYS, **{"issue-prefix": chosen})
+    result["init"] = config_text is None and not database
+    result["writes"] = [
+        write_entry(key, wanted_values[key], values.get(key)) for key, _ in WANTED_KEYS
+    ]
+    return result
+
+
+def read_config(repo):
+    path = repo / ".beads" / "config.yaml"
+    if not path.exists():
+        return None
+    return path.read_bytes().decode("utf-8")
+
+
+def read_metadata(repo):
+    path = repo / ".beads" / "metadata.json"
+    if not path.exists():
+        return None
+    return path.read_bytes().decode("utf-8")
+
+
+def dolt_entries(dolt_dir):
+    if not dolt_dir.is_dir():
+        return []
+    return [entry.name for entry in dolt_dir.iterdir() if entry.is_dir()]
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="beads-plan", description=__doc__)
+    parser.add_argument("--repo", required=True, type=Path)
+    parser.add_argument("--prefix")
+    parser.add_argument(
+        "--dolt-dir",
+        type=Path,
+        default=None,
+    )
+    args = parser.parse_args(argv)
+    if args.dolt_dir is None:
+        home = os.environ.get("HOME")
+        if not home:
+            print(
+                "beads-plan: HOME is not set, so the shared dolt server's "
+                "directory is unknown; set HOME or pass --dolt-dir",
+                file=sys.stderr,
+            )
+            return 1
+        args.dolt_dir = Path(home) / ".beads" / "shared-server" / "dolt"
+    repo = args.repo.resolve()
+    try:
+        config_text = read_config(repo)
+    except UnicodeDecodeError as err:
+        print(f"{repo}/.beads/config.yaml is not valid UTF-8: {err}", file=sys.stderr)
+        return 1
+    try:
+        database = database_of(read_metadata(repo))
+    except (UnicodeDecodeError, ValueError) as err:
+        print(f"{repo}/.beads/metadata.json: {err}", file=sys.stderr)
+        return 1
+    taken = taken_prefixes(dolt_entries(args.dolt_dir))
+    print(
+        json.dumps(
+            plan(repo.name, config_text, args.prefix, taken, database),
+            indent=2,
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

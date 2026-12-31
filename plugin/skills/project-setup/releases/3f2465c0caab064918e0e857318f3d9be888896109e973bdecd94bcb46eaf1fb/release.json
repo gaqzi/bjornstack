@@ -1,0 +1,12 @@
+{
+  "from": "c75d0cb2eb3461d56974180bfd5bbeafd44e7c5ab5a173988d84a339fd08902e",
+  "files": {
+    "script/context": "68bf88af0ceb80cb6e794faa515304f3eccd4055efadc4b3539b64ba77427c7f",
+    "script/decisions": "ad8ab5e827dc2b79098a4b4768e9cab20915e0b890439642af1d03a8ecc60148",
+    ".beads/PRIME.md#block": "f12c9111ef9b22c266630534eaa5bf5fea09ed7e32c6f1c643db36c79407ef3e",
+    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784",
+    "script/fmt": "da1405d2f85eb281b75aca2579d602354c060c626b854e5b4d13f68e421cd021",
+    "script/fmt.d/markdown": "35b08e1ed190cc775ec343de3b50a5f70a6cd0e5e6be45c9c03630829f470e35"
+  },
+  "note": "Breaking release, with one manual step in a project that has a flake.nix: add a line FLAKE_DEV_SHELL = \"<name>\"; to its dev shell; install refuses until it is there. The shipped scripts then re-run themselves through nix develop when started outside that shell. A project with no flake.nix runs them as before."
+}

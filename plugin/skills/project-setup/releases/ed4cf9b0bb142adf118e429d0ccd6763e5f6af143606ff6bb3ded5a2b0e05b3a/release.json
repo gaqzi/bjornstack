@@ -1,0 +1,10 @@
+{
+  "from": "f7f790f8334dab8506c471969632b4339f379008ec17e3e030188658543dd98b",
+  "files": {
+    "script/context": "68bf88af0ceb80cb6e794faa515304f3eccd4055efadc4b3539b64ba77427c7f",
+    "script/decisions": "ad8ab5e827dc2b79098a4b4768e9cab20915e0b890439642af1d03a8ecc60148",
+    ".beads/PRIME.md#block": "84a7541543918fc5f43ce6b79499cb7252a84e72a7f611dfaca71c2777a93787",
+    "CLAUDE.md#block": "78eff8113d8605ce399794893caa2a7907c888175085c1fca82706625ea052e0"
+  },
+  "note": "Wording, no action: the PRIME block is reorganised. One list says where each kind of thing goes (a bead, a decision or rule, a memory, the handoff). Landing and pushing follow the project's instructions, and a standing instruction there or from the user is the go-ahead each time it applies; without one, agents neither push nor ask to. A go-ahead to push covers git push and then bd dolt push. The CLAUDE.md block says to run script/decisions after creating a decision too."
+}

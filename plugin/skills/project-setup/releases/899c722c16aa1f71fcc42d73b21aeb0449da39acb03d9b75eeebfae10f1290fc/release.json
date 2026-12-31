@@ -1,0 +1,10 @@
+{
+  "from": "ed4cf9b0bb142adf118e429d0ccd6763e5f6af143606ff6bb3ded5a2b0e05b3a",
+  "files": {
+    "script/context": "68bf88af0ceb80cb6e794faa515304f3eccd4055efadc4b3539b64ba77427c7f",
+    "script/decisions": "ad8ab5e827dc2b79098a4b4768e9cab20915e0b890439642af1d03a8ecc60148",
+    ".beads/PRIME.md#block": "7f1a430ed65e92b69d0d2a7b0c6987f4e00c23d6658bce42336f171bf7eabd62",
+    "CLAUDE.md#block": "78eff8113d8605ce399794893caa2a7907c888175085c1fca82706625ea052e0"
+  },
+  "note": "Wording, no action: the PRIME block says how to postpone a bead, so that bd brings it back and not a note. It is blocked by the bead it waits for, deferred until a date, blocked by a local bead for a step bd cannot see (another repo, a release, the human's second look), or, for a plain not now, deferred with a reason."
+}

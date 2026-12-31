@@ -1,0 +1,163 @@
+#!/bin/sh
+# Format the repo's files by handing them to the formatters in
+# script/fmt.d/, from the repo root.
+#
+# Usage: script/fmt [--all]
+#
+# Files: by default the changed files (staged and unstaged changes
+# against HEAD, plus untracked files git does not ignore). With --all,
+# or with CI set, every tracked file. Files that are not on disk and
+# files under workflow/skills/*/evals/files/ are dropped, and so are
+# symlinks.
+# Mode: `fmt` locally, `fmt --check` with CI set (changes nothing).
+#
+# Each executable in script/fmt.d/ is a formatter, run in name order.
+# `<formatter> file-types` prints space-separated file types without
+# the dot. A file matches a type when its name ends in `.<type>`, a
+# literal, case-sensitive compare. `*` means the formatter takes no
+# files and always runs as `<formatter> fmt [--check]`. Otherwise it
+# runs as `<formatter> fmt [--check] files...` with the matching files,
+# and only if any match.
+#
+# Every formatter runs even if an earlier one failed. Exits 1 if any
+# did, 2 for a bad argument or a git failure.
+cd "$(dirname "$0")/.." || exit 2
+
+# Flake guard: when flake.nix sets one dev shell with a line
+# FLAKE_DEV_SHELL = "<name>";, run only inside that shell and otherwise
+# re-run through nix develop, once: the re-run sets FLAKE_GUARD_RERUN,
+# and a shell that still lacks the marker is refused. No flake.nix: run
+# as before. Shell builtins only, so it needs no tool before the shell
+# is entered.
+flake_guard() {
+	guard_root=.
+	[ -f "$guard_root/flake.nix" ] || return 0
+	guard_name=
+	guard_conflict=
+	guard_open='FLAKE_DEV_SHELL = "'
+	while IFS= read -r guard_line || [ -n "$guard_line" ]; do
+		guard_line=${guard_line#"${guard_line%%[! 	]*}"}
+		case $guard_line in
+		"$guard_open"*) ;;
+		*) continue ;;
+		esac
+		guard_value=${guard_line#"$guard_open"}
+		case $guard_value in
+		*\"*) ;;
+		*) continue ;;
+		esac
+		guard_after=${guard_value#*\"}
+		guard_value=${guard_value%%\"*}
+		case $guard_after in
+		\;*) ;;
+		*) continue ;;
+		esac
+		[ -n "$guard_value" ] || continue
+		if [ -n "$guard_name" ] && [ "$guard_name" != "$guard_value" ]; then
+			guard_conflict=1
+			break
+		fi
+		guard_name=$guard_value
+	done <"$guard_root/flake.nix"
+	if [ -z "$guard_name" ] || [ -n "$guard_conflict" ]; then
+		echo 'script/fmt: flake.nix sets no single FLAKE_DEV_SHELL; add a line FLAKE_DEV_SHELL = "<name>"; to its dev shell' >&2
+		exit 1
+	fi
+	[ "${FLAKE_DEV_SHELL:-}" = "$guard_name" ] && return 0
+	command -v nix >/dev/null || {
+		echo 'script/fmt: nix not found; install it from https://nixos.org/download and enable flakes' >&2
+		exit 1
+	}
+	[ -z "${FLAKE_GUARD_RERUN:-}" ] || {
+		echo 'script/fmt: nix develop entered a shell whose FLAKE_DEV_SHELL is not "'"$guard_name"'"; add the line FLAKE_DEV_SHELL = "'"$guard_name"'"; to the flake'"'"'s default dev shell' >&2
+		exit 1
+	}
+	FLAKE_GUARD_RERUN=1 exec nix develop -c script/fmt "$@"
+}
+flake_guard "$@"
+
+all=
+case "${1:-}" in
+'') ;;
+--all) all=1 ;;
+*)
+	echo "usage: script/fmt [--all]" >&2
+	exit 2
+	;;
+esac
+[ "$#" -le 1 ] || {
+	echo "usage: script/fmt [--all]" >&2
+	exit 2
+}
+
+git_list() {
+	git -c core.quotepath=off "$@" || {
+		echo "script/fmt: git $* failed" >&2
+		return 1
+	}
+}
+
+if [ -n "$all" ] || [ -n "${CI:-}" ]; then
+	listed=$(git_list ls-files) || exit 2
+else
+	changed=$(git_list diff --name-only HEAD) || exit 2
+	untracked=$(git_list ls-files --others --exclude-standard) || exit 2
+	listed=$(printf '%s\n%s\n' "$changed" "$untracked" | sort -u)
+fi
+
+mode=fmt
+[ -n "${CI:-}" ] && mode="fmt --check"
+
+# one file per line; names with newlines are not supported. Globbing
+# is off here and again where the list is split, so a name like a*.md
+# is not expanded.
+set -f
+files=
+newline='
+'
+while IFS= read -r file; do
+	[ -n "$file" ] && [ -f "$file" ] && [ ! -L "$file" ] || continue
+	case "$file" in
+	workflow/skills/*/evals/files/*) continue ;;
+	esac
+	files="$files$file$newline"
+done <<EOF2
+$listed
+EOF2
+set +f
+
+failed=0
+for formatter in script/fmt.d/*; do
+	[ -x "$formatter" ] || continue
+	types=$("$formatter" file-types) || {
+		echo "script/fmt: $formatter file-types failed" >&2
+		failed=1
+		continue
+	}
+	if [ "$types" = "*" ]; then
+		# $mode is two words on purpose
+		"$formatter" $mode || failed=1
+		continue
+	fi
+	set --
+	oldifs=$IFS
+	IFS=$newline
+	set -f
+	for file in $files; do
+		IFS=$oldifs
+		for type in $types; do
+			case "$file" in
+			*."$type")
+				set -- "$@" "$file"
+				break
+				;;
+			esac
+		done
+		IFS=$newline
+	done
+	IFS=$oldifs
+	set +f
+	[ "$#" -gt 0 ] || continue
+	"$formatter" $mode "$@" || failed=1
+done
+exit "$failed"

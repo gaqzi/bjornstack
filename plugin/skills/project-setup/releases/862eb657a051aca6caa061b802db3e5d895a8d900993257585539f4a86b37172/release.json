@@ -1,0 +1,10 @@
+{
+  "from": "1bcc45b5aedbb201615b7b88433cdeb31899a9a5488e774b178e1d872c786a0b",
+  "files": {
+    "script/context": "6f73fb7f0c9f75fbac1eec66cab0c482f85b69c3a6ddb30e588b2a2fbbf1902c",
+    "script/decisions": "cc1385617c1313161ee6b4b9359268e4a783338cad99a6e5671580171fe81e7d",
+    ".beads/PRIME.md#block": "40c63ad97070ad674d704993e30a47f380e85d8af6bca252a4878e6c07da96c8",
+    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784"
+  },
+  "note": "Wording, no action: script/context reads a rules file written with CRLF line endings or a leading BOM as it reads the LF file, so its frontmatter is stripped and its lines print unchanged."
+}

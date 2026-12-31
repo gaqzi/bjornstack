@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Plan the git hooks and the SessionStart hook of one repo without changing anything.
+
+usage: hooks-plan --repo DIR
+
+Prints one JSON document on stdout: an error (or null), core.hooksPath (the
+value wanted, the value now, and add, keep or replaces), the git hook files
+that stop running when core.hooksPath is set to beads' hooks, and the
+SessionStart "bd prime --hook-json" hook in .claude/settings.json (its status
+add, keep or create, and the settings text that follows when it is written).
+Nothing is written. A plan that cannot proceed says why in "error" and the
+exit status is still 0: not a git repo, a settings path that is not a regular
+file, or a settings file that is not UTF-8 or not usable JSON. Bad arguments
+exit 2.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+WANTED_HOOKS_PATH = ".beads/hooks"
+PRIME_COMMAND = "bd prime --hook-json"
+SETTINGS_FILE = ".claude/settings.json"
+OWN_HOOKS_DIR = ".git/hooks"
+
+
+def git_hooks_path(current):
+    if current is None:
+        status = "add"
+    elif current == WANTED_HOOKS_PATH:
+        status = "keep"
+    else:
+        status = "replaces"
+    return {"wanted": WANTED_HOOKS_PATH, "now": current, "status": status}
+
+
+def hook_files(names):
+    return sorted(name for name in names if not name.endswith(".sample"))
+
+
+def settings_error(reason):
+    return ValueError(f"cannot read {SETTINGS_FILE}: {reason}")
+
+
+def parse_settings(text):
+    try:
+        settings = json.loads(text)
+    except ValueError as err:
+        raise settings_error(f"not valid JSON: {err}") from err
+    if not isinstance(settings, dict):
+        raise settings_error("the top level is not an object")
+    hooks = settings.get("hooks", {})
+    if not isinstance(hooks, dict):
+        raise settings_error('"hooks" is not an object')
+    if not isinstance(hooks.get("SessionStart", []), list):
+        raise settings_error('"hooks.SessionStart" is not a list')
+    return settings
+
+
+def has_prime_command(entries):
+    return any(
+        isinstance(hook, dict) and hook.get("command") == PRIME_COMMAND
+        for entry in entries
+        if isinstance(entry, dict) and isinstance(entry.get("hooks"), list)
+        for hook in entry["hooks"]
+    )
+
+
+def settings_text_of(settings):
+    return json.dumps(settings, indent=2) + "\n"
+
+
+def session_hook(text):
+    """The plan for the SessionStart prime hook, given the settings text or None."""
+    result = {"file": SETTINGS_FILE, "command": PRIME_COMMAND}
+    settings = {} if text is None else parse_settings(text)
+    entries = settings.get("hooks", {}).get("SessionStart", [])
+    if has_prime_command(entries):
+        return {**result, "status": "keep", "settings_after": None}
+    entry = {"matcher": "", "hooks": [{"type": "command", "command": PRIME_COMMAND}]}
+    hooks = settings.setdefault("hooks", {})
+    hooks["SessionStart"] = [*entries, entry]
+    return {
+        **result,
+        "status": "create" if text is None else "add",
+        "settings_after": settings_text_of(settings),
+    }
+
+
+def plan(hooks_path_now, hooks_dir_names, settings_text, hooks_dir=OWN_HOOKS_DIR):
+    result = {
+        "error": None,
+        "core_hooks_path": git_hooks_path(hooks_path_now),
+        "git_hooks_files": [],
+        "session_hook": None,
+    }
+    try:
+        result["session_hook"] = session_hook(settings_text)
+    except ValueError as err:
+        result["error"] = str(err)
+        return result
+    if hooks_path_now != WANTED_HOOKS_PATH:
+        result["git_hooks_files"] = [
+            f"{hooks_dir}/{name}" for name in hook_files(hooks_dir_names)
+        ]
+    return result
+
+
+def git(repo, *args):
+    """Stdout of a git command in repo, or None when git fails."""
+    done = subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        return None
+    return done.stdout.strip()
+
+
+def read_settings(repo):
+    path = repo / SETTINGS_FILE
+    if not path.exists() and not path.is_symlink():
+        return None
+    if not path.is_file():
+        raise settings_error(f"{path} is not a regular file")
+    try:
+        return path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as err:
+        raise settings_error(f"{path} is not valid UTF-8: {err}") from err
+
+
+def hooks_dir_of(repo):
+    """(label, dir) of the repo's own git hooks dir, which core.hooksPath bypasses."""
+    git_dir = Path(git(repo, "rev-parse", "--absolute-git-dir"))
+    path = git(repo, "rev-parse", "--git-common-dir")
+    absolute = (repo / path / "hooks").resolve()
+    if absolute == (git_dir / "hooks").resolve():
+        return OWN_HOOKS_DIR, absolute
+    return str(absolute), absolute
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="hooks-plan", description=__doc__)
+    parser.add_argument("--repo", required=True, type=Path)
+    args = parser.parse_args(argv)
+    repo = args.repo.resolve()
+    if git(repo, "rev-parse", "--git-dir") is None:
+        result = plan(None, [], None)
+        result["error"] = f"{repo} is not a git repository"
+        result["session_hook"] = None
+        print(json.dumps(result, indent=2))
+        return 0
+    hooks_path_now = git(repo, "config", "--get", "core.hooksPath") or None
+    label, hooks_dir = hooks_dir_of(repo)
+    names = [p.name for p in hooks_dir.iterdir()] if hooks_dir.is_dir() else []
+    try:
+        settings_text = read_settings(repo)
+    except ValueError as err:
+        result = plan(hooks_path_now, [], None)
+        result.update(error=str(err), session_hook=None)
+        print(json.dumps(result, indent=2))
+        return 0
+    print(json.dumps(plan(hooks_path_now, names, settings_text, label), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

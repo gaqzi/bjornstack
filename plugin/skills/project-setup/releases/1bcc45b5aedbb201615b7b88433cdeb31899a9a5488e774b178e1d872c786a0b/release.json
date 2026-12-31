@@ -1,0 +1,10 @@
+{
+  "from": "200381abbcb4438b34e9c135e82ec62cf8c25694ad9c11f4947de4a3866cb4f3",
+  "files": {
+    "script/context": "0817522a1fcff0132037dd2a67d945cfc676b5fb98ea315a80fccf6121313ea7",
+    "script/decisions": "cc1385617c1313161ee6b4b9359268e4a783338cad99a6e5671580171fe81e7d",
+    ".beads/PRIME.md#block": "40c63ad97070ad674d704993e30a47f380e85d8af6bca252a4878e6c07da96c8",
+    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784"
+  },
+  "note": "Wording, no action: the .beads/PRIME.md block says when to file a memory and when to propose a decision, and gains a Memories section; its Starting work and Recording work text is shorter."
+}

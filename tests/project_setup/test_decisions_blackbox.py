@@ -1,0 +1,355 @@
+"""Black-box tests of script/decisions, run as a subprocess against a fake bd.
+
+The file is small by design: the rules live in unit tests of the script's
+pure functions. Here only the wiring is proved: what the maintainer sees
+and what is left in docs/ for an empty repo, a failing bd, and answers
+that are not bead records, plus one superseded decision as the happy path
+of a non-empty index, and the first refusal that reads the areas file (a
+decision with no area label), and an absent areas file (the OSError path is
+reachable only through the real filesystem; the other unreadable shapes are
+unit-tested as NotAreasFile), and the output refusal that matters most
+(docs/decisions.md a link out of the repo: nothing outside is touched).
+The other output-refusal rows (docs a link, docs/decisions.md not a
+regular file) are table rows of output_refusal in
+test_decisions_output_unit.py: the refusal is a function of the
+filesystem and the path, and the wiring (refused first, exit 1) is
+already proved by this one row. Rows, states, ordering, the other area
+refusals (unknown label, malformed areas-file key) and escaping are
+proved in unit tests of the pure functions: each is a literal in and a
+literal out, and a subprocess per row would only re-prove them slowly.
+"""
+
+import shutil
+import subprocess
+from dataclasses import dataclass, replace
+
+import pytest
+
+from project_setup import a
+from project_setup.scripts import env_with_first_on_path, script_path
+
+pytestmark = pytest.mark.slow
+
+
+@dataclass(frozen=True)
+class Run:
+    exit_code: int
+    stdout: str
+    stderr: object
+    index: object
+    docs: tuple
+    index_is_link: bool = False
+    outside_file: object = None
+    outside_dir: object = None
+
+
+def run(**overrides):
+    return replace(
+        Run(
+            exit_code=0,
+            stdout="wrote docs/decisions.md\n",
+            stderr=None,
+            index=a.empty_index(),
+            docs=("decisions.md",),
+        ),
+        **overrides,
+    )
+
+
+def index_left_as_it_was(**overrides):
+    return run(
+        exit_code=1,
+        stdout="",
+        index="Stale content",
+        **overrides,
+    )
+
+
+def run_script(
+    repo,
+    fake_bin,
+    tmp_path,
+    stale=None,
+    answer=None,
+    answer_bytes=None,
+    fail=None,
+    areas_file_present=True,
+    index_link_to_outside_file=False,
+    locale=None,
+):
+    shutil.copy(script_path("decisions"), repo / "script" / "decisions")
+    (repo / "script" / "decisions").chmod(0o755)
+    if not areas_file_present:
+        (repo / ".beads" / "workflow-project-areas.json").unlink()
+    if stale is not None:
+        (repo / "docs").mkdir()
+        (repo / "docs" / "decisions.md").write_text(stale)
+    outside = tmp_path / "outside"
+    if index_link_to_outside_file:
+        outside.mkdir()
+        (outside / "file").write_text("OUTSIDE")
+        (repo / "docs").mkdir()
+        (repo / "docs" / "decisions.md").symlink_to(outside / "file")
+    extra = {}
+    if answer is not None:
+        records = tmp_path / "answer"
+        records.write_text(answer, encoding="utf-8")
+        extra["BD_FAKE_RECORDS"] = str(records)
+    if answer_bytes is not None:
+        records = tmp_path / "answer"
+        records.write_bytes(answer_bytes)
+        extra["BD_FAKE_RECORDS"] = str(records)
+    if fail is not None:
+        extra["BD_FAKE_FAIL"] = fail
+    extra.update(locale or {})
+    done = subprocess.run(
+        ["script/decisions"],
+        cwd=repo,
+        env=env_with_first_on_path(fake_bin, **extra),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    docs = repo / "docs"
+    index = docs / "decisions.md"
+    return Run(
+        exit_code=done.returncode,
+        stdout=done.stdout,
+        stderr=done.stderr,
+        index=index.read_text() if index.exists() else None,
+        docs=tuple(sorted(p.name for p in docs.iterdir())) if docs.exists() else (),
+        index_is_link=index.is_symlink(),
+        outside_file=(outside / "file").read_text() if outside.exists() else None,
+        outside_dir=tuple(sorted(p.name for p in outside.iterdir()))
+        if outside.exists()
+        else None,
+    )
+
+
+def test_a_repo_with_no_decisions_gets_the_empty_index(repo, fake_bin, tmp_path):
+    got = run_script(repo, fake_bin, tmp_path)
+
+    assert replace(got, stderr=None) == run()
+
+
+def test_a_decision_superseded_by_another_is_listed_with_what_replaced_it(
+    repo, fake_bin, tmp_path
+):
+    d1 = (
+        a.decision()
+        .with_id("rb-d1")
+        .with_title("Amounts are stored in cents")
+        .accepted()
+    )
+    d2 = (
+        a.decision()
+        .with_id("rb-d2")
+        .with_title("Amounts are stored as floats")
+        .accepted()
+        .superseded_by("rb-d1")
+    )
+
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        answer=a.jsonl(d1.build(), d2.build()),
+    )
+
+    assert replace(got, stderr=None) == run(
+        index="""\
+# Decisions
+
+Generated by `script/decisions` from the decision beads. To change it,
+change the bead and rerun the script. How decisions are made and recorded:
+`.beads/PRIME.md`.
+
+| Bead | Decision | Areas |
+|---|---|---|
+| rb-d1 | Amounts are stored in cents | api |
+| rb-d2 | Amounts are stored as floats | api |
+
+## Accepted
+
+### rb-d1: Amounts are stored in cents
+
+Areas: api
+
+d
+
+## To decide
+
+## Superseded or withdrawn
+
+### rb-d2: Amounts are stored as floats
+
+"""
+        "Areas: api  \n"
+        "Closed: accepted  \n"
+        """\
+Superseded by: rb-d1
+
+d
+"""
+    )
+
+
+def test_bd_output_that_is_not_utf8_leaves_the_index_as_it_was(
+    repo, fake_bin, tmp_path
+):
+    d1 = a.decision().with_id("rb-d1").with_title("Define?schema").accepted()
+
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer_bytes=a.jsonl(d1.build()).encode("utf-8").replace(b"?", b"\xff"),
+        locale={"LANG": "C", "LC_ALL": "C"},
+    )
+
+    assert got == index_left_as_it_was(
+        stderr="script/decisions: bd output is not UTF-8\n"
+    )
+
+
+def test_a_bd_that_fails_leaves_the_index_as_it_was(repo, fake_bin, tmp_path):
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        fail="bd: database is locked",
+    )
+
+    assert replace(got, stderr=None) == index_left_as_it_was()
+    assert "bd: database is locked" in got.stderr
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param("not json\n", id="the string not json"),
+        pytest.param(
+            '{"error": "no database"}\n', id="a JSON object that is not a bead"
+        ),
+        pytest.param("7\n", id="the JSON number 7"),
+        pytest.param(
+            a.jsonl(a.decision().build()) + '"x"\n',
+            id="a decision record, then the string x",
+        ),
+    ],
+)
+def test_an_answer_that_is_not_bead_records_leaves_the_index_as_it_was(
+    repo, fake_bin, tmp_path, answer
+):
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer=answer,
+    )
+
+    assert replace(got, stderr=None) == index_left_as_it_was()
+    assert "bd did not return bead records" in got.stderr
+
+
+def test_an_answer_that_is_not_bead_records_names_the_line_and_not_the_records_before_it(
+    repo, fake_bin, tmp_path
+):
+    first = a.decision().with_title("Use a distinctive queue").build()
+
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer=a.jsonl(first) + '"x"\n',
+    )
+
+    assert 'line 2: "x"' in got.stderr
+    assert "Use a distinctive queue" not in got.stderr
+
+
+def test_an_answer_that_is_not_bead_records_prints_its_excerpt_on_one_line_free_of_controls(
+    repo, fake_bin, tmp_path
+):
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer="<html>not json\x1b[2J\r\n",
+    )
+
+    assert (
+        got.stderr
+        == "script/decisions: bd did not return bead records: line 1: <html>not json [2J \n"
+    )
+
+
+def test_a_decision_with_no_area_label_leaves_the_index_as_it_was_and_says_which_decision(
+    repo, fake_bin, tmp_path
+):
+    d5 = a.decision().with_id("rb-d5").with_title("Retry exports twice").with_labels()
+
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        answer=a.jsonl(d5.build()),
+    )
+
+    assert replace(got, stderr=None) == index_left_as_it_was()
+    assert "rb-d5: no valid area label" in got.stderr.splitlines()
+    assert (
+        "fix the area labels (areas: api, web), then rerun script/decisions"
+        in got.stderr.splitlines()
+    )
+
+
+def test_an_absent_areas_file_leaves_the_index_as_it_was_and_says_so(
+    repo, fake_bin, tmp_path
+):
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        stale="Stale content",
+        areas_file_present=False,
+    )
+
+    assert replace(got, stderr=None) == index_left_as_it_was()
+    assert (
+        "script/decisions: cannot read the areas from .beads/workflow-project-areas.json"
+        in got.stderr.splitlines()
+    )
+    assert any("No such file" in line for line in got.stderr.splitlines()[1:])
+
+
+def test_a_decisions_file_that_is_a_link_out_of_the_repo_is_refused_and_nothing_outside_changes(
+    repo, fake_bin, tmp_path
+):
+    got = run_script(
+        repo,
+        fake_bin,
+        tmp_path,
+        index_link_to_outside_file=True,
+        fail="bd: database is locked",
+        areas_file_present=False,
+    )
+
+    assert replace(got, stderr=None) == run(
+        exit_code=1,
+        stdout="",
+        index="OUTSIDE",
+        index_is_link=True,
+        outside_file="OUTSIDE",
+        outside_dir=("file",),
+    )
+    assert got.stderr == (
+        "script/decisions: docs or docs/decisions.md is a symlink; "
+        "refusing to write through it\n"
+    )

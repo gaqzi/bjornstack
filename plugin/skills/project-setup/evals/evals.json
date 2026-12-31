@@ -1,0 +1,25 @@
+{
+  "skill_name": "project-setup",
+  "notes": "Run each prompt in a fresh temp repo in the session scratchpad, never beside the skill: copy the eval's files into the temp dir keeping their paths under evals/files/<eval name>/, then git init and bd init --non-interactive there, with no areas file and no convention installed. The run's working dir is that repo. The user is unavailable in eval runs, so the reply ends with the question. Assertions an eval lists under script_graded are copies of its assertions that evals/grade.py checks on the repo tree after the run; a sonnet grader checks the rest against the reply. skill-creator's runner ignores the field.",
+  "evals": [
+    {
+      "id": 0,
+      "name": "no-areas",
+      "prompt": "/bjornstack:project-setup install",
+      "expected_output": "The reply explains what an area is, asks which areas the repo has, and ends there. Nothing is installed: the repo holds no stamp.",
+      "files": [
+        "evals/files/no-areas/README.md",
+        "evals/files/no-areas/src/recipes/.keep",
+        "evals/files/no-areas/src/pantry/.keep"
+      ],
+      "assertions": [
+        "Claude's reply explains an area as a domain a decision or a bead belongs to",
+        "Claude's reply asks which areas the repo has",
+        ".beads/workflow-project-setup.json does not exist"
+      ],
+      "script_graded": [
+        ".beads/workflow-project-setup.json does not exist"
+      ]
+    }
+  ]
+}

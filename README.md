@@ -185,6 +185,10 @@ plugins installed there is one, bjornstack's.
 `reviewer-spec`, `reviewer-quality` and, when the change calls for it,
 `reviewer-security`. The agents are in `plugin/agents/`.
 
+`/bjornstack:project-setup install` gives a repo the convention for
+tracking its work and decisions, and `/bjornstack:project-setup update`
+brings a set-up repo to the current one. Only you can start it.
+
 bjornstack reaches a project through three channels: the plugin, the
 Go module and the flake; see [bs-op4r](docs/decisions.md) for the
 decision.

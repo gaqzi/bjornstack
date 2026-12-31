@@ -1,0 +1,12 @@
+{
+  "from": "33afaab5a955d168585684d256312ad7a86badcb5e6b23a604cb05349cf6f4ea",
+  "files": {
+    "script/context": "e1d28880498a2bc97b29160d3db51e3219e1e37ce2f817279782d41bde2b250c",
+    "script/decisions": "53b7aae53d711d96c751a9bd98304e5dd32a1732339854e872e230bea68f21a5",
+    ".beads/PRIME.md#block": "f12c9111ef9b22c266630534eaa5bf5fea09ed7e32c6f1c643db36c79407ef3e",
+    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784",
+    "script/fmt": "75d548d946b8f98b2395c1a952d8b3060265f3f2231b04a3d2bede4f89d2932d",
+    "script/fmt.d/markdown": "cc6a9f6d01979007a8a7e1bf612e222c693544ac7beeb04a7622fa07a8bec01d"
+  },
+  "note": "Breaking release, with one manual step for a fresh install: add a uv line in .tool-versions (uvx runs the formatter). Only a fresh install ships the formatter, script/fmt and script/fmt.d/markdown, which formats Markdown with mdformat 0.7.22 through uvx; a fresh install also prints the hint to call script/fmt from script/test. An upgrade does not install the formatter yet, so nothing is needed on an upgraded repo."
+}

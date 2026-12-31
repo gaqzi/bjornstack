@@ -1,0 +1,10 @@
+{
+  "from": "cc90fe3abfe352445e5ff8d6f0a34b1cefcb241e8b0a208ce666b59f59309792",
+  "files": {
+    "script/context": "2d2dfd428cbae639eca498d310e3f799784b1ffae2454d6c027d1c2ba6b502bc",
+    "script/decisions": "2786b4ad3d7600d9b207a8818eacfa63e6e267358c6ee4fec2e16beb21b0a2dd",
+    ".beads/PRIME.md#block": "e11be723d3ae14aaa582a5a50eb9b6b79249097db4f1d3e47d803d2ace03fe83",
+    "CLAUDE.md#block": "78eff8113d8605ce399794893caa2a7907c888175085c1fca82706625ea052e0"
+  },
+  "note": "Breaking release: script/context and script/decisions start through nix develop in their #! line, so they need nix and a flake.nix whose default dev shell has python3, and run only from inside the repo; install refuses a repo with no flake.nix. They no longer read FLAKE_DEV_SHELL."
+}

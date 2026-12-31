@@ -7,6 +7,8 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "markdown-it-py>=3.0.0",
+    "mdit-py-plugins>=0.4.2",
     "pytest",
     "pytest-xdist>=3.8.0",
 ]
@@ -20,4 +22,5 @@ markers = [
     "dispatch_scripts: every test under tests/dispatch_scripts/",
     "suspected_flaky(note): failed once with no code change; the note is added to the failure output of its real-git half (tests/dispatch_scripts/suspected_flaky.py, bs-ydst)",
     "work_status: every test under tests/work_status/",
+    "project_setup: every test under tests/project_setup/",
 ]

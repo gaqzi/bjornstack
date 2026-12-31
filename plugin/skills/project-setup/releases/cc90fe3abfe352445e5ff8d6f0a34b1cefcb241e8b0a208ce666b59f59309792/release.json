@@ -1,0 +1,10 @@
+{
+  "from": "899c722c16aa1f71fcc42d73b21aeb0449da39acb03d9b75eeebfae10f1290fc",
+  "files": {
+    "script/context": "68bf88af0ceb80cb6e794faa515304f3eccd4055efadc4b3539b64ba77427c7f",
+    "script/decisions": "ad8ab5e827dc2b79098a4b4768e9cab20915e0b890439642af1d03a8ecc60148",
+    ".beads/PRIME.md#block": "e11be723d3ae14aaa582a5a50eb9b6b79249097db4f1d3e47d803d2ace03fe83",
+    "CLAUDE.md#block": "78eff8113d8605ce399794893caa2a7907c888175085c1fca82706625ea052e0"
+  },
+  "note": "Wording, no action: the PRIME block shows the command that appends to a bead's notes, since bd refuses --notes on a bead that has some, and labels an idea triage only when the human wants it kept."
+}

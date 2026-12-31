@@ -1,0 +1,10 @@
+{
+  "from": "758588cc4165ef0c2ef332343dbe1c515f548aaa1116ade059a860835e4c8f79",
+  "files": {
+    "script/context": "dd462a2938b4d49caf5ca06245dc8d72b1de61570309c73baf18e9105a39fd92",
+    "script/decisions": "ff8e718156431af817fc36210e6007dfdcc4e4fd489fe51faff9d50f811f1931",
+    ".beads/PRIME.md#block": "40c63ad97070ad674d704993e30a47f380e85d8af6bca252a4878e6c07da96c8",
+    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784"
+  },
+  "note": "Wording, no action: script/context --claim reads bd's export first and refuses, before any claim, an id that is not exactly a bead's id (a prefix, a typo) and an export that fails, so bd never receives an id that has not matched exactly."
+}

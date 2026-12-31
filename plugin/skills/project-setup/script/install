@@ -1,0 +1,863 @@
+#!/bin/sh
+# Usage: script/install [--to <repo>] --areas <json> [--release <name>]
+#                       [--prefix <prefix>] [--remote <url|skip>]
+#
+# Exit codes: 0 done, 1 refused or failed, 2 bad arguments, 3 .beads/PRIME.md
+# is a symlink or hard-linked to another file (refused before any write).
+#
+# Installs the current release, or the release <name> when --release is
+# given, into <repo> (default: the working directory) and stamps it. <json>
+# is the whole areas-file document. Three cases, by the repo's stamp
+# (.beads/workflow-project-setup.json):
+#   - Stamp absent: a fresh install. It first refuses, before writing
+#     anything, when script/context or script/decisions already exists and
+#     is not a regular file byte-identical to the release's, or when
+#     .beads/ or script/ is not writable (or, if absent, cannot be created
+#     because the repo root is not writable).
+#     A release that holds files/script/fmt also ships the formatter,
+#     script/fmt and script/fmt.d/markdown, copied executable and checked like
+#     the two scripts above (differing file, symlink, unwritable), plus a
+#     refusal when script/fmt.d exists and is not a writable searchable
+#     directory. Then, as the last check before the first write (after the
+#     beads, hooks and backup plans), it refuses unless .tool-versions has a
+#     line whose first field is uv ("nothing was written"), since
+#     script/fmt.d/markdown runs mdformat through uv. The last line of the
+#     output is then a notice to call script/fmt from script/test.
+#   - Stamp present: it first refuses unless the four files it manages
+#     (script/context, script/decisions and the marked blocks of
+#     .beads/PRIME.md and CLAUDE.md) still hash to the stamp's values, then
+#     walks the chain to that release and runs its migrations. It also
+#     rewrites the formatter files its stamp lists (script/fmt and
+#     script/fmt.d/markdown), after checking them against the stamp like the
+#     four files above, and refuses before writing when script/fmt.d exists
+#     but is not a writable searchable directory; it never installs a
+#     formatter into a stamp without those keys. A release that ships no
+#     formatter leaves those files unread and unwritten, whatever the repo
+#     did to them, and its stamp no longer lists them.
+#   - Stamp already at the release (its release is the one installed and it
+#     has no "migrated"): it says so and writes nothing.
+#
+# Fresh and stamped runs also refuse, just before the uv check (which stays
+# the last check before the first write), when the release's scripts start
+# through nix develop and the repo root has no flake.nix ("nothing was
+# written").
+#
+# The stamp's "release" and "files" mean "the repo's files come from this
+# release". An upgrade moves them only at its last write, the stamp; a failure
+# after the scripts are written and before the stamp is written puts back the
+# scripts, PRIME.md and CLAUDE.md. Each of those is written as a temp file in
+# its own directory and renamed over its target.
+# After each migration that completes it writes only "migrated", the last
+# release whose migration completed, so a run that fails midway names the
+# files' release and a retry runs only the migrations after "migrated".
+#
+# Beads step (fresh install only): when --prefix is given or
+# .beads/config.yaml or .beads/metadata.json exists, script/beads-plan plans the beads setup and bd
+# runs it in the repo root: `bd init` when there is no config, then the plan
+# is made again; bd init has just written .beads/metadata.json, so the
+# re-plan reads the prefix from its dolt_database and does not check it
+# against the shared server. Real bd init does not write issue-prefix to config.yaml,
+# so when the plan says to add it, install appends `issue-prefix: "P"` to
+# .beads/config.yaml itself; other keys are set with `bd config set`. It runs after
+# every refusal and before the first write; a plan error or a failing bd call
+# exits 1. --prefix on a stamped repo exits 2.
+#
+# The three plans (hooks, beads, backup) are all made before the first
+# write; then come the beads writes (bd init and the config keys), the hooks
+# step and the backup step, in that order.
+#
+# Hooks step (right after the beads writes, so exactly when it runs):
+# script/hooks-plan is run before the first bd call and a plan error exits 1
+# with nothing written. bd init gets --skip-hooks --skip-agents. After the
+# config keys, `bd hooks install --beads` runs, core.hooksPath is set to the
+# literal .beads/hooks, and the plan's SessionStart "bd prime --hook-json"
+# settings are written to .claude/settings.json (when the plan has any). If
+# that file cannot be written, install prints the hook JSON to add by hand
+# and goes on.
+#
+# Backup step (the last of the three): script/backup-plan --repo <repo>
+# [--remote X] is run before the first bd call, after the beads and hooks
+# plans. A plan error exits 1 with nothing written, and so does a plan that
+# asks (a repo with no git origin and no --remote), naming `--remote
+# <url|skip>`. After the hooks step it plans again. With skip it prints
+# "backup skipped" and does nothing else. Otherwise it removes the dolt
+# remote origin when the plan replaces it, adds it with --allow-git-origin
+# when the plan adds or replaces it, sets sync.remote unless the plan keeps
+# it, and always runs `bd dolt push`. A failing push exits 1 with bd's output
+# and the remote stays.
+set -eu
+
+here=$(cd "$(dirname "$0")/.." && pwd)
+to=$PWD
+areas=
+release=
+prefix=
+remote=
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --to) [ $# -ge 2 ] || { echo "install: --to needs a repo path" >&2; exit 2; }; to=$2; shift ;;
+    --areas) [ $# -ge 2 ] || { echo "install: --areas needs a json document" >&2; exit 2; }; areas=$2; shift ;;
+    --release) [ $# -ge 2 ] || { echo "install: --release needs a release name" >&2; exit 2; }; release=$2; shift ;;
+    --prefix) [ $# -ge 2 ] || { echo "install: --prefix needs a prefix" >&2; exit 2; }; prefix=$2; shift ;;
+    --remote) [ $# -ge 2 ] || { echo "install: --remote needs a url or skip" >&2; exit 2; }; remote=$2; shift ;;
+    *) echo "install: unknown argument: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+[ -n "$areas" ] || { echo "install: --areas is required" >&2; exit 2; }
+[ -d "$to" ] || { echo "install: repo $to is not a directory" >&2; exit 1; }
+
+stamp=$to/.beads/workflow-project-setup.json
+
+# A release name is one path segment of letters, digits, dot, underscore and
+# hyphen that starts with a letter or digit and holds no "..".
+valid_release_name() {
+  case "$1" in
+    '' | *..* | [!A-Za-z0-9]* | *[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+}
+
+# The first 12 characters of a release name, as printed to the user.
+short_name() {
+  printf '%s' "$1" | cut -c 1-12
+}
+
+# Hex sha256 of stdin.
+sha256_hex() {
+  if command -v shasum >/dev/null 2>&1; then shasum -a 256; else sha256sum; fi | cut -d ' ' -f 1
+}
+
+# True when the file holds no NUL byte.
+has_no_nul() {
+  [ "$(LC_ALL=C tr -d '\000' < "$1" | wc -c | tr -d ' ')" = "$(wc -c < "$1" | tr -d ' ')" ]
+}
+
+# Hash of a regular readable file's bytes; empty (a mismatch) otherwise.
+script_hash() {
+  [ -f "$1" ] && [ -r "$1" ] || return 0
+  sha256_hex < "$1"
+}
+
+# Succeeds when the file holds exactly one opening and one closing marker
+# line, opening first, and no NUL.
+holds_one_block() {
+  has_no_nul "$1" || return 1
+  awk '
+    $0 == "<!-- workflow:project-setup -->" { opens++; if (closes) bad = 1 }
+    $0 == "<!-- /workflow:project-setup -->" { closes++; if (!opens) bad = 1 }
+    END { exit !(opens == 1 && closes == 1 && !bad) }
+  ' "$1"
+}
+
+# Hash of the lines between the one opening and the one closing marker line,
+# opening first; empty (a mismatch) when the file does not hold exactly that.
+block_hash() {
+  [ -f "$1" ] && [ -r "$1" ] || return 0
+  holds_one_block "$1" || return 0
+  awk '
+    $0 == "<!-- /workflow:project-setup -->" { inside = 0 }
+    inside { print }
+    $0 == "<!-- workflow:project-setup -->" { inside = 1 }
+  ' "$1" | sha256_hex
+}
+
+# The keys, in order, whose installed content differs from the stamp's hash
+# for the stamped release; one per line.
+keys_unlike_stamp() {
+  for key in script/context script/decisions .beads/PRIME.md#block CLAUDE.md#block $fmt_upgrade; do
+    case "$key" in
+      script/*) actual=$(script_hash "$to/$key") ;;
+      *) actual=$(block_hash "$to/${key%#block}") ;;
+    esac
+    expected=$(jq -r --arg k "$key" 'if (.files | type) == "object" and (.files[$k] | type) == "string" then .files[$k] else empty end' "$stamp" 2>/dev/null || true)
+    if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
+      echo "$key"
+    fi
+  done
+}
+
+# The scripts, in order, that exist in the repo and are not regular files
+# byte-identical to the release's; one per line.
+scripts_unlike_release() {
+  for key in $(shipped_scripts); do
+    if [ -e "$to/$key" ]; then
+      if [ ! -f "$to/$key" ] || ! cmp -s "$to/$key" "$files/$key"; then
+        echo "$key"
+      fi
+    fi
+  done
+}
+
+# Refuses, before anything is written, when a managed file that exists cannot
+# be written by this user.
+require_managed_files_writable() {
+  for key in .beads/PRIME.md $(shipped_scripts); do
+    if [ -e "$to/$key" ] && [ ! -w "$to/$key" ]; then
+      echo "install: $(printf '%s' "$to/$key" | tr -d '\n\r') must be writable by this user; nothing was written" >&2
+      exit 1
+    fi
+  done
+}
+
+# Refuses, before anything is written, when the areas file or PRIME.md exists
+# and is not a regular file this user can read and write. A PRIME.md this
+# user cannot write is left to require_managed_files_writable, which names
+# it so, as it did before this check existed.
+require_fresh_files_regular() {
+  for key in .beads/workflow-project-areas.json .beads/PRIME.md; do
+    if [ -e "$to/$key" ] && { [ ! -f "$to/$key" ] || { [ ! -r "$to/$key" ] && [ -w "$to/$key" ]; } || { [ ! -w "$to/$key" ] && [ "$key" != .beads/PRIME.md ]; }; }; then
+      echo "install: $(printf '%s' "$to/$key" | tr -d '\n\r') must be a regular file this user can read and write; nothing was written" >&2
+      exit 1
+    fi
+  done
+}
+
+# Replaces the lines of file between the markers (inclusive) with block.
+replace_marked_block() {
+  awk -v block="$2" '
+    $0 == "<!-- /workflow:project-setup -->" && skipping { skipping = 0; next }
+    skipping { next }
+    $0 == "<!-- workflow:project-setup -->" { while ((getline line < block) > 0) print line; close(block); skipping = 1; next }
+    { print }
+  ' "$1"
+}
+
+releases=$(cd "${PROJECT_SETUP_RELEASES:-$here/releases}" && pwd -P) ||
+  { echo "install: releases directory ${PROJECT_SETUP_RELEASES:-$here/releases} cannot be entered; nothing was written" >&2; exit 1; }
+if [ -z "$release" ]; then
+  release=$(cat "$releases/current") ||
+    { echo "install: cannot read $releases/current; nothing was written" >&2; exit 1; }
+fi
+valid_release_name "$release" ||
+  { echo "install: release name is not letters, digits, '.', '_' or '-' starting with a letter or digit; nothing was written" >&2; exit 1; }
+files=$releases/$release/files
+manifest=$releases/$release/release.json
+[ -f "$manifest" ] || { echo "install: release $release not found" >&2; exit 1; }
+
+# A release that holds files/script/fmt ships the formatter too: script/fmt and
+# script/fmt.d/markdown. fmt_fresh is set when this run installs it (no stamp).
+fmt_ships=
+[ ! -f "$files/script/fmt" ] || fmt_ships=1
+fmt_fresh=
+# On an upgrade, the formatter files the stamp lists and the release ships.
+fmt_upgrade=
+if [ -n "$fmt_ships" ] && [ -f "$stamp" ]; then
+  for key in script/fmt script/fmt.d/markdown; do
+    if [ -f "$files/$key" ] && [ "$(jq -r --arg k "$key" 'if (.files | type) == "object" and (.files[$k] | type) == "string" then "y" else empty end' "$stamp" 2>/dev/null || true)" = y ]; then
+      fmt_upgrade="$fmt_upgrade $key"
+    fi
+  done
+fi
+[ -z "$fmt_ships" ] || [ -e "$stamp" ] || fmt_fresh=1
+# The scripts this run writes, relative to the repo, one per line. Fresh:
+# context, decisions and, if a formatter ships, script/fmt and fmt.d/markdown.
+# Stamped: context, decisions and the formatter files its stamp lists.
+shipped_scripts() {
+  echo script/context
+  echo script/decisions
+  [ -z "$fmt_fresh" ] || { echo script/fmt; echo script/fmt.d/markdown; }
+  for key in $fmt_upgrade; do echo "$key"; done
+}
+
+printf '%s\n' "$areas" | jq -e '.areas | type == "object"' >/dev/null ||
+  { echo "install: --areas must be a JSON document whose .areas is an object" >&2; exit 2; }
+printf '%s\n' "$areas" | jq -e '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)] | length == 0' >/dev/null ||
+  { echo "install: --areas keys must match [a-z0-9][a-z0-9_-]*; offending: $(printf '%s\n' "$areas" | jq -c '[.areas | keys[] | select(test("\\A[a-z0-9][a-z0-9_-]*\\z") | not)]')" >&2; exit 2; }
+
+# PRIME.md is replaced by rename, but a link to another file means the repo
+# shares it; refuse before any hash check or write, with exit 3.
+prime=$to/.beads/PRIME.md
+if [ -L "$prime" ]; then
+  echo "install: .beads/PRIME.md is a symlink; nothing was written" >&2
+  exit 3
+fi
+if [ -f "$prime" ] && [ -n "$(find "$prime" -links +1)" ]; then
+  echo "install: .beads/PRIME.md is hard-linked to another file; nothing was written" >&2
+  exit 3
+fi
+
+# True when this run writes into script/fmt.d: a fresh formatter install or an
+# upgrade of script/fmt.d/markdown.
+writes_fmt_d() {
+  [ -n "$fmt_fresh" ] && return 0
+  case "$fmt_upgrade" in *script/fmt.d/markdown*) return 0 ;; esac
+  return 1
+}
+
+# Refuses, before anything is written, when script/fmt.d exists and this run
+# writes into it but it is not a writable searchable directory.
+require_fmt_d_usable() {
+  writes_fmt_d || return 0
+  [ -e "$to/script/fmt.d" ] || return 0
+  if [ ! -d "$to/script/fmt.d" ] || [ ! -w "$to/script/fmt.d" ] || [ ! -x "$to/script/fmt.d" ]; then
+    echo "install: script/fmt.d must be a directory this user can write to and search; nothing was written" >&2
+    exit 1
+  fi
+}
+
+for managed in script $(shipped_scripts) $(writes_fmt_d && echo script/fmt.d) .beads CLAUDE.md .beads/workflow-project-areas.json .beads/workflow-project-setup.json .beads/config.yaml .claude .claude/settings.json; do
+  [ ! -L "$to/$managed" ] || { echo "install: $to/$managed is a symlink; refusing to write through it" >&2; exit 1; }
+done
+
+claude=$to/CLAUDE.md
+if [ -e "$claude" ] && { [ ! -f "$claude" ] || [ ! -r "$claude" ] || [ ! -w "$claude" ]; }; then
+  echo "install: $claude must be a regular file this user can read and write; nothing was written" >&2
+  exit 1
+fi
+
+# Refuses, before anything is written, when one of the directories named
+# (relative to the repo) exists and this user cannot write to and search it,
+# or is absent while the repo root is not writable. An entry that is not a
+# directory is left to the checks that name it.
+require_dirs_writable() {
+  for dir in "$@"; do
+    if [ -d "$to/$dir" ]; then
+      if [ ! -w "$to/$dir" ] || [ ! -x "$to/$dir" ]; then
+        echo "install: $dir/ is not writable and searchable by this user; nothing was written" >&2
+        exit 1
+      fi
+    elif [ ! -e "$to/$dir" ] && [ ! -w "$to" ]; then
+      echo "install: $dir/ cannot be created, repo root is not writable; nothing was written" >&2
+      exit 1
+    fi
+  done
+}
+
+if [ ! -e "$stamp" ]; then
+  require_dirs_writable .beads script
+else
+  require_dirs_writable .beads
+fi
+
+if [ ! -w "$to" ]; then
+  echo "install: repo root $(printf '%s' "$to" | tr -d '\n\r') is not writable, so CLAUDE.md cannot be replaced; nothing was written" >&2
+  exit 1
+fi
+
+if [ -e "$stamp" ] && { [ ! -f "$stamp" ] || [ ! -r "$stamp" ] || [ ! -w "$stamp" ]; }; then
+  echo "install: $stamp must be a regular file this user can read and write; nothing was written" >&2
+  exit 1
+fi
+
+# An absent stamp is a fresh install; a stamp that exists but holds no
+# release is refused before anything is written. A release name that is not
+# valid is labelled "an unrecognised release" below and refused later as off
+# the chain.
+stamped=$(jq -r '.release // empty' "$stamp" 2>/dev/null || true)
+if [ -e "$stamp" ] && [ -z "$stamped" ]; then
+  echo "refusing: .beads/workflow-project-setup.json holds no valid release; nothing was written" >&2
+  exit 1
+fi
+stamped_label=$(short_name "$stamped")
+[ -z "$stamped_label" ] || stamped_label="release $stamped_label"
+if [ -n "$stamped" ] && ! valid_release_name "$stamped"; then
+  stamped_label="an unrecognised release"
+fi
+migrated_type=$(jq -r 'if has("migrated") and (.migrated | type) != "string" then .migrated | type else empty end' "$stamp" 2>/dev/null || true)
+if [ -e "$stamp" ] && [ -n "$migrated_type" ]; then
+  echo "refusing: .beads/workflow-project-setup.json migrated has type $migrated_type, must be a string; nothing was written" >&2
+  exit 1
+fi
+migrated=$(jq -r 'if (.migrated | type) == "string" then .migrated else empty end' "$stamp" 2>/dev/null || true)
+if [ -n "$stamped" ] && [ -n "$prefix" ]; then
+  echo "install: --prefix applies only to a fresh install, and this repo is already installed" >&2
+  exit 2
+fi
+if [ "$stamped" = "$release" ] && [ -z "$migrated" ]; then
+  echo "already at release $(short_name "$release")"
+  exit 0
+fi
+
+if [ -n "$stamped" ]; then
+  unlike=$(keys_unlike_stamp)
+  if [ -n "$unlike" ]; then
+    echo "refusing: these differ from $stamped_label:" >&2
+    printf '%s\n' "$unlike" >&2
+    exit 1
+  fi
+  require_managed_files_writable
+  require_fmt_d_usable
+else
+  # The order differs between the paths and is kept from before: a fresh
+  # install reports an unwritable managed file before a differing script.
+  require_fresh_files_regular
+  require_managed_files_writable
+  require_fmt_d_usable
+  unlike=$(scripts_unlike_release)
+  if [ -n "$unlike" ]; then
+    echo "refusing: these already exist and differ from release $(short_name "$release"):" >&2
+    printf '%s\n' "$unlike" >&2
+    exit 1
+  fi
+  for marked_file in "$to/.beads/PRIME.md" "$claude"; do
+    if [ -f "$marked_file" ] && ! holds_one_block "$marked_file" &&
+      { grep -qxF '<!-- workflow:project-setup -->' "$marked_file" || grep -qxF '<!-- /workflow:project-setup -->' "$marked_file" || ! has_no_nul "$marked_file"; }; then
+      echo "install: $marked_file holds a malformed or duplicated workflow:project-setup block, or a NUL byte; nothing was written" >&2
+      exit 1
+    fi
+  done
+fi
+
+# Runs one bd step in the repo root; a failure names the step and shows bd's
+# output.
+run_bd_step() {
+  name=$1
+  shift
+  if ! bd_output=$(cd "$to" && bd "$@" 2>&1); then
+    echo "install: step \"$name\" failed" >&2
+    printf '%s\n' "$bd_output" >&2
+    exit 1
+  fi
+}
+
+# Appends the issue-prefix line to .beads/config.yaml, starting a new line
+# first when the file does not end with one.
+write_issue_prefix() {
+  config=$to/.beads/config.yaml
+  if ! write_error=$({
+    if [ -s "$config" ] && [ -n "$(tail -c 1 "$config")" ]; then echo; fi
+    printf 'issue-prefix: "%s"\n' "$1"
+  } 2>&1 >> "$config"); then
+    echo "install: step \"write issue-prefix\" failed" >&2
+    printf '%s\n' "$write_error" >&2
+    exit 1
+  fi
+}
+
+# Plans the beads setup into $plan; a plan that cannot proceed exits 1.
+plan_beads() {
+  set -- --repo "$to"
+  [ -z "$prefix" ] || set -- "$@" --prefix "$prefix"
+  plan=$("$here/script/beads-plan" "$@") ||
+    { echo "install: beads-plan failed for $to; nothing was written" >&2; exit 1; }
+  plan_error=$(printf '%s\n' "$plan" | jq -r '.error // empty')
+  if [ -n "$plan_error" ]; then
+    echo "install: $plan_error; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# Plans the git hooks and the SessionStart hook into $hooks_plan; a plan that
+# cannot proceed exits 1.
+plan_hooks() {
+  hooks_plan=$("$here/script/hooks-plan" --repo "$to") ||
+    { echo "install: hooks-plan failed for $to; nothing was written" >&2; exit 1; }
+  hooks_plan_error=$(printf '%s\n' "$hooks_plan" | jq -r '.error // empty')
+  if [ -n "$hooks_plan_error" ]; then
+    echo "install: $hooks_plan_error; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# Plans the dolt backup remote into $backup_plan; a plan that cannot proceed
+# exits 1.
+plan_backup() {
+  set -- --repo "$to"
+  [ -z "$remote" ] || set -- "$@" --remote "$remote"
+  backup_plan=$("$here/script/backup-plan" "$@") ||
+    { echo "install: backup-plan failed for $to; nothing was written" >&2; exit 1; }
+  backup_plan_error=$(printf '%s\n' "$backup_plan" | jq -r '.error // empty')
+  if [ -n "$backup_plan_error" ]; then
+    echo "install: $backup_plan_error; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# Refuses, before any write, a repo whose backup remote the plan has to ask for.
+refuse_unanswered_backup() {
+  plan_backup
+  if [ "$(printf '%s\n' "$backup_plan" | jq -r '.remote.status')" = ask ]; then
+    echo "install: $to has no git origin to back up to; pass --remote <url|skip>; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# The backup step: plan again now that bd init may have set the remote, then
+# make the dolt remote and sync.remote match the plan and push.
+run_backup_step() {
+  plan_backup
+  remote_status=$(printf '%s\n' "$backup_plan" | jq -r '.remote.status')
+  if [ "$remote_status" = skip ]; then
+    echo "backup skipped"
+    return
+  fi
+  wanted=$(printf '%s\n' "$backup_plan" | jq -r '.remote.wanted')
+  [ "$remote_status" != replaces ] || run_bd_step "bd dolt remote remove" dolt remote remove origin
+  case "$remote_status" in
+    add | replaces) run_bd_step "bd dolt remote add" dolt remote add origin "$wanted" --allow-git-origin ;;
+  esac
+  if [ "$(printf '%s\n' "$backup_plan" | jq -r '.sync_remote.status')" != keep ]; then
+    run_bd_step "bd config set sync.remote" config set sync.remote "$wanted"
+  fi
+  run_bd_step "bd dolt push" dolt push
+}
+
+# Writes the settings text the hooks plan holds, if any, to
+# .claude/settings.json; when that cannot be written, shows the text to add.
+write_session_hook() {
+  settings_after=$(printf '%s\n' "$hooks_plan" | jq -r '.session_hook.settings_after // empty')
+  [ -n "$settings_after" ] || return 0
+  settings_next=
+  if mkdir -p "$to/.claude" 2>/dev/null &&
+    settings_next=$(mktemp "$to/.claude/.settings.json.XXXXXX" 2>/dev/null) &&
+    printf '%s\n' "$settings_after" > "$settings_next" &&
+    mv "$settings_next" "$to/.claude/settings.json" 2>/dev/null; then
+    echo "added the SessionStart hook to .claude/settings.json"
+  else
+    [ -z "$settings_next" ] || rm -f "$settings_next"
+    echo "install: could not write .claude/settings.json; add this hook to it yourself:" >&2
+    printf '%s\n' "$settings_after" | jq '.hooks.SessionStart[-1]' >&2
+  fi
+}
+
+# The hooks step: install beads' git hooks, point git at them, then add the
+# SessionStart hook.
+run_hooks_step() {
+  run_bd_step "bd hooks install" hooks install --beads
+  git -C "$to" config core.hooksPath .beads/hooks
+  write_session_hook
+}
+
+# The beads writes, from the plan in $plan: run bd init when planned and plan
+# again, then set each key the plan says to add, in plan order.
+run_beads_writes() {
+  if [ "$(printf '%s\n' "$plan" | jq -r '.init')" = true ]; then
+    chosen=$(printf '%s\n' "$plan" | jq -r '.writes[] | select(.key == "issue-prefix") | .wanted')
+    run_bd_step "bd init" init --prefix "$chosen" --shared-server --non-interactive --skip-hooks --skip-agents
+    plan_beads
+  fi
+  printf '%s\n' "$plan" | jq -r '.writes[] | select(.status == "add") | [.key, .wanted] | @tsv' |
+    while IFS="$(printf '\t')" read -r key value; do
+      if [ "$key" = issue-prefix ]; then
+        write_issue_prefix "$value"
+      else
+        run_bd_step "bd config set $key" config set "$key" "$value"
+      fi
+    done
+}
+
+# Refuses, before any write, a fresh install of the formatter into a repo whose
+# .tool-versions has no line starting with the field uv: script/fmt.d/markdown
+# runs mdformat through uv.
+require_uv() {
+  [ -n "$fmt_fresh" ] || return 0
+  if [ ! -f "$to/.tool-versions" ] || ! awk '$1 == "uv" { found = 1 } END { exit !found }' "$to/.tool-versions"; then
+    echo "install: .tool-versions names no uv, which script/fmt.d/markdown runs mdformat through; add a uv line and run install again; nothing was written" >&2
+    exit 1
+  fi
+}
+
+# Refuses, before any write, a repo with no flake.nix when the release's
+# scripts start through nix develop in their #! line, which needs one.
+require_flake() {
+  head -n 1 "$files/script/context" | grep -q "nix develop" || return 0
+  [ ! -f "$to/flake.nix" ] || return 0
+  echo "refusing: no flake.nix at the repo root; script/context and script/decisions run through nix develop; add a flake.nix with a default dev shell that has python3, then run install again; nothing was written" >&2
+  exit 1
+}
+
+beads_step=
+if [ -z "$stamped" ] && { [ -n "$prefix" ] || [ -e "$to/.beads/config.yaml" ] || [ -e "$to/.beads/metadata.json" ]; }; then
+  beads_step=1
+  plan_hooks
+  plan_beads
+  refuse_unanswered_backup
+fi
+require_flake
+require_uv
+if [ -n "$beads_step" ]; then
+  run_beads_writes
+  run_hooks_step
+  run_backup_step
+fi
+
+# Every temp file is made, and the two shipped scripts are copied into their
+# staged files, before the first migration runs, so a failure to make or fill
+# one fails the install with nothing migrated. PRIME.md, CLAUDE.md, the areas
+# file and the stamp are each written as a temp file in their own directory
+# and renamed over the target. The one exception is the temp file for each
+# "migrated" stamp, made after its migration ran; that is safe because the
+# .beads/ write check above has already passed, so making it cannot fail
+# for a missing right.
+prime_block= prime_merged= block= merged= stamp_next= context_staged= decisions_staged= context_backup= decisions_backup= fmt_backup= fmt_md_backup=
+prime_next= areas_next= stamp_final= prime_backup= claude_backup=
+prime_existed= claude_existed= prime_written= claude_written=
+prime_kept= claude_kept=
+restore_on_exit=
+restore_failed=
+# Puts the saved files back on a stamped repo; names in restore_failed
+# (relative to the repo) are the ones that could not be put back.
+restore_repo() {
+  restore_failed=
+  cat "$context_backup" > "$to/script/context" || restore_failed="$restore_failed script/context"
+  cat "$decisions_backup" > "$to/script/decisions" || restore_failed="$restore_failed script/decisions"
+  [ -z "$fmt_backup" ] || cat "$fmt_backup" > "$to/script/fmt" || restore_failed="$restore_failed script/fmt"
+  [ -z "$fmt_md_backup" ] || cat "$fmt_md_backup" > "$to/script/fmt.d/markdown" || restore_failed="$restore_failed script/fmt.d/markdown"
+  # A written file is renamed back from its backup, or removed when it did
+  # not exist before the install.
+  if [ -n "$prime_written" ]; then
+    if [ -n "$prime_existed" ]; then mv "$prime_backup" "$to/.beads/PRIME.md"; else rm -f "$to/.beads/PRIME.md"; fi ||
+      { restore_failed="$restore_failed .beads/PRIME.md"; [ -z "$prime_existed" ] || { prime_kept=$prime_backup; prime_backup=; }; }
+  fi
+  if [ -n "$claude_written" ]; then
+    if [ -n "$claude_existed" ]; then mv "$claude_backup" "$claude"; else rm -f "$claude"; fi ||
+      { restore_failed="$restore_failed CLAUDE.md"; [ -z "$claude_existed" ] || { claude_kept=$claude_backup; claude_backup=; }; }
+  fi
+}
+report_restore_failed() {
+  for name in $restore_failed; do
+    kept=
+    case $name in
+      .beads/PRIME.md) kept=$prime_kept ;;
+      CLAUDE.md) kept=$claude_kept ;;
+    esac
+    if [ -n "$kept" ]; then
+      echo "install: could not restore $to/$name; the stamp no longer matches it; the pre-run copy is kept at $kept" >&2
+    else
+      echo "install: could not restore $to/$name; the stamp no longer matches it" >&2
+    fi
+  done
+}
+cleanup() {
+  if [ -n "$restore_on_exit" ]; then
+    restore_repo
+    if [ -z "$restore_failed" ]; then
+      echo "install: the repo was restored to $stamped_label" >&2
+    else
+      report_restore_failed
+    fi
+  fi
+  rm -f "$prime_block" "$prime_merged" "$block" "$merged" "$stamp_next" "$context_staged" "$decisions_staged" "$context_backup" "$decisions_backup" "$fmt_backup" "$fmt_md_backup" \
+    "$prime_next" "$areas_next" "$stamp_final" "$prime_backup" "$claude_backup"
+}
+trap cleanup EXIT
+mkdir -p "$to/script" "$to/.beads"
+prime_block=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime.XXXXXX")
+prime_merged=$(mktemp "${TMPDIR:-/tmp}/project-setup-prime-merged.XXXXXX")
+block=$(mktemp "${TMPDIR:-/tmp}/project-setup-block.XXXXXX")
+merged=$(mktemp "$to/.CLAUDE.md.XXXXXX")
+prime_next=$(mktemp "$to/.beads/.PRIME.md.XXXXXX")
+[ -n "$stamped" ] || areas_next=$(mktemp "$to/.beads/.workflow-project-areas.json.XXXXXX")
+stamp_final=$(mktemp "$to/.beads/.workflow-project-setup.json.XXXXXX")
+context_staged=$(mktemp "${TMPDIR:-/tmp}/project-setup-context.XXXXXX")
+decisions_staged=$(mktemp "${TMPDIR:-/tmp}/project-setup-decisions.XXXXXX")
+context_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-context.XXXXXX")
+decisions_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-decisions.XXXXXX")
+if [ -n "$stamped" ]; then
+  prime_backup=$(mktemp "$to/.beads/.PRIME.md.XXXXXX")
+  claude_backup=$(mktemp "$to/.CLAUDE.md.XXXXXX")
+  case "$fmt_upgrade" in *" script/fmt "* | *" script/fmt") fmt_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-fmt.XXXXXX") ;; esac
+  case "$fmt_upgrade" in *script/fmt.d/markdown*) fmt_md_backup=$(mktemp "${TMPDIR:-/tmp}/project-setup-backup-fmt-md.XXXXXX") ;; esac
+fi
+cp "$files/script/context" "$context_staged"
+cp "$files/script/decisions" "$decisions_staged"
+
+# Releases after the stamped one, oldest first; empty on a fresh install.
+chain=
+migration_output=
+if [ -n "$stamped" ]; then
+  at=$release
+  steps=0
+  while [ "$at" != "$stamped" ]; do
+    chain="$at $chain"
+    at=$(jq -r '.from // empty' "$releases/$at/release.json" 2>/dev/null || true)
+    steps=$((steps + 1))
+    if [ -z "$at" ] || [ "$steps" -gt 1000 ]; then
+      echo "install: $stamped_label is not on the chain to $(short_name "$release"), refusing" >&2
+      exit 1
+    fi
+    valid_release_name "$at" ||
+      { echo "install: a release.json on the chain to $release names an invalid parent release; nothing was written" >&2; exit 1; }
+  done
+
+  # A "migrated" that is not on the chain from the stamped release to the
+  # target is refused like a stamped release that is not.
+  if [ -n "$migrated" ]; then
+    # A name that is not one release name never matches: it could hold
+    # several names separated by spaces.
+    case "$(valid_release_name "$migrated" && echo " $chain")" in
+      *" $migrated "*) ;;
+      *)
+        migrated_label="release $(short_name "$migrated")"
+        valid_release_name "$migrated" || migrated_label="an unrecognised release"
+        echo "install: $migrated_label is not on the chain to $(short_name "$release"), refusing" >&2
+        exit 1
+        ;;
+    esac
+  fi
+
+  # Migrations up to and including "migrated" ran in an earlier run; they
+  # are listed as done, and only those after it run now.
+  done_list=
+  ran_before=
+  [ -z "$migrated" ] || ran_before=1
+  for name in $chain; do
+    if [ -n "$ran_before" ]; then
+      [ ! -f "$releases/$name/migrate" ] || done_list="$done_list $(short_name "$name")"
+      [ "$name" != "$migrated" ] || ran_before=
+      continue
+    fi
+    [ -f "$releases/$name/migrate" ] || continue
+    if ! out=$(cd "$to" && sh "$releases/$name/migrate" 2>&1); then
+      [ -z "$out" ] || printf '%s\n' "$out"
+      if [ -n "$done_list" ]; then
+        echo "migration $(short_name "$name") failed, still at $stamped_label, migrations done:$done_list" >&2
+      else
+        echo "migration $(short_name "$name") failed, still at $stamped_label" >&2
+      fi
+      exit 1
+    fi
+    [ -z "$out" ] || migration_output="$migration_output$out
+"
+    # Only "migrated" moves: the repo's files are still the stamped
+    # release's, so the stamp keeps its release and hashes for the next run
+    # to check.
+    stamp_next=$(mktemp "$to/.beads/.workflow-project-setup.json.XXXXXX")
+    cp -p "$stamp" "$stamp_next"
+    jq --arg m "$name" '. + {migrated: $m}' "$stamp" > "$stamp_next"
+    mv "$stamp_next" "$stamp"
+    done_list="$done_list $(short_name "$name")"
+  done
+fi
+
+# On a stamped repo the current scripts, PRIME.md and CLAUDE.md are saved
+# first (the last two beside their targets, so putting them back is a
+# rename), so a failed write restores them and the repo stays at the stamp's
+# release.
+if [ -n "$stamped" ]; then
+  cp "$to/script/context" "$context_backup"
+  cp "$to/script/decisions" "$decisions_backup"
+  case "$fmt_upgrade" in *" script/fmt "* | *" script/fmt") cp "$to/script/fmt" "$fmt_backup" ;; esac
+  case "$fmt_upgrade" in *script/fmt.d/markdown*) cp "$to/script/fmt.d/markdown" "$fmt_md_backup" ;; esac
+  if [ -e "$to/.beads/PRIME.md" ]; then
+    cp -p "$to/.beads/PRIME.md" "$prime_backup"
+    prime_existed=1
+  fi
+  if [ -e "$claude" ]; then
+    cp -p "$claude" "$claude_backup"
+    claude_existed=1
+  fi
+fi
+# The scripts are written in place, which keeps an existing script's mode; a
+# new file gets 644, then +x.
+write_failed=
+cat "$context_staged" > "$to/script/context" || write_failed=context
+[ -n "$write_failed" ] || cat "$decisions_staged" > "$to/script/decisions" || write_failed=decisions
+if [ -z "$write_failed" ] && [ -n "$fmt_fresh" ]; then
+  mkdir -p "$to/script/fmt.d" && cat "$files/script/fmt" > "$to/script/fmt" || write_failed=fmt
+  [ -n "$write_failed" ] || cat "$files/script/fmt.d/markdown" > "$to/script/fmt.d/markdown" || write_failed=fmt.d/markdown
+fi
+for key in $fmt_upgrade; do
+  [ -n "$write_failed" ] || cat "$files/$key" > "$to/$key" || write_failed=${key#script/}
+done
+if [ -n "$write_failed" ]; then
+  if [ -n "$stamped" ]; then
+    restore_repo
+    if [ -z "$restore_failed" ]; then
+      echo "install: could not write $to/script/$write_failed; the repo was restored to $stamped_label" >&2
+    else
+      echo "install: could not write $to/script/$write_failed" >&2
+      report_restore_failed
+    fi
+  else
+    echo "install: could not write $to/script/$write_failed" >&2
+  fi
+  exit 1
+fi
+# From here to the stamp write, any failure puts the saved files back, so
+# they match the old stamp.
+[ -z "$stamped" ] || restore_on_exit=1
+chmod +x "$to/script/context" "$to/script/decisions"
+[ -z "$fmt_fresh" ] || chmod +x "$to/script/fmt" "$to/script/fmt.d/markdown"
+
+{
+  echo '<!-- workflow:project-setup -->'
+  cat "$files/PRIME.md.block"
+  echo '<!-- /workflow:project-setup -->'
+} > "$prime_block"
+# The hash check above guarantees one marked block in PRIME.md, but a
+# migration may have removed or rewritten the file since, so test for it
+# again. PRIME.md and CLAUDE.md are replaced by a rename, so the original's
+# mode is copied to the temp file; a new file gets 644 (mktemp makes 600).
+if [ -f "$prime" ] && grep -qxF '<!-- workflow:project-setup -->' "$prime"; then
+  replace_marked_block "$prime" "$prime_block" > "$prime_merged"
+else
+  { [ ! -f "$prime" ] || cat "$prime"; cat "$prime_block"; } > "$prime_merged"
+fi
+if [ -e "$prime" ]; then cp -p "$prime" "$prime_next"; else chmod 644 "$prime_next"; fi
+cat "$prime_merged" > "$prime_next"
+mv "$prime_next" "$prime"
+prime_written=1
+{
+  echo '<!-- workflow:project-setup -->'
+  cat "$files/CLAUDE.md.block"
+  echo '<!-- /workflow:project-setup -->'
+} > "$block"
+# Keep the original's mode; a new file gets 644 (mktemp makes 600).
+if [ -e "$claude" ]; then
+  cp -p "$claude" "$merged"
+  current=$claude
+else
+  chmod 644 "$merged"
+  current=/dev/null
+fi
+# A stamped repo held one marked block when the hash check ran; a migration
+# may have changed that since, so test again and replace the block if it is
+# still there. Otherwise replace the BEADS WITH DECISIONS section, which ends
+# at the next # or ## heading outside a code fence or at an HTML comment line
+# (bd init's BEGIN marker); else append the block after a blank line.
+if [ -e "$claude" ] && grep -qxF '<!-- workflow:project-setup -->' "$claude"; then
+  replace_marked_block "$claude" "$block" > "$merged"
+else
+awk -v block="$block" '
+  function emit(  line) { while ((getline line < block) > 0) print line; close(block) }
+  skipping && /^```/ { infence = !infence; next }
+  skipping && !infence && (/^##? / || /^<!--/) { print ""; skipping = 0 }
+  skipping { next }
+  $0 == "## BEADS WITH DECISIONS" { emit(); skipping = 1; found = 1; next }
+  { print }
+  END { if (!found) { if (NR > 0) print ""; emit() } }
+' "$current" > "$merged"
+fi
+mv "$merged" "$claude"
+claude_written=1
+
+if [ -z "$stamped" ]; then
+  if [ -e "$to/.beads/workflow-project-areas.json" ]; then cp -p "$to/.beads/workflow-project-areas.json" "$areas_next"; else chmod 644 "$areas_next"; fi
+  printf '%s\n' "$areas" | jq . > "$areas_next"
+  mv "$areas_next" "$to/.beads/workflow-project-areas.json"
+fi
+
+if [ -e "$stamp" ]; then cp -p "$stamp" "$stamp_final"; else chmod 644 "$stamp_final"; fi
+if [ -n "$stamped" ]; then
+  # An upgrade rewrites only the formatter files the old stamp listed, so the
+  # new stamp lists them only if the old one did, with the new hashes.
+  jq --arg r "$release" --slurpfile old "$stamp" '
+    ($old[0].files // {}) as $was |
+    {release: $r, files: (.files | with_entries(
+      if .key | IN("script/fmt", "script/fmt.d/markdown") then
+        (.key as $k | select($was | has($k)))
+      else . end))}' "$manifest" > "$stamp_final"
+else
+  jq --arg r "$release" '{release: $r, files: .files}' "$manifest" > "$stamp_final"
+fi
+mv "$stamp_final" "$stamp"
+restore_on_exit=
+
+if [ -n "$stamped" ]; then
+  echo "updated from $stamped_label to $(short_name "$release")"
+  printf '%s' "$migration_output"
+  for name in $chain; do
+    jq -r '.note // empty' "$releases/$name/release.json"
+  done
+else
+  echo "installed release $(short_name "$release")"
+fi
+
+# An unreadable or unparseable settings file counts as missing; a file that is
+# not a regular file is not read.
+if [ ! -f "$to/.claude/settings.json" ] || ! jq -e '[.hooks.SessionStart[]?.hooks[]? | select(.command == "bd prime --hook-json")] | length > 0' "$to/.claude/settings.json" >/dev/null 2>&1; then
+  echo 'SessionStart hook "bd prime --hook-json" not found in .claude/settings.json'
+fi
+[ -z "$fmt_fresh" ] || echo "script/fmt installed: call it from script/test so CI checks the markdown"

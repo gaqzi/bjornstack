@@ -1,0 +1,10 @@
+{
+  "from": "070d39d4d15f514f51a0938eda59c63e64353aa55e09ee88a244ede4a5097eb0",
+  "files": {
+    "script/context": "6ddab3691a6d498de455540bd61dc8bd3d37cc0f97ad000cfb77dcf1ca874257",
+    "script/decisions": "20940ea20d019fe47b94cd2079cac2584b484ae33c4cbda38fe5513c2bc348bc",
+    ".beads/PRIME.md#block": "40c63ad97070ad674d704993e30a47f380e85d8af6bca252a4878e6c07da96c8",
+    "CLAUDE.md#block": "9ff1246a55fcee529d3da230523a2042c8da7c48c6e30b989fb43d5b1f9f0784"
+  },
+  "note": "Wording, no action: script/context and script/decisions refuse bd output they cannot read (a record whose title is not a string, bytes that are not UTF-8, a failed export) with one stderr line instead of misreading it."
+}

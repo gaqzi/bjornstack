@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Plan the dolt backup remote of one repo without changing anything.
+
+usage: backup-plan --repo DIR [--remote URL|skip]
+
+Prints one JSON document on stdout: an error (or null), the git origin url (or
+null), the dolt remote named origin and the sync.remote key of
+.beads/config.yaml. Each of the two has the url wanted, the url now and a
+status: add, keep, replaces, skip or ask. With a git origin the dolt remote
+follows it (scp-like and ssh:// become git+ssh://, http(s):// become
+git+http(s)://) and --remote is an error. With no origin, --remote skip
+skips, --remote URL sets it, and no answer keeps the dolt remote now there
+is one and otherwise asks. The forms with a dolt form are ssh://, http(s)://
+and file:// urls (or their git+ forms), absolute paths and scp-like
+[user@]host:path. Nothing is written. A plan that cannot proceed says why in
+"error" and the exit status is still 0: not a git repo, a url with no dolt
+form, a url (git origin, --remote or the dolt remote now there) that carries a
+password or token (the error names which, never the url, and the plan shows
+none of them), a --remote with an origin, a sync block of
+.beads/config.yaml that cannot be read, or a bd that fails or prints no JSON.
+Bad arguments exit 2.
+"""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REMOTE_NAME = "origin"
+SYNC_KEY = "sync.remote"
+CONFIG_FILE = ".beads/config.yaml"
+METADATA_FILE = ".beads/metadata.json"
+DOLT_SCHEMES = ("git+ssh://", "git+https://", "git+http://", "git+file://")
+URL_SCHEMES = {
+    "ssh://": "git+ssh://",
+    "https://": "git+https://",
+    "http://": "git+http://",
+    "file://": "git+file://",
+}
+SCP_LIKE = re.compile(r"^(?:[^@/:\s]+@)?[^@/:\s]+:(?!//)([^\s]+)$")
+USERINFO = re.compile(r"^([a-z+]+)://([^/]*)@", re.IGNORECASE)
+ACCEPTED_FORMS = (
+    "an ssh://, http(s):// or file:// url, an absolute path, or scp-like host:path"
+)
+SYNC_BLOCK = "sync"
+
+
+def dolt_url(url):
+    """The dolt remote url for a git url, or None when it has none of the ACCEPTED_FORMS."""
+    if url.startswith(DOLT_SCHEMES):
+        return url
+    for scheme, dolt_scheme in URL_SCHEMES.items():
+        if url.startswith(scheme):
+            return dolt_scheme + url[len(scheme) :]
+    if url.startswith("/"):
+        return "git+file://" + url
+    if SCP_LIKE.match(url):
+        host, path = url.split(":", 1)
+        return f"git+ssh://{host}/{path.lstrip('/')}"
+    return None
+
+
+def has_credentials(url):
+    """True when a url carries a password or token: userinfo with a colon, or any on http(s). A bare ssh user is not."""
+    found = USERINFO.match(url)
+    if found is None:
+        return False
+    scheme, userinfo = found.group(1).lower(), found.group(2)
+    return ":" in userinfo or "http" in scheme
+
+
+def remote_status(wanted, now):
+    if now is None:
+        return "add"
+    return "keep" if now == wanted else "replaces"
+
+
+def config_entries(text):
+    """Each (full key, value) line of the config; a block header has value ''.
+
+    The same reading as beads-plan's config_entries.
+    """
+    block = None
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        key, _, value = line.strip().partition(":")
+        value = value.strip().strip("\"'")
+        if not line[0].isspace():
+            block = key if not value else None
+            yield key, value
+        elif block:
+            yield f"{block}.{key}", value
+
+
+def sync_remote_of(config_text):
+    """The remote under the top-level sync: block of a config.yaml, or None."""
+    for key, value in config_entries(config_text):
+        if key == SYNC_KEY:
+            return value or None
+    return None
+
+
+def unreadable_sync(config_text):
+    """True when the sync block cannot be trusted: flow form, or sync.remote twice."""
+    seen = False
+    for key, value in config_entries(config_text):
+        if key not in (SYNC_BLOCK, SYNC_KEY):
+            continue
+        if value.startswith(("[", "{")) or (key == SYNC_KEY and value and seen):
+            return True
+        seen = seen or key == SYNC_KEY
+    return False
+
+
+def wanted_url(origin, remote_arg, remote_now):
+    """(wanted, error, answered): the dolt url wanted and why none can be."""
+    sources = (
+        ("the git origin", origin),
+        ("--remote", remote_arg),
+        ("the existing dolt remote", remote_now),
+    )
+    for source, given in sources:
+        if given is not None and has_credentials(given):
+            return (
+                None,
+                (
+                    f"{source} carries a password or token in its url; "
+                    "use an ssh url or a credential helper instead"
+                ),
+                True,
+            )
+    if origin is not None:
+        if remote_arg is not None:
+            return (
+                None,
+                f"--remote {remote_arg!r} given but the dolt remote follows the git origin {origin!r}",
+                True,
+            )
+        wanted = dolt_url(origin)
+        if wanted is None:
+            return (
+                None,
+                f"the git origin {origin!r} has no dolt form (needs {ACCEPTED_FORMS})",
+                True,
+            )
+        return wanted, None, True
+    if remote_arg is None:
+        if remote_now is not None:
+            return remote_now, None, True
+        return None, None, False
+    if remote_arg == "skip":
+        return None, None, True
+    wanted = dolt_url(remote_arg)
+    if wanted is None:
+        return (
+            None,
+            f"--remote {remote_arg!r} has no dolt form (needs {ACCEPTED_FORMS})",
+            True,
+        )
+    return wanted, None, True
+
+
+def plan(origin, remote_arg, remote_now, config_text):
+    wanted, error, answered = wanted_url(origin, remote_arg, remote_now)
+    sync_now = sync_remote_of(config_text)
+    if error is None and unreadable_sync(config_text):
+        error = f"cannot read .beads/config.yaml: {SYNC_BLOCK}"
+        wanted, sync_now = None, None
+    origin, remote_shown, sync_shown = (
+        None if url is not None and has_credentials(url) else url
+        for url in (origin, remote_now, sync_now)
+    )
+    if error is not None:
+        status_of = lambda now: "skip"
+    elif wanted is not None:
+        status_of = lambda now: remote_status(wanted, now)
+    else:
+        status_of = lambda now: "skip" if answered else "ask"
+    return {
+        "error": error,
+        "origin": origin,
+        "remote": {
+            "name": REMOTE_NAME,
+            "wanted": wanted,
+            "now": remote_shown,
+            "status": status_of(remote_now),
+        },
+        "sync_remote": {
+            "key": SYNC_KEY,
+            "wanted": wanted,
+            "now": sync_shown,
+            "status": status_of(sync_now),
+        },
+    }
+
+
+def git(repo, *args):
+    """Stdout of a git command in repo, or None when git fails."""
+    done = subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+    )
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def dolt_remote_now(repo):
+    """The url of the dolt remote named origin, or None; ValueError when bd fails."""
+    done = subprocess.run(
+        ["bd", "dolt", "remote", "list", "--json"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        raise ValueError(
+            f"bd dolt remote list --json exited {done.returncode}: {done.stderr.strip() or done.stdout.strip()}"
+        )
+    try:
+        remotes = json.loads(done.stdout)
+    except ValueError as err:
+        raise ValueError(f"bd dolt remote list --json printed no JSON: {err}") from err
+    if not isinstance(remotes, list):
+        raise ValueError(  # noqa: TRY004
+            f"bd dolt remote list --json printed {done.stdout.strip()!r}, not a list"
+        )
+    for entry in remotes:
+        if isinstance(entry, dict) and entry.get("name") == REMOTE_NAME:
+            return entry.get("url")
+    return None
+
+
+def read_config(repo):
+    path = repo / CONFIG_FILE
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="backup-plan", description=__doc__)
+    parser.add_argument("--repo", required=True, type=Path)
+    parser.add_argument("--remote")
+    args = parser.parse_args(argv)
+    repo = args.repo.resolve()
+    if git(repo, "rev-parse", "--git-dir") is None:
+        result = plan(None, None, None, "")
+        result["error"] = f"{repo} is not a git repository"
+    else:
+        origin = git(repo, "config", "--get", "remote.origin.url") or None
+        try:
+            has_beads = (repo / METADATA_FILE).is_file()
+            remote_now = dolt_remote_now(repo) if has_beads else None
+            result = plan(origin, args.remote, remote_now, read_config(repo))
+        except ValueError as err:
+            result = plan(origin, args.remote, None, "")
+            result["error"] = str(err)
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
