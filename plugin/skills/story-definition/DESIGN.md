@@ -68,6 +68,81 @@ design record are in git, before the commit that removed it.
   would pay it several times. About eight is a sign that the phase is
   several, not a limit.
 
+## The scout
+
+The design skills' lookups are answered by `bjornstack:scout`
+(plugin/agents/scout.md), so that finding things costs little and its
+raw output stays out of the main session (bs-u68q.1). Its record is
+here, as every .md file in plugin/agents/ is loaded as an agent. No
+trial was run (owner, docket c1893), so it is not known to be better.
+
+- **The owner's choices:** the name (docket c1892); only lookups leave
+  the design skills, and the interview, the drafting and every judgment
+  stay in the main session (c1884); model and effort are set in the
+  agent file only (c1883). No reason was recorded for these.
+- **Haiku,** so that finding things costs little. **Low effort, and only
+  Read, Grep, Glob and Bash:** no reason was recorded for leaving other
+  tools out.
+- **It keeps Bash, and the body does not tell it which tool to search
+  with.** On macOS and Linux, Claude Code has no Grep or Glob for an
+  agent that has Bash; it searches with grep and find in Bash. There
+  `grep` skips binary files, and in a search of a folder the files git
+  ignores; `find` skips neither (tried on Claude Code 2.1.358). So the
+  body has a "nothing found", a full count and a "these are all" say
+  that `grep` may skip them. In the third headless run of bs-u68q.1.1
+  the scouts said so, though one worded it so that it contradicted
+  itself.
+  The owner keeps Bash for looking up beads and the like, so the
+  body's line to search with Grep and Glob was dropped. Grep and Glob
+  stay in the tools list, as the owner decided.
+- **Read-only by instruction alone. No hook enforces it.** It runs only
+  commands that change nothing, installs nothing and starts no agent. No
+  reason was recorded for having no hook.
+- **At most 15 lines, one line quoted from a file, no pasted file,** so
+  that the answer is cheap to read. In one run a four-part question was
+  answered in 22 lines; the body now says to answer as many parts as fit
+  in 15 and name those left out. The third headless run of bs-u68q.1.1,
+  on that wording, met all seven scenarios. In a feature-design run
+  after it, a four-part question was still answered in more than 15
+  lines, with no part named as left out.
+- **Who may use it:** a main session, or a session whose skill sends its
+  lookups to it, so that a design skill run by a worker may use it, and
+  so may a main session with no such skill loaded. The builder and the
+  reviewers do not; no reason was recorded.
+- **Said once.** When a lookup is sent and what the caller still reads
+  itself is in the scout's description, so that the scout has one reason
+  to change; a skill only names the scout.
+- **Listing and searching the tracker may go to it;** a bead that is
+  being judged is read directly. No reason was recorded.
+- **Another plugin's scout is left as it is,** as bjornstack's files
+  name no plugin outside bjornstack (decision bs-rw3k).
+- **It sends nothing over the network** unless the question names that
+  command (owner, docket c1961) or asks to list, search or read the
+  project's tracker (owner, later the same day). The owner kept Bash to
+  look up beads, and bd reaches its database over TCP, as gh is needed
+  for a GitHub tracker, so the first rule alone would have stopped that.
+  The headless runs were made before "read" was added. One tracker
+  lookup was tried: the scout ran `bd show` with the sandbox turned off
+  and was not refused, in a session whose sandbox could not start, so a
+  sandboxed lookup is untried.
+- **It names where a secret is, never its value** (owner, docket c1962).
+- **A refused command or read is reported,** with what was refused and
+  that the answer is incomplete (owner, docket c1967). In one
+  feature-design run a scout said which command was refused, and did not
+  call its answer incomplete.
+- **The caller does not repeat a search the scout answered in full,**
+  says the description (owner, docket c1965). When the scout finds
+  nothing, or its answer is cut or incomplete, the caller looks itself or
+  asks, so that there is a way on. Before it, the runs of bs-u68q.1.2
+  below searched again after the scout; the one run made with it did not.
+- **One plain command per Bash call of its own.** In the first headless
+  run the scouts chained and piped commands, the session refused them,
+  and three of seven questions went unanswered. With this in the body,
+  the second and third runs met all seven scenarios of bs-u68q.1.1. Added
+  after the second: an asked pipe or chain that changes nothing is exempt
+  and runs as written, as the question is what that command prints. No
+  run has asked for one.
+
 ## Left out on purpose
 
 - How a script is asked without writing (bs-q1fx): rare, and cost one

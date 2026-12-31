@@ -98,6 +98,7 @@
         "plugin/skills/feature-design/",
         "plugin/skills/triage/",
         "plugin/skills/story-definition/",
+        "plugin/agents/scout.md",
         "evals/story-definition/"
       ]
     },
