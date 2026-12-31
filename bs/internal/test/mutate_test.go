@@ -22,6 +22,9 @@ import (
 // binary is the built bs-mutate, which takes gomagi and bwrap from PATH.
 var binary string
 
+// updateGomagi is the built update-gomagi.
+var updateGomagi string
+
 // cacheHome is the XDG_CACHE_HOME of every run, so that the runs of the
 // tests share one build cache.
 var cacheHome string
@@ -42,10 +45,11 @@ func run(m *testing.M) (code int) {
 	}()
 	binary = filepath.Join(dir, "bs-mutate")
 	cacheHome = filepath.Join(dir, "cache")
-	build := exec.Command("go", "build", "-o", binary, "../../cmd/bs-mutate")
+	updateGomagi = filepath.Join(dir, "update-gomagi")
+	build := exec.Command("go", "build", "-o", dir, "../../cmd/bs-mutate", "../../cmd/update-gomagi")
 	build.Stdout, build.Stderr = os.Stderr, os.Stderr
 	if err := build.Run(); err != nil {
-		return setupFailed("build bs-mutate", err)
+		return setupFailed("build the commands", err)
 	}
 
 	return m.Run()
