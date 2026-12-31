@@ -99,13 +99,28 @@
             # script/test bs runs the tests, which need git and gomagi.
             doCheck = false;
           };
+          bs-review-retro = buildGoModule {
+            name = "bs-review-retro";
+            # bs/go.mod replaces the guards with the checkout's.
+            src = nixpkgs.lib.fileset.toSource {
+              root = ./.;
+              fileset = nixpkgs.lib.fileset.unions [ ./bs ./guards/go ];
+            };
+            modRoot = "bs";
+            subPackages = [ "cmd/bs-review-retro" ];
+            # The same modules as bs-mutate's, from the one bs/go.mod.
+            inherit (bs-mutate) proxyVendor vendorHash;
+            ldflags = [ "-X main.version=${version}" ];
+            # script/test bs runs the tests.
+            doCheck = false;
+          };
         in
         {
           default = pkgs.symlinkJoin {
             name = "bjornstack-checks";
             # Each command is a package of its own, built above. gomagi is
             # here for the tests of bs-mutate, which take it from PATH.
-            paths = [ bs-fmt bs-test bs-mutate gomagi ];
+            paths = [ bs-fmt bs-test bs-mutate bs-review-retro gomagi ];
             # What `nix run` starts.
             meta.mainProgram = "bs-fmt";
           };

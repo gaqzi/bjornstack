@@ -46,7 +46,9 @@ func run(m *testing.M) (code int) {
 	binary = filepath.Join(dir, "bs-mutate")
 	cacheHome = filepath.Join(dir, "cache")
 	updateGomagi = filepath.Join(dir, "update-gomagi")
-	build := exec.Command("go", "build", "-o", dir, "../../cmd/bs-mutate", "../../cmd/update-gomagi")
+	reviewRetro = filepath.Join(dir, "bs-review-retro")
+	build := exec.Command("go", "build", "-o", dir,
+		"../../cmd/bs-mutate", "../../cmd/update-gomagi", "../../cmd/bs-review-retro")
 	build.Stdout, build.Stderr = os.Stderr, os.Stderr
 	if err := build.Run(); err != nil {
 		return setupFailed("build the commands", err)

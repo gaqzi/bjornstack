@@ -1,0 +1,227 @@
+package retro_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/gaqzi/bjornstack/bs/internal/retro"
+	"github.com/gaqzi/bjornstack/bs/internal/testsetup"
+)
+
+// noon is the clock of the tests, stopped at when their command runs.
+type noon struct{}
+
+func (noon) Now() time.Time {
+	return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+}
+
+// ran is a run of a reviewer that said says in the folder cwd.
+func ran(t *testing.T, projects *testsetup.Projects, agent testsetup.Subagent, cwd, says string) {
+	t.Helper()
+	projects.Meta(agent, "bjornstack:reviewer-spec", "Spec review dk-1")
+	projects.Transcript(agent,
+		testsetup.Line{
+			Type: "user", Timestamp: "2026-03-01T09:00:00Z", Cwd: cwd, Entrypoint: "cli", Content: "Review it.",
+		}.JSON(t),
+		testsetup.Line{
+			Type: "assistant", Timestamp: "2026-03-01T09:05:00Z", Cwd: cwd, Entrypoint: "cli",
+			Model: "claude-opus-5-5", Content: testsetup.TextBlocks(says),
+		}.JSON(t),
+	)
+}
+
+// command is bs-review-retro reading projects unless told otherwise, and what
+// it prints.
+func command(projects string) (cmd *retro.Command, stdout, stderr *strings.Builder) {
+	stdout, stderr = &strings.Builder{}, &strings.Builder{}
+
+	return retro.New("abc123", projects, noon{}, stdout, stderr), stdout, stderr
+}
+
+// written is what collect wrote under root, in the file name.
+func written(t *testing.T, root, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, "tmp", "review-retro", name))
+	require.NoError(t, err)
+
+	return string(data)
+}
+
+var (
+	shopRun   = testsetup.Subagent{Folder: "-work-shop", Session: "s1", ID: "a1"}
+	secretRun = testsetup.Subagent{Folder: "-work-secret", Session: "s2", ID: "a2"}
+)
+
+func TestCommand_Run_collects_the_reviews_into_the_projects_tmp_folder(t *testing.T) {
+	projects, root := testsetup.NewProjects(t), t.TempDir()
+	ran(t, projects, shopRun, root, "NO_FINDINGS")
+	ran(t, projects, secretRun, "/work/secret", "I'll read the file first.")
+	cmd, stdout, _ := command(projects.Dir())
+
+	err := cmd.Run(root, []string{"collect"})
+
+	require.NoError(t, err)
+	require.Equal(t,
+		"reviews: 1\nfix rounds: 0\nleft out, headless: 0\nleft out, no transcript: 0\n"+
+			"unreadable: 1\n  "+projects.Path(secretRun)+"\nstill running: 0\n",
+		stdout.String(), "expected the counts and the paths of the unreadable")
+	require.Equal(t, "*\n", written(t, root, ".gitignore"), "expected git to be told to leave the folder alone")
+}
+
+func TestCommand_Run_writes_each_run_with_its_reports(t *testing.T) {
+	projects, root := testsetup.NewProjects(t), t.TempDir()
+	ran(t, projects, secretRun, "/work/secret", "NO_FINDINGS")
+	cmd, _, _ := command(projects.Dir())
+
+	err := cmd.Run(root, []string{"collect"})
+
+	require.NoError(t, err)
+	require.JSONEq(t, `{"runs": [{
+		"id": "a2", "reviewer": "spec", "project": "another project", "named": false,
+		"project_key": "2d1f1fca6f4b", "session": "s2", "description": "Spec review dk-1",
+		"model": "claude-opus-5-5",
+		"reports": [{"time": "2026-03-01T09:05:00Z", "text": "NO_FINDINGS", "kind": "review"}],
+		"coordinator_messages": []
+	}]}`, written(t, root, "reviews.json"), "expected the run's entry")
+}
+
+func TestCommand_Run_names_the_project_it_is_run_in_and_those_it_is_given(t *testing.T) {
+	cases := []struct {
+		name, in string
+		args     []string
+		want     []string
+	}{
+		{
+			name: "names the one it is started in, also from a worktree of it", in: "shop/.claude/worktrees/w1",
+			args: []string{"collect"},
+			want: []string{`"project": "shop"`, `"project": "another project"`},
+		},
+		{
+			name: "names each given, read from the folder it is started in", in: "shop",
+			args: []string{"collect", "--name", "../secret/"},
+			want: []string{`"project": "shop"`, `"project": "secret"`},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			projects, work := testsetup.NewProjects(t), t.TempDir()
+			ran(t, projects, shopRun, filepath.Join(work, "shop"), "NO_FINDINGS")
+			ran(t, projects, secretRun, filepath.Join(work, "secret"), "NO_FINDINGS")
+			cmd, _, _ := command(projects.Dir())
+
+			err := cmd.Run(filepath.Join(work, c.in), c.args)
+
+			require.NoError(t, err)
+			assertHolds(t, written(t, filepath.Join(work, "shop"), "reviews.json"), c.want)
+		})
+	}
+}
+
+func TestCommand_Run_reads_the_folder_given_to_projects(t *testing.T) {
+	projects, root := testsetup.NewProjects(t), t.TempDir()
+	ran(t, projects, shopRun, root, "NO_FINDINGS")
+	cmd, stdout, _ := command(t.TempDir())
+
+	err := cmd.Run(filepath.Dir(projects.Dir()), []string{"collect", "--projects", filepath.Base(projects.Dir())})
+
+	require.NoError(t, err)
+	require.Contains(t, stdout.String(), "reviews: 1\n", "expected the run of that folder, read from where it is started")
+}
+
+func TestCommand_Run_fails_when_it_cannot_write_the_reviews(t *testing.T) {
+	projects, root := testsetup.NewProjects(t), t.TempDir()
+	ran(t, projects, shopRun, root, "NO_FINDINGS")
+	require.NoError(t, os.WriteFile(filepath.Join(root, "tmp"), nil, 0o600))
+	cmd, stdout, _ := command(projects.Dir())
+
+	err := cmd.Run(root, []string{"collect"})
+
+	require.ErrorContains(t, err, "make the folder of the runs", "expected to be told what failed")
+	require.Empty(t, stdout.String(), "expected no counts")
+}
+
+func TestCommand_Run_writes_nothing_when_there_is_no_report_to_read(t *testing.T) {
+	cases := []struct {
+		name, says, fault string
+	}{
+		{name: "says that there is no transcript", fault: "no review transcript found under %s"},
+		{name: "says that no report can be read", says: "Reading.", fault: "no review report can be read (1 tried)"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			projects, root := testsetup.NewProjects(t), t.TempDir()
+			ranIf(t, projects, c.says)
+			cmd, stdout, _ := command(projects.Dir())
+
+			err := cmd.Run(root, []string{"collect"})
+
+			require.ErrorContains(t, err, strings.Replace(c.fault, "%s", projects.Dir(), 1), "expected the fault")
+			require.Empty(t, stdout.String(), "expected no counts")
+			require.NoDirExists(t, filepath.Join(root, "tmp"), "expected nothing written")
+		})
+	}
+}
+
+// ranIf is a run that said says, and none when says is empty.
+func ranIf(t *testing.T, projects *testsetup.Projects, says string) {
+	t.Helper()
+	if says != "" {
+		ran(t, projects, shopRun, "/work/shop", says)
+	}
+}
+
+func TestCommand_Run_answers_about_itself(t *testing.T) {
+	cases := []struct {
+		name, prints string
+		args         []string
+	}{
+		{name: "prints the commit for --version", args: []string{"--version"}, prints: "bs-review-retro abc123\n"},
+		{name: "helps for --help", args: []string{"--help"}, prints: "usage: bs-review-retro"},
+		{name: "helps for --help after collect", args: []string{"collect", "--help"}, prints: "usage: bs-review-retro"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cmd, stdout, _ := command(t.TempDir())
+
+			err := cmd.Run(t.TempDir(), c.args)
+
+			require.NoError(t, err)
+			require.Contains(t, stdout.String(), c.prints, "expected it to be printed")
+		})
+	}
+}
+
+func TestCommand_Run_refuses_what_it_does_not_take_with_its_usage(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+	}{
+		{name: "refuses being given nothing"},
+		{name: "refuses a word it does not know", args: []string{"nosuch"}},
+		{name: "refuses a flag it does not know", args: []string{"collect", "--nosuch"}},
+		{name: "refuses an argument collect does not take", args: []string{"collect", "shop"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cmd, stdout, stderr := command(t.TempDir())
+
+			err := cmd.Run(t.TempDir(), c.args)
+
+			require.ErrorIs(t, err, retro.ErrUsage)
+			require.Empty(t, stdout.String(), "expected nothing on stdout")
+			require.Contains(t, stderr.String(), "usage: bs-review-retro", "expected the usage")
+		})
+	}
+}
+
+func assertHolds(t *testing.T, got string, parts []string) {
+	t.Helper()
+	for _, part := range parts {
+		require.Contains(t, got, part, "expected it to be there")
+	}
+}
