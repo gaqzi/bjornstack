@@ -26,8 +26,9 @@ OUTCOMES:
 - The diff is the same after the review as before it.
 
 MISAPPLICATIONS:
-- Mutants planted by the change's author, who already knows what the
-  suite checks.
+- Mutants planted by hand by the change's author, who already knows what
+  the suite checks. A tool may plant them for the author, as what it
+  plants does not depend on what the author knows.
 - A missed mutant reported without an input, so no one can turn it into
   a test.
 

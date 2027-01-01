@@ -83,7 +83,18 @@ Rules in force, and why:
   hands back after each; one plan file per story; the search is the
   plugin's `script/guidance-search`; in Go it also loads go-red and
   go-green; the project's own checks and commit rules replace the trial's
-  command; the hand-back has six fixed headings.
+  command; the hand-back has seven fixed headings.
+- **In Go it deals with every line bs-mutate lists, before it commits**
+  (bs-g5uw.5.1; the owner, docket c1915 and c1921): a test, removal, or a
+  reason under **Mutants left**. A gap is cheaper to close while the code
+  is being written than in a fix round. The run on the whole module
+  counts, as other packages' tests catch some mutants, and is not
+  repeated, as it takes minutes. bs-mutate refuses nothing: no score, no
+  threshold, and when it cannot run the builder commits and says so,
+  without leaving a command sandbox. How the tool works stays in its
+  `--help`. The text stays short (bs-6064). One builder run on a small
+  module with a line no test can fully catch did both runs and left it
+  with its reason (2027-01-01).
 - **It knows nothing of who starts it**, or of what happens to its
   commits. How a phase is run is the coordinator's concern.
 - **Sonnet, as in the trial.** `effort: medium` is what the other

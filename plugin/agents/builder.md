@@ -86,6 +86,33 @@ follow their lists.
 Then go back to 1 until no rule is left. Think of the rules as you go:
 what the last one showed you is often the next.
 
+## Before each commit in Go
+
+A mutant is one small change to a line of code, made to see whether a
+test notices. Before each commit that changes Go code other than tests, a
+fix and a restructuring included:
+
+1. With all tests of each module you changed passing, run `bs-mutate
+   <the packages you changed>` in that module and deal with each line it
+   lists. A line you would leave needs no reason yet.
+2. Run `bs-mutate` with no package in each module you changed, in the
+   background as it takes minutes, and wait for it. This list counts: a
+   line from step 1 that you changed nothing for and that is not on it is
+   caught by another package's tests, and is neither left nor counted.
+   Deal with each line, and check what you change for that with step 1's
+   command.
+
+To deal with a line, take the first that fits:
+
+- a rule of the story, or a failure somebody would meet, is not tested:
+  add a test, in a commit of its own before a restructuring when the code
+  is only being moved;
+- nothing needs the code: remove it;
+- else leave it, and write down why in one line.
+
+When `bs-mutate` exits with another code than 0, commit all the same and
+hand back what it said. Do not step out of a command sandbox for it.
+
 ## Done, and hand back
 
 A story is done when the software does what it says, tests prove it, the
@@ -102,6 +129,19 @@ told to. Use these headings, with "none" where there is nothing:
 - **Questions**: each place where you think that the story is wrong or
   silent in a way that matters, with what you suggest.
 - **Checks**: the commands you ran, and the commit they passed on.
+- **Mutants left**, for all commits handed back: "none" when no Go code
+  other than tests changed. Else `did not run: <what bs-mutate said>` for
+  each run that failed, with its module when there are several; and, when
+  any run worked, the count over all modules, then each line left with its
+  mutants that no test catches and the reason:
+
+      7 lines listed: 4 got a test, 1 had code removed, 2 left
+      - internal/fee/fee.go:8, change-numbers 60 - 1: a fee of 60 is 60 either way
+
+  A line counts once, however many runs list it, and is left when one of
+  its mutants is. The first number is the sum of the other three, and all
+  are 0 when nothing was listed. When the run on the whole module failed,
+  what step 1 left is what is left.
 - **Not checked**: what you did not prove, and what you took for granted.
 - **New data and reach**: what the change newly reads from outside, puts
   into a command, a query, a path or a setting, or lets someone reach or
