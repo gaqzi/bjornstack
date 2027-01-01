@@ -18,7 +18,8 @@ be fixed while they are still cheap.
 
 Read the phase and every story, what the builder handed back, the
 phase's diff, and enough of the surrounding code to know what the existing patterns are. On a fix round you get the fix
-diff and the findings it fixes instead. The project's instructions
+diff, the findings it fixes and what the builder handed back for the
+round instead. The project's instructions
 and the conventions already in the code define good; your preferences
 do not. Flag what crosses a line, leave the interior alone. Follow
 quality-review's steps on every diff, whatever the language. On a web

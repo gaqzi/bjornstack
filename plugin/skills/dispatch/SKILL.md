@@ -175,7 +175,8 @@ What comes back is one of these; take the first that fits:
 
 The builder fixes all of a round at once, each fix as a fixup of the
 commit it corrects, and runs the checks. The reviewer who found it reads
-the diff of the fix, `<folder>/fix-<round>.diff`, not the whole again.
+the diff of the fix, `<folder>/fix-<round>.diff`, not the whole again,
+and is given what the builder handed back for the round.
 There are at most three rounds. Then ask the owner about each finding that must be fixed and is still
 open, with a suggestion; one they want fixed gets one more fix and a
 review of it.

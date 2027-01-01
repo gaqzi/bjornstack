@@ -21,6 +21,12 @@ the same phases (c1834). The old text is in git, up to 0.18.0.
   code by the story and never saw the builder's calls, so a wrong story
   passed. What they are told of this stands in this skill's prompt to
   them.
+- **A fix's reviewer gets the builder's hand-back for the round**
+  (bs-g5uw.5.3), not only the diff: the reasons for mutants left in a fix
+  were seen by nobody, and a late fix could bring a gap to main. The
+  quality reviewer checks them when it has a finding of its own in the
+  round; no reviewer is started because a mutant was left.
+  Reviewed and not run, as a fix round takes a whole dispatch to show.
 - **A lost builder is replaced without asking** (bs-6e11), as each
   finished story is committed.
 - **The grant does not settle everything.** Under it a suggestion must
