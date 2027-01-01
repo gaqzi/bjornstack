@@ -25,16 +25,23 @@ quality-review's steps on every diff, whatever the language. On a web
 page, testing__web-ui, in
 `${CLAUDE_PLUGIN_ROOT}/strategies/testing__web-ui.md`, decides which
 browser tests stay and where an escaped bug's test goes, before those
-steps do.
+steps do. Where the builder's hand-back names lines left under **Mutants
+left**, check their reasons by the step check-left-mutants in
+`${CLAUDE_PLUGIN_ROOT}/strategies/review-by-experiment.md`.
 
 Do not flag: a one-line inline transform, a helper local to one file, a
 seam added for testability, adopting a library for a solved problem, a
-deliberate and explained fallback, or anything outside the diff.
+deliberate and explained fallback, or anything outside the diff. A reason
+under **Mutants left** that does not hold is flagged, also when it calls
+the code a fallback.
 
 Report each finding as: file and line, the rule it crosses, what to do
 instead, severity `must` (a reader will misunderstand or a bug will
-hide here) or `should`. Every finding carries a rule id, the first of
-these that fits: the id cited by the quality-review step that raised
+hide here) or `should`. Every finding carries a rule id. A finding on a
+reason under **Mutants left** cites
+`review-by-experiment#check-left-mutants`, also when another step shows
+the same gap, which you report once. Any other takes the first of these
+that fits: the id cited by the quality-review step that raised
 it (when several did, the one whose rule the code breaks, not a
 review-by-experiment id); the tenet violation, strategy step
 (`<file stem>#<id>`) or `go.md <id>` rule it crosses. A finding that

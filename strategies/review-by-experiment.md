@@ -17,12 +17,25 @@ TENET: Don't Fly Blind
    being written, try to break each claim of the story with concrete
    inputs, and run them. Report each failure as input, expected and
    actual. Remove the inputs you added before you report.
+3. **check-left-mutants.** As the reviewer, when the author hands over
+   mutants they left uncaught, each with a reason, read every reason. A
+   reason does not hold when either of these is so:
+   - an input exists on which the mutant and the code differ, and the
+     difference breaks a rule of the story or is a failure somebody would
+     meet;
+   - nothing needs the code, so it should have been removed.
+
+   Report each reason that does not hold as a finding on its line: the
+   input, the result the story asks for and the mutant's result, or what
+   shows that the code is not needed. Say nothing of a reason that holds.
 
 OUTCOMES:
 - Each mutant reported comes with an input that shows what no test
   would signal.
 - Each claim of the story that fails is reported with an input that
   breaks it.
+- Each reason for a left mutant that does not hold is reported with an
+  input, or with what shows that the code is not needed.
 - The diff is the same after the review as before it.
 
 MISAPPLICATIONS:
