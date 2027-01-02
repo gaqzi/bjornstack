@@ -52,8 +52,10 @@ A deferred story is left out of the run.
   stories in the order they are built; the builder; each story built, with
   its commits and what was handed back; each question, and its answer in
   the owner's words; the head that the checks last passed on; the head
-  each reviewer has read, the rounds of fixes used and the findings still
-  open; and the head of main after the landing.
+  each reviewer has read; each finding to be fixed, with its kind and in
+  the reviewer's words; each round of fixes, with what was handed back
+  for it; the findings still open, each with what its last reader said of
+  it; and the head of main after the landing.
 
 Claim `<P>` and the stories you will build the way the project says to
 start work.
@@ -102,9 +104,9 @@ This holds when you go on with one, too.
 Never ask the owner whether to go on because of usage.
 
 **Size.** The notice that an agent is done says how many tokens it holds.
-At 250,000 or more a fresh agent of the same kind takes what comes next,
-with what the first was given and handed back. When the notice gives no
-size, go on with the same one, and tell the owner at the end.
+At 250,000 or more a fresh builder takes what comes next, with what the
+first was given and handed back. When the notice gives no size, go on
+with the same builder, and tell the owner at the end.
 
 ## Build
 
@@ -174,16 +176,38 @@ What comes back is one of these; take the first that fits:
    owner.
 
 The builder fixes all of a round at once, each fix as a fixup of the
-commit it corrects, and runs the checks. The reviewer who found it reads
-the diff of the fix, `<folder>/fix-<round>.diff`, not the whole again,
-and is given what the builder handed back for the round.
+commit it corrects, and runs the checks.
+
+Every read after the first review is by a fresh reviewer whose
+description says re-review: resume none that has read before. Give it the
+worktree, `phase.txt`, the diff of the change and the words quoted above.
+It reads that change, not the whole again.
+Write the diff with `<scripts>/save-diff <from> <to> <file>`.
+
+For a round of fixes the diff is `<folder>/fix-<round>.diff`. Start one
+reviewer of each kind whose findings the round fixed, and give it those
+findings in the reviewer's words, with what its last reader said of one
+that an earlier round left open. It says which are closed and what new
+fault the fix brings. When the rule for `bjornstack:reviewer-security`
+first fits with a fix or a later change, start it too, with all that the
+builder handed back.
+
+Do not give any other reader of a fix what the builder handed back for
+the round, and say nothing of it. When it reports something on a line
+that the builder listed under **Mutants left**, send that same reader at
+once the builder's reason, before any fix, and ask whether the reason
+holds, by the step check-left-mutants in
+`${CLAUDE_PLUGIN_ROOT}/strategies/review-by-experiment.md`, and whether
+its finding still stands. This is the one time a reader is gone on with.
+A finding it withdraws is not fixed; any other is handled as above.
+
 There are at most three rounds. Then ask the owner about each finding that must be fixed and is still
 open, with a suggestion; one they want fixed gets one more fix and a
-review of it.
+fresh reviewer's read of it.
 
 An answer that comes after the review goes into the story in the owner's
-words. When it changes the code, the builder changes it, the spec
-reviewer reads that, and the checks pass, before anything lands.
+words. When it changes the code, the builder changes it, a fresh spec
+reviewer reads that change, and the checks pass, before anything lands.
 
 ## Asking the owner
 
@@ -239,8 +263,9 @@ Then, with the project's checks as `<checks>`:
 
 When 2 or 3 stops on a conflict, or the checks fail because of `<P>`,
 the builder first rebases the branch onto main, never by a merge, and
-solves it; the spec reviewer reads what it changed, and you start again
-at 1. When the checks fail for another reason, nothing lands and you ask
+solves it, and hands back the files and places it solved; a fresh spec
+reviewer, given that list and the diff from main's head to the new head,
+reads those places and not the rest, and you start again at 1. When the checks fail for another reason, nothing lands and you ask
 the owner. When a script refuses, tell the owner what it said, and leave
 the branch. Never force.
 

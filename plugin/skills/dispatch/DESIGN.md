@@ -21,12 +21,29 @@ the same phases (c1834). The old text is in git, up to 0.18.0.
   code by the story and never saw the builder's calls, so a wrong story
   passed. What they are told of this stands in this skill's prompt to
   them.
-- **A fix's reviewer gets the builder's hand-back for the round**
-  (bs-g5uw.5.3), not only the diff: the reasons for mutants left in a fix
-  were seen by nobody, and a late fix could bring a gap to main. The
-  quality reviewer checks them when it has a finding of its own in the
-  round; no reviewer is started because a mutant was left.
-  Reviewed and not run, as a fix round takes a whole dispatch to show.
+- **A fresh reviewer reads each fix** (bs-56k4.1), and each later change:
+  a resumed one had nearly always outlived its 5-minute cache, so its
+  whole conversation, about 170k tokens, was paid for again. The reader is
+  of the kind that found the fault, on the model its agent file sets,
+  which is Opus. As it remembers nothing, it is handed the findings in the
+  first reader's words and what the last one said of one still open, and
+  `run.md` holds both for a session that starts again. Replayed on six
+  past fix reads, 2027-01-02, fresh Opus and fresh Sonnet each objected
+  where the resumed reviewer had and passed what it passed. Six reads cost
+  $3.96 on Opus, $2.65 on Sonnet, $7.11 resumed. The owner chose Opus
+  (docket c2164): Sonnet missed one `must` and graded another `should`.
+  Do not retry Sonnet for fix reads on the count of fixes objected to
+  alone. The replay was of the fix read only, with no trial of a whole
+  run, and the new text was reviewed and not run. A one-hour cache was the
+  choice had the replay failed.
+- **A fix's reviewer gets the builder's reason only after it raises the
+  line itself** (bs-56k4.1, the owner's words at docket c2167: no
+  "heads-up"). It judges the fix with no account from the builder, and a
+  fair reason still ends the finding before a fix is spent on it. This
+  replaces bs-g5uw.5.3, which gave every fix reader the round's
+  hand-back: a weak reason that no reader trips over is now checked by
+  nobody, which the owner accepted. No reviewer is started because a
+  mutant was left. Reviewed and not run.
 - **A lost builder is replaced without asking** (bs-6e11), as each
   finished story is committed.
 - **The grant does not settle everything.** Under it a suggestion must
