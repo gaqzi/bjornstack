@@ -2,3 +2,8 @@
 path = "**/*.md"
 checks = ["markdown"]
 why = "bs-s8us: bjornstack's own markdown does not go through script/fmt yet"
+
+[[exempt]]
+path = "docs/review-findings/*.json"
+checks = ["size"]
+why = "bs-review-retro writes each report's data; nobody edits or splits it"
